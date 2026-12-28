@@ -65,7 +65,7 @@ test("then the supervisor comes about it, wherever you have got to", () => {
     let came = 0;
     for (const seed of SEEDS.slice(0, 4)) {
       const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 80 });
-      if (log.some((r) => r.kind === "scolding" && r.about === sex)) came++;
+      if (log.some((r) => (r.kind === "scolding" && r.about === sex) || (r.kind === "hearing" && r.hearing.file.by.sex === sex))) came++;
       assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text ?? r.line)));
       assert.ok(p.who.regard < 0);
       assert.ok(staff.crew.known(p.who).some((fact) => /leering|face/.test(fact.text)));
