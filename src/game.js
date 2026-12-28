@@ -14,6 +14,7 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const title = document.getElementById("room");
+  const soundButton = document.getElementById("sound");
   const start = document.getElementById("start");
   const message = document.getElementById("message");
 
@@ -31,11 +32,16 @@
 
   const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
   let roomId = "executive";
+  let bumped = null; // who the player has just walked into
   let route = null; // where a click or tap is taking the player
   let change = null; // the fade between two rooms
   let clock = 0;
+  let lastStep = 0;
   const room = () => rooms[roomId];
 
+  const sound = createSound();
+  // The player as colleagues see them: the same object throughout, so they can watch it.
+  const you = { room: roomId, x: player.x, y: player.y, moving: false };
   const staff = createStaff(rooms);
   for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
 
@@ -44,11 +50,13 @@
     const now = feet(player.x, player.y);
     const next = feet(x, y);
     // Someone already standing on you never traps you: only new contact blocks.
-    return staff.inRoom(roomId).some((s) => {
+    const hit = staff.inRoom(roomId).find((s) => {
       if (s.seated) return false; // the chair is in the way already
       const them = feet(s.x, s.y);
       return overlap(next, them) && !overlap(now, them);
     });
+    if (hit) bumped = hit;
+    return Boolean(hit);
   }
 
   // ---- using furniture
@@ -80,6 +88,7 @@
       finish(use);
     } else if (FURNITURE[use.kind].seconds) {
       task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
+      sound.effect(use.kind);
       message.hidden = true;
     } else finish(use);
   }
@@ -111,6 +120,8 @@
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     title.textContent = room().title;
+    sound.enter(id);
+    if (from) sound.effect("door");
   }
 
   // ---- input
@@ -128,8 +139,24 @@
     return [latest("up", "down"), latest("left", "right")].filter(Boolean).join("-");
   }
 
+  function showSound() {
+    const muted = sound.isMuted();
+    soundButton.classList.toggle("off", muted);
+    soundButton.setAttribute("aria-pressed", String(!muted));
+  }
+  function switchSound() {
+    sound.toggle();
+    showSound();
+  }
+  soundButton.addEventListener("click", () => {
+    switchSound();
+    canvas.focus();
+  });
+  showSound();
+
   addEventListener("keydown", (e) => {
     running = e.shiftKey;
+    if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
     if (start.hidden && ["Enter", "NumpadEnter", "Space", "KeyE"].includes(e.code)) {
       e.preventDefault();
       if (!e.repeat) pressEnter();
@@ -182,7 +209,15 @@
   function update(dt) {
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
-    staff.update(dt, { room: roomId, x: player.x, y: player.y, moving: player.moving });
+    const { sitting } = player;
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting) });
+    if (sitting) {
+      const [pose, x, y] = sitting.sit;
+      Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
+    } else Object.assign(you, { x: player.x, y: player.y, face: player.face, pose: null });
+    staff.update(dt, you);
+    for (const puff of staff.puffs)
+      if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
     if (staff.takeInterruption()) say(LINES.interrupting());
     if (change) {
       change.t += dt;
@@ -197,20 +232,29 @@
     const face = heldDirection();
     const distance = (running ? RUN : WALK) * dt;
     if (face && player.sitting) standUp();
+    bumped = null;
     if (face) {
       walk(player, face, distance, playerBlocked);
     } else if (route) {
-      // A colleague in the way is given a moment to move on, then squeezed past.
-      const patient = route.waited < 0.5;
-      const blocked = patient ? playerBlocked : (x, y) => !isFree(room(), x, y);
-      const arrived = follow(player, route.path, distance, blocked);
-      if (arrived && route.exit) walk(player, route.exit.face, distance, blocked);
+      // With a colleague in the way, give them a moment to move, then go round.
+      const arrived = follow(player, route.path, distance, playerBlocked);
+      if (arrived && route.exit) walk(player, route.exit.face, distance, playerBlocked);
+      if (bumped && route.waited > 0.4 && !route.around && !arrived) {
+        const others = staff.inRoom(roomId).filter((s) => !s.seated).map((s) => feet(s.x, s.y));
+        const path = findPath(room(), player, route.path.at(-1), 12, others);
+        if (path) Object.assign(route, { path, around: true, waited: 0 });
+      }
       if (!player.moving) route.waited += dt;
       if (arrived && route.use) {
         if (isTaken(route.use)) say("Someone got there first.");
         else interact(route.use);
         route = null;
       } else if ((arrived && !route.exit) || route.waited > 1.5) route = null;
+    }
+    if (bumped && !player.moving && staff.bump(bumped, you)) sound.effect("bump");
+    if (player.moving && Math.floor(player.walked / 15) !== lastStep) {
+      lastStep = Math.floor(player.walked / 15);
+      sound.effect("step");
     }
     const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
     if (exit) change = { to: exit.to, t: 0, done: false };
@@ -275,8 +319,31 @@
     ctx.fillStyle = "rgba(46, 29, 23, 0.28)";
     ctx.fillRect(x + 3, y + 22, 12, 3);
     const col = POSES.indexOf(who.face) * 3 + phase;
-    ctx.drawImage(images.people, col * w, who.look * h, w, h, x, y - (phase ? 1 : 0), w, h);
-    if (who.mugUntil > clock && !who.face.startsWith("up")) drawMug(x + 6, y + 15);
+    const hop = who.dance > 0 ? Math.floor(clock * 5) % 2 : 0;
+    const top = y - (phase ? 1 : 0) - hop;
+    ctx.drawImage(images.people, col * w, who.look * h + HEAD, w, h - HEAD, x, top + HEAD, w, h - HEAD);
+    const [dx, dy] = headOffset(who, who.face);
+    drawHead(who.look, who.head || who.face, x + dx, top + dy);
+    const cup = who.mugUntil > clock || who.cup;
+    if (cup && !who.face.startsWith("up")) drawMug(x + 6, y + 15, who.cup?.left === 0);
+  }
+
+  const HEAD = 12; // rows of a sprite that are head
+
+  function drawHead(look, face, x, y) {
+    const [w, h] = CELL;
+    ctx.drawImage(images.people, POSES.indexOf(face) * 3 * w, look * h, w, HEAD, x, y, w, HEAD);
+  }
+
+  /** Heads hang when someone is upset, drop when they doze and jerk when they sneeze. */
+  function headOffset(who, face) {
+    const ahead = face.includes("left") ? -1 : face.includes("right") ? 1 : 0;
+    if (who.nap > 0) return [ahead * 3, 5 + (Math.floor(clock * 0.7) % 2)];
+    if (who.sneeze > 0) return [ahead * 2, 3];
+    if (who.stumble > 0) return [ahead * 3, 4];
+    if (who.mood?.kind === "upset") return [ahead, 2];
+    if (who.mood?.kind === "laugh") return [0, Math.floor(clock * 7) % 2];
+    return [0, 0];
   }
 
   /** Someone walking with a document. From behind, only its edge shows. */
@@ -292,13 +359,14 @@
     if (away) drawPerson(who);
   }
 
-  function drawMug(x, y) {
+  function drawMug(x, y, empty = false) {
     ctx.fillStyle = "#2e1d17";
     ctx.fillRect(x - 1, y - 1, 6, 6);
     ctx.fillStyle = "#f3e9cd";
     ctx.fillRect(x, y, 4, 4);
-    ctx.fillStyle = "#5b2b20";
+    ctx.fillStyle = empty ? "#cdb78e" : "#5b2b20";
     ctx.fillRect(x, y, 4, 1);
+    if (empty) return;
     ctx.fillStyle = "rgba(243, 233, 205, 0.7)";
     const drift = Math.floor(clock * 3) % 3;
     ctx.fillRect(x + 1 + (drift % 2), y - 3 - drift, 1, 2);
@@ -312,16 +380,27 @@
     ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
   }
 
-  /** Someone sitting down. At a desk they type, write and pause for thought. */
-  function drawSeated(look, pose, x, y) {
-    const blinking = pose !== "up" && (clock + look * 0.73) % 4.3 < 0.13;
-    drawSeatArt(look, COLUMNS.body[pose] + (blinking ? 1 : 0), x, y);
+  /** Someone sitting down: the body, then a head that can turn, hang or nod off. */
+  function drawSeated(who, pose, x, y) {
+    const [w, h] = SEAT_CELL;
+    const asleep = who.nap > 0;
+    const blinking = pose !== "up" && (asleep || (clock + who.look * 0.73) % 4.3 < 0.13);
+    const column = COLUMNS.body[pose] + (blinking ? 1 : 0);
+    const left = Math.round(x) - 4;
+    const top = Math.round(y);
+    const row = who.look * h;
+    ctx.drawImage(images.seated, column * w, row + HEAD, w, h - HEAD, left, top + HEAD, w, h - HEAD);
+    const [dx, dy] = headOffset(who, pose);
+    if (who.head && !asleep) {
+      const nudge = { left: 2, right: 3, down: 0, up: -1 }[pose];
+      drawHead(who.look, who.head, Math.round(x) + nudge + dx, top + dy);
+    } else ctx.drawImage(images.seated, column * w, row, w, HEAD, left + dx, top + dy, w, HEAD);
   }
 
-  function drawWork(look, seat, resting) {
+  function drawWork(look, seat, resting, diligent) {
     // Two slow waves out of step give each person their own bursts and pauses.
-    const busy = Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3 && !resting;
-    const frame = busy ? workFrame(look, seat.pose) : 0;
+    const busy = diligent || Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3;
+    const frame = busy && !resting ? workFrame(look, seat.pose) : 0;
     drawSeatArt(look, COLUMNS.arms[seat.pose] + frame, seat.x, seat.y);
   }
 
@@ -342,7 +421,8 @@
     return key < 0.3 ? 0 : key < 0.62 ? 1 : key < 0.78 ? 2 : key < 0.92 ? 3 : 4;
   }
 
-  function gestureColumn({ kind }, pose) {
+  function gestureColumn({ kind: gesture }, pose) {
+    const kind = gesture === "tidy" ? "move" : gesture; // both reach across the desk
     const frame = Math.floor(clock * (FRAME_RATE[kind] || 1)) % BIZSIM.gestureFrames[kind];
     return COLUMNS[kind][pose] + frame;
   }
@@ -358,20 +438,120 @@
     ctx.fillRect(x + 2, y + 4, 3, 1);
   }
 
-  // Where a delivered document lands, measured from the owner's chair.
-  function dropSpot({ pose, x, y, rank }) {
-    if (pose === "right") return [x + 35, y + 17];
-    if (pose === "left") return [x - 19, y + 17];
-    return [rank > 2 ? x - 15 : x + 17, y + 26];
+  // Where things stand on a desk, measured from the owner's chair: the papers, the cup.
+  function deskSpots({ pose, x, y, rank, role }) {
+    if (pose === "right") return [[x + 35, y + 17], [x + 39, y + 11]];
+    if (pose === "left") return [[x - 20, y + 17], [x - 21, y + 11]];
+    if (role === "receptionist") return [[x + 17, y + 26], [x + 23, y + 29]];
+    return rank > 2 ? [[x - 15, y + 24], [x + 28, y + 30]] : [[x + 17, y + 26], [x - 4, y + 31]];
   }
 
-  function paperParts() {
-    return staff.papers
-      .filter((p) => p.room === roomId)
-      .map(({ seat }) => ({
-        y: seat.z + (seat.pose === "down" ? 1.4 : 17.4),
-        draw: () => drawPaper(...dropSpot(seat)),
-      }));
+  function drawDesk({ seat, papers, cup, spill }, owner) {
+    const [[px, py], [cx, cy]] = deskSpots(seat);
+    if (spill > 0) {
+      ctx.fillStyle = `rgba(91, 43, 32, ${Math.min(0.75, spill / 8)})`;
+      ctx.fillRect(cx - 4, cy + 4, 11, 3);
+      ctx.fillRect(cx - 2, cy + 3, 8, 5);
+    }
+    papers.forEach(({ dx, dy }, n) => drawPaper(px + dx, py + dy - n));
+    const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
+    if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
+  }
+
+  function deskParts() {
+    return staff.desks.inRoom(roomId).map((desk) => ({
+      y: desk.seat.z + (desk.seat.pose === "down" ? 1.4 : 17.4),
+      draw: () => drawDesk(desk, staff.people.find((p) => p.home.seat === desk.seat)),
+    }));
+  }
+
+  /** Things on the floor and in the air, and the cake when there is one. */
+  function looseParts() {
+    const here = (thing) => (thing.room ?? thing.from.room) === roomId;
+    const parts = staff.scraps.filter(here).map(({ x, y }) => ({
+      y: y - 6, draw: () => drawPaper(Math.round(x) - 3, Math.round(y) - 6),
+    }));
+    for (const { x, y, kind, age } of staff.puffs.filter(here)) {
+      const draw = () => {
+        const colour = kind === "gas" ? "148, 184, 118" : "243, 233, 205";
+        ctx.fillStyle = `rgba(${colour}, ${0.6 * (1 - age / 2.5)})`;
+        for (const [dx, dy, size] of [[-4, 0, 4], [1, -3, 5], [5, 1, 3]])
+          ctx.fillRect(Math.round(x + dx * (1 + age / 2)), Math.round(y - 12 + dy - age * 5), size, size);
+      };
+      parts.push({ y: 9990, draw });
+    }
+    for (const { from, to, t } of staff.tosses.filter(here)) {
+      const x = from.x + (to.x - from.x) * t;
+      const y = from.y - 18 + (to.y - from.y) * t - Math.sin(t * Math.PI) * 26;
+      parts.push({ y: 9991, draw: () => {
+        dot("#2e1d17", Math.round(x) - 1, Math.round(y) - 1, 5, 5);
+        dot("#f3e9cd", Math.round(x), Math.round(y), 3, 3);
+      } });
+    }
+    const cake = roomId === "break" && staff.cake();
+    if (cake) parts.push({ y: cake[1] + 32, draw: () => drawCake(...cake) });
+    return parts;
+  }
+
+  function drawCake(x, y) {
+    dot("#2e1d17", x, y - 1, 16, 11);
+    dot("#f3e9cd", x + 1, y, 14, 5);
+    dot("#a85c3c", x + 1, y + 5, 14, 4);
+    dot("#f3e9cd", x + 1, y + 6, 14, 1);
+    for (const n of [0, 1, 2]) {
+      dot("#4f7150", x + 3 + n * 4, y - 4, 1, 4);
+      dot("#f3b445", x + 3 + n * 4, y - 6 + (Math.floor(clock * 5 + n) % 2), 1, 1);
+    }
+  }
+
+  // Tiny faces and marks beside the head, for the first moments of a mood.
+  const EMOTES = {
+    happy: ["#eccf7c", [".xxxxx.", "xxxxxxx", "xx.x.xx", "xxxxxxx", "x.xxx.x", "xx...xx", ".xxxxx."]],
+    // A small knot of temper, clearer than a frown at this size.
+    irritated: ["#d9662b", ["x..x.", ".xx.x", ".xx..", "x..xx", "..x.."]],
+    upset: ["#6f97a8", ["..x..", ".xx..", ".xxx.", "xxxxx", "xxxxx", ".xxx."]],
+    laugh: ["#eccf7c", [".xxxxx.", "xxxxxxx", "xxxxxxx", "xxxxxxx", "xxxxxxx", "xxxxxxx", ".xxxxx."]],
+    startled: ["#a85c3c", ["xx", "xx", "xx", "..", "xx"]],
+  };
+
+  function drawEmote(who, x, y) {
+    const { kind, age } = who.mood;
+    if (age > 2.6) return;
+    const [colour, rows] = EMOTES[kind];
+    const rise = Math.min(3, Math.floor(age * 8));
+    const left = Math.round(x) + 7;
+    const top = Math.round(y) - rise;
+    for (const [ink, grow] of [["#2e1d17", 1], [colour, 0]])
+      rows.forEach((row, j) =>
+        [...row].forEach((pixel, i) => {
+          if (pixel === "x") dot(ink, left + i - grow, top + j - grow, 1 + grow * 2, 1 + grow * 2);
+        }),
+      );
+    if (kind === "laugh") {
+      // Eyes shut, mouth open.
+      dot("#2e1d17", left + 1, top + 2, 2);
+      dot("#2e1d17", left + 4, top + 2, 2);
+      dot("#84412c", left + 2, top + 4, 3, 2);
+    }
+    if (kind === "happy") {
+      dot("#2e1d17", left + 2, top + 2);
+      dot("#2e1d17", left + 4, top + 2);
+      dot("#2e1d17", left + 1, top + 4);
+      dot("#2e1d17", left + 5, top + 4);
+      dot("#2e1d17", left + 2, top + 5, 3);
+    }
+  }
+
+  /** Zs drifting up from someone asleep at their desk. */
+  function drawSnore(x, y) {
+    const age = (clock * 0.6) % 1;
+    const left = Math.round(x) + 6 + Math.round(age * 4);
+    const top = Math.round(y - age * 8);
+    ctx.fillStyle = `rgba(243, 233, 205, ${1 - age * 0.7})`;
+    ctx.fillRect(left, top, 4, 1);
+    ctx.fillRect(left + 2, top + 1, 1, 1);
+    ctx.fillRect(left + 1, top + 2, 1, 1);
+    ctx.fillRect(left, top + 3, 4, 1);
   }
 
   function drawBubble(x, y, kind) {
@@ -501,29 +681,20 @@
     const parts = [];
     let head = [who.x, who.y - 24];
     const { fidget } = who;
-    const gesturing = fidget && fidget.kind !== "glance";
     if (who.seated) {
       const sofa = who.seated.sofa;
       const [pose, x, y, z] = sofa ? sofa.sit : [null, 0, 0, 0];
       const seat = sofa ? { pose, x, y, z } : who.seated;
-      parts.push({ y: seat.z, draw: () => drawSeated(who.look, seat.pose, seat.x, seat.y) });
-      if (fidget?.kind === "glance") {
-        const twoWays = seat.pose === "down" || seat.pose === "up";
-        const column = COLUMNS.glance[seat.pose] + (twoWays ? fidget.side : 0);
-        parts.push({
-          y: seat.z + 0.1,
-          draw: () => drawSeatArt(who.look, column, seat.x, seat.y),
-        });
-      }
+      parts.push({ y: seat.z, draw: () => drawSeated(who, seat.pose, seat.x, seat.y) });
       // Arms rest on top of the desk, which sits further forward than the chair.
       const onDesk = seat.z + (sofa ? 0.2 : seat.pose === "down" ? 1.5 : 17.5);
-      if (gesturing && seat.pose !== "up") {
+      if (fidget && seat.pose !== "up" && !who.nap) {
         const draw = () => drawSeatArt(who.look, gestureColumn(fidget, seat.pose), seat.x, seat.y);
         parts.push({ y: onDesk, draw });
       } else if (!sofa) {
         // Arms stay put while talking, so nobody is ever left without them.
-        const resting = who.chatting > 0;
-        parts.push({ y: onDesk, draw: () => drawWork(who.look, seat, resting) });
+        const resting = who.chatting > 0 || who.nap > 0;
+        parts.push({ y: onDesk, draw: () => drawWork(who.look, seat, resting, who.busy > 0) });
       }
       head = sofa ? [x + 11, y - 1] : [seat.x + (seat.pose === "down" ? 8 : 11), seat.y - 1];
     } else {
@@ -533,6 +704,8 @@
       const depth = settling ? seat.z : who.y;
       parts.push({ y: depth, draw: () => (who.carry ? drawCarrying(who) : drawPerson(who)) });
     }
+    if (who.mood) parts.push({ y: 9998, draw: () => drawEmote(who, ...head) });
+    if (who.nap > 0) parts.push({ y: 9998, draw: () => drawSnore(...head) });
     if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
     return parts;
   }
@@ -540,7 +713,7 @@
   function playerParts() {
     if (!player.sitting) return [{ y: player.y, draw: () => drawPerson(player) }];
     const [pose, x, y, z] = player.sitting.sit;
-    return [{ y: z, draw: () => drawSeated(player.look, pose, x, y) }];
+    return [{ y: z, draw: () => drawSeated(player, pose, x, y) }];
   }
 
   function draw() {
@@ -560,7 +733,9 @@
       ...playerParts(),
       ...staff.inRoom(roomId).flatMap(staffParts),
       ...inUseParts(),
-      ...paperParts(),
+      ...deskParts(),
+      ...looseParts(),
+      ...sceneryParts(ctx, room(), clock),
       ...room().fronts.map((f) => ({
         y: f.base,
         draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x, f.y, f.w, f.h),
@@ -595,6 +770,7 @@
 
   start.querySelector("button").addEventListener("click", () => {
     start.hidden = true;
+    sound.start();
     canvas.focus();
   });
 

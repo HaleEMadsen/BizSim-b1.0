@@ -14,6 +14,7 @@ lobby, executive office, conference room, break room and three departments.
 Walk with **WASD** or the **arrow keys** (hold two for diagonals), hold **Shift** to
 hurry, or click where you want to go. Walk into a doorway to change rooms. When a
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
+The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
 
@@ -21,7 +22,10 @@ small key floats over something (a seat, a chart, the coffee machine), press **E
 | --- | --- |
 | `index.html`, `src/style.css` | The page around the game |
 | `src/game.js` | Drawing, controls, changing rooms, using furniture |
-| `src/staff.js` | What colleagues do: work, get up, take breaks, chat |
+| `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
+| `src/desks.js` | The papers and coffee cups on each desk |
+| `src/scenery.js` | The fire, the lobby clock and the sky outside |
+| `src/sound.js` | The music, room noise and effects, all generated; no audio files |
 | `src/furniture.js` | What you can use and what it says: edit this to change the words |
 | `src/world.js` | Obstacles, doorways, walking and route-finding |
 | `assets/` | The room and character art, made by the scripts below |

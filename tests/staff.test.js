@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
 require("../src/world.js");
+require("../src/desks.js");
 require("../src/staff.js");
 require("../src/furniture.js");
 
@@ -30,7 +31,9 @@ test("every desk and piece of furniture can be reached", () => {
     const door = arrival(room, room.exits[0].to);
     const spots = [
       ...room.uses.map((u) => [u.kind, u.at]),
-      ...room.seats.flatMap((s) => [["aisle", s.aisle], ["visit", s.visit]]),
+      ...room.seats.flatMap((s) => [
+        ["aisle", s.aisle], ["visit", s.visit], ["rise", s.rise || s.aisle],
+      ]),
     ];
     for (const [what, [x, y]] of spots)
       assert.ok(findPath(room, door, { x, y }, 12), `${id}: ${what} at ${x},${y}`);
@@ -89,7 +92,9 @@ test("over an hour, people come and go and always get back to their desks", () =
   const DT = 0.1;
   const trips = new Map();
   const seen = { sofa: 0, chat: 0, stood: 0, hurry: 0, paused: 0, chess: 0, papers: 0, crossDept: 0, meeting: 0,
-    scratch: 0, phone: 0, glance: 0, think: 0, read: 0, sip: 0, stretch: 0, move: 0 };
+    scratch: 0, phone: 0, glance: 0, think: 0, read: 0, sip: 0, stretch: 0, move: 0,
+    tidy: 0, snack: 0, nose: 0, washing: 0, oversee: 0, ceo: 0 };
+  const moods = new Set();
   let lobby = 0;
   let steps = 0;
   for (let t = 0; t < 3600; t += DT) {
@@ -99,11 +104,18 @@ test("over an hour, people come and go and always get back to their desks", () =
     if (staff.people.some((p) => p.bubble === "hurry")) seen.hurry++;
     if (staff.people.some((p) => p.pause > 0)) seen.paused++;
     if (staff.meeting()?.phase === "on") seen.meeting += DT;
-    seen.papers = Math.max(seen.papers, staff.papers.length);
+    if (staff.people.some((p) => p.carry && !p.seated)) seen.papers += DT;
+    for (const p of staff.people) {
+      if (p.head) seen.glance += DT;
+      if (p.mood) moods.add(p.mood.kind);
+      if (p.cup?.left === 0) seen.washing += DT;
+      if (p.plan[0]?.oversee && p.plan[0].there) seen.oversee += DT;
+      if (p.home.seat.rank === 4 && !p.seated) seen.ceo += DT;
+    }
     for (const p of staff.people) if (p.fidget) seen[p.fidget.kind] += DT;
     const away = {};
     for (const p of staff.people) {
-      const inMeeting = p.plan.some((step) => step.meeting);
+      const inMeeting = p.plan.some((step) => step.meeting || step.party);
       if (p.plan.length && !p.plan[0].attend && !inMeeting) away[p.home.room] = (away[p.home.room] || 0) + 1;
       if (p.room === "lobby" && !p.seated) lobby++;
       if (p.seated?.sofa) seen.sofa++;
@@ -117,17 +129,24 @@ test("over an hour, people come and go and always get back to their desks", () =
         assert.ok(trips.get(p) < 700, `person ${p.look} is stuck in ${p.room}`);
       }
     }
-    assert.ok(Math.max(0, ...Object.values(away)) <= 2, "departments stay mostly full");
+    assert.ok(Math.max(0, ...Object.values(away)) <= 3, "departments stay mostly full");
   }
   assert.ok(seen.sofa > 0 && seen.chat > 0, "people sit and chat");
   assert.ok(seen.stood > 0, "someone stands up for their director");
   assert.ok(seen.paused > 0, "people stop to say hello");
   assert.ok(seen.hurry > 0, "someone passes in a hurry");
   assert.ok(seen.chess > 100 && seen.chess < 1500, `chess is occasional: ${seen.chess | 0}s`);
-  assert.ok(seen.papers > 0, "documents land on desks");
+  assert.ok(seen.papers > 1200, `someone is often carrying a document: ${seen.papers | 0}s`);
+  assert.ok(seen.ceo > 300 && seen.ceo < 2000, `the CEO gets about: ${seen.ceo | 0}s`);
+  assert.ok(seen.oversee > 60, "leaders look over shoulders");
+  assert.ok(seen.washing > 0, "empty cups go back to the break room");
+  assert.ok(moods.has("happy") && moods.has("upset") && moods.has("irritated"));
+  const odd = Object.values(staff.oddities).reduce((a, b) => a + b, 0);
+  assert.ok(odd > 4 && odd < 25, `${odd} odd moments`);
+  console.log("odd moments:", staff.oddities);
   assert.ok(seen.scratch > 0 && seen.glance > 0, "people fidget and glance");
   assert.ok(seen.phone < seen.read / 3, "phones stay rare");
-  for (const kind of ["read", "sip", "stretch", "think", "move"]) assert.ok(seen[kind] > 0, kind);
+  for (const kind of ["read", "sip", "stretch", "think", "move", "tidy"]) assert.ok(seen[kind] > 0, kind);
   assert.ok(seen.crossDept > 0, "documents go to other departments");
   assert.ok(seen.meeting > 100 && seen.meeting < 1500, `meetings are occasional: ${seen.meeting | 0}s`);
   const inLobby = lobby / steps;
@@ -146,7 +165,7 @@ test("walking in on a meeting stops the talk and turns every head", () => {
   assert.equal(staff.takeInterruption(), true);
   staff.update(0.1, { room: "conference", x: 80, y: 200, moving: true });
   const present = members.filter((p) => p.room === "conference");
-  for (const p of present.filter((q) => q.seated)) assert.equal(p.fidget?.kind, "glance");
+  for (const p of present.filter((q) => q.seated)) assert.equal(p.gaze?.at.room, "conference");
   assert.ok(present.every((p) => !p.bubble), "nobody speaks");
   assert.equal(staff.takeInterruption(), false, "only the once");
 });
@@ -161,8 +180,8 @@ test("staff usually ignore the player, and rarely hover", () => {
       for (const p of staff.people) {
         const encounter = `${seed} ${p.look} ${p.sawPlayer}`;
         if (p.sawPlayer > 0) seen.met.add(encounter);
-        if (p.hello) seen.hello.add(encounter);
-        if (p.wants) seen.wants.add(encounter);
+        if (p.response === "hello") seen.hello.add(encounter);
+        if (p.response === "wants") seen.wants.add(encounter);
       }
     }
   }
@@ -170,4 +189,45 @@ test("staff usually ignore the player, and rarely hover", () => {
   console.log(`met ${met.size}, greeted by ${hello.size}, hovered over by ${wants.size}`);
   assert.ok(wants.size > 0 && hello.size > 0);
   assert.ok(hello.size + wants.size < met.size * 0.35);
+});
+
+test("people stand up beside their chairs, never on them", () => {
+  for (const [id, room] of Object.entries(rooms))
+    for (const seat of room.seats) {
+      const [x, y] = seat.rise || seat.aisle;
+      assert.ok(isFree(room, x, y), `${id}: no floor to stand on at ${x},${y}`);
+    }
+});
+
+test("nobody walks through the player, wherever they stand", () => {
+  const { feet, overlap } = globalThis.World;
+  // Planted in a busy spot in the lobby.
+  const player = { room: "lobby", x: 60, y: 110, face: "down", moving: false };
+  const staff = globalThis.createStaff(rooms, seededRandom(9));
+  const was = new Map();
+  let deepest = 0;
+  for (let t = 0; t < 1200; t += 0.05) {
+    staff.update(0.05, player);
+    for (const p of staff.inRoom("lobby")) {
+      if (p.seated) continue;
+      const [ax, ay, w, h] = feet(p.x, p.y);
+      const [bx, by] = feet(player.x, player.y);
+      const touching = overlap([ax, ay, w, h], [bx, by, w, h]);
+      if (touching && !was.get(p)) deepest = Math.max(deepest, 1);
+      was.set(p, touching);
+    }
+  }
+  assert.equal(deepest, 0);
+});
+
+test("a bump is funny if they saw you coming and annoying if they didn't", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(2));
+  const [a, b] = staff.people.filter((p) => p.home.seat.rank === 1);
+  const player = { room: a.room, x: a.x + 12, y: a.y, face: "left", moving: true };
+  a.eyes = 2;
+  assert.ok(staff.bump(a, player));
+  assert.ok(["laugh", "happy"].includes(a.mood.kind));
+  assert.ok(staff.bump(b, player));
+  assert.ok(["irritated", "startled"].includes(b.mood.kind));
+  assert.equal(staff.bump(b, player), false, "one reaction at a time");
 });

@@ -80,7 +80,8 @@ def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff"):
         aisle = [cx + side * 55, y + 16]
         stand = [cx + side * 34, y + 10]
         area = [x, y + 4, 22, 14]
-        seat(who, face, x, y - 13, y + 18, stand, aisle, [*aisle, face], area, team=team)
+        rise = [cx + side * 37, y + 26]
+        seat(who, face, x, y - 13, y + 18, stand, aisle, [*aisle, face], area, rise, team)
         if who == "spare":
             use("spare-desk", area, None, aisle, [face, x, y - 13, y + 18])
     clutter = {-1: on_left, 1: on_right}
@@ -115,19 +116,26 @@ def lead_desk(cx, y, team, first, second):
         aisle=[cx - 38, y + 4],
         visit=[cx + 37, y + 18, "left"],
         area=[cx - 11, y - 14, 22, 14],
+        rise=[cx - 20, y + 1],
         team=team,
         rank=2,
     )
 
 
 def coffee_table(x, y):
-    def on_top():
-        rect(x + 4, y + 5, 8, 10, "le1")
-        rect(x + 4, y + 5, 8, 1, "le2")
-        rect(x + 4, y + 14, 8, 1, "cr1")
-        box(x + 7, y + 21, 6, 6, "cr2")
+    """Low oak table with magazines and a bowl of apples."""
 
-    put_desk(x, y, 18, 32, 7, *WALNUT, extras=on_top, kind="magazine")
+    def on_top():
+        box(x + 7, y + 4, 8, 10, "g2")
+        box(x + 3, y + 7, 8, 10, "cr1")
+        rect(x + 5, y + 9, 4, 2, "le1")
+        rect(x + 5, y + 13, 4, 1, "cr0")
+        ellipse(x + 4, y + 21, x + 14, y + 29, "ink")
+        ellipse(x + 5, y + 22, x + 13, y + 28, "wal3")
+        for dx, dy, colour in ((6, 23, "le2"), (9, 22, "g3"), (9, 25, "le2")):
+            rect(x + dx, y + dy, 3, 3, colour)
+
+    put_desk(x, y, 18, 32, 5, *OAK, extras=on_top, kind="magazine")
 
 
 def drawers(xs, y, w, h, fill, edge, handle=True):
@@ -188,6 +196,11 @@ def blotter(x, y):
     rect(x + 8, y + 2, 11, 8, "cr2")
     rect(x + 8, y + 9, 11, 1, "cr0")
     rect(x + 10, y + 4, 7, 1, "cr0")
+
+
+def stand_on_floor(draw, x, y, w, h, deep=12):
+    """Something `w` by `h` with its base on the floor, `deep` pixels of it in the way."""
+    place(lambda: draw(x, y), y + h, (x, y + h - deep, w, deep))
 
 
 # ---- rooms
@@ -327,8 +340,8 @@ def lobby():
     reception(200, 138)
     rug(24, 146, 92, 70, "r")
     put_couch(20, 148, 28, 66, "right")
-    put_couch(92, 150, 24, 30, "left", "l", 1)
-    put_couch(92, 183, 24, 30, "left", "l", 1)
+    put_couch(92, 148, 24, 30, "left", "l", 1)
+    put_couch(92, 184, 24, 30, "left", "l", 1)
     coffee_table(58, 160)
     rug(294, 148, 84, 58, "c")
     put_couch(296, 158, 24, 32, "right", "l", 1, from_below=True)
@@ -357,8 +370,11 @@ def cfo():
     picture(386, 0, 3)
     vault = 437, 50, 26, 15
     use("safe", vault, place(lambda: safe(437, 35), 65, vault))
-    put_snake(318, 71)
+    world_clocks(318, 0)
     head_office("cfo", 88, "g")
+    stand_on_floor(ticker, 446, 184, 23, 35)
+    stand_on_floor(trophies, 176, 316, 58, 32, 20)
+    put_snake(260, 347)
     sales, control, corp = ROWS
     lead_desk(200, sales, "Sales & Marketing", headset, stickies)
     put_pod(306, sales, "Sales & Marketing", (headset, 2, desk_mug), (stickies, 12, None))
@@ -386,7 +402,11 @@ def coo():
     chartboard(386, 0)
     on_wall("chart", 386)
     put_snake(456, 71)
+    route_map(318, 0)
     head_office("coo", 88, "r")
+    stand_on_floor(stock_rack, 176, 318, 64, 32, 14)
+    stand_on_floor(hand_truck, 100, 298, 19, 36)
+    stand_on_floor(water_cooler, 448, 188, 15, 36)
     product, logistics, supply = ROWS
     lead_desk(200, product, "Product Development", phone_mockup, stickies)
     put_pod(306, product, "Product Development", (phone_mockup, 3, note), (stickies, 10, cactus))
@@ -421,6 +441,9 @@ def cao():
         put_shelf(x, 13, n * 2 + 1)
     put_snake(80, 71)
     head_office("cao", 408, "c")
+    stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16)
+    stand_on_floor(notice_board, 322, 309, 54, 42, 8)
+    stand_on_floor(water_cooler, 244, 312, 15, 36)
     people, legal, compliance = ROWS
     lead_desk(296, people, "Human Resources", photo_frame, candy_jar)
     put_pod(190, people, "Human Resources", (photo_frame, 11, cactus), (candy_jar, 3, None))

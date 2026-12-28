@@ -131,14 +131,15 @@ def use(kind, area, front=None, at=None, sit=None, focus=None):
     )
 
 
-def seat(who, pose, x, y, z, stand, aisle, visit, area, team=None, rank=1):
+def seat(who, pose, x, y, z, stand, aisle, visit, area, rise=None, team=None, rank=1):
     """A desk chair with an owner: "staff", "spare" or a name from build.py.
 
-    The owner gets up from `stand` to `aisle`; a visitor talks to them from `visit`.
+    The owner gets up from `stand` to `aisle`, or to `rise` if they only stand for a
+    moment; a visitor talks to them from `visit`.
     """
     room["seats"].append(
         dict(who=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
-        | dict(team=team, rank=rank)
+        | dict(team=team, rank=rank, rise=rise)
     )
 
 
@@ -444,7 +445,7 @@ def stool(cx, y):
 
 
 def table(cx, y):
-    """Round table with two mugs and a stool at each side."""
+    """Round table with flowers, a plate of biscuits and a stool at each side."""
     shadow(cx - 12, y + 33, 30, 4)
     rect(cx - 3, y + 20, 7, 15, "ink")
     rect(cx - 2, y + 20, 5, 14, "wal2")
@@ -452,12 +453,17 @@ def table(cx, y):
     pen.ellipse([cx - 27, y, cx + 27, y + 28], fill=PAL["ink"])
     pen.ellipse([cx - 26, y + 1, cx + 26, y + 27], fill=PAL["oak0"])
     pen.ellipse([cx - 26, y, cx + 26, y + 24], fill=PAL["oak1"])
-    rect(cx - 9, y + 4, 18, 1, "oak3")
-    rect(cx + 5, y + 17, 10, 1, "oak0")
-    box(cx - 14, y + 9, 7, 6, "cr2")
-    rect(cx - 12, y + 10, 3, 2, "le0")
-    box(cx + 9, y + 8, 7, 6, "cr2")
-    rect(cx + 11, y + 9, 3, 2, "le0")
+    for dx, dy, length in ((-20, 14, 9), (-8, 20, 14), (2, 5, 12)):
+        rect(cx + dx, y + dy, length, 1, "oak0")
+    # Everything sits to one side of the middle, or the table grows a face.
+    box(cx - 17, y + 4, 5, 7, "sky")
+    for dx, dy, colour in ((-19, 0, "tc2"), (-15, -2, "br2"), (-12, 1, "tc2")):
+        rect(cx + dx, y + dy + 1, 1, 4, "g1")
+        rect(cx + dx - 1, y + dy - 1, 3, 3, colour)
+    pen.ellipse([cx + 2, y + 12, cx + 15, y + 20], fill=PAL["ink"])
+    pen.ellipse([cx + 3, y + 12, cx + 14, y + 19], fill=PAL["cr2"])
+    for dx, dy in ((5, 15), (8, 14), (9, 16)):
+        rect(cx + dx, y + dy, 3, 2, "oak0")
     stool(cx - 34, y + 14)
     stool(cx + 34, y + 14)
 
@@ -790,11 +796,13 @@ def side_exit(side, y, to, symbol=None, tile=False):
     """Doorway 32px tall in a side wall, with an optional hanging sign."""
     left = side == "left"
     x = 0 if left else W - WALL
-    rect(x, y - 16, WALL, 16, "cr2")
+    # The lintel: one plain beam across the top of the opening.
+    rect(x, y - 16, WALL, 16, "wal2")
     rect(x, y - 16, WALL, 1, "ink")
-    rect(x, y - 9, WALL, 1, "wal3")
-    rect(x, y - 8, WALL, 6, "g2")
-    rect(x, y - 2, WALL, 1, "wal1")
+    rect(x, y - 15, WALL, 2, "wal3")
+    for grain, length in ((-10, 7), (-6, 5)):
+        rect(x + 4, y + grain, length, 1, "wal1")
+    rect(x, y - 3, WALL, 2, "wal1")
     rect(x, y - 1, WALL, 1, "ink")
     for j in range(0, 32, 8):
         rect(x, y + j, WALL, 8, "oak2")
@@ -1226,8 +1234,13 @@ def mug(x, y):
     rect(x + 1, y + 1, 4, 1, "le0")
 
 
+def sandwich(x, y):
+    box(x, y + 1, 6, 5, "cr0")
+    rect(x + 1, y + 3, 4, 1, "g2")
+
+
 # What a seated person's hands can do besides work, and how many frames each has.
-GESTURES = dict(scratch=2, think=1, phone=2, read=2, sip=2, stretch=2, move=1)
+GESTURES = dict(scratch=2, think=1, phone=2, read=2, sip=2, stretch=2, move=1, snack=2, nose=1)
 
 
 def gesture(x, y, pose, key, kind, frame=0):
@@ -1250,9 +1263,11 @@ def gesture(x, y, pose, key, kind, frame=0):
     elif kind == "read":
         held_page(*at(16, 9 + frame, 8), 8, 11)
         limb([at(8, 15), at(11, 20), at(15, 18 + frame)], key)
-    elif kind == "sip":
+    elif kind == "nose":
+        limb([at(8, 15), at(15, 19), at(17, 8)], key)
+    elif kind in ("sip", "snack"):
         cup = at(17, 14, 6) if frame == 0 else at(16, 8, 6)
-        mug(*cup)
+        (mug if kind == "sip" else sandwich)(*cup)
         limb([at(8, 15), at(11, 20), at(14, 17) if frame == 0 else at(14, 12)], key)
     elif kind == "stretch":
         limb([at(8, 15), at(4, 9), at(3, 2 - frame)], key)
@@ -1288,11 +1303,13 @@ def gesture_front(x, y, key, kind, frame):
         hand = {
             "scratch": (x, y + 4 + frame),
             "think": (x + 5, y + 11),
+            "nose": (x + 6, y + 9),
             "sip": (x + 3, y + 18 if frame == 0 else y + 12),
+            "snack": (x + 3, y + 18 if frame == 0 else y + 12),
             "move": (x + 4, y + 25),
         }[kind]
-        if kind == "sip":
-            mug(x + 5, y + 16 if frame == 0 else y + 9)
+        if kind in ("sip", "snack"):
+            (mug if kind == "sip" else sandwich)(x + 5, y + 16 if frame == 0 else y + 9)
         limb([(x + 1, y + 16), (x - 1, y + 20), hand], key)
 
 
@@ -1307,14 +1324,13 @@ for _kind, _frames in GESTURES.items():
     for _pose in ("left", "right", "down"):
         SEAT_COLUMNS[_kind][_pose] = _column
         _column += _frames
-# Turned heads. Someone facing us, or away, can look to the left or to the right.
-SEAT_COLUMNS["glance"] = dict(left=_column, right=_column + 1, down=_column + 2, up=_column + 4)
-SEAT_SHEET_COLUMNS = _column + 6
+SEAT_SHEET_COLUMNS = _column
+
 
 
 def seat_sheet(people):
     """One row per person: left, left blinking, right, right blinking, front, front
-    blinking, back, then everything in SEAT_COLUMNS: working arms, gestures, glances."""
+    blinking, back, then everything in SEAT_COLUMNS: working arms and gestures."""
     w, h = SEAT_CELL
 
     def draw():
@@ -1343,30 +1359,6 @@ def seat_sheet(people):
                     for frame in range(frames):
                         col = SEAT_COLUMNS[kind][pose] + frame
                         gesture(col * w + 4, y, pose, key, kind, frame)
-            col = SEAT_COLUMNS["glance"]["left"]
-            # Heads that turn for a moment: toward us from a side seat...
-            front = (SEATED_LONG if person[5] else SEATED).strip("\n").split("\n")
-            head = front[: 13 if person[5] else 12]
-            for face in ("left", "right"):
-                sprite(col * w + 4 + (face == "right"), y, "\n".join(head), key)
-                col += 1
-            # ...and eyes to one side from behind a desk.
-            for shift in (-1, 1):
-                rows = list(front)
-                for r, skin in ((7, "s"), (8, "s")):
-                    row = list(rows[r])
-                    for eye in (5, 10):
-                        row[eye] = skin
-                    for eye in (5, 10):
-                        row[eye + shift] = "k"
-                    rows[r] = "".join(row)
-                sprite(col * w + 4, y, "\n".join(rows), key)
-                col += 1
-            # From behind, a look over the shoulder.
-            side = rows_of(SIDE, person[5])[:12]
-            for rows in (side, [r[::-1] for r in side]):
-                sprite(col * w + 4, y, "\n" + "\n".join(rows), key)
-                col += 1
 
     return cutout(w * SEAT_SHEET_COLUMNS, h * len(people), draw)
 
@@ -1416,6 +1408,146 @@ def carry_sheet(people):
     return cutout(w * len(POSES), h * len(people), draw)
 
 
+# ---- pieces that give each department its character
+
+
+def world_clocks(cx, y):
+    """Three brass clocks, one for each market."""
+    for n, (hour, minute) in enumerate((((0, -2), (2, 0)), ((2, 0), (0, -3)), ((0, 2), (-2, 0)))):
+        x = cx - 17 + n * 17
+        pen.ellipse([x - 7, y + 19, x + 7, y + 33], fill=PAL["ink"])
+        pen.ellipse([x - 6, y + 20, x + 6, y + 32], fill=PAL["br1"])
+        pen.ellipse([x - 5, y + 21, x + 5, y + 31], fill=PAL["cr2"])
+        for dx, dy in (hour, minute):
+            pen.line([x, y + 26, x + dx, y + 26 + dy], fill=PAL["ink"])
+        rect(x - 4, y + 35, 9, 3, "br0")
+
+
+def ticker(x, y):
+    """A stock ticker under glass, spilling its paper tape into a basket."""
+    shadow(x, y + 33, 20, 3)
+    box(x + 2, y + 16, 14, 19, "wal2")
+    rect(x + 3, y + 17, 12, 1, "wal3")
+    box(x, y + 12, 18, 5, "br1")
+    rect(x + 1, y + 13, 16, 1, "br2")
+    pen.ellipse([x + 2, y - 1, x + 15, y + 14], fill=PAL["ink"])
+    pen.ellipse([x + 3, y, x + 14, y + 13], fill=PAL["sky"])
+    rect(x + 6, y + 6, 6, 6, "br0")
+    rect(x + 7, y + 4, 4, 3, "br2")
+    rect(x + 4, y + 3, 2, 4, "cr2")
+    for dy in range(0, 14, 2):
+        rect(x + 17 + (dy // 2) % 2, y + 14 + dy, 3, 2, "cr2")
+    box(x + 15, y + 27, 9, 8, "oak1")
+
+
+def trophies(x, y):
+    """A low glass-topped cabinet of sales cups."""
+    shadow(x + 1, y + 30, 58, 3)
+    box(x, y + 10, 58, 22, "wal2")
+    rect(x + 1, y + 11, 56, 2, "wal3")
+    box(x + 3, y + 16, 25, 12, "wal1", "wal0")
+    box(x + 30, y + 16, 25, 12, "wal1", "wal0")
+    for dx, tall, metal in ((6, 9, "br1"), (18, 13, "br2"), (31, 10, "st2"), (44, 8, "br1")):
+        top = y + 12 - tall
+        box(x + dx, top, 8, tall - 4, metal)
+        rect(x + dx + 3, top + tall - 5, 2, 3, "br0")
+        rect(x + dx + 1, y + 10, 6, 2, "wal0")
+        rect(x + dx + 2, top + 1, 1, 2, "cr2")
+
+
+def route_map(cx, y):
+    """The world, with shipping lanes pinned across it."""
+    x = cx - 26
+    box(x, y + 17, 52, 32, "wal2")
+    rect(x + 2, y + 19, 48, 28, "sky")
+    for dx, dy, w, h in (
+        (5, 4, 10, 6), (8, 10, 5, 3), (11, 13, 6, 9), (23, 4, 6, 5), (22, 11, 9, 9),
+        (30, 3, 14, 8), (34, 11, 6, 4), (40, 18, 6, 4),
+    ):
+        rect(x + dx, y + 19 + dy, w, h, "g3")
+    for ax, ay, bx, by in ((12, 27, 25, 25), (25, 25, 42, 28), (42, 28, 43, 38), (12, 27, 15, 37)):
+        pen.line([x + ax, y + ay, x + bx, y + by], fill=PAL["le1"])
+    for dx, dy in ((12, 27), (25, 25), (42, 28), (43, 38), (15, 37)):
+        rect(x + dx - 1, y + dy - 1, 2, 2, "le0")
+
+
+def stock_rack(x, y):
+    """Open shelving with boxes waiting to go out."""
+    shadow(x + 1, y + 30, 64, 3)
+    rect(x, y, 64, 32, "ink")
+    rect(x + 2, y + 2, 60, 28, "wal0")
+    for shelf in (14, 29):
+        rect(x + 1, y + shelf, 62, 2, "oak1")
+    for dx, dy, w, h in ((4, 3, 14, 11), (20, 6, 10, 8), (44, 2, 16, 12), (5, 20, 11, 9),
+                         (18, 17, 15, 12), (38, 21, 9, 8), (49, 19, 11, 10)):
+        box(x + dx, y + dy, w, h, "oak3")
+        rect(x + dx + w // 2 - 1, y + dy + 1, 2, h - 2, "cr0")
+        rect(x + dx + 2, y + dy + h - 4, 3, 2, "le1")
+
+
+def hand_truck(x, y):
+    """A sack barrow with two parcels on it."""
+    shadow(x, y + 34, 22, 3)
+    rect(x + 1, y, 2, 34, "st0")
+    rect(x + 15, y, 2, 34, "st0")
+    rect(x + 1, y, 16, 2, "le1")
+    box(x + 2, y + 18, 15, 13, "oak3")
+    rect(x + 8, y + 19, 3, 11, "cr0")
+    box(x + 4, y + 8, 11, 11, "oak1")
+    rect(x + 8, y + 9, 2, 9, "oak3")
+    rect(x, y + 31, 19, 2, "ink")
+    for dx in (0, 14):
+        box(x + dx, y + 30, 5, 6, "st0")
+
+
+def justice(cx, y):
+    """Bronze Justice on a stone plinth: blindfold, sword and scales."""
+    shadow(cx - 9, y + 45, 22, 3)
+    box(cx - 9, y + 30, 19, 17, "st1")
+    rect(cx - 8, y + 31, 17, 2, "st2")
+    rect(cx - 5, y + 37, 11, 5, "br1")
+    box(cx - 5, y + 11, 11, 20, "br0")  # robe
+    rect(cx - 3, y + 13, 2, 16, "br1")
+    rect(cx + 2, y + 15, 1, 14, "br1")
+    box(cx - 3, y + 3, 7, 9, "br1")  # head
+    rect(cx - 2, y + 6, 5, 2, "cr2")
+    rect(cx - 14, y + 10, 10, 2, "br0")  # scales
+    for dx in (-15, -8):
+        rect(cx + dx + 1, y + 12, 1, 4, "br0")
+        rect(cx + dx, y + 16, 4, 2, "br2")
+    rect(cx + 6, y + 14, 4, 2, "br0")  # sword
+    rect(cx + 9, y + 12, 2, 18, "st2")
+    rect(cx + 7, y + 13, 6, 1, "br2")
+
+
+def notice_board(x, y):
+    """Freestanding cork board: policies, a rota and somebody's lost umbrella."""
+    shadow(x + 2, y + 40, 52, 3)
+    for dx in (4, 47):
+        rect(x + dx, y + 26, 3, 16, "ink")
+        rect(x + dx + 1, y + 26, 1, 15, "wal3")
+    box(x, y, 54, 30, "wal2")
+    rect(x + 2, y + 2, 50, 26, "oak3")
+    for dx, dy, w, h, colour in ((5, 5, 11, 14, "cr2"), (19, 4, 13, 9, "g4"), (20, 16, 10, 9, "br2"),
+                                 (35, 6, 12, 16, "cr2")):
+        rect(x + dx + 1, y + dy + 1, w, h, "oak0")
+        rect(x + dx, y + dy, w, h, colour)
+        rect(x + dx + w // 2, y + dy, 2, 2, "le2")
+        for row in range(4, h - 2, 3):
+            rect(x + dx + 2, y + dy + row, w - 4, 1, "oak0")
+
+
+def water_cooler(x, y):
+    shadow(x, y + 34, 17, 3)
+    box(x, y + 13, 15, 23, "cr1")
+    rect(x + 1, y + 14, 13, 2, "cr2")
+    box(x + 4, y + 19, 7, 6, "st0")
+    rect(x + 5, y + 20, 2, 2, "navy2")
+    rect(x + 8, y + 20, 2, 2, "le2")
+    box(x + 2, y, 11, 14, "sky")
+    rect(x + 4, y + 2, 1, 9, "cr2")
+
+
 # ---- furniture and staff seen side-on
 
 
@@ -1425,29 +1557,39 @@ def mx(x, w, face):
 
 
 def couch(x, y, w, h, face, pal="g", n=2):
-    """Side-on sofa or armchair whose seat opens toward `face`."""
+    """Side-on sofa or armchair whose seat opens toward `face`: a rounded back, a thin
+    far arm, `n` cushions, and a padded near arm on short wooden feet."""
     a, b, c, o = dict(g=("g1", "g2", "g3", "g0"), l=("le1", "le2", "tc2", "le0"))[pal]
     m = mx(x, w, face)
-    shadow(x + 1, y + h - 2, w + 2, 5)
-    box(m(0, w), y, w, h, a)
-    sy = y + 8
-    sh = h - 20
-    each = sh // n
+
+    def padded(left, top, wide, tall, fill, edge="ink"):
+        """A box with its corners rounded off."""
+        rect(m(left + 1, wide - 2), top, wide - 2, tall, edge)
+        rect(m(left, wide), top + 1, wide, tall - 2, edge)
+        rect(m(left + 1, wide - 2), top + 1, wide - 2, tall - 2, fill)
+
+    shadow(x + 1, y + h - 1, w + 1, 3)
+    for foot in (2, w - 5):
+        rect(m(foot, 3), y + h - 4, 3, 4, "ink")
+    arm = y + h - 14  # top of the near arm
+    padded(5, y + 3, w - 6, 9, a)  # far arm
+    rect(m(7, w - 10), y + 4, w - 10, 2, b)
+    seat = y + 9
+    each = (arm - seat + 2) // n
+    rect(m(6, w - 6), seat - 1, w - 6, arm - seat + 4, "ink")
     for k in range(n):
-        yy = sy + k * each
-        box(m(8, w - 9), yy, w - 9, each + 1, b, o)
-        rect(m(10, w - 13), yy + 1, w - 13, 1, c)
-    rect(m(1, 7), y + 1, 7, h - 14, a)
-    rect(m(2, 4), y + 2, 4, h - 15, b)
-    rect(m(2, 1), y + 2, 1, h - 15, c)
-    rect(m(8, 1), y + 7, 1, h - 19, "ink")
-    box(m(0, w), y, w, 8, a)
-    rect(m(1, w - 2), y + 1, w - 2, 3, b)
-    rect(m(1, w - 2), y + 1, w - 2, 1, c)
-    box(m(0, w), y + h - 13, w, 13, a)
-    rect(m(1, w - 2), y + h - 12, w - 2, 4, b)
-    rect(m(1, w - 2), y + h - 12, w - 2, 1, c)
-    rect(m(1, w - 2), y + h - 3, w - 2, 2, o)
+        top = seat + k * each
+        rect(m(7, w - 8), top, w - 8, each - (k < n - 1), b)
+        rect(m(8, w - 11), top, w - 11, 1, c)
+        rect(m(w - 3, 2), top, 2, each - (k < n - 1), a)  # rolled front edge
+    padded(0, y, 9, h - 4, a)  # back
+    rect(m(2, 4), y + 2, 4, h - 9, b)
+    rect(m(2, 1), y + 2, 1, h - 9, c)
+    padded(1, arm, w - 1, 11, a)  # near arm
+    rect(m(3, w - 5), arm + 1, w - 5, 4, b)
+    rect(m(3, w - 6), arm + 1, w - 6, 1, c)
+    rect(m(2, w - 3), arm + 8, w - 3, 2, o)
+    rect(m(w - 4, 2), arm + 3, 2, 4, o)  # scroll at the end of the arm
 
 
 def office_chair(x, y, face):

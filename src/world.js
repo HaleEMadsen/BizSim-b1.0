@@ -74,8 +74,9 @@
   /**
    * Walkable route as a list of corner points, or null when there is none.
    * It prefers few turns and open floor, so people neither zigzag nor brush past desks.
+   * `avoid` lists the feet of people to go round.
    */
-  function findPath(room, from, to, maxDistance = 48) {
+  function findPath(room, from, to, maxDistance = 48, avoid = []) {
     const grid = gridOf(room);
     const { cols, rows, free, tight } = grid;
     const start = nearestCell(grid, from.x, from.y, 16);
@@ -88,7 +89,9 @@
     const TIGHT = 8;
     const cost = new Float64Array(cols * rows * 8).fill(Infinity);
     const came = new Int32Array(cols * rows * 8).fill(-1);
-    const open = (i, j) => i >= 0 && j >= 0 && i < cols && j < rows && free[j * cols + i];
+    const clear = (i, j) => !avoid.some((box) => overlap(feet(i * STEP, j * STEP), box));
+    const open = (i, j) =>
+      i >= 0 && j >= 0 && i < cols && j < rows && free[j * cols + i] && (!avoid.length || clear(i, j));
     // Costs are small whole numbers, so a list of buckets works as the queue.
     const queue = [[]];
     for (let d = 0; d < 8; d++) {
@@ -215,6 +218,6 @@
   }
 
   globalThis.World = {
-    DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, reach,
+    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, reach,
   };
 }
