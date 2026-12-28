@@ -4,12 +4,18 @@
 {
   const { feet, overlap, isFree, exitAt, arrival, findPath, walk, follow } = World;
   const PACE = 30; // pixels per second
-  const MOST_AWAY = 6; // people up from their desks at once, in the whole building
+  const MOST_AWAY = 8; // people up from their desks at once, in the whole building
   const MOST_AWAY_PER_ROOM = 2; // and from any one department
   const STAY_PUT = ["ceo", "receptionist"];
   const RESTFUL = ["sofa", "stool"]; // seats the staff sit in
   const HANDY = ["cabinet", "books", "plant", "crates", "blueprints", "planning", "chart"];
   const BREAKS = ["coffee", "coffee", "sink", "fridge", "microwave"];
+  // How long each thing holds someone, in seconds. Coffee is mostly loitering.
+  const LINGER = {
+    coffee: [60, 150], microwave: [60, 100], sink: [12, 30], fridge: [10, 30],
+    sofa: [100, 240], stool: [70, 180], fiddling: [40, 110], visit: [12, 28],
+    chess: [150, 300],
+  };
 
   function createStaff(rooms, random = Math.random) {
     const between = (a, b) => a + random() * (b - a);
@@ -20,6 +26,10 @@
         if (seat.person !== null) people.push(newcomer(id, seat));
     let nextTrip = 2;
     let nextChat = 6;
+    let nextChatter = 4;
+    let clock = 0;
+    let nextChess = between(60, 300);
+    const greeted = new Map(); // when each pair last spoke in passing
 
     function newcomer(id, seat) {
       return {
@@ -35,8 +45,15 @@
         plan: [], // what they are doing next, first item first
         rested: between(0, 60), // seconds since they last got up
         blocked: 0,
-        chatting: 0, // seconds left talking to someone who came over
-        bubble: false,
+        chatting: 0, // seconds left talking to someone
+        pause: 0, // seconds stopped to say hello
+        hurry: false,
+        quietUntil: 0, // no more passing hellos before this
+        bubble: false, // false, "talk" or "hurry"
+        fidget: null, // a scratch, a thought, a phone or a glance, for a moment
+        nextFidget: between(5, 200),
+        glanced: new Map(),
+        carry: false, // holding a document
       };
     }
 
@@ -52,10 +69,13 @@
       return exits;
     }
 
+    const linger = (what) => between(...(LINGER[what] || LINGER.fiddling));
+
     function useSomething(roomId, kinds, seconds) {
       const free = rooms[roomId].uses.filter((u) => kinds.includes(u.kind) && !inUse(u));
       if (!free.length) return null;
       const thing = pick(free);
+      seconds ||= linger(thing.kind);
       return { room: roomId, thing, stop: thing.at, sit: thing.sit && thing, seconds };
     }
 
@@ -85,7 +105,7 @@
       // A director at your desk gets you on your feet.
       const honour = who.home.seat.rank === 3 && friend.home.seat.rank < 3;
       return {
-        room: roomId, thing: friend, stop: [x, y], face, friend, honour, seconds: between(6, 11),
+        room: roomId, thing: friend, stop: [x, y], face, friend, honour, seconds: linger("visit"),
       };
     }
 
@@ -94,11 +114,41 @@
       const roll = random();
       // Directors spend much of their time calling on their own people.
       if (who.home.seat.rank === 3 && roll < 0.5) return chatWith(who);
-      if (roll < 0.22) return useSomething(here, HANDY, between(3, 7));
+      if (roll < 0.14) return delivery(who);
+      if (roll < 0.26) return useSomething(here, HANDY);
       if (roll < 0.48) return chatWith(who);
-      if (roll < 0.66) return useSomething("break", BREAKS, between(6, 12));
-      if (roll < 0.82) return useSomething("break", RESTFUL, between(14, 26));
-      return useSomething("lobby", RESTFUL, between(12, 22));
+      if (roll < 0.66) return useSomething("break", BREAKS);
+      if (roll < 0.82) return useSomething("break", RESTFUL);
+      return useSomething("lobby", RESTFUL);
+    }
+
+    // ---- chess, now and then
+
+    /** The two armchairs drawn up to the lobby's chess table. */
+    const chessSeats = (() => {
+      const table = rooms.lobby.uses.find((u) => u.kind === "chess");
+      const [x, , w] = table.area;
+      return rooms.lobby.uses.filter(
+        (u) => u.sit && Math.abs(u.area[0] + u.area[2] / 2 - (x + w / 2)) < 50,
+      );
+    })();
+
+    function startChess(ready) {
+      if (clock < nextChess || chessSeats.some((s) => s.taken || inUse(s))) return false;
+      const players = ready.filter((p) => p.home.seat.rank < 3);
+      if (players.length < 2) return false;
+      const one = pick(players);
+      const others = players.filter((p) => p.home.room !== one.home.room);
+      if (!others.length) return false;
+      const seconds = linger("chess");
+      [one, pick(others)].forEach((who, n) => {
+        const thing = chessSeats[n];
+        send(who, {
+          room: "lobby", thing, stop: thing.at, sit: thing, seconds, chess: true,
+        });
+      });
+      nextChess = clock + between(500, 1100);
+      return true;
     }
 
     // Standing up for a director doesn't count: they haven't left their desk.
@@ -117,15 +167,21 @@
           !inUse(p) &&
           !STAY_PUT.includes(p.home.seat.role),
       );
-      if (!ready.length) return;
+      if (!ready.length || startChess(ready)) return;
       const who = pick(ready);
       // Now and then two teammates take their coffee together.
       if (who.home.seat.rank < 3 && random() < 0.18 && coffeeTogether(who)) return;
       const errand = idea(who);
-      if (errand) send(who, errand);
+      if (!errand) return;
+      // Some people are in a hurry: quick feet, short stay.
+      who.hurry = !errand.sit && random() < 0.15;
+      if (who.hurry) errand.seconds = between(3, 8);
+      send(who, errand);
     }
 
     function send(who, errand) {
+      who.carry = Boolean(errand.deliver);
+      who.fidget = null;
       who.plan = [
         { getUp: true },
         ...route(who.room, errand.room),
@@ -140,14 +196,19 @@
         (p) => p.home.room === who.home.room && p.home.seat.team === who.home.seat.team,
       );
       if (!mates.length) return false;
-      const seconds = between(12, 20);
+      const seconds = linger("coffee");
+      who.hurry = false;
       const first = useSomething("break", ["coffee"], seconds);
       if (!first) return false;
       send(who, first);
       if (awayFrom(who.home.room) >= MOST_AWAY_PER_ROOM) return true;
-      const second = useSomething("break", ["sink"], seconds);
+      const second = useSomething("break", ["fridge", "sink"], seconds);
       const free = mates.filter((p) => p.rested > 45);
-      if (second && free.length) send(pick(free), second);
+      if (second && free.length) {
+        const mate = pick(free);
+        mate.hurry = false;
+        send(mate, second);
+      }
       return true;
     }
 
@@ -164,12 +225,103 @@
           Math.abs(p.home.seat.x - a.home.seat.x) < 80,
       );
       if (!b) return;
-      const seconds = between(5, 9);
-      a.talk = { with: b, seconds, leads: true };
-      b.talk = { with: a, seconds };
+      chat(a, b, between(5, 9));
+    }
+
+    // ---- conversations
+
+    function chat(a, b, seconds, kind = "talk") {
+      a.talk = { with: b, seconds, total: seconds, leads: true, kind };
+      b.talk = { with: a, seconds, total: seconds, kind };
+    }
+
+    const onFoot = (p) => p.moving || p.pause > 0;
+    // Somewhere they are staying a while: at an errand, not on the way to one.
+    const loitering = (p) =>
+      !onFoot(p) && p.plan[0]?.there && !p.plan[0].friend && !p.plan[0].exit && !p.plan[0].home;
+
+    /** People who have settled near each other strike up a chat, on a break most of all. */
+    function chatter() {
+      const free = people.filter((p) => loitering(p) && !p.talk);
+      for (const a of free) {
+        if (a.talk) continue;
+        const b = free.find(
+          (p) => p !== a && !p.talk && p.room === a.room && Math.hypot(p.x - a.x, p.y - a.y) < 100,
+        );
+        if (b && random() < (a.room === "break" ? 0.3 : 0.08)) chat(a, b, between(4, 10));
+      }
+    }
+
+    /** A word as two people pass: a hello, a chat on the way, or a rushed aside. */
+    function passing() {
+      const open = (p) => !p.talk && p.quietUntil <= clock && !p.plan[0]?.getUp;
+      for (const a of people) {
+        if (!a.moving || !open(a)) continue;
+        for (const b of people) {
+          if (b === a || b.room !== a.room || !open(b)) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y) > (b.moving ? 24 : 34)) continue;
+          const key = [a.look, b.look].sort((m, n) => m - n).join();
+          if (clock - (greeted.get(key) ?? -999) < 90) continue;
+          greeted.set(key, clock); // one chance per meeting, taken or not
+          const eager = (b.moving ? 0.6 : 0.15) + (a.room === "break" ? 0.25 : 0);
+          if (random() >= eager) continue;
+          a.quietUntil = b.quietUntil = clock + 15;
+          if (a.hurry || b.hurry) chat(a, b, 0.8, "hurry");
+          else if (b.moving && a.face === b.face) chat(a, b, between(3, 6));
+          else {
+            chat(a, b, 1.4);
+            a.pause = 1.1;
+            a.face = towards(a, [b.x - 4, b.y - 4, 8, 8]);
+            if (b.moving) {
+              b.pause = 1.1;
+              b.face = towards(b, [a.x - 4, a.y - 4, 8, 8]);
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // ---- small human habits
+
+    function fidget(who, dt) {
+      if (who.fidget && (who.fidget.seconds -= dt) <= 0) who.fidget = null;
+      if (!who.seated || who.talk || who.chatting || who.fidget) return;
+      if ((who.nextFidget -= dt) > 0) return;
+      who.nextFidget = between(60, 240);
+      const roll = random();
+      if (roll < 0.04) who.fidget = { kind: "phone", seconds: between(4, 8) };
+      else if (roll < 0.6) who.fidget = { kind: "scratch", seconds: 1.4 };
+      else who.fidget = { kind: "think", seconds: between(2.5, 4) };
+    }
+
+    /** Now and then a seated person looks up at whoever walks by. */
+    function glances() {
+      for (const walker of people) {
+        if (!walker.moving) continue;
+        for (const p of people) {
+          if (p === walker || !p.seated || p.fidget || p.talk || p.room !== walker.room) continue;
+          const dx = walker.x - (p.seated.x ?? p.x) - 10;
+          if (Math.hypot(walker.x - p.x, walker.y - p.y) > 45) continue;
+          if (clock - (p.glanced.get(walker) ?? -999) < 60) continue;
+          p.glanced.set(walker, clock);
+          if (random() < 0.08) p.fidget = { kind: "glance", seconds: 1.2, side: dx < 0 ? 0 : 1 };
+        }
+      }
+    }
+
+    // Documents left on desks, until their owners file them.
+    const papers = [];
+
+    function delivery(who) {
+      const errand = chatWith(who);
+      if (!errand) return null;
+      return { ...errand, deliver: true, honour: false, seconds: between(4, 9) };
     }
 
     // ---- carrying it out
+
+    const pace = (who) => PACE * (who.hurry ? 1.7 : 1);
 
     /** Step between a chair and the floor beside it, where walking isn't allowed. */
     function shuffle(who, to, dt) {
@@ -180,7 +332,7 @@
       const room = rooms[who.room];
       step.path ||= findPath(room, who, { x, y }, 12) || [];
       const wasMoving = who.walked;
-      const done = follow(who, step.path, PACE * dt, (nx, ny) => inTheWay(who, player, nx, ny));
+      const done = follow(who, step.path, pace(who) * dt, (nx, ny) => inTheWay(who, player, nx, ny));
       // Waits a moment for the player to move, then squeezes past.
       who.blocked = who.walked > wasMoving ? 0 : who.blocked + dt;
       if (who.blocked > 1) who.squeeze = 1.5;
@@ -206,6 +358,7 @@
         return false;
       }
       if (step.getUp) {
+        if (who.talk) who.talk = who.talk.with.talk = null;
         who.seated = null;
         return shuffle(who, who.home.seat.aisle, dt);
       }
@@ -215,7 +368,7 @@
           step.there = walkTo(who, step, exit.arrive, dt, player);
           return false;
         }
-        walk(who, exit.face, PACE * dt, (x, y) => !isFree(rooms[who.room], x, y));
+        walk(who, exit.face, pace(who) * dt, (x, y) => !isFree(rooms[who.room], x, y));
         if (!exitAt(rooms[who.room], who.x, who.y, who.face)) return false;
         Object.assign(who, arrival(rooms[step.exit], who.room), { room: step.exit });
         return true;
@@ -226,6 +379,7 @@
         if (!step.there || !shuffle(who, seat.stand, dt)) return false;
         who.seated = seat;
         who.rested = 0;
+        who.hurry = false;
         return true;
       }
       return runErrand(who, step, dt, player);
@@ -260,6 +414,14 @@
         }
         friend.chatting = 0.5;
       }
+      if (step.deliver && who.carry) {
+        who.carry = false;
+        const { friend } = step;
+        papers.push({
+          room: friend.home.room, seat: friend.home.seat, until: clock + between(100, 220),
+        });
+        papers.sort((a, b) => a.until - b.until);
+      }
       if ((step.seconds -= dt) > 0) return false;
       step.over = true;
       return true;
@@ -272,31 +434,29 @@
       return dx > 0 ? "right" : "left";
     }
 
-    // ---- conversations
-
     /** Pairs who are talking take turns with the speech bubble. */
     function converse(time) {
-      const turn = Math.floor(time / 1.6) % 3; // one speaks, the other speaks, a pause
       for (const p of people) p.bubble = false;
-      const pair = (a, b) => {
-        a.bubble = turn === 0;
-        b.bubble = turn === 1;
+      const turns = (a, b, turn) => {
+        if (turn === 0) a.bubble = "talk";
+        if (turn === 1) b.bubble = "talk";
       };
-      const idle = [];
-      for (const p of people) if (p.talk?.leads && p.talk.with.talk) pair(p, p.talk.with);
+      for (const p of people) {
+        const { talk } = p;
+        if (!talk?.leads || !talk.with.talk) continue;
+        const spent = talk.total - talk.seconds;
+        if (talk.kind === "hurry") p.bubble = talk.with.bubble = "hurry";
+        else if (talk.total < 2) turns(p, talk.with, spent < talk.total / 2 ? 0 : 1);
+        else turns(p, talk.with, Math.floor(spent / 1.6) % 3); // each speaks, then a pause
+      }
+      // Calling at someone's desk is a conversation from start to finish.
       for (const p of people) {
         const step = p.plan[0];
-        if (!step?.there || p.moving || step.exit || step.home) continue;
-        if (step.friend) pair(p, step.friend);
-        else if (p.room === "break") idle.push(p);
+        if (step?.there && step.friend && !p.moving && !p.talk)
+          turns(p, step.friend, Math.floor(time / 1.6) % 3);
       }
-      // Two people on a break near each other usually end up talking.
-      for (let i = 0; i + 1 < idle.length; i += 2)
-        if (Math.hypot(idle[i].x - idle[i + 1].x, idle[i].y - idle[i + 1].y) < 70)
-          pair(idle[i], idle[i + 1]);
     }
 
-    let clock = 0;
     function update(dt, player) {
       clock += dt;
       nextTrip -= dt;
@@ -309,6 +469,11 @@
         neighbourChat();
         nextChat = between(9, 20);
       }
+      nextChatter -= dt;
+      if (nextChatter <= 0) {
+        chatter();
+        nextChatter = between(3, 6);
+      }
       for (const who of people) {
         who.moving = false;
         who.rested += dt;
@@ -316,15 +481,29 @@
         who.squeeze = Math.max(0, (who.squeeze || 0) - dt);
         if (who.talk) {
           who.talk.seconds -= dt;
-          if (who.talk.seconds <= 0 || who.plan.length) who.talk = null;
+          if (who.talk.seconds <= 0) who.talk = null;
           else who.chatting = Math.max(who.chatting, 0.1);
         }
-        if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
+        if (who.pause > 0) who.pause -= dt;
+        else if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
+        fidget(who, dt);
       }
+      passing();
+      glances();
       converse(clock);
+      while (papers.length && papers[0].until <= clock) papers.shift();
     }
 
-    return { people, update, inRoom: (id) => people.filter((p) => p.room === id) };
+    // ---- what the drawing needs to know
+
+    const using = (p, roomId) => {
+      const step = p.plan[0];
+      return p.room === roomId && step?.there && !p.moving && step.thing?.area ? step : null;
+    };
+    const busy = (roomId) => people.map((p) => using(p, roomId)?.thing).filter(Boolean);
+    const playing = (roomId) => people.some((p) => using(p, roomId)?.chess && p.seated?.sofa);
+
+    return { people, papers, update, busy, playing, inRoom: (id) => people.filter((p) => p.room === id) };
   }
 
   globalThis.createStaff = createStaff;

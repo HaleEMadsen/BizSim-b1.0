@@ -88,12 +88,17 @@ test("over an hour, people come and go and always get back to their desks", () =
   const staff = globalThis.createStaff(rooms, seededRandom(11));
   const DT = 0.1;
   const trips = new Map();
-  const seen = { sofa: 0, chat: 0, stood: 0 };
+  const seen = { sofa: 0, chat: 0, stood: 0, hurry: 0, paused: 0, chess: 0, papers: 0, scratch: 0, phone: 0, glance: 0 };
   let lobby = 0;
   let steps = 0;
   for (let t = 0; t < 3600; t += DT) {
     staff.update(DT, null);
     steps++;
+    if (staff.playing("lobby")) seen.chess += DT;
+    if (staff.people.some((p) => p.bubble === "hurry")) seen.hurry++;
+    if (staff.people.some((p) => p.pause > 0)) seen.paused++;
+    seen.papers = Math.max(seen.papers, staff.papers.length);
+    for (const p of staff.people) if (p.fidget) seen[p.fidget.kind] += DT;
     const away = {};
     for (const p of staff.people) {
       if (p.plan.length && !p.plan[0].attend) away[p.home.room] = (away[p.home.room] || 0) + 1;
@@ -104,13 +109,19 @@ test("over an hour, people come and go and always get back to their desks", () =
       if (!p.plan.length) trips.delete(p);
       else {
         trips.set(p, (trips.get(p) || 0) + DT);
-        assert.ok(trips.get(p) < 180, `person ${p.look} is stuck in ${p.room}`);
+        assert.ok(trips.get(p) < 700, `person ${p.look} is stuck in ${p.room}`);
       }
     }
     assert.ok(Math.max(0, ...Object.values(away)) <= 2, "departments stay mostly full");
   }
   assert.ok(seen.sofa > 0 && seen.chat > 0, "people sit and chat");
   assert.ok(seen.stood > 0, "someone stands up for their director");
+  assert.ok(seen.paused > 0, "people stop to say hello");
+  assert.ok(seen.hurry > 0, "someone passes in a hurry");
+  assert.ok(seen.chess > 100 && seen.chess < 1500, `chess is occasional: ${seen.chess | 0}s`);
+  assert.ok(seen.papers > 0, "documents land on desks");
+  assert.ok(seen.scratch > 0 && seen.glance > 0, "people fidget and glance");
+  assert.ok(seen.phone < seen.scratch, "phones stay rare");
   const inLobby = lobby / steps;
   assert.ok(inLobby > 0.4 && inLobby < 3.2, `${inLobby.toFixed(1)} people crossing the lobby`);
   console.log(`crossing the lobby: ${inLobby.toFixed(2)}`);

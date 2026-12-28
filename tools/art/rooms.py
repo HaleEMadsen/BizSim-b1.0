@@ -241,7 +241,7 @@ def chess_table(x, y):
             if (i + j) % 2:
                 rect(x + 1 + i * 4, y + 1 + j * 4, 4, min(4, 15 - j * 4), "wal1")
     rect(x + 1, y + 16, 20, 1, "ink")
-    for a, b, c in ((4, 0, "ink"), (16, 2, "br2"), (12, 8, "br2"), (8, 6, "ink")):
+    for a, b, c in ((4, 0, "ink"), (16, 2, "br2")):  # the game moves the other two
         rect(x + a, y + b, 2, 5, c)
 
 

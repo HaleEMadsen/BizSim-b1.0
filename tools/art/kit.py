@@ -1190,6 +1190,53 @@ def writing_arms(x, y, key, tap):
         rect(x + hand, y + 24, 4, 2, key["s"])
 
 
+def limb(points, key):
+    """A bent arm: thick sleeve along `points`, outlined, ending in a hand."""
+    path = []
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        steps = max(abs(bx - ax), abs(by - ay), 1)
+        path += [
+            (ax + round((bx - ax) * i / steps), ay + round((by - ay) * i / steps))
+            for i in range(steps + 1)
+        ]
+    for x, y in path:
+        rect(x - 1, y - 1, 5, 5, "ink")
+    for x, y in path:
+        rect(x, y, 3, 3, key["c"])
+    x, y = points[-1]
+    rect(x, y, 3, 3, key["s"])
+
+
+def gesture(x, y, pose, key, kind, frame=0):
+    """A raised arm (`scratch`, `think`) or a phone, in place of the working arms."""
+    if pose == "down":
+        if kind == "phone":
+            limb([(x + 1, y + 16), (x + 1, y + 21), (x + 4, y + 20)], key)
+            limb([(x + 12, y + 16), (x + 12, y + 21), (x + 9, y + 20)], key)
+            box(x + 5, y + 17, 6, 8, "navy")
+            rect(x + 6, y + 18, 4, 3, "sky")
+            return
+        rect(x + 10, y + 17, 6, 7, "ink")  # the other arm stays on the desk
+        rect(x + 11, y + 17, 4, 6, key["c"])
+        rect(x + 8, y + 21, 6, 6, "ink")
+        rect(x + 9, y + 21, 4, 3, key["c"])
+        rect(x + 9, y + 24, 4, 2, key["s"])
+        hand = (x, y + 4 + frame) if kind == "scratch" else (x + 5, y + 11)
+        limb([(x + 1, y + 16), (x - 1, y + 20), hand], key)
+        return
+    # Side-on, mirrored by hand because limb() takes plain points.
+    at = lambda a, b: (x + a if pose == "right" else x + 22 - a - 3, y + b)
+    if kind == "phone":
+        limb([at(8, 15), at(10, 21), at(15, 17)], key)
+        px, py = at(17, 12)
+        box(px - (pose == "left"), py, 4, 7, "navy")
+        rect(px + 1 - (pose == "left"), py + 1, 2, 3, "sky")
+    elif kind == "scratch":
+        limb([at(8, 15), at(2, 15), at(5 + frame, 3)], key)
+    else:
+        limb([at(8, 15), at(14, 20), at(14, 12)], key)
+
+
 def seat_sheet(people):
     """One row per person: left, left blinking, right, right blinking, front, front
     blinking, back, then two frames each of the arms that reach to a keyboard (facing
@@ -1218,7 +1265,32 @@ def seat_sheet(people):
             for col, tap in ((11, 0), (12, 1)):
                 writing_arms(col * w + 4, y, key, tap)
 
-    return cutout(w * 13, h * len(people), draw)
+            col = 13
+            for kind, frames in (("scratch", 2), ("think", 1), ("phone", 1)):
+                for face in ("left", "right", "down"):
+                    for frame in range(frames):
+                        gesture(col * w + 4, y, face, key, kind, frame)
+                        col += 1
+            # Heads that turn for a moment: toward us from a side seat...
+            front = (SEATED_LONG if person[5] else SEATED).strip("\n").split("\n")
+            head = front[: 13 if person[5] else 12]
+            for face in ("left", "right"):
+                sprite(col * w + 4 + (face == "right"), y, "\n".join(head), key)
+                col += 1
+            # ...and eyes to one side from behind a desk.
+            for shift in (-1, 1):
+                rows = list(front)
+                for r, skin in ((7, "s"), (8, "s")):
+                    row = list(rows[r])
+                    for eye in (5, 10):
+                        row[eye] = skin
+                    for eye in (5, 10):
+                        row[eye + shift] = "k"
+                    rows[r] = "".join(row)
+                sprite(col * w + 4, y, "\n".join(rows), key)
+                col += 1
+
+    return cutout(w * 29, h * len(people), draw)
 
 
 # ---- furniture and staff seen side-on

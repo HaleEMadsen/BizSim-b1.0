@@ -4,8 +4,9 @@
 {
   const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo } = World;
   const { rooms, cell: CELL, seatCell: SEAT_CELL } = BIZSIM;
-  // How far past "the whole room fits" the camera may zoom before it starts to pan.
-  const CLOSE = 1.35;
+  // The camera holds still with the whole room in view. Only in a window too small
+  // for that (below this many screen pixels per art pixel) does it follow you.
+  const SMALLEST = 1.4;
   const WALK = 55; // pixels per second
   const RUN = 98;
   const FADE = 0.16; // seconds
@@ -228,8 +229,7 @@
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const whole = Math.min(w / room().w, h / room().h);
-    const cover = Math.max(w / room().w, h / room().h);
-    view.zoom = Math.min(cover, whole * CLOSE);
+    view.zoom = Math.max(whole, SMALLEST);
     const along = (size, screen, focus) => {
       const seen = screen / view.zoom;
       if (seen >= size) return (size - seen) / 2; // room to spare: centre it
@@ -287,6 +287,12 @@
   // Columns of assets/seated.png, as listed in tools/art/kit.py.
   const SEAT_COLUMN = { left: 0, right: 2, down: 4, up: 6 };
   const ARM_COLUMN = { left: 7, right: 9, down: 11 };
+  const GESTURE_COLUMN = {
+    scratch: { left: 13, right: 15, down: 17 },
+    think: { left: 19, right: 20, down: 21 },
+    phone: { left: 22, right: 23, down: 24 },
+  };
+  const GLANCE_COLUMN = { left: 25, right: 26, down: 27 };
   function drawSeatArt(look, column, x, y) {
     const [w, h] = SEAT_CELL;
     ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
@@ -305,7 +311,38 @@
     drawSeatArt(look, ARM_COLUMN[seat.pose] + tap, seat.x, seat.y);
   }
 
-  function drawBubble(x, y) {
+  function gestureColumn({ kind }, pose) {
+    return GESTURE_COLUMN[kind][pose] + (kind === "scratch" ? Math.floor(clock * 6) % 2 : 0);
+  }
+
+  /** A sheet of paper, in someone's hand or on a desk. */
+  function drawPaper(x, y) {
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x, y, 7, 8);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(x + 1, y + 1, 5, 6);
+    ctx.fillStyle = "#8c6424";
+    ctx.fillRect(x + 2, y + 2, 3, 1);
+    ctx.fillRect(x + 2, y + 4, 3, 1);
+  }
+
+  // Where a delivered document lands, measured from the owner's chair.
+  function dropSpot({ pose, x, y, rank }) {
+    if (pose === "right") return [x + 35, y + 17];
+    if (pose === "left") return [x - 19, y + 17];
+    return [rank > 2 ? x - 15 : x + 17, y + 26];
+  }
+
+  function paperParts() {
+    return staff.papers
+      .filter((p) => p.room === roomId)
+      .map(({ seat }) => ({
+        y: seat.z + (seat.pose === "down" ? 1.4 : 17.4),
+        draw: () => drawPaper(...dropSpot(seat)),
+      }));
+  }
+
+  function drawBubble(x, y, kind) {
     const left = Math.round(x) - 7;
     const top = Math.round(y) - 11;
     ctx.fillStyle = "#2e1d17";
@@ -315,6 +352,12 @@
     ctx.fillStyle = "#f3e9cd";
     ctx.fillRect(left + 1, top + 1, 13, 8);
     ctx.fillRect(left + 6, top + 9, 2, 1);
+    if (kind === "hurry") {
+      ctx.fillStyle = "#84402a";
+      ctx.fillRect(left + 7, top + 2, 2, 4);
+      ctx.fillRect(left + 7, top + 7, 2, 1);
+      return;
+    }
     ctx.fillStyle = "#38543c";
     const dots = 1 + (Math.floor(clock * 4) % 3);
     for (let n = 0; n < dots; n++) ctx.fillRect(left + 3 + n * 4, top + 4, 2, 2);
@@ -350,30 +393,119 @@
     ctx.fillRect(x + 5, y + 4, 1, 3);
   }
 
+  // ---- furniture in use: a few quiet pixels, nothing that shakes
+
+  const dot = (colour, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(x, y, w, h);
+  };
+  const CREAM = "243, 233, 205";
+
+  // Where each game's two moving pieces can stand, from the chess table's corner.
+  const MOVES = {
+    black: [[8, 6], [8, 9], [4, 9]],
+    white: [[12, 8], [12, 5], [16, 8]],
+  };
+
+  const IN_USE = {
+    coffee([x, y]) {
+      const rise = Math.floor(clock * 2.5) % 5;
+      dot(`rgba(${CREAM}, 0.55)`, x + 11 + (rise % 2), y - 8 - rise, 1, 2);
+      dot("#94b876", x + 4, y - 19);
+    },
+    microwave([x, y]) {
+      const glow = 0.22 + 0.08 * Math.sin(clock * 2);
+      dot(`rgba(236, 207, 124, ${glow})`, x + 4, y - 14, 14, 11);
+    },
+    sink([x, y]) {
+      for (let n = 0; n < 8; n++)
+        if ((n + Math.floor(clock * 8)) % 4) dot("#a9c4c0", x + 20, y - 12 + n);
+    },
+    fridge([x, y]) {
+      dot("rgba(255, 244, 200, 0.8)", x + 1, y - 2, 1, 14);
+    },
+    cabinet([x, y, w]) {
+      dot("#2e1d17", x + 4, y + 8, w - 8, 3);
+      dot("#f3e9cd", x + 6, y + 8, w - 12, 1);
+    },
+    books([x, y]) {
+      dot("#2e1d17", x + 14, y - 14, 3, 7);
+      dot("#84402a", x + 13, y - 12, 3, 7);
+    },
+    plant([x, y, w]) {
+      const lean = Math.floor(clock * 0.8) % 2;
+      dot("#76956a", x + w / 2 - 6 + lean, y - 14, 2, 1);
+      dot("#76956a", x + w / 2 + 4 - lean, y - 11, 2, 1);
+    },
+  };
+
+  function drawChess() {
+    const use = room().uses.find((u) => u.kind === "chess");
+    if (!use) return;
+    const [x, y] = use.area;
+    const playing = staff.playing(roomId);
+    const turn = playing ? Math.floor(clock / 7) : 0;
+    Object.entries(MOVES).forEach(([side, spots], n) => {
+      const [dx, dy] = spots[Math.floor((turn + 1 - n) / 2) % spots.length];
+      dot(side === "black" ? "#2e1d17" : "#eccf7c", x + dx, y - 2 + dy, 2, 5);
+    });
+  }
+
+  /** Overlays for whatever is being used, each just in front of its furniture. */
+  function inUseParts() {
+    const busy = new Set(staff.busy(roomId));
+    if (task) busy.add(task.use);
+    const depth = (use) => (room().fronts[use.front]?.base ?? 64) + 0.1;
+    const parts = [...busy]
+      .filter((use) => IN_USE[use.kind])
+      .map((use) => ({ y: depth(use), draw: () => IN_USE[use.kind](use.area) }));
+    const chess = room().uses.find((u) => u.kind === "chess");
+    if (chess) parts.push({ y: depth(chess), draw: drawChess });
+    return parts;
+  }
+
   /** Everything to draw for one colleague, each part with its depth. */
   function staffParts(who) {
     const parts = [];
     let head = [who.x, who.y - 24];
-    if (who.seated?.sofa) {
-      const [pose, x, y, z] = who.seated.sofa.sit;
-      parts.push({ y: z, draw: () => drawSeated(who.look, pose, x, y) });
-      head = [x + 11, y - 1];
-    } else if (who.seated) {
-      const { pose, x, y, z } = who.seated;
-      parts.push({ y: z, draw: () => drawSeated(who.look, pose, x, y) });
-      // Arms stay put while talking, so nobody is ever left without them.
-      const resting = who.chatting > 0;
+    const { fidget } = who;
+    const gesturing = fidget && fidget.kind !== "glance";
+    if (who.seated) {
+      const sofa = who.seated.sofa;
+      const [pose, x, y, z] = sofa ? sofa.sit : [null, 0, 0, 0];
+      const seat = sofa ? { pose, x, y, z } : who.seated;
+      parts.push({ y: seat.z, draw: () => drawSeated(who.look, seat.pose, seat.x, seat.y) });
+      if (fidget?.kind === "glance" && seat.pose !== "up") {
+        const column = GLANCE_COLUMN[seat.pose] + (seat.pose === "down" ? fidget.side : 0);
+        parts.push({
+          y: seat.z + 0.1,
+          draw: () => drawSeatArt(who.look, column, seat.x, seat.y),
+        });
+      }
       // Arms rest on top of the desk, which sits further forward than the chair.
-      const onDesk = pose === "down" ? z + 1.5 : z + 17.5;
-      parts.push({ y: onDesk, draw: () => drawWork(who.look, who.seated, resting) });
-      head = [x + (pose === "down" ? 8 : 11), y - 1];
+      const onDesk = seat.z + (sofa ? 0.2 : seat.pose === "down" ? 1.5 : 17.5);
+      if (gesturing && seat.pose !== "up") {
+        const draw = () => drawSeatArt(who.look, gestureColumn(fidget, seat.pose), seat.x, seat.y);
+        parts.push({ y: onDesk, draw });
+      } else if (!sofa) {
+        // Arms stay put while talking, so nobody is ever left without them.
+        const resting = who.chatting > 0;
+        parts.push({ y: onDesk, draw: () => drawWork(who.look, seat, resting) });
+      }
+      head = sofa ? [x + 11, y - 1] : [seat.x + (seat.pose === "down" ? 8 : 11), seat.y - 1];
     } else {
       // While getting in or out of a chair they are behind the desk, not on top of it.
       const { seat } = who.home;
       const settling = who.room === who.home.room && gapTo(who.x, who.y, seat.area) < 1;
-      parts.push({ y: settling ? seat.z : who.y, draw: () => drawPerson(who) });
+      const depth = settling ? seat.z : who.y;
+      parts.push({ y: depth, draw: () => drawPerson(who) });
+      if (who.carry && !who.face.startsWith("up")) {
+        const side = who.face.includes("left") ? -7 : who.face.includes("right") ? 1 : 2;
+        const at = () => drawPaper(Math.round(who.x) + side, Math.round(who.y) - 11);
+        parts.push({ y: depth + 0.05, draw: at });
+      }
     }
-    if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head) });
+    if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
     return parts;
   }
 
@@ -399,6 +531,8 @@
     const things = [
       ...playerParts(),
       ...staff.inRoom(roomId).flatMap(staffParts),
+      ...inUseParts(),
+      ...paperParts(),
       ...room().fronts.map((f) => ({
         y: f.base,
         draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x, f.y, f.w, f.h),
