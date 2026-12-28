@@ -10,6 +10,7 @@ body {
   background: #452a1f;
   color: #f3e9cd;
   font: 18px/1.4 "Pixelify Sans", "Courier New", monospace;
+  font-variant-ligatures: none; /* or "fired" reads as "Ared" */
 }
 main {
   position: relative;
@@ -50,7 +51,8 @@ header {
   white-space: pre-line;
   transform: translateX(-50%);
 }
-#page {
+#page,
+#fired {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -66,7 +68,8 @@ header {
   font: 24px/1.15 VT323, "Courier New", monospace;
   transform: translate(-50%, -50%);
 }
-#page h2 {
+#page h2,
+#fired h2 {
   margin: 0 0 12px;
   font: 600 24px/1.2 "Pixelify Sans", monospace;
 }
@@ -85,8 +88,13 @@ header {
   padding-left: 24px;
   text-align: right;
 }
-#page p {
+#page p,
+#fired p {
   margin: 14px 0 0;
+}
+#fired .signed {
+  margin-bottom: 18px;
+  text-align: right;
 }
 #page .term {
   padding: 10px 14px;

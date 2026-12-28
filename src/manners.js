@@ -10,10 +10,11 @@
   const AT_A_LOSS = 100; // seconds in a room without doing anything there
 
   /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near }) {
+  function createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
     let clock = 0;
-    let remark = null; // something for the player to read: { kind, tier }
+    let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
+    const remarks = createRemarks(random);
     let run = 0; // seconds the player has been running
     let answers = []; // reactions to a greeting, on their way
     const conduct = { room: null, x: 0, y: 0, progress: 0, arrived: 0, oddness: 0 };
@@ -140,11 +141,12 @@
     function plead(player) {
       const { who } = visit;
       lookAt(who, player, 2);
-      if (visit.pleaded === visit.tier) return who; // saying it twice changes nothing
-      visit.pleaded = visit.tier;
+      if (visit.pleaded === visit.stage) return who; // saying it twice changes nothing
+      visit.pleaded = visit.stage;
       const mercy = -off(who, "neuroticism") * (visit.climbed ? 0.6 : 0.95);
       if (random() < mercy) {
-        dismiss({ kind: "appeased" });
+        dismiss(player);
+        remark = { kind: "appeased" };
         conduct.oddness = 0;
         return who;
       }
@@ -206,10 +208,23 @@
       const cost = (p) => gap(p, player) + (p.home.seat.rank > 2 ? 90 : 0) - zeal(p) + between(0, 50);
       const costs = new Map(free.map((p) => [p, cost(p)]));
       const [who] = free.sort((a, b) => costs.get(a) - costs.get(b));
-      // `phase` is "talk", or "fetch" and "wait" while the next one up is on the way.
-      visit = { who, room: player.room, phase: "talk", tier: 0, next: 0, calm: 0, x: player.x, y: player.y };
+      visit = { room: player.room, x: player.x, y: player.y };
+      begin(who);
       approach(who);
       lookAt(who, player, 3);
+    }
+
+    /** It is this person's turn to deal with the player. */
+    function begin(who) {
+      const { traits } = who.who;
+      Object.assign(visit, {
+        who, phase: "talk", // or "fetch" and "wait" while the next one up is on the way
+        voice: remarks.voiceOf(traits), tone: remarks.toneOf(traits), said: new Set(),
+        stage: 0, // how often they have asked
+        next: 0, calm: 0, near: false, called: null, pleaded: null, warned: false,
+        released: false, // the player has heard them out and may go
+        walked: 0, caught: 0, chased: 0, // times the player walked off, and what came of it
+      });
     }
 
     /** Go over to the player. The receptionist can't leave the desk, and doesn't need to. */
@@ -236,104 +251,228 @@
     const canCome = (p) =>
       !p.talk && !p.nap && !p.chatting &&
       (atDesk(p) || (p.plan.length && !p.plan.some((s) => s.meeting || s.huddle || s.party || s.invites)));
-    /** The nearest of them who can come. If the boss is busy, it goes over their head. */
-    const nextUp = (p) => superiors(p).find(canCome);
+    /** Or at their own desk with company, who will just have to wait. */
+    const canBeDraggedOut = (p) => p.seated === p.home.seat && !p.plan.length && !p.nap && !hosting(p);
+    /**
+     * The nearest of them who can come. If the boss is busy, it goes over their head, and
+     * if everyone is and it is `urgent`, somebody gets interrupted.
+     */
+    const nextUp = (p, urgent) => superiors(p).find(canCome) ?? (urgent ? superiors(p).find(canBeDraggedOut) : undefined);
 
-    /** Enough. They go and get their supervisor. */
-    function fetchBoss() {
+    /** Say something, if the player is there to hear it. */
+    function tell(player, kind, text, more = {}) {
       const { who } = visit;
-      const boss = nextUp(who);
-      if (!boss) return; // nobody free: carry on alone for now
-      remark = { kind: "fetching", temper: temperOf(who), title: boss.who.job.title };
+      if (!text || who.room !== player.room) return;
+      const title = visit.climbed ? `${who.who.job.title}: ` : "";
+      remark = { kind, text: title + text, rank: who.home.seat.rank, ...more };
       who.hello = 2.4;
+    }
+    const other = (kind, boss) => remarks.other(kind, visit.tone, boss?.who.job.title);
+
+    /**
+     * Enough. They go and get their supervisor, or if the player has `walked` out on
+     * them, their supervisor hears about that. Returns false if nobody is free.
+     */
+    function goAbove(player, walked = false) {
+      const { who } = visit;
+      const boss = nextUp(who, walked || visit.stage > 5);
+      const [above] = superiors(who);
+      if (!above) return false;
+      // With everyone in meetings they carry on alone, but not for ever. The boss will be told.
+      if (!boss && !walked && visit.stage < 7) return false;
+      tell(player, "fetching", other(walked ? "walked-out" : "fetching", boss || above));
       visit.phase = "fetch";
       visit.called = boss;
       visit.next = 90; // give up on the walk after this, and shout
-      visit.phoned = who.home.seat.role === "receptionist" || !atDesk(boss);
+      visit.phoned = !boss || who.home.seat.role === "receptionist" || !atDesk(boss);
       if (visit.phoned) {
         visit.next = 5;
         who.nextHabit = "phone";
         who.nextFidget = 0;
-        return;
+        return true;
       }
       const [x, y, face] = boss.home.seat.visit;
       const call = visit;
       send(who, {
         room: boss.home.room, thing: boss, friend: boss, stop: [x, y], face, seconds: 3,
-        fetched() {
-          if (visit !== call) return; // the player has seen sense
-          visit.climbed = true;
-          summon();
-        },
+        // Unless somebody has come in the meantime.
+        fetched: () => visit === call && visit.who === who && visit.phase === "fetch" && summon(),
       });
+      return true;
     }
 
-    /** The supervisor has been told, and comes to see for themselves. */
+    /** The supervisor has been told, and comes to find the player, wherever that is. */
     function summon() {
       const { called } = visit;
-      const boss = (called?.seated === called?.home.seat && called) || nextUp(visit.who);
+      const boss = (called?.seated === called?.home.seat && called) || nextUp(visit.who, true);
       if (!boss) {
         Object.assign(visit, { phase: "wait", next: 2 });
         return;
       }
-      Object.assign(visit, { who: boss, phase: "talk", tier: 0, next: 0, called: null, pleaded: null });
+      begin(boss);
+      visit.climbed = true;
       thinkWorse(boss, 6); // they were in the middle of something
       approach(boss);
     }
 
-    function scold(player) {
-      const { who } = visit;
-      const { rank } = who.home.seat;
-      const temper = temperOf(who);
-      remark = visit.climbed
-        ? { kind: "scolding", rank, tier: visit.tier, temper, title: who.who.job.title }
-        : { kind: "loitering", tier: visit.tier, temper };
-      who.hello = 2.4;
-      if (visit.tier || visit.climbed || temper > 1) feel(who, "irritated");
-      if (visit.tier > 1 || visit.climbed) for (const p of near(who, 110).slice(0, 3)) lookAt(p, player, 2.5);
-      visit.tier++;
-      visit.next = between(9, 13) * (1 - off(who, "neuroticism") * 0.35);
+    function runVisit(dt, player) {
+      visit.next -= dt;
+      if (visit.phase !== "talk") runFetching(player);
+      else if (visit.climbed) runBoss(dt, player);
+      else runColleague(dt, player);
     }
 
-    function runVisit(dt, player) {
+    /** From here on it is official, and walking away won't stop it. */
+    function runFetching(player) {
       const { who } = visit;
-      const gone = player.room !== visit.room;
-      const talking = visit.phase === "talk" && visit.near && !gone;
-      visit.next -= visit.phase === "talk" && !talking ? 0 : dt;
-      if (talking) lookAt(who, player, 0.5);
-      // Went to fetch someone who had left by the time they arrived. Try the next.
-      if (visit.phase === "fetch" && !visit.phoned && !who.plan.some((step) => step.fetched)) visit.next = 0;
-      if (visit.next <= 0 && !gone) {
-        // Colleagues ask four times. Anyone who had to be fetched asks twice.
-        const enough = visit.tier >= (visit.climbed ? 2 : 4);
-        if (visit.phase !== "talk") {
-          visit.climbed = true;
-          summon();
-        } else if (talking) {
-          if (enough) fetchBoss();
-          if (visit.phase === "talk") {
-            visit.tier = Math.min(visit.tier, visit.climbed ? 1 : 3);
-            scold(player);
-          }
-        }
-      }
-      // Satisfied once the player gets on with something, and not a moment sooner.
+      visit.room = player.room;
+      // Went to fetch someone who had left by the time they arrived? Try the next.
+      const lost = visit.phase === "fetch" && !visit.phoned && !who.plan.some((step) => step.fetched);
+      if (lost || visit.next <= 0) summon();
+    }
+
+    /** Once the player gets on with something for a moment, and not a moment sooner. */
+    function behaving(dt, player) {
       const movedOn = Math.hypot(player.x - visit.x, player.y - visit.y) > 45;
       visit.calm = conduct.normal && (movedOn || player.sitting || player.using) ? visit.calm + dt : 0;
-      if (!gone && visit.calm < 1.2) return;
-      dismiss(talking && { kind: "satisfied" });
+      return visit.calm >= 1.2;
     }
 
-    /** That will do. They go back to work, with a word if they are here to say it. */
-    function dismiss(word) {
+    /** Colleagues ask five times, each less politely than the last. Then they fetch someone. */
+    function runColleague(dt, player) {
+      const { who } = visit;
+      const gone = player.room !== visit.room;
+      if (gone || behaving(dt, player)) {
+        const { stage } = visit;
+        dismiss(!gone && visit.near && player);
+        if (stage < 3 && random() < 0.5 - off(who, "neuroticism") * 0.5) feel(who, "happy", 5);
+        return;
+      }
+      if (!visit.near) {
+        visit.next = 0;
+        return;
+      }
+      lookAt(who, player, 0.5);
+      if (visit.next > 0) return;
+      if (visit.stage > 4 && goAbove(player)) return;
+      if (visit.stage > 1 || temperOf(who) > 1) feel(who, "irritated");
+      if (visit.stage > 1) stare(player);
+      // With nobody to fetch they use up what they have left to say, and then just glare.
+      tell(player, "loitering", remarks.loitering(visit.voice, Math.min(4, visit.stage), visit.said), { stage: visit.stage });
+      visit.stage++;
+      visit.next = pauseOf(who);
+    }
+
+    const pauseOf = (who) => between(9, 13) * (1 - off(who, "neuroticism") * 0.35);
+    const stare = (player) => {
+      for (const p of near(visit.who, 110).slice(0, 3)) lookAt(p, player, 2.5);
+    };
+
+    /**
+     * Someone with authority wants to be heard out. Stand there and take it, and they let
+     * you go. Walk off and they come after you; do it again and it goes to their boss.
+     */
+    function runBoss(dt, player) {
+      const { who } = visit;
+      visit.room = player.room;
+      const here = who.room === player.room;
+      if (visit.near && here && gap(who, player) < 75) hearOut(dt, player);
+      else if (!visit.near) chase(dt, player);
+      else if (visit.released) dismiss();
+      else walkedOut(player);
+    }
+
+    function walkedOut(player) {
+      visit.walked++;
+      thinkWorse(visit.who, 10);
+      feel(visit.who, "irritated");
+      const top = visit.who.home.seat.rank === 4;
+      if (visit.walked > (top ? 2 : 1)) {
+        if (top) fire(player, "walked out on the CEO three times");
+        else goAbove(player, true);
+        return;
+      }
+      Object.assign(visit, { near: false, chased: 0 });
+    }
+
+    /** After them. A boss who can't catch the player soon enough has been ignored. */
+    function chase(dt, player) {
+      const { who } = visit;
+      visit.chased += dt;
+      visit.next = Math.max(visit.next, 0);
+      if (visit.chased > (visit.walked ? 40 : 100)) {
+        walkedOut(player);
+        return;
+      }
+      const after = who.plan.find((step) => step.confront);
+      if (after?.room !== player.room && (visit.look = (visit.look || 0) - dt) <= 0) {
+        visit.look = 0.5;
+        approach(who);
+      }
+    }
+
+    function hearOut(dt, player) {
+      const { who } = visit;
+      lookAt(who, player, 0.5);
+      if (visit.released && behaving(dt, player)) {
+        dismiss(player);
+        return;
+      }
+      if (visit.next > 0) return;
+      const top = who.home.seat.rank === 4;
+      feel(who, "irritated");
+      stare(player);
+      visit.next = pauseOf(who);
+      if (visit.caught < visit.walked) {
+        visit.caught = visit.walked;
+        // Walking out on the CEO twice is as far as anyone gets.
+        if (top && visit.walked > 1) warn(player);
+        else tell(player, "chasing", other("chasing"));
+        visit.next *= 0.7;
+        return;
+      }
+      if (!visit.released && (visit.stage === 1 || visit.warned)) {
+        visit.released = true;
+        Object.assign(visit, { x: player.x, y: player.y, calm: 0 });
+        tell(player, "releasing", other("releasing"));
+        return;
+      }
+      if (visit.warned) {
+        fire(player, "ignored the CEO, at length and in person");
+        return;
+      }
+      if (visit.stage > 2) {
+        if (top) {
+          warn(player);
+          return;
+        }
+        if (goAbove(player)) return;
+      }
+      tell(player, "scolding", remarks.scolding(who.home.seat.rank, visit.tone, Math.min(2, visit.stage), visit.said), { stage: visit.stage });
+      visit.stage++;
+    }
+
+    function warn(player) {
+      visit.warned = true;
+      tell(player, "warning", other("warning"));
+    }
+
+    function fire(player, reason) {
+      const { who } = visit;
+      remark = { kind: "fired", text: remarks.other("fired", visit.tone), by: who.who.name, reason };
+      thinkWorse(who, 100);
+      dismiss();
+    }
+
+    /** That will do. They go back to work, with a word for the player if one is given. */
+    function dismiss(player) {
       const { who } = visit;
       visit.over = true;
-      if (word) {
-        remark = word;
+      if (player) {
+        tell(player, "satisfied", other("satisfied"));
         who.hello = 1.2;
         who.nod = 0.7;
       }
-      if (visit.tier < 3 && !visit.climbed && random() < 0.5 - off(who, "neuroticism") * 0.5) feel(who, "happy", 5);
       conduct.oddness = Math.min(conduct.oddness, ENOUGH * 0.3);
       visit = null;
     }
@@ -341,7 +480,7 @@
     /** The visitor's part: walk up to the player and stay with them. True when done. */
     function confront(who, step, dt, player, { floor, walkTo }) {
       const { confront: call } = step;
-      if (call.over || call.who !== who || !player || player.room !== who.room) return true;
+      if (call.over || call.who !== who || call.phase !== "talk" || !player || player.room !== who.room) return true;
       const distance = gap(who, player);
       if (distance < 30) {
         call.near = true;
@@ -350,7 +489,8 @@
         return false;
       }
       if (call.near && distance < 46) return false; // no need to crowd them
-      if ((step.look = (step.look || 0) - dt) <= 0) {
+      // Find the player again every so often, unless busy getting round somebody.
+      if ((step.look = (step.look || 0) - dt) <= 0 && !(who.blocked > 0 && step.path)) {
         step.look = 0.7;
         const side = Math.sign(who.x - player.x) || 1;
         const beside = [side * 22, -side * 22].map((dx) => ({ x: player.x + dx, y: player.y }));

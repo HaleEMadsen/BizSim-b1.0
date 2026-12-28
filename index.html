@@ -23,6 +23,15 @@
       <header id="room" aria-live="polite">Loading…</header>
       <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
       <section id="page" aria-live="polite" hidden></section>
+      <section id="fired" role="alertdialog" aria-labelledby="fired-title" hidden>
+        <h2 id="fired-title">You’re fired</h2>
+        <p class="quote"></p>
+        <p class="reason"></p>
+        <p class="service"></p>
+        <p>Your desk has been cleared. This took no time, as there was nothing on it.</p>
+        <p class="signed"></p>
+        <button type="button">Apply somewhere else</button>
+      </section>
       <p id="message" role="status" hidden></p>
     </main>
     <script src="assets/data.js"></script>
@@ -32,6 +41,7 @@
     <script src="src/people.js"></script>
     <script src="src/looks.js"></script>
     <script src="src/desks.js"></script>
+    <script src="src/remarks.js"></script>
     <script src="src/manners.js"></script>
     <script src="src/printing.js"></script>
     <script src="src/staff.js"></script>

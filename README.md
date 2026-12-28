@@ -31,6 +31,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/looks.js` | What each of them looks like |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
+| `src/remarks.js` | Several hundred things they say about it, by temperament |
 | `src/printing.js` | The office printers: queues, jams and rushes |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |

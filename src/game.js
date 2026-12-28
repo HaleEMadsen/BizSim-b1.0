@@ -17,6 +17,7 @@
   const title = document.getElementById("room");
   const soundButton = document.getElementById("sound");
   const start = document.getElementById("start");
+  const fired = document.getElementById("fired");
   const message = document.getElementById("message");
 
   const images = {};
@@ -148,6 +149,23 @@
     sound.effect("paper");
   }
 
+  /** The end. A letter, and the offer of another company to disappoint. */
+  function dismissal({ text, by, reason }) {
+    closePage();
+    message.hidden = true;
+    held = [];
+    route = null;
+    const minutes = Math.max(1, Math.round(clock / 60));
+    fired.querySelector(".quote").textContent = text;
+    fired.querySelector(".reason").textContent = `Reason given: ${reason}.`;
+    fired.querySelector(".service").textContent = `Length of service: ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
+    fired.hidden = false;
+    fired.querySelector("button").focus();
+    sound.effect("door");
+  }
+  fired.querySelector("button").addEventListener("click", () => location.reload());
+
   function closePage() {
     page.hidden = true;
     reading = null;
@@ -245,6 +263,7 @@
   showSound();
 
   addEventListener("keydown", (e) => {
+    if (!fired.hidden) return;
     running = e.shiftKey;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
     if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
@@ -273,7 +292,7 @@
   });
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (change) return;
+    if (change || !fired.hidden) return;
     if (reading) {
       closePage();
       return;
@@ -320,7 +339,8 @@
     if (heard) sound.effect(heard);
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
-    if (remark) say(LINES[remark.kind](remark));
+    if (remark?.kind === "fired") dismissal(remark);
+    else if (remark) say(remark.text || LINES[remark.kind](remark));
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
     player.nod = you.greeting ? you.greeting / 1.5 : 0;
     if (!you.greeting) player.head = null;
@@ -940,7 +960,7 @@
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (start.hidden) update(dt);
+    if (start.hidden && fired.hidden) update(dt);
     draw();
     requestAnimationFrame(frame);
   }

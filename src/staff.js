@@ -967,7 +967,7 @@
       const list = [errands].flat();
       const { seat } = who.home;
       // On the way to the break room, take the empty cup and rinse it first.
-      if (list[0].room === "break" && !list[0].party && desks.needsWashing(seat)) {
+      if (list[0].room === "break" && list[0].thing && !list[0].party && desks.needsWashing(seat)) {
         const sink = list[0].thing.kind !== "sink" && useSomething("break", ["sink"], between(5, 10));
         if (sink) list.unshift(sink);
         if (sink || list[0].thing.kind === "sink") who.cup = desks.takeCup(seat);
@@ -1550,7 +1550,9 @@
     const GAIT = { upset: 0.8, irritated: 1.15 };
     function pace(who) {
       // On the way to tell somebody off, or tell on them: the more highly strung, the faster.
-      if (who.plan.some((step) => step.confront || step.fetched)) return PACE * (1.3 + off(who, "neuroticism") * 0.4);
+      const visit = who.plan.find((step) => step.confront)?.confront;
+      if (visit?.climbed) return PACE * (visit.walked ? 2.15 : 1.7); // the boss, and then the boss in pursuit
+      if (visit || who.plan.some((step) => step.fetched)) return PACE * (1.3 + off(who, "neuroticism") * 0.4);
       return PACE * (who.hurry ? 1.7 : (GAIT[who.mood?.kind] ?? 1));
     }
 
@@ -1878,7 +1880,7 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near });
+    const manners = createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,

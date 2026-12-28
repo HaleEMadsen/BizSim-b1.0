@@ -6,6 +6,7 @@ require("../src/world.js");
 require("../src/relations.js");
 require("../src/people.js");
 require("../src/desks.js");
+require("../src/remarks.js");
 require("../src/manners.js");
 require("../src/printing.js");
 require("../src/staff.js");
@@ -398,7 +399,7 @@ test("loiter in a department and someone comes, until you act normal", () => {
     const tiers = [];
     const listen = () => {
       const said = staff.takeRemark();
-      if (said) tiers.push(said.kind === "satisfied" ? "satisfied" : said.tier);
+      if (said) tiers.push(said.kind === "satisfied" ? "satisfied" : said.stage);
     };
     for (let t = 0; t < 150 && tiers.length < 4; t += 0.1) {
       staff.update(0.1, player);
@@ -529,9 +530,9 @@ test("the more neurotic, the sooner they come, the sharper they are and the less
         came ||= Boolean(staff.visitor());
         const said = staff.takeRemark();
         if (said?.kind !== "loitering") continue;
-        assert.ok(globalThis.LINES.loitering(said));
+        assert.ok(said.text);
         seen.remarks++;
-        seen.temper += said.temper;
+        seen.temper += staff.visitor().mood?.kind === "irritated" ? 1 : 0;
       }
       seen.regard += Math.min(...staff.people.map((p) => p.who.regard || 0));
       assert.ok(staff.people.filter((p) => p.home.room === "cfo" && p.room === "cfo").every((p) => !p.who.regard));
@@ -540,9 +541,10 @@ test("the more neurotic, the sooner they come, the sharper they are and the less
   };
   const scale = [5, 35, 65, 95].map(loiter);
   console.log(scale.map((s) => `waits ${s.wait | 0}s, temper ${s.temper.toFixed(1)}, regard ${s.regard | 0}`).join("; "));
+  assert.ok(scale[3].temper > scale[0].temper + 0.3, "sharper by the end");
   for (let n = 1; n < scale.length; n++) {
     assert.ok(scale[n].wait < scale[n - 1].wait, "sooner");
-    assert.ok(scale[n].temper > scale[n - 1].temper, "sharper");
+    assert.ok(scale[n].temper >= scale[n - 1].temper, "sharper");
     assert.ok(scale[n].regard < scale[n - 1].regard, "worse");
   }
 });
@@ -553,12 +555,15 @@ test("keep loitering and it goes up the chain, as far as the CEO", () => {
     let when = 0;
     const player = { room, x: room === "coo" ? 440 : 270, y: room === "coo" ? 160 : 240, face: "down", moving: false };
     const ranks = [];
+    const heard = new Set();
     let fetched = 0;
     for (let t = 0; t < 700 && ranks.at(-1) !== 4; t += 0.1) {
       staff.update(0.1, player);
       when = Math.round(t);
       const said = staff.takeRemark();
-      if (said) assert.ok(!/undefined/.test(globalThis.LINES[said.kind](said)));
+      if (said) assert.ok(said.text && !/undefined|{boss}/.test(said.text), said.kind);
+      if (said) assert.ok(!heard.has(said.text), `said twice: ${said.text}`);
+      if (said) heard.add(said.text);
       if (said?.kind === "fetching") fetched++;
       if (said?.kind === "scolding") ranks.push(said.rank);
     }
@@ -568,7 +573,7 @@ test("keep loitering and it goes up the chain, as far as the CEO", () => {
     const ceo = staff.visitor();
     assert.equal(ceo.home.seat.rank, 4);
     assert.equal(ceo.room, room);
-    player.sitting = true;
+    player.sitting = true; // which is all the CEO wanted, once heard out
     let back = false;
     for (let t = 0; t < 120 && !back; t += 0.1) {
       staff.update(0.1, player);
@@ -664,4 +669,100 @@ test("excuse me: the placid relent and forgive, the highly strung do neither", (
   assert.ok(placid.appeased >= 5 && normal.appeased === 0 && tense.appeased === 0);
   assert.ok(normal.unmoved >= 7 && tense.unmoved >= 7);
   assert.ok(placid.forgiven > normal.forgiven && normal.forgiven > tense.forgiven);
+});
+
+/** Loiter in a department until somebody of `rank` has come over and spoken. */
+function provoke(staff, player, rank) {
+  for (let t = 0; t < 900; t += 0.1) {
+    staff.update(0.1, player);
+    const said = staff.takeRemark();
+    if (said?.kind === "scolding" && said.rank >= rank) return staff.visitor();
+  }
+  assert.fail(`nobody of rank ${rank} came`);
+}
+
+test("walk out on a manager and they come after you, then go to their boss", () => {
+  let tried = 0;
+  for (const seed of [2, 3, 4, 6]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
+    const boss = provoke(staff, player, 2);
+    if (boss.home.seat.rank > 3) continue; // everyone else was out
+    tried++;
+    const heard = [];
+    const listen = (seconds) => {
+      for (let t = 0; t < seconds; t += 0.1) {
+        staff.update(0.1, player);
+        const said = staff.takeRemark();
+        if (said) heard.push([said.kind, said.rank]);
+      }
+    };
+    // Off to the break room. They follow, whatever department it is.
+    Object.assign(player, { room: "break", x: 150, y: 110 });
+    for (let n = 0; n < 390 && !heard.length; n++) listen(0.1);
+    assert.equal(boss.room, "break", "after you");
+    assert.ok(heard.some(([kind]) => kind === "chasing"), `${heard}`);
+    assert.equal(staff.visitor(), boss);
+    // And again.
+    Object.assign(player, { room: "sales", x: 440, y: 160 });
+    for (let t = 0; t < 400 && !heard.some(([, rank]) => rank > boss.home.seat.rank); t += 5) listen(5);
+    const above = staff.visitor();
+    assert.ok(above.home.seat.rank > boss.home.seat.rank, `their boss comes: ${heard}`);
+    assert.equal(above.room, player.room);
+  }
+  assert.ok(tried > 1);
+});
+
+test("hear a manager out and they let you go", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(2));
+  const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
+  const boss = provoke(staff, player, 2);
+  let released = false;
+  for (let t = 0; t < 20 && !released; t += 0.1) {
+    staff.update(0.1, player);
+    released = staff.takeRemark()?.kind === "releasing";
+  }
+  assert.ok(released && staff.visitor() === boss);
+  Object.assign(player, { room: "lobby", x: 270, y: 240 });
+  staff.update(0.1, player);
+  assert.equal(staff.visitor(), null, "no hard feelings, or not many");
+});
+
+test("ignore the CEO and you are warned, then fired", () => {
+  for (const flee of [false, true]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(5));
+    const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
+    const ceo = provoke(staff, player, 4);
+    const kinds = [];
+    const hideouts = [["break", 150, 110], ["sales", 440, 160], ["hr", 60, 160]];
+    for (let t = 0; t < 300 && kinds.at(-1) !== "fired"; t += 0.1) {
+      if (flee && staff.visitor() === ceo && ceo.room === player.room && Math.hypot(ceo.x - player.x, ceo.y - player.y) < 35 && kinds.at(-1) !== "gone") {
+        const [room, x, y] = hideouts.shift();
+        Object.assign(player, { room, x, y });
+        kinds.push("gone");
+      }
+      staff.update(0.1, player);
+      const said = staff.takeRemark();
+      if (!said) continue;
+      kinds.push(said.kind);
+      if (said.kind === "fired") assert.ok(said.text && said.by === ceo.who.name && said.reason);
+    }
+    console.log(flee ? "fleeing:" : "standing:", kinds.join(", "));
+    assert.equal(kinds.at(-1), "fired");
+    assert.equal(kinds.filter((k) => k === "warning").length, 1, "but not without warning");
+    assert.equal(staff.visitor(), null);
+  }
+});
+
+test("there are hundreds of remarks, matched to temperament, and none is used up early", () => {
+  assert.ok(globalThis.createRemarks.total > 300);
+  const remarks = globalThis.createRemarks(seededRandom(1));
+  assert.deepEqual(remarks.voiceOf({ neuroticism: 5, agreeableness: 95 }), [0, 2]);
+  assert.deepEqual(remarks.voiceOf({ neuroticism: 95, agreeableness: 5 }), [2, 0]);
+  assert.ok(remarks.toneOf({ neuroticism: 90, agreeableness: 10 }) > remarks.toneOf({ neuroticism: 10, agreeableness: 90 }));
+  const first = Array.from({ length: 5 }, () => remarks.loitering([1, 1], 0));
+  assert.equal(new Set(first).size, 5, "all five before any comes round again");
+  const said = new Set();
+  for (let n = 0; n < 5; n++) assert.ok(remarks.loitering([1, 1], 4, said));
+  assert.equal(remarks.loitering([1, 1], 4, said), undefined, "and one person never repeats themselves");
 });

@@ -6,6 +6,7 @@ require("../src/world.js");
 require("../src/relations.js");
 require("../src/people.js");
 require("../src/desks.js");
+require("../src/remarks.js");
 require("../src/manners.js");
 require("../src/printing.js");
 require("../src/staff.js");

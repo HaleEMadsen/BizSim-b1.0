@@ -173,14 +173,26 @@ Your own office is safe, and people mind less in the lobby and the break room.
 Neuroticism also sets how long someone waits before walking over: about 12 seconds for the
 most neurotic, 22 for the average and 32 for the calmest. The scale is
 graduated throughout: how soon they come, how fast they walk, how often they repeat
-themselves and how much regard they lose all follow neuroticism in a straight line, and the
-wording comes in four tempers, from kindly to furious. Nothing uses the regard yet.
+themselves and how much regard they lose all follow neuroticism in a straight line, and so
+does the wording. Nothing uses the regard yet.
 
-**Up the chain.** A colleague asks four times. Then they fetch their supervisor, who scolds
-you twice and fetches the next: team lead, head of department, CEO. Whoever is
-in a meeting or a conversation is skipped, and whoever is elsewhere in the building gets a
-telephone call. The receptionist always telephones the office manager instead of walking.
-Being fetched costs you regard too. It ends when you get on with something or leave.
+**What they say.** `src/remarks.js` holds some 380 lines. Neuroticism and agreeableness
+each fall in one of three bands, which gives nine voices, and each voice has five stages
+that get sharper every time the same person has to ask. Nobody says a line twice in one
+visit, and a pool is used up before any of it comes round again.
+
+**Up the chain.** A colleague asks five times. Then they fetch their supervisor: team
+lead, head of department, CEO. Whoever is in a meeting or a conversation is skipped, and
+whoever is elsewhere in the building gets a telephone call. The receptionist always
+telephones the office manager instead of walking. Being fetched costs you regard too.
+
+Until a supervisor is involved you can end it by getting on with something or leaving.
+After that you have to hear them out: stand there for two remarks and they let you go. Walk
+off first and they come after you, into any room. Walk off again, or keep out of reach for
+40 seconds, and they go straight to their own boss.
+
+**The sack.** The CEO warns you once: for staying put after being let go, or for walking
+off twice. Ignore that and you are fired, which ends the game.
 
 **Excuse me.** E apologises to whoever you have just walked into, pleads with whoever has
 come to complain, and otherwise gets the nearest person's attention. The chance that a
