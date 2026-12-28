@@ -37,6 +37,9 @@
   ];
   // What "excuse me" gets you, by temper where it makes a difference.
   const FORGIVEN = lines("No harm done.", "Quite all right. I have another foot.", "Think nothing of it.", "My fault for existing in a corridor.");
+  // For standing on top of somebody rather than walking into them.
+  const FORGIVEN_CLOSE = lines("Thank you. I appreciate that.", "All right. Just mind how close you get.", "Apology accepted. From there, please.");
+  const UNFORGIVEN_CLOSE = lines("Don\u2019t be sorry. Be further away.", "Sorry is a word. Distance is a distance.", "You can apologise from over there.");
   const UNFORGIVEN = [
     lines("It\u2019s all right. I expect."),
     lines("Mind where you\u2019re going.", "Hm. Do look up now and then."),
@@ -59,7 +62,8 @@
 
   // What is said about standing around is in remarks.js.
   globalThis.LINES = {
-    apology: ({ forgiven, temper }) => pick(forgiven ? FORGIVEN : UNFORGIVEN[temper]),
+    apology: ({ forgiven, temper, crowding }) =>
+      crowding ? pick(forgiven ? FORGIVEN_CLOSE : UNFORGIVEN_CLOSE) : pick(forgiven ? FORGIVEN : UNFORGIVEN[temper]),
     appeased: () => pick(APPEASED),
     unmoved: ({ temper }) => pick(UNMOVED[temper]),
     attention: ({ temper }) => pick(ATTENTION[temper]),

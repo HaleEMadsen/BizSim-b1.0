@@ -387,7 +387,8 @@
     if (heard) sound.effect(heard);
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
-    if (remark && chat.active()) chat.end(); // somebody has cut in
+    // Somebody has cut in, or they have walked off without a word.
+    if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
     else if (remark) say(remark.text || LINES[remark.kind](remark));
     you.greeting = Math.max(0, (you.greeting || 0) - dt);

@@ -201,6 +201,20 @@ After that you have to hear them out: stand there for two remarks and they let y
 off first and they come after you, into any room. Walk off again, or keep out of reach for
 40 seconds, and they go straight to their own boss.
 
+**Too close.** Stand on top of someone and they mind. Across a desk is a proper distance;
+beside the chair is not. A woman takes it for harassment after about 5 seconds, a man for
+squaring up after about 10, and only if you are facing him, right up close. The time
+shrinks with neuroticism, a poor opinion of you and, for women, youth, and grows with
+agreeableness *(all chosen)*. A look comes first, then a scowl, then words. The wary give
+one warning before they report you, most two, the placid and men three. Highly strung women
+may skip all that and go to their supervisor without a word.
+
+The supervisor comes to find you wherever you are, with their own lines about it. Hear them
+out and they go. A second report starts a step higher and a third at the top. The CEO talks
+to you once, warns you once and then fires you. Everyone who hears of it can pass it on.
+Someone who agreed to a chat and thinks well of you doesn't mind you close, and E can
+win back a warning.
+
 **The sack.** The CEO warns you once: for staying put after being let go, or for walking
 off twice. Ignore that and you are fired, which ends the game.
 

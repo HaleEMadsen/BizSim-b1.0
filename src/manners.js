@@ -9,12 +9,18 @@
   const GRACE = 5; // oddness nobody holds against you
   const AT_A_LOSS = 100; // seconds in a room without doing anything there
 
+  // Personal space. Across a desk is about 55 away, and beside a chair about 30.
+  const IN_THEIR_FACE = 30;
+  const AGE_WARY = { young: 0.35, old: -0.25 };
+
   /** `office` is what staff.js lends us: its people, and the ways to make them act. */
   function createManners({ crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
     const remarks = createRemarks(random);
+    let reports = 0; // times somebody has complained of being crowded
+    let toldByCeo = 0; // and times that has reached the top
     let run = 0; // seconds the player has been running
     let answers = []; // reactions to a greeting, on their way
     const conduct = { room: null, x: 0, y: 0, progress: 0, arrived: 0, oddness: 0 };
@@ -123,19 +129,21 @@
     /** Sorry goes a long way with the placid, and nowhere at all with the highly strung. */
     function apologise(p, player) {
       p.hurtAt = null;
+      const crowding = p.hurtBy === "crowding";
       const forgiven = random() < 0.95 - (off(p, "neuroticism") + 1) * 0.35 - Math.min(0.5, (p.bumps - 1) * 0.15);
       lookAt(p, player, 2.2);
       if (forgiven) {
         feel(p, "happy", between(3, 6));
         p.nod = 0.7;
-        p.bumps = Math.max(0, p.bumps - 1);
+        if (crowding) p.warnings--;
+        else p.bumps = Math.max(0, p.bumps - 1);
         crew.think(p.who, 1);
       } else {
         feel(p, "irritated");
-        crew.learn(p.who, "They walk into people without looking.");
+        if (!crowding) crew.learn(p.who, "They walk into people without looking.");
       }
       p.hello = 1.4;
-      remark = { kind: "apology", forgiven, temper: temperOf(p) };
+      remark = { kind: "apology", forgiven, crowding, temper: temperOf(p) };
       return p;
     }
 
@@ -242,6 +250,107 @@
       p.nod = 0.7;
     }
 
+    // ---- personal space
+
+    /** How quick someone is to mind being stood over: about 1, more for the wary. */
+    function wariness(p) {
+      const { age, sex, regard } = p.who;
+      const young = sex === "woman" ? AGE_WARY[age] || 0 : 0;
+      const wary = 1 + off(p, "neuroticism") * 0.5 - off(p, "agreeableness") * 0.3 + young - regard / 80;
+      return Math.max(0.35, Math.min(2.4, wary));
+    }
+    const isWoman = (p) => p.who.sex === "woman";
+
+    /** Is the player too close to this person, by their lights? */
+    function crowds(player, p, wary) {
+      if (p.room !== player.room || p.nap || p.wants || p === visit?.who) return false;
+      if (player.sitting || (player.using && !p.withPlayer)) return false;
+      if (p.moving && !player.moving) return false; // they are the one passing by
+      if (p.withPlayer && p.who.regard >= 0) return false; // a welcome chat
+      const distance = gap(p, player);
+      if (isWoman(p)) return distance < 36 + Math.min(12, wary * 6);
+      const [dx, dy] = World.DIRS[player.face] || [0, 0];
+      return distance < IN_THEIR_FACE && (p.x - player.x) * dx + (p.y - player.y) * dy > 0;
+    }
+
+    /**
+     * Stand too close to someone and they notice, then mind. A woman takes it for
+     * harassment. She says so, or says nothing and goes straight to her supervisor. A man
+     * takes about twice as long over it: a look, a scowl, and only then words.
+     */
+    function personalSpace(dt, player) {
+      const inHand = visit?.near; // somebody is dealing with the player, so the rest let them
+      for (const p of people) {
+        const wary = wariness(p);
+        if ((inHand && !p.warnings) || !crowds(player, p, wary)) {
+          p.crowded = Math.max(0, (p.crowded || 0) - dt * 1.5);
+          if (!p.crowded) p.uneasy = 0;
+          continue;
+        }
+        const limit = (isWoman(p) ? 5.5 : 11) / wary;
+        p.crowded = (p.crowded || 0) + dt;
+        thinkWorse(p, 0.3 * dt);
+        if (p.crowded > limit * 0.4 && !p.uneasy) {
+          p.uneasy = 1;
+          lookAt(p, player, 2);
+        } else if (p.crowded > limit * 0.7 && p.uneasy === 1) {
+          p.uneasy = 2;
+          lookAt(p, player, 2);
+          feel(p, "irritated", 5);
+        } else if (p.crowded > limit) {
+          p.crowded = 0;
+          p.uneasy = 1;
+          object(p, player, wary);
+        }
+      }
+      // This matters more than a word about loitering.
+      const waiting = !visit || (visit.phase === "talk" && !visit.climbed);
+      const next = waiting && people.find((p) => p.report && canCome(p));
+      if (!next) return;
+      if (visit) dismiss();
+      report(next, player);
+    }
+
+    /** They have had enough: a word, or a report. */
+    function object(p, player, wary) {
+      if (p.report) return; // that decision is made
+      p.warnings ??= 0;
+      thinkWorse(p, 4);
+      crew.learn(p.who, `They stood far too close to ${p.who.name}.`);
+      const woman = isWoman(p);
+      const silent = woman && random() < off(p, "neuroticism") * 0.7 + (wary - 1) * 0.5;
+      const most = woman ? (wary > 1.5 ? 1 : wary > 0.9 ? 2 : 3) : 3;
+      if (silent || p.warnings >= most) {
+        p.report = silent ? "silent" : "reporting";
+        if (p.withPlayer) endChat(p);
+        return;
+      }
+      lookAt(p, player, 3);
+      feel(p, "irritated");
+      p.hello = 2.4;
+      Object.assign(p, { hurtAt: clock, hurtBy: "crowding" });
+      p.tooClose ??= new Set();
+      const tone = remarks.toneOf(p.who.traits);
+      const text = remarks.tooClose(p.who.sex, tone, Math.min(2, p.warnings), p.tooClose);
+      if (text) remark = { kind: "too-close", text, from: p.who.name, sex: p.who.sex, stage: p.warnings };
+      p.warnings++;
+    }
+
+    /** It goes to the supervisor. A second report starts a step higher, and a third at the top. */
+    function report(p, player) {
+      const how = p.report;
+      p.report = null;
+      thinkWorse(p, 8);
+      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex: p.who.sex }, above: ++reports };
+      begin(p);
+      if (superiors(p).length) {
+        goAbove(player, false, how);
+        return;
+      }
+      visit.climbed = true; // the CEO deals with it in person
+      approach(p);
+    }
+
     // ---- acting normal
 
     /** How odd the player has been looking, and whether anything is being done about it. */
@@ -326,7 +435,10 @@
      * The nearest of them who can come. If the boss is busy, it goes over their head, and
      * if everyone is and it is `urgent`, somebody gets interrupted.
      */
-    const nextUp = (p, urgent) => superiors(p).find(canCome) ?? (urgent ? superiors(p).find(canBeDraggedOut) : undefined);
+    const nextUp = (p, urgent) => {
+      const bosses = superiors(p).filter((q) => q.home.seat.rank > Math.min(3, visit.above || 0));
+      return bosses.find(canCome) ?? (urgent ? bosses.find(canBeDraggedOut) : undefined);
+    };
 
     /** Say something, if the player is there to hear it. */
     function tell(player, kind, text, more = {}) {
@@ -340,16 +452,17 @@
 
     /**
      * Enough. They go and get their supervisor, or if the player has `walked` out on
-     * them, their supervisor hears about that. Returns false if nobody is free.
+     * them, their supervisor hears about that. `how` is for a report of crowding: "reporting",
+     * or "silent" for not a word to the player. Returns false if nobody is free.
      */
-    function goAbove(player, walked = false) {
+    function goAbove(player, walked = false, how = null) {
       const { who } = visit;
-      const boss = nextUp(who, walked || visit.stage > 5);
+      const boss = nextUp(who, walked || how || visit.stage > 5);
       const [above] = superiors(who);
       if (!above) return false;
       // With everyone in meetings they carry on alone, but not for ever. The boss will be told.
-      if (!boss && !walked && visit.stage < 7) return false;
-      tell(player, "fetching", other(walked ? "walked-out" : "fetching", boss || above));
+      if (!boss && !walked && !how && visit.stage < 7) return false;
+      if (how !== "silent") tell(player, "fetching", other(walked ? "walked-out" : how || "fetching", boss || above));
       visit.phase = "fetch";
       visit.called = boss;
       visit.next = 90; // give up on the walk after this, and shout
@@ -440,6 +553,10 @@
     }
     const place = (room) => talkParts.PLACES[room] || "the office";
 
+    const offence = (player) =>
+      !visit.topic ? `loitering in ${place(player.room)}`
+        : visit.topic.sex === "woman" ? "making women uncomfortable by standing too close" : "squaring up to people";
+
     const stare = (player) => {
       for (const p of near(visit.who, 110).slice(0, 3)) lookAt(p, player, 2.5);
     };
@@ -497,6 +614,10 @@
       }
       if (visit.next > 0) return;
       const top = who.home.seat.rank === 4;
+      if (visit.released && visit.topic) {
+        dismiss(); // it was never about standing still
+        return;
+      }
       feel(who, "irritated");
       stare(player);
       visit.next = pauseOf(who);
@@ -511,14 +632,21 @@
       if (!visit.released && (visit.stage === 1 || visit.warned)) {
         visit.released = true;
         Object.assign(visit, { x: player.x, y: player.y, calm: 0 });
-        tell(player, "releasing", other("releasing"));
+        tell(player, "releasing", other(visit.topic ? "releasing-close" : "releasing"));
         return;
       }
       if (visit.warned) {
         fire(player, "ignored the CEO, at length and in person");
         return;
       }
-      if (visit.stage === 0) witness(who, `${who.who.name} had to tell them off for loitering in ${place(player.room)}.`);
+      if (visit.topic && top && visit.stage === 0 && ++toldByCeo > 1) {
+        // The second time is a last warning. There is no third.
+        if (toldByCeo > 2) fire(player, "was told twice by the CEO to keep a respectful distance");
+        else warn(player);
+        if (visit) visit.stage++;
+        return;
+      }
+      if (visit.stage === 0) witness(who, `${who.who.name} had to tell them off for ${offence(player)}.`);
       if (visit.stage > 2) {
         if (top) {
           warn(player);
@@ -526,13 +654,22 @@
         }
         if (goAbove(player)) return;
       }
-      tell(player, "scolding", remarks.scolding(who.home.seat.rank, visit.tone, Math.min(2, visit.stage), visit.said), { stage: visit.stage });
+      tell(player, "scolding", scolding(who), { stage: visit.stage, about: visit.topic?.sex });
       visit.stage++;
+    }
+
+    function scolding(who) {
+      const { topic, tone, said } = visit;
+      const stage = Math.min(2, visit.stage);
+      const { rank } = who.home.seat;
+      if (!topic) return remarks.scolding(rank, tone, stage, said);
+      if (topic.victim === who) return remarks.tooClose(topic.sex, tone, stage, said);
+      return remarks.complaint(topic.sex, rank, tone, stage, said);
     }
 
     function warn(player) {
       visit.warned = true;
-      tell(player, "warning", other("warning"));
+      tell(player, "warning", other(visit.topic ? "warning-close" : "warning"));
     }
 
     function fire(player, reason) {
@@ -547,7 +684,7 @@
       const { who } = visit;
       visit.over = true;
       if (player) {
-        tell(player, "satisfied", other("satisfied"));
+        if (!visit.topic) tell(player, "satisfied", other("satisfied"));
         who.hello = 1.2;
         who.nod = 0.7;
       }
@@ -629,12 +766,13 @@
       answers = answers.filter((reply) => reply.wait > 0);
       watch(dt, player);
       running(dt, player);
+      personalSpace(dt, player);
       if (visit) runVisit(dt, player);
       else if (conduct.oddness > GRACE) haveAWord(player);
     }
 
     /** The player has walked into someone, who may be owed an apology. */
-    const hurt = (p) => (p.hurtAt = clock);
+    const hurt = (p) => Object.assign(p, { hurtAt: clock, hurtBy: "bump" });
 
     /** What was just said to the player, once. */
     function takeRemark() {

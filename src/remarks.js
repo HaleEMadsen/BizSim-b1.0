@@ -217,7 +217,111 @@
     ["Anyway. Work.", "Right. I'm off back to this.", "That's my break gone. See you."],
     ["I've got to go. I've got so much to do.", "Sorry, no, I can't, I have to work!", "Is that the time? It is. Oh no."],
   ];
+  // You are standing too close. TOO_CLOSE[sex][tone], then three stages.
+  const TOO_CLOSE = {
+    woman: [
+      [
+        ["Sorry, could you give me a little room?", "Oh! You're quite close. Could you step back a bit?", "Would you mind standing over there, dear? Thank you.", "I'm sure you don't realise, but you're right on top of me."],
+        ["I did ask. Please step back.", "This is making me uncomfortable. I'd like you to know that.", "I don't like saying it, but I need you to move away from me.", "No, a bit further than that. A good bit."],
+        ["Please stop. I mean it. I'll have to tell somebody.", "I've been nice about this three times. I shouldn't have had to be.", "I'm not imagining it, and I'm not going to pretend I am."],
+      ],
+      [
+        ["Back up.", "That's close enough. It was close enough a yard ago.", "There's a whole office. Use the rest of it.", "Personal space. Look it up, over there."],
+        ["I said back up.", "I'm writing down the time. Carry on.", "You've been told once. HR likes it when we can say that.", "Do you stand this close to the men? I've watched. You don't."],
+        ["One more time and it goes on a form with your name at the top.", "This has a name, you know, and a policy. It's laminated.", "Last chance to discover the other side of the room."],
+      ],
+      [
+        ["Whoa! Excuse me? Back OFF!", "Why are you so CLOSE to me?", "Can you NOT? Can you just NOT?", "I can feel you BREATHING! Step back!"],
+        ["I TOLD you to back off!", "Get AWAY from me! I'm not saying it again!", "Is everybody seeing this? Is ANYBODY seeing this?", "What is WRONG with you? Move!"],
+        ["That's harassment! That is what that IS!", "I'm telling EVERYONE! I'm starting with my boss!", "STAY over THERE! There! No, FURTHER!"],
+      ],
+    ],
+    man: [
+      [
+        ["Bit close there, my friend.", "Ha. Are we dancing? Give me a bit of room.", "You all right? Only you're nearly in my shirt.", "I'd shake your hand, but I can't get my arm up."],
+        ["No, really. Step back a bit, would you?", "I can see what you had for lunch. Let's fix that.", "I'm a patient man, but I'm also a warm one. Move back."],
+        ["Come on, now. I don't want to make a thing of it.", "I'm asking you for the last time, and I'm still asking nicely.", "You're a strange one. Go and be strange over there."],
+      ],
+      [
+        ["You're in my face.", "Can I help you from further away?", "Is there something on my nose? Then move.", "One of us should step back. It isn't going to be me."],
+        ["Still in my face.", "Are you measuring me for a suit?", "I've had haircuts less intimate than this."],
+        ["Step back, or I get someone who'll make you.", "Whatever you're trying to prove, you've proved the other thing.", "I'm going to count to three, and then I'm going to file something."],
+      ],
+      [
+        ["What? WHAT? Why are you in my FACE?", "Back up, back up, BACK UP!", "You want something? No? Then MOVE!", "Do I KNOW you? Not THIS well!"],
+        ["Are you trying to START something?", "I said MOVE! Are you deaf as well as close?", "Get out of my AIR!"],
+        ["That's IT! I'm THIS close! No, YOU'RE this close!", "Last warning, pal! I've got a boss and I'm not afraid to USE them!", "I will scream! I'm not proud! I'll DO it!"],
+      ],
+    ],
+  };
+  // The supervisor, come about a complaint from a woman: by rank and tone the first time...
+  const HARASSMENT = {
+    2: [
+      ["I need a serious word. One of my team says you stand far too close to her. She shouldn't have to say it.", "Somebody on my team is upset, and it's about you. Let's talk about distance.", "I'd like to believe you didn't realise. After this conversation, you'll realise."],
+      ["One of my people has complained about you. The word she used was 'looming'.", "You've been crowding a woman on my team. It stops today.", "I've had a complaint. It isn't about the coffee."],
+      ["What do you think you're DOING, hanging over my staff like that?", "She came to me SHAKING! Do you know what you LOOK like out there?", "My team is not here for you to BREATHE on!"],
+    ],
+    3: [
+      ["This is a conversation about harassment. I'd rather we had it now than with a lawyer present.", "A colleague feels unsafe around you. I take that seriously, and I'd like to see you do the same.", "I'm told this isn't a misunderstanding. I'm giving you one chance to make it look like one."],
+      ["A complaint of harassment has reached my desk. You'll notice I got up for it.", "There's a policy on this. It has eleven pages, and you've managed most of them standing still.", "In my department, women do their work without an apprentice attached."],
+      ["HARASSMENT! In MY department! By the APPRENTICE!", "Do you know what one of these COSTS? Do you know what they put in the NEWSPAPER?", "You keep your distance, or I'll have the distance written into a COURT ORDER!"],
+    ],
+    4: [
+      ["I've been told something about you that I very much didn't want to hear. Women here are uncomfortable around you.", "I vouched for you. Now I'm hearing the word 'harassment'. Help me understand.", "People must feel safe in my company. At the moment, some don't, and it's because of you."],
+      ["I've heard the word 'harassment' and your name in the same sentence. I don't intend to hear it twice.", "I've a lawyer who bills by the minute. You're about to become very expensive.", "You carry my name around this building. You don't carry it that close to people."],
+      ["Harassment! My OWN apprentice! I have to read it off a FORM!", "I built this company for forty years, and you'll have it on the evening NEWS by Friday!", "You'll keep your hands, your feet and your BREATH to yourself!"],
+    ],
+  };
+  // ...and by tone if you are still there.
+  const HARASSMENT_MORE = [
+    [
+      ["If somebody steps back, you don't step forward. That's all there is to it.", "It doesn't matter how you meant it. It matters how it was to stand there.", "An arm's length. A long arm. Can you do that?"],
+      ["I'm not hearing 'sorry'. I was rather listening for it.", "I'd hoped to keep this off your record. It's getting harder.", "The next complaint won't come with a conversation."],
+    ],
+    [
+      ["You're not in trouble for standing. You're in trouble for where.", "Everyone else here has worked out how far away to be. It took them no training at all.", "Don't explain it. There's no version of this that improves with detail."],
+      ["This is being written down. So was the last thing I said.", "I've a file open. It's thin. Keep it thin.", "HR will want a word, and they've more words than I have."],
+    ],
+    [
+      ["WHY would you stand like that? WHO stands like that?", "You see that wall? THAT'S how far! The WALL!", "It's not CHARMING! Whoever told you it was charming, they were LYING!"],
+      ["Say you UNDERSTAND! Say it from over THERE!", "One more complaint! ONE! I dare you!", "I've had the training! I've GIVEN the training! You ARE the training!"],
+    ],
+  ];
+  // Or from a man, which is taken for a quarrel. CROWDING[tone], then three stages.
+  const CROWDING = [
+    [
+      ["I hear you've been squaring up to one of ours. Is everything all right?", "One of the men says you won't get out of his face. He was quite polite about it.", "People need a little elbow room, you know. It's what the elbows are for."],
+      ["If there's a quarrel, bring it to me. Don't stand on his shoes.", "Give people a step. They'll like you better from there."],
+      ["I'd like this to be the end of it.", "I'm trying to see your side. It's very close to his."],
+    ],
+    [
+      ["I've a grown man at my desk saying you're in his face. I'd like that sentence never to come up again.", "Was it a fight or a fondness? Don't tell me. Stop it either way.", "This is an office. The boxing's on Thursdays, somewhere else."],
+      ["Whatever you're proving, prove it at a distance.", "Two paces. I've seen you count."],
+      ["I've better things to do than hold a ruler between grown men.", "I'm making a note. The note says 'again'."],
+    ],
+    [
+      ["You want to square up to somebody? Try ME!", "What are you, a WARDROBE? Get out of people's faces!", "I've got grown men complaining they can't BREATHE!"],
+      ["Personal SPACE! It's in the NAME!", "This is a place of BUSINESS, not a BUS!"],
+      ["I'll paint a CIRCLE round you! I'll do it! I've got PAINT!", "Back OFF from people! What's so HARD about it?"],
+    ],
+  ];
+  const REPORTING = [
+    ["I'm sorry, but this isn't all right. I'm going to speak to the {boss}.", "I did ask you. I'd like the {boss} to ask you now.", "No. I'm going to get the {boss}. Please don't follow me."],
+    ["That's it. The {boss} can explain personal space to you.", "Stay there. I'm reporting this to the {boss}.", "I've finished asking. The {boss} won't be asking either."],
+    ["I'm getting the {boss}! Don't you come NEAR me!", "That's ENOUGH! The {boss} is going to hear every WORD of this!", "You're DONE! {boss}! I need the {boss}!"],
+  ];
+  const RELEASING_CLOSE = [
+    ["Thank you for listening. Keep a respectful distance, and we'll leave it there.", "That's all. Give people room, and I shan't need to come back.", "Go on, then. And mind how close you stand."],
+    ["We're finished. Arm's length. From everyone.", "You may go. Take the long way round people.", "That's all. If I hear about this again, it won't be a chat."],
+    ["Now GO! And keep your DISTANCE!", "Get out of my sight! From FURTHER AWAY than that!", "Go! Walk! NOT NEAR ANYBODY!"],
+  ];
+  const WARNING_CLOSE = [
+    ["I'll say this once, gently. If it happens again, or you go on ignoring me, you no longer work here.", "I have a duty to the people here, and it comes before you. This is your last chance."],
+    ["Final warning. I'd sooner lose one apprentice than one good employee.", "You've one chance left. Keep your distance, and get out of my sight."],
+    ["ONE more word about this and you're FIRED! OUT! With a REPUTATION!", "LAST warning! I'll have you out on the street, at a RESPECTFUL DISTANCE!"],
+  ];
   const POOLS = {
+    reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,
     opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
     "small-talk": SMALL_TALK, parting: PARTING,
     fetching: FETCHING, chasing: CHASING, "walked-out": WALKED_OUT, releasing: RELEASING, satisfied: SATISFIED,
@@ -245,7 +349,8 @@
     const voiceOf = ({ neuroticism, agreeableness }) => [band(neuroticism), band(agreeableness)];
     /** Soft, cold or hot. */
     const toneOf = ({ neuroticism, agreeableness }) => band(50 + (neuroticism - agreeableness) * 0.6);
-    const quote = (line) => line && `\u201c${line.replace(/'/g, "\u2019")}\u201d`;
+    const curly = (line) => line.replace(/(^|\s)'/g, "$1\u2018").replace(/'/g, "\u2019");
+    const quote = (line) => line && `\u201c${curly(line)}\u201d`;
 
     return {
       voiceOf, toneOf,
@@ -253,12 +358,17 @@
       loitering: ([n, a], stage, said) => quote(fresh(VOICES[n][a][stage], said)),
       /** A supervisor's. `stage` runs from 0 to 2. */
       scolding: (rank, tone, stage, said) => quote(fresh(BOSSES[rank][tone][stage], said)),
+      /** Somebody the player is standing too close to. `stage` runs from 0 to 2. */
+      tooClose: (sex, tone, stage, said) => quote(fresh(TOO_CLOSE[sex][tone][stage], said)),
+      /** Their supervisor, about it: `sex` is that of whoever complained. */
+      complaint: (sex, rank, tone, stage, said) =>
+        quote(fresh(sex === "man" ? CROWDING[tone][stage] : stage ? HARASSMENT_MORE[tone][stage - 1] : HARASSMENT[rank][tone], said)),
       other: (kind, tone, boss) => quote(fresh(POOLS[kind][tone]))?.replaceAll("{boss}", boss),
-      plain: (kind, tone) => fresh(POOLS[kind][tone]).replace(/'/g, "\u2019"),
+      plain: (kind, tone) => curly(fresh(POOLS[kind][tone])),
     };
   }
 
   const count = (list) => (Array.isArray(list) ? list.reduce((sum, item) => sum + count(item), 0) : 1);
-  createRemarks.total = [VOICES, ...Object.values(BOSSES), ...Object.values(POOLS)].reduce((sum, list) => sum + count(list), 0);
+  createRemarks.total = [VOICES, HARASSMENT_MORE, CROWDING, ...Object.values(TOO_CLOSE), ...Object.values(HARASSMENT), ...Object.values(BOSSES), ...Object.values(POOLS)].reduce((sum, list) => sum + count(list), 0);
   Object.assign(globalThis, { createRemarks });
 }

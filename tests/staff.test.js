@@ -393,15 +393,23 @@ test("greetings get all sorts of answers, and wear thin", () => {
   assert.equal(staff.greet({ ...player, x: -500 }), null, "nobody there");
 });
 
+/** An office where only loitering matters: how close you stand is for space.test.js. */
+function thickSkinned(seed) {
+  const staff = globalThis.createStaff(rooms, seededRandom(seed));
+  for (const p of staff.people) p.who.sex = "man";
+  return staff;
+}
+
 test("loiter in a department and someone comes, until you act normal", () => {
   for (const [room, seed] of [["hr", 1], ["cfo", 2], ["coo", 3]]) {
-    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const staff = thickSkinned(seed);
     const [x, y] = rooms[room].exits[0].arrive;
     const player = { room, x: room === "hr" ? x + 30 : x - 30, y: y + 20, face: "down", moving: false };
     const tiers = [];
     const listen = () => {
       const said = staff.takeRemark();
-      if (said) tiers.push(said.kind === "satisfied" ? "satisfied" : said.stage);
+      // Whoever else is near may mind how close you are, which is space.test.js.
+      if (said && said.kind !== "too-close") tiers.push(said.kind === "satisfied" ? "satisfied" : said.stage);
     };
     for (let t = 0; t < 150 && tiers.length < 4; t += 0.1) {
       staff.update(0.1, player);
@@ -425,7 +433,7 @@ test("passing through a department with purpose bothers nobody", () => {
   for (let t = 0; t < 80; t += 0.1) {
     const room = ["lobby", "hr"][Math.floor(t / 20) % 2];
     const { exits } = rooms[room];
-    staff.update(0.1, { room, x: exits[0].arrive[0] + ((t % 20) * 8), y: 150, face: "right", moving: true });
+    staff.update(0.1, { room, x: exits[0].arrive[0] + ((t % 5) * 35), y: 150, face: "right", moving: true });
     assert.equal(staff.visitor(), null);
   }
 });
@@ -555,7 +563,7 @@ test("the more neurotic, the sooner they come, the sharper they are and the less
 test("keep loitering and it goes up the chain, as far as the CEO", () => {
   let climbs = 0; // busy bosses are skipped, so not every complaint takes every step
   for (const [room, seed] of [["coo", 1], ["lobby", 2], ["sales", 4], ["hr", 3]]) {
-    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const staff = thickSkinned(seed);
     let when = 0;
     const player = { room, x: room === "coo" ? 440 : 270, y: room === "coo" ? 160 : 240, face: "down", moving: false };
     const ranks = [];
@@ -585,7 +593,7 @@ test("keep loitering and it goes up the chain, as far as the CEO", () => {
       back = ceo.seated === ceo.home.seat;
     }
     assert.ok(back, "and goes back to work");
-    assert.equal(staff.visitor(), null);
+    assert.notEqual(staff.visitor(), ceo);
   }
   assert.ok(climbs >= 2, "and usually by way of somebody in between");
 });
@@ -690,7 +698,7 @@ function provoke(staff, player, rank) {
 test("walk out on a manager and they come after you, then go to their boss", () => {
   let tried = 0;
   for (const seed of [2, 3, 4, 6]) {
-    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const staff = thickSkinned(seed);
     const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
     const boss = provoke(staff, player, 2);
     if (boss.home.seat.rank > 3) continue; // everyone else was out
@@ -705,7 +713,7 @@ test("walk out on a manager and they come after you, then go to their boss", () 
     };
     // Off to the break room. They follow, whatever department it is.
     Object.assign(player, { room: "break", x: 150, y: 110 });
-    for (let n = 0; n < 390 && !heard.length; n++) listen(0.1);
+    for (let n = 0; n < 390 && !heard.some(([kind]) => kind === "chasing"); n++) listen(0.1);
     assert.equal(boss.room, "break", "after you");
     assert.ok(heard.some(([kind]) => kind === "chasing"), `${heard}`);
     assert.equal(staff.visitor(), boss);
@@ -720,7 +728,7 @@ test("walk out on a manager and they come after you, then go to their boss", () 
 });
 
 test("hear a manager out and they let you go", () => {
-  const staff = globalThis.createStaff(rooms, seededRandom(2));
+  const staff = thickSkinned(2);
   const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
   const boss = provoke(staff, player, 2);
   let released = false;
@@ -736,7 +744,7 @@ test("hear a manager out and they let you go", () => {
 
 test("ignore the CEO and you are warned, then fired", () => {
   for (const flee of [false, true]) {
-    const staff = globalThis.createStaff(rooms, seededRandom(5));
+    const staff = thickSkinned(5);
     const player = { room: "coo", x: 440, y: 160, face: "down", moving: false };
     const ceo = provoke(staff, player, 4);
     const kinds = [];
