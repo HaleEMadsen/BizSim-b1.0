@@ -396,7 +396,11 @@ test("greetings get all sorts of answers, and wear thin", () => {
 /** An office where only loitering matters: how close you stand is for space.test.js. */
 function thickSkinned(seed) {
   const staff = globalThis.createStaff(rooms, seededRandom(seed));
-  for (const p of staff.people) p.who.sex = "man";
+  const { update } = staff;
+  staff.update = (dt, player) => {
+    for (const p of staff.people) p.crowded = 0;
+    update(dt, player);
+  };
   return staff;
 }
 

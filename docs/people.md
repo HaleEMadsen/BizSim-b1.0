@@ -205,13 +205,18 @@ off first and they come after you, into any room. Walk off again, or keep out of
 beside the chair is not. A woman takes it for harassment after about 5 seconds, a man for
 squaring up after about 10, and only if you are facing him, right up close. The time
 shrinks with neuroticism, a poor opinion of you and, for women, youth, and grows with
-agreeableness *(all chosen)*. A look comes first, then a scowl, then words. The wary give
+agreeableness *(all chosen)*. A woman also minds being stared at from
+further off: she takes it that you are checking her out. A look comes first, then a scowl,
+then words. The wary give
 one warning before they report you, most two, the placid and men three. Highly strung women
 may skip all that and go to their supervisor without a word.
 
-The supervisor comes to find you wherever you are, with their own lines about it. Hear them
-out and they go. A second report starts a step higher and a third at the top. The CEO talks
-to you once, warns you once and then fires you. Everyone who hears of it can pass it on.
+The supervisor comes to find you wherever you are, and calls it what it is. They name her,
+ask why you were ogling her, and bring up the last woman who complained. Hear them out and
+they go. A second report starts a step higher and a third at the top. When it reaches the
+CEO there is a hearing (section 9), usually ending in a warning the first time and the sack
+the second. It is a case like any other, so those involved remember it, and word that you
+are a pervert gets round.
 Someone who agreed to a chat and thinks well of you doesn't mind you close, and E can
 win back a warning.
 

@@ -221,19 +221,19 @@
   const TOO_CLOSE = {
     woman: [
       [
-        ["Sorry, could you give me a little room?", "Oh! You're quite close. Could you step back a bit?", "Would you mind standing over there, dear? Thank you.", "I'm sure you don't realise, but you're right on top of me."],
-        ["I did ask. Please step back.", "This is making me uncomfortable. I'd like you to know that.", "I don't like saying it, but I need you to move away from me.", "No, a bit further than that. A good bit."],
-        ["Please stop. I mean it. I'll have to tell somebody.", "I've been nice about this three times. I shouldn't have had to be.", "I'm not imagining it, and I'm not going to pretend I am."],
+        ["Sorry, could you give me a little room? You're right on top of me.", "Oh! Were you... looking at something? Could you step back?", "I'm sure you don't mean it like that, but it feels like you do. Step back, please.", "My eyes are up here, dear. And you should be over there."],
+        ["You're doing it again. It's making my skin crawl, if I'm honest.", "I don't like saying it, but I feel like I'm being ogled.", "Please don't look at me like that. And please don't do it from there.", "I'm not here to be admired. I'm here to do the invoices."],
+        ["This is harassment. I'm sorry, but that's the word for it.", "I've been nice about this three times. I shouldn't have had to be.", "I feel uncomfortable at my own desk, and it's because of you. I'll have to tell somebody."],
       ],
       [
-        ["Back up.", "That's close enough. It was close enough a yard ago.", "There's a whole office. Use the rest of it.", "Personal space. Look it up, over there."],
-        ["I said back up.", "I'm writing down the time. Carry on.", "You've been told once. HR likes it when we can say that.", "Do you stand this close to the men? I've watched. You don't."],
-        ["One more time and it goes on a form with your name at the top.", "This has a name, you know, and a policy. It's laminated.", "Last chance to discover the other side of the room."],
+        ["Are you checking me out? Don't answer. Just stop.", "Eyes up. Feet back.", "Is this the part where you smell my hair? Back up.", "Whatever you're picturing, picture it over there."],
+        ["Still leering. Noted, with the time.", "Do you stand this close to the men? I've watched. You don't.", "There's a word for men who hover like this. HR spells it out on page one.", "I'm not flattered. I'm taking notes."],
+        ["One more time and it goes on a form, under 'pervert'.", "This is sexual harassment. It has a policy. It's laminated.", "You've had two warnings. Most creeps only get the one."],
       ],
       [
-        ["Whoa! Excuse me? Back OFF!", "Why are you so CLOSE to me?", "Can you NOT? Can you just NOT?", "I can feel you BREATHING! Step back!"],
-        ["I TOLD you to back off!", "Get AWAY from me! I'm not saying it again!", "Is everybody seeing this? Is ANYBODY seeing this?", "What is WRONG with you? Move!"],
-        ["That's harassment! That is what that IS!", "I'm telling EVERYONE! I'm starting with my boss!", "STAY over THERE! There! No, FURTHER!"],
+        ["Whoa! Are you checking me OUT? Back OFF!", "Why are you BREATHING on me, you creep?", "Did you just SNIFF me? Did he just SNIFF me?", "EYES! UP! HERE!"],
+        ["Stop LEERING at me!", "Get AWAY from me, you pervert!", "Is everybody seeing this? He's doing it AGAIN!", "I am not your EYE CANDY! Move!"],
+        ["That's sexual HARASSMENT! That is what that IS!", "PERVERT! There's a pervert! He's right HERE!", "I'm telling EVERYONE! I'm starting with my boss, and then your MOTHER!"],
       ],
     ],
     man: [
@@ -257,34 +257,40 @@
   // The supervisor, come about a complaint from a woman: by rank and tone the first time...
   const HARASSMENT = {
     2: [
-      ["I need a serious word. One of my team says you stand far too close to her. She shouldn't have to say it.", "Somebody on my team is upset, and it's about you. Let's talk about distance.", "I'd like to believe you didn't realise. After this conversation, you'll realise."],
-      ["One of my people has complained about you. The word she used was 'looming'.", "You've been crowding a woman on my team. It stops today.", "I've had a complaint. It isn't about the coffee."],
-      ["What do you think you're DOING, hanging over my staff like that?", "She came to me SHAKING! Do you know what you LOOK like out there?", "My team is not here for you to BREATHE on!"],
+      ["{name} came to me rather upset. She says you've been leering at her. Why would she say that?", "I need a difficult word. {name} feels you've been checking her out, and she'd like to do her job without it.", "{name} doesn't want to sit at her own desk while you're about. What were you doing, exactly?", "I'd love to think {name} got the wrong idea. How did you give it to her?"],
+      ["{name} says you were checking her out. Were you? Think before you answer.", "Why were you hanging over {name} like a cheap lamp?", "{name} used the word 'pervert'. She doesn't use words like that. She does spreadsheets.", "What were you looking at, over by {name}? It wasn't her screen."],
+      ["Why were you OGLING {name}? In MY team? In DAYLIGHT?", "{name} says you're a CREEP! I've come to see it for MYSELF!", "What is WRONG with you? {name} is a colleague, not a VIEW!", "Were you checking out {name}? WERE you? I can SEE you thinking up a lie!"],
     ],
     3: [
-      ["This is a conversation about harassment. I'd rather we had it now than with a lawyer present.", "A colleague feels unsafe around you. I take that seriously, and I'd like to see you do the same.", "I'm told this isn't a misunderstanding. I'm giving you one chance to make it look like one."],
-      ["A complaint of harassment has reached my desk. You'll notice I got up for it.", "There's a policy on this. It has eleven pages, and you've managed most of them standing still.", "In my department, women do their work without an apprentice attached."],
-      ["HARASSMENT! In MY department! By the APPRENTICE!", "Do you know what one of these COSTS? Do you know what they put in the NEWSPAPER?", "You keep your distance, or I'll have the distance written into a COURT ORDER!"],
+      ["{name} has made a complaint of sexual harassment. I'd like to hear why you were standing over her like that.", "I've had {name} in my office, close to tears. Tell me what you thought you were doing.", "{name} feels unsafe around you. I take that very seriously, and I'd like to see you do the same.", "I'm told you couldn't take your eyes off {name}. You'll be taking them off now."],
+      ["Sexual harassment. {name}'s complaint, your name. Explain the leering.", "I run a department, not a peep show. Why were you staring at {name}?", "Tell me why {name} needs a chaperone to do her filing.", "Our harassment policy is eleven pages long. {name} says you managed most of it standing still."],
+      ["SEXUAL HARASSMENT! In MY department! {name} is SHAKING!", "You were LEERING at {name}! She's a person, not a WINDOW DISPLAY!", "Do you know what a PERVERT costs me? In LAWYERS? Ask {name} what she wants to do about it!", "Keep your eyes off {name}, or I'll have them put in the CONTRACT!"],
     ],
     4: [
-      ["I've been told something about you that I very much didn't want to hear. Women here are uncomfortable around you.", "I vouched for you. Now I'm hearing the word 'harassment'. Help me understand.", "People must feel safe in my company. At the moment, some don't, and it's because of you."],
-      ["I've heard the word 'harassment' and your name in the same sentence. I don't intend to hear it twice.", "I've a lawyer who bills by the minute. You're about to become very expensive.", "You carry my name around this building. You don't carry it that close to people."],
-      ["Harassment! My OWN apprentice! I have to read it off a FORM!", "I built this company for forty years, and you'll have it on the evening NEWS by Friday!", "You'll keep your hands, your feet and your BREATH to yourself!"],
+      ["{name} says you've been harassing her. I vouched for you. Help me understand why you were ogling her.", "I've heard something about you and {name} that I very much didn't want to hear."],
+      ["You carry my name around this building, and you've been using it to leer at {name}.", "I've a lawyer who bills by the minute. Tell me quickly why you were checking out {name}."],
+      ["My OWN apprentice! A PERVERT! {name} had to put it on a FORM!", "I built this company for forty years, and you'll have it on the evening NEWS for ogling {name}!"],
     ],
   };
-  // ...and by tone if you are still there.
+  // ...by tone if she isn't the first...
+  const HARASSMENT_AGAIN = [
+    ["First {before}, and now {name}. I can't go on calling it a misunderstanding.", "{name} is the second person to come to us about you, after {before}. That's a pattern, I'm afraid.", "I'd hoped you'd learned something from {before}. {name} tells me you haven't."],
+    ["{before}. Now {name}. Are you working through the org chart?", "I see you've moved on from {before} to {name}. We noticed. Everybody noticed.", "{before} said you were a creep. {name} has seconded it. The motion carries."],
+    ["FIRST {before}! NOW {name}! Is there ANYBODY you don't leer at?", "{name} AND {before}? What are you, a one-man SCANDAL?", "I've got a QUEUE of women outside my office! {before}! {name}! WHO'S NEXT?"],
+  ];
+  // ...and then again if you are still there.
   const HARASSMENT_MORE = [
     [
-      ["If somebody steps back, you don't step forward. That's all there is to it.", "It doesn't matter how you meant it. It matters how it was to stand there.", "An arm's length. A long arm. Can you do that?"],
-      ["I'm not hearing 'sorry'. I was rather listening for it.", "I'd hoped to keep this off your record. It's getting harder.", "The next complaint won't come with a conversation."],
+      ["It doesn't matter how you meant it. It matters how it felt to {name}, and it felt like being undressed.", "If she steps back, you don't step forward. And you don't look her up and down while she does it.", "People come here to work. They don't come here to be looked at.", "Were you going to tell {name} she'd dropped something? No? Then I don't see what else it could be."],
+      ["I'm not hearing 'sorry'. I was rather listening for it.", "The next complaint won't come with a conversation.", "I'd like you to stay well away from {name}. Can you do that for me?"],
     ],
     [
-      ["You're not in trouble for standing. You're in trouble for where.", "Everyone else here has worked out how far away to be. It took them no training at all.", "Don't explain it. There's no version of this that improves with detail."],
-      ["This is being written down. So was the last thing I said.", "I've a file open. It's thin. Keep it thin.", "HR will want a word, and they've more words than I have."],
+      ["Don't say it was a compliment. {name} didn't take it as one, and neither will a judge.", "You weren't 'just standing there'. Coat stands just stand there. Coat stands don't leer.", "Was it her work you were admiring? What does {name} work on? Quickly, now.", "Everyone else here manages to talk to {name}'s face."],
+      ["This is being written down, under 'sexual harassment'. So was the last thing I said.", "I've a file open. It's thin. Keep it thin, and keep away from {name}.", "HR will want a word, and the word is 'pervert'."],
     ],
     [
-      ["WHY would you stand like that? WHO stands like that?", "You see that wall? THAT'S how far! The WALL!", "It's not CHARMING! Whoever told you it was charming, they were LYING!"],
-      ["Say you UNDERSTAND! Say it from over THERE!", "One more complaint! ONE! I dare you!", "I've had the training! I've GIVEN the training! You ARE the training!"],
+      ["WHO looks at a colleague like that? At WORK? With their actual EYES?", "Don't tell me you were LOST! Nobody gets lost two inches from {name}'s BLOUSE!", "It's not CHARMING! Whoever told you it was charming was LYING! And probably a pervert TOO!", "Take a cold SHOWER! On your OWN time!"],
+      ["You see {name}? You go the OTHER WAY! You take the STAIRS!", "One more complaint! ONE! I'll have it printed on your FOREHEAD!", "I've GIVEN the harassment training! You ARE the harassment training!"],
     ],
   ];
   // Or from a man, which is taken for a quarrel. CROWDING[tone], then three stages.
@@ -304,6 +310,40 @@
       ["Personal SPACE! It's in the NAME!", "This is a place of BUSINESS, not a BUS!"],
       ["I'll paint a CIRCLE round you! I'll do it! I've got PAINT!", "Back OFF from people! What's so HARD about it?"],
     ],
+  ];
+  // She caught you looking from further off. By tone, then three stages.
+  const LEERING = [
+    [
+      ["Have I got something on my face, dear? You've been staring.", "You're looking at me in a way I don't much like.", "Can I help you? It's only that you haven't blinked."],
+      ["You're staring again. It really does make me uncomfortable.", "Please find something else to look at. We've got a lovely plant.", "I can feel you looking. I'd like to stop feeling it."],
+      ["I've asked you to stop ogling me. I'm going to have to tell somebody."],
+    ],
+    [
+      ["Take a photograph. Actually, don't. Don't you dare.", "Are you checking me out, or having a stroke? Either way, look elsewhere.", "Seen enough?"],
+      ["Still staring. Do you do this on trains?", "Eyes on your own work. You must have some.", "I'm timing you. It isn't a flattering number."],
+      ["That's leering, that is. I've looked up the definition, and it had your posture."],
+    ],
+    [
+      ["WHAT are you looking at?", "Why are you STARING at me? Stop it! STOP it!", "Are you checking me OUT? From THERE?"],
+      ["He's STILL looking! Somebody turn him ROUND!", "Put your eyes BACK in your HEAD!", "Stop undressing me with your EYES! I've got a MEETING!"],
+      ["That's IT, you PEEPING TOM! I'm telling my BOSS!"],
+    ],
+  ];
+  // The CEO, about harassment, when there is no Claude to speak for them.
+  const HEARING_LEER = [
+    ["{name} tells me you've been leering at her. I'd like to hear why.", "I'm going to ask this gently, once. What were you doing, hanging about {name} like that?"],
+    ["Why were you checking out {name}? Take your time. My lawyer charges for it.", "{name} says you're a pervert. I hired an apprentice. Clear that up for me."],
+    ["You've been OGLING {name}! In MY building! WHY?", "A PERVERT! They tell me my apprentice is a PERVERT! Well? ARE you?"],
+  ];
+  const REPORTING_WOMAN = [
+    ["No. I feel harassed, and I'm going to tell the {boss}.", "I did ask you to stop looking at me like that. The {boss} can ask you now.", "I'm going to the {boss}. Please don't watch me leave."],
+    ["That's sexual harassment, and that's the {boss}'s door. Watch me connect them.", "I'm off to tell the {boss} about the pervert. That's you, in case you were wondering.", "Enjoy the view. It's going to fetch the {boss}."],
+    ["I'm getting the {boss}, you CREEP! Don't you come NEAR me!", "PERVERT! {boss}! There's a PERVERT!", "You're DONE! The {boss} is going to hear about every single LEER!"],
+  ];
+  const RELEASING_WOMAN = [
+    ["That's all. Leave {name} alone, and keep your eyes to yourself.", "Go on, then. And if you should pass {name}, look at the floor."],
+    ["We're finished. Eyes up, hands down, arm's length.", "Off you go. Not that way. {name} sits that way."],
+    ["Now GO! And don't you LOOK at {name} on the way out!", "OUT! Eyes on the CEILING! All the way to the DOOR!"],
   ];
   const REPORTING = [
     ["I'm sorry, but this isn't all right. I'm going to speak to the {boss}.", "I did ask you. I'd like the {boss} to ask you now.", "No. I'm going to get the {boss}. Please don't follow me."],
@@ -355,7 +395,7 @@
   ];
   const POOLS = {
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
-    abused: ABUSED,
+    abused: ABUSED, "hearing-leer": HEARING_LEER, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,
     opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
     "small-talk": SMALL_TALK, parting: PARTING,
@@ -384,6 +424,8 @@
     const voiceOf = ({ neuroticism, agreeableness }) => [band(neuroticism), band(agreeableness)];
     /** Soft, cold or hot. */
     const toneOf = ({ neuroticism, agreeableness }) => band(50 + (neuroticism - agreeableness) * 0.6);
+    /** Put a name or a job where a line has {name}, {before} or {boss}. */
+    const fill = (line, words = {}) => line && Object.entries(words).reduce((text, [key, word]) => text.replaceAll(`{${key}}`, word), line);
     const curly = (line) => line.replace(/(^|\s)'/g, "$1\u2018").replace(/'/g, "\u2019");
     const quote = (line) => line && `\u201c${curly(line)}\u201d`;
 
@@ -395,15 +437,23 @@
       scolding: (rank, tone, stage, said) => quote(fresh(BOSSES[rank][tone][stage], said)),
       /** Somebody the player is standing too close to. `stage` runs from 0 to 2. */
       tooClose: (sex, tone, stage, said) => quote(fresh(TOO_CLOSE[sex][tone][stage], said)),
-      /** Their supervisor, about it: `sex` is that of whoever complained. */
-      complaint: (sex, rank, tone, stage, said) =>
-        quote(fresh(sex === "man" ? CROWDING[tone][stage] : stage ? HARASSMENT_MORE[tone][stage - 1] : HARASSMENT[rank][tone], said)),
-      other: (kind, tone, boss) => quote(fresh(POOLS[kind][tone]))?.replaceAll("{boss}", boss),
-      plain: (kind, tone) => curly(fresh(POOLS[kind][tone])),
+      /** A woman the player has been staring at. */
+      leering: (tone, stage, said) => quote(fresh(LEERING[tone][stage], said)),
+      /**
+       * Their supervisor, about it: `sex` is that of whoever complained, `name` their first
+       * name, and `before` that of the last woman who did, if this is another.
+       */
+      complaint: (sex, rank, tone, stage, said, { name, before }) => {
+        const pool = sex === "man" ? CROWDING[tone][stage]
+          : stage ? HARASSMENT_MORE[tone][stage - 1] : before ? HARASSMENT_AGAIN[tone] : HARASSMENT[rank][tone];
+        return quote(fill(fresh(pool, said), { name, before }));
+      },
+      other: (kind, tone, words) => quote(fill(fresh(POOLS[kind][tone]), words)),
+      plain: (kind, tone, words) => curly(fill(fresh(POOLS[kind][tone]), words)),
     };
   }
 
   const count = (list) => (Array.isArray(list) ? list.reduce((sum, item) => sum + count(item), 0) : 1);
-  createRemarks.total = [VOICES, HARASSMENT_MORE, CROWDING, ...Object.values(TOO_CLOSE), ...Object.values(HARASSMENT), ...Object.values(BOSSES), ...Object.values(POOLS)].reduce((sum, list) => sum + count(list), 0);
+  createRemarks.total = [VOICES, HARASSMENT_AGAIN, HARASSMENT_MORE, LEERING, CROWDING, ...Object.values(TOO_CLOSE), ...Object.values(HARASSMENT), ...Object.values(BOSSES), ...Object.values(POOLS)].reduce((sum, list) => sum + count(list), 0);
   Object.assign(globalThis, { createRemarks });
 }

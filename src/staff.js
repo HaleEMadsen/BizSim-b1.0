@@ -761,10 +761,12 @@
       for (const p of people) {
         p.facing = Math.max(0, p.facing - dt);
         if (!watched.includes(p)) {
+          p.ogled = false;
           p.stared = Math.max(0, p.stared - dt * 1.5);
           if (!p.stared) p.noted = 0;
           continue;
         }
+        p.ogled = p === target; // the one it is all about
         p.stared += p === target ? dt : dt * 0.4;
         if (p.stared < [2.2, 9][p.noted] || p.noted > 1) continue;
         p.noted++;

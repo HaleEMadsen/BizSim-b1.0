@@ -13,12 +13,12 @@ function seededRandom(seed) {
 }
 
 /** Stand over somebody at their desk and see what comes of it. */
-function crowd({ seed, sex, age = "middle-aged", neuroticism = 50, agreeableness = 50, regard = 0, gap = 26, until = 90, leave = Infinity }) {
+function crowd({ seed, sex, age = "middle-aged", neuroticism = 50, agreeableness = 50, regard = 0, gap = 26, face = "left", until = 90, leave = Infinity }) {
   const staff = globalThis.createStaff(rooms, seededRandom(seed));
   const p = staff.people.find((q) => q.home.seat.rank === 1 && q.home.room !== "lobby" && q.seated === q.home.seat && !q.plan.length && !q.talk);
   Object.assign(p.who, { sex, age, regard });
   Object.assign(p.who.traits, { neuroticism, agreeableness });
-  const player = { room: p.room, x: p.x + gap, y: p.y, face: "left", moving: false };
+  const player = { room: p.room, x: p.x + gap, y: p.y, face, moving: false };
   const log = [];
   for (let t = 0; t < until; t += 0.1) {
     if (t > leave) Object.assign(player, { room: "executive", x: 276, y: 146 });
@@ -66,9 +66,9 @@ test("then the supervisor comes about it, wherever you have got to", () => {
     for (const seed of SEEDS.slice(0, 4)) {
       const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 60 });
       if (log.some((r) => r.kind === "scolding" && r.about === sex)) came++;
-      assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text)));
+      assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text ?? r.line)));
       assert.ok(p.who.regard < 0);
-      assert.ok(staff.crew.known(p.who).some((fact) => /too close/.test(fact.text)));
+      assert.ok(staff.crew.known(p.who).some((fact) => /leering|face/.test(fact.text)));
       if (seed === 1) console.log(log.map((r) => `${r.t.toFixed(0)}s ${r.kind}: ${r.text}`).join("\n"));
     }
     // Lurking by a man often gets somebody else over about the loitering first.
@@ -78,13 +78,13 @@ test("then the supervisor comes about it, wherever you have got to", () => {
 
 test("across the desk is a proper distance, and passing by is nothing", () => {
   for (const seed of SEEDS) {
-    const { log, own } = crowd({ seed, sex: "woman", neuroticism: 90, gap: 54, until: 18 });
+    const { log, own } = crowd({ seed, sex: "woman", neuroticism: 90, gap: 54, until: 18, face: "down" });
     assert.ok(!own.some((r) => r.kind === "too-close") && !log.left);
     assert.equal(crowd({ seed, sex: "woman", neuroticism: 90, until: 12, leave: 1 }).log.length, 0);
   }
 });
 
-test("keep doing it and it climbs to the CEO, who warns you once and then fires you", () => {
+test("keep doing it and it climbs to the CEO, who hears you out, warns you and then fires you", () => {
   const staff = globalThis.createStaff(rooms, seededRandom(3));
   for (const p of staff.people) if (p.who.sex === "woman") Object.assign(p.who.traits, { neuroticism: 80, agreeableness: 40 });
   const player = { room: "sales", x: 0, y: 0, face: "left", moving: false };
@@ -96,9 +96,24 @@ test("keep doing it and it climbs to the CEO, who warns you once and then fires 
     staff.update(0.1, player);
     const remark = staff.takeRemark();
     if (remark) said.push(remark);
+    if (remark?.kind === "hearing") staff.closeHearing("warning", player);
+    if (remark?.kind === "hearing" && remark.hearing.warnings) break;
   }
-  const scolded = said.filter((r) => ["scolding", "warning", "fired"].includes(r.kind)).map((r) => `${r.kind} ${r.rank ?? ""}`);
+  const scolded = said.filter((r) => ["scolding", "hearing"].includes(r.kind)).map((r) => `${r.kind} ${r.rank ?? ""}`);
   console.log(scolded.join(", "));
-  assert.ok(scolded.length > 4 && said.at(-1).kind === "fired");
-  assert.equal(said.filter((r) => r.kind === "warning").length, 1);
+  const [first, second] = said.filter((r) => r.kind === "hearing");
+  assert.ok(first && second && !first.hearing.warnings && second.hearing.warnings === 1);
+  assert.equal(first.hearing.file.kind, "leering");
+  // The supervisors on the way name her, and then the one before her.
+  const names = staff.crew.cases.map((c) => c.by.first);
+  const told = said.filter((r) => r.kind === "scolding" && r.about === "woman").map((r) => r.text);
+  console.log(told.join("\n"));
+  assert.ok(told.length && told.some((text) => names.some((name) => text.includes(name))));
+  assert.ok(told.every((text) => !/[{}]|undefined/.test(text)));
+});
+
+test("a long stare across the room gets a woman's attention, and not a man's", () => {
+  const caught = (sex) => SEEDS.filter((seed) => crowd({ seed, sex, gap: 54, until: 30 }).own.some((r) => r.kind === "too-close") || (sex === "woman" && crowd({ seed, sex, gap: 54, until: 30 }).log.left)).length;
+  assert.ok(caught("woman") >= 6);
+  assert.equal(caught("man"), 0);
 });

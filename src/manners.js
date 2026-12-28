@@ -273,6 +273,11 @@
       return distance < IN_THEIR_FACE && (p.x - player.x) * dx + (p.y - player.y) * dy > 0;
     }
 
+    /** Or staring at a woman from further off, which staff.js keeps count of. */
+    const ogles = (player, p, wary) =>
+      isWoman(p) && p.room === player.room && p.ogled && p.stared > 5 / wary && !p.nap && !p.wants && !p.withPlayer &&
+      !player.sitting && !player.using && !p.talk && !p.plan[0]?.meeting && p !== visit?.who;
+
     /**
      * Stand too close to someone and they notice, then mind. A woman takes it for
      * harassment. She says so, or says nothing and goes straight to her supervisor. A man
@@ -282,12 +287,13 @@
       const inHand = visit?.near; // somebody is dealing with the player, so the rest let them
       for (const p of people) {
         const wary = wariness(p);
-        if ((inHand && !p.warnings) || !crowds(player, p, wary)) {
+        const close = crowds(player, p, wary);
+        if ((inHand && !p.warnings) || (!close && !ogles(player, p, wary))) {
           p.crowded = Math.max(0, (p.crowded || 0) - dt * 1.5);
           if (!p.crowded) p.uneasy = 0;
           continue;
         }
-        const limit = (isWoman(p) ? 5.5 : 11) / wary;
+        const limit = (isWoman(p) && close ? 5.5 : 11) / wary;
         p.crowded = (p.crowded || 0) + dt;
         thinkWorse(p, 0.3 * dt);
         if (p.crowded > limit * 0.4 && !p.uneasy) {
@@ -300,7 +306,7 @@
         } else if (p.crowded > limit) {
           p.crowded = 0;
           p.uneasy = 1;
-          object(p, player, wary);
+          object(p, player, wary, close);
         }
       }
       // This matters more than a word about loitering.
@@ -312,16 +318,16 @@
     }
 
     /** They have had enough: a word, or a report. */
-    function object(p, player, wary) {
+    function object(p, player, wary, close) {
       if (p.report) return; // that decision is made
       p.warnings ??= 0;
       thinkWorse(p, 4);
-      crew.learn(p.who, `They stood far too close to ${p.who.name}.`);
       const woman = isWoman(p);
+      crew.learn(p.who, woman ? `They were leering at ${p.who.name}. A bit of a pervert.` : `They got right in ${p.who.name}'s face.`);
       const silent = woman && random() < off(p, "neuroticism") * 0.7 + (wary - 1) * 0.5;
       const most = woman ? (wary > 1.5 ? 1 : wary > 0.9 ? 2 : 3) : 3;
       if (silent || p.warnings >= most) {
-        p.report = silent ? "silent" : "reporting";
+        p.report = silent ? "silent" : woman ? "reporting-woman" : "reporting";
         if (p.withPlayer) endChat(p);
         return;
       }
@@ -331,7 +337,8 @@
       Object.assign(p, { hurtAt: clock, hurtBy: "crowding" });
       p.tooClose ??= new Set();
       const tone = remarks.toneOf(p.who.traits);
-      const text = remarks.tooClose(p.who.sex, tone, Math.min(2, p.warnings), p.tooClose);
+      const stage = Math.min(2, p.warnings);
+      const text = close ? remarks.tooClose(p.who.sex, tone, stage, p.tooClose) : remarks.leering(tone, stage, p.tooClose);
       if (text) remark = { kind: "too-close", text, from: p.who.name, sex: p.who.sex, stage: p.warnings };
       p.warnings++;
     }
@@ -341,7 +348,14 @@
       const how = p.report;
       p.report = null;
       thinkWorse(p, 8);
-      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex: p.who.sex, file: p.file }, above: p.file ? 0 : ++reports };
+      const { sex } = p.who;
+      const file = p.file ?? {
+        by: p.who, kind: sex === "woman" ? "leering" : "crowding", gravity: 2, time: clock, heard: [], status: "open", buriedBy: null, outcome: null,
+        gist: sex === "woman" ? "leered at her, kept staring and stood far too close" : "kept getting right in his face",
+      };
+      const before = crew.cases.findLast((c) => c.kind === "leering" && c.by !== p.who)?.by;
+      if (!p.file) crew.cases.push(file);
+      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex, file, words: file.kind === "words", before }, above: p.file ? 0 : ++reports };
       p.file = null;
       begin(p);
       if (superiors(p).length) {
@@ -349,7 +363,7 @@
         return;
       }
       visit.climbed = true; // the CEO deals with it in person
-      if (visit.topic.file) visit.topic.file.status = "heard";
+      visit.topic.file.status = "heard";
       approach(p);
     }
 
@@ -357,7 +371,7 @@
 
     /** `p` has been told something terrible and will report it: see createTalk for `offence`. */
     function accuse(p, { quote, gist, gravity }, player) {
-      const file = { by: p.who, quote, gist, gravity, time: clock, heard: [], status: "open", buriedBy: null, outcome: null };
+      const file = { kind: "words", by: p.who, quote, gist, gravity, time: clock, heard: [], status: "open", buriedBy: null, outcome: null };
       crew.cases.push(file);
       const news = `They said something ${gravity > 2 ? "unforgivable" : "terrible"} to ${p.who.name}${gist ? `: ${gist.replace(/\.$/, "")}` : ""}.`;
       crew.think(p.who, gravity > 2 ? -45 : -25);
@@ -405,14 +419,24 @@
      */
     function hold() {
       const { who, topic, tone } = visit;
+      const { kind, by } = topic.file;
+      const line = kind === "words" ? remarks.plain("hearing", tone)
+        : by === who.who ? remarks.tooClose(topic.sex, tone, 2).slice(1, -1)
+          : kind === "leering" ? remarks.plain("hearing-leer", tone, { name: by.first })
+            : remarks.complaint("man", 4, tone, 0, undefined, { name: by.first }).slice(1, -1);
       visit.hearing = true;
       who.withPlayer = true;
       remark = {
-        kind: "hearing", who, line: remarks.plain("hearing", tone), patience: 4,
+        kind: "hearing", who, line, patience: 4,
         spare: (last) => remarks.plain(last ? "hearing-over" : "hearing-reply", tone),
         hearing: { file: topic.file, warnings: toldByCeo },
       };
     }
+
+    const deed = ({ kind, by }, ceo) => {
+      const whom = by === ceo.who ? "the CEO" : by.name;
+      return kind === "leering" ? `leering at ${whom}` : kind === "crowding" ? `squaring up to ${whom}` : `saying terrible things to ${whom}`;
+    };
 
     /** `verdict` is the CEO's, or null if the player cut it short, which never helps. */
     function closeHearing(verdict, player) {
@@ -429,9 +453,9 @@
         dismiss();
         return;
       }
-      witness(who, `The CEO had to tell them off for what they said to ${file.by === who.who ? "the CEO in person" : file.by.name}.`);
+      witness(who, `The CEO had to tell them off for ${deed(file, who)}.`);
       if (outcome === "fired") {
-        fire(player, `said something unforgivable to ${file.by === who.who ? "the CEO" : file.by.name}`);
+        fire(player, `was warned, and went on ${deed(file, who)}`);
         return;
       }
       toldByCeo++;
@@ -536,7 +560,8 @@
       remark = { kind, text: title + text, rank: who.home.seat.rank, ...more };
       who.hello = 2.4;
     }
-    const other = (kind, boss) => remarks.other(kind, visit.tone, boss?.who.job.title);
+    const other = (kind, boss) =>
+      remarks.other(kind, visit.tone, { boss: boss?.who.job.title, name: visit.topic?.victim.who.first });
 
     /**
      * Enough. They go and get their supervisor, or if the player has `walked` out on
@@ -581,9 +606,14 @@
       }
       begin(boss);
       visit.climbed = true;
-      if (visit.topic?.file) {
+      if (visit.topic?.words) {
         consider(boss);
         return;
+      }
+      if (visit.topic) {
+        const { file } = visit.topic;
+        file.heard.push(boss.who);
+        file.status = boss.home.seat.rank === 4 ? "heard" : "told off";
       }
       thinkWorse(boss, 6); // they were in the middle of something
       approach(boss);
@@ -647,7 +677,7 @@
 
     const offence = (player) =>
       !visit.topic ? `loitering in ${place(player.room)}`
-        : visit.topic.sex === "woman" ? "making women uncomfortable by standing too close" : "squaring up to people";
+        : visit.topic.sex === "woman" ? `leering at ${visit.topic.victim.who.name}` : `squaring up to ${visit.topic.victim.who.name}`;
 
     const stare = (player) => {
       for (const p of near(visit.who, 110).slice(0, 3)) lookAt(p, player, 2.5);
@@ -717,7 +747,7 @@
         dismiss();
         return;
       }
-      if (visit.topic?.file) {
+      if (visit.topic && top) {
         if (!player.using) hold();
         return;
       }
@@ -739,18 +769,11 @@
       if (!visit.released && (visit.stage === 1 || visit.warned)) {
         visit.released = true;
         Object.assign(visit, { x: player.x, y: player.y, calm: 0 });
-        tell(player, "releasing", other(visit.topic ? "releasing-close" : "releasing"));
+        tell(player, "releasing", other(!visit.topic ? "releasing" : visit.topic.sex === "woman" ? "releasing-woman" : "releasing-close"));
         return;
       }
       if (visit.warned) {
         fire(player, "ignored the CEO, at length and in person");
-        return;
-      }
-      if (visit.topic && top && visit.stage === 0 && ++toldByCeo > 1) {
-        // The second time is a last warning. There is no third.
-        if (toldByCeo > 2) fire(player, "was told twice by the CEO to keep a respectful distance");
-        else warn(player);
-        if (visit) visit.stage++;
         return;
       }
       if (visit.stage === 0) witness(who, `${who.who.name} had to tell them off for ${offence(player)}.`);
@@ -770,8 +793,7 @@
       const stage = Math.min(2, visit.stage);
       const { rank } = who.home.seat;
       if (!topic) return remarks.scolding(rank, tone, stage, said);
-      if (topic.victim === who) return remarks.tooClose(topic.sex, tone, stage, said);
-      return remarks.complaint(topic.sex, rank, tone, stage, said);
+      return remarks.complaint(topic.sex, rank, tone, stage, said, { name: topic.victim.who.first, before: topic.before?.first });
     }
 
     function warn(player) {

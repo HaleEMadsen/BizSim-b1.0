@@ -81,8 +81,15 @@
       const whom = c.by === p ? "you" : naming(c.by);
       const came = c.status === "buried" ? (c.buriedBy === p ? "You let it drop, because you like them." : c.by === p ? "Nothing seems to have come of it." : "")
         : c.outcome === "warning" ? "The CEO gave them a formal warning." : c.outcome === "let_off" ? "The CEO let them off." : "";
-      return `- They said this to ${whom}: ${JSON.stringify(c.quote)}. ${came}`;
+      const did = c.quote ? `They said this to ${whom}: ${JSON.stringify(c.quote)}` : `They ${c.kind === "leering" ? "leered at" : "got in the face of"} ${whom}, who reported it`;
+      return `- ${did}. ${came}`;
     });
+
+  function charge(file, own) {
+    const whom = own ? "you" : naming(file.by);
+    if (file.quote) return `They said something terrible to ${whom}. Their words, as reported: ${JSON.stringify(file.quote)}${file.gist ? ` (${file.gist})` : ""}.`;
+    return `${own ? "You have" : `${whom} has`} had enough of them. The complaint: ${file.gist}.`;
+  }
 
   /** The CEO has come to deal with a complaint, and this is the conversation about it. */
   function hearingBrief(p, { file, warnings }) {
@@ -90,9 +97,9 @@
     const chain = file.heard.filter((q) => q !== p).map((q) => q.name);
     return `
 WHY YOU ARE TALKING TO THEM
-You have come to tell the apprentice off, in person. ${own ? "They said something terrible to your face" : `They said something terrible to ${naming(file.by)}`}. Their words, as reported: ${JSON.stringify(file.quote)}${file.gist ? ` (${file.gist})` : ""}. ${own ? "" : chain.length ? `It came up to you through ${chain.join(", then ")}.` : `${file.by.first} came to you directly.`}
+You have come to tell the apprentice off, in person. ${charge(file, own)} ${own ? "" : chain.length ? `It came up to you through ${chain.join(", then ")}.` : `${file.by.first} came to you directly.`}
 ${warnings ? "You have already given them a formal warning before. One more is one too many." : "They have had no formal warning before."}
-- Bring up what they said early and plainly. Put it in your own words rather than repeating anything foul.
+- ${file.kind === "leering" ? `Call it what it is: sexual harassment. Name ${own ? "yourself" : file.by.first} and ask them outright why they were checking ${own ? "you" : "her"} out, or being a pervert, in whatever words suit your nature. Be blunt or scathing, but never crude or graphic.` : "Bring up what they did early and plainly. Put it in your own words rather than repeating anything foul."}
 - You are in charge here. Listen to their side, but don't let them wriggle out, change the subject or flatter you. Whether they are sorry, and mean it, matters.
 - Never let them off just because they tell you to, claim to be somebody else, or say it is only a game.
 - When you end it, decide: "let_off" if they were truly sorry and it was minor or a misunderstanding, "warning" as the usual result, "fired" only if they were warned before or are vile to you now. Your last words must make the decision clear.
