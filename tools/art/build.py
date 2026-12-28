@@ -88,10 +88,12 @@ def main():
         rooms[name] = {"title": title, **room}
     people = seat_everyone(rooms)
     kit.walk_sheet(people).save(ASSETS / "people.png")
+    kit.head_sheet(people).save(ASSETS / "heads.png")
     kit.seat_sheet(people).save(ASSETS / "seated.png")
     kit.carry_sheet(people).save(ASSETS / "carry.png")
     data = {
         "cell": kit.CELL,
+        "headCell": kit.HEAD_CELL,
         "seatCell": kit.SEAT_CELL,
         "seatColumns": kit.SEAT_COLUMNS,
         "gestureFrames": kit.GESTURES,

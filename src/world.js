@@ -196,6 +196,14 @@
   const gapTo = (x, y, [ax, ay, w, h]) =>
     Math.hypot(Math.max(ax - x, 0, x - ax - w), Math.max(ay - y, 0, y - ay - h));
 
+  /** Is (x, y) at the back of this seat? Nobody gets into a chair that way. */
+  function behind({ kind, area: [ax, ay, w, h], sit }, x, y) {
+    if (!sit || kind === "stool") return false; // a stool has no back
+    const [dx, dy] = DIRS[sit[0]];
+    const past = (x - ax - w / 2) * dx + (y - 2 - ay - h / 2) * dy;
+    return -past > (dx ? w : h) / 2;
+  }
+
   /**
    * What someone at (x, y) facing `face` would use: anything within reach on any
    * side, preferring what they look at and, between two seats, the closer cushion.
@@ -218,6 +226,6 @@
   }
 
   globalThis.World = {
-    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, reach,
+    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind, reach,
   };
 }

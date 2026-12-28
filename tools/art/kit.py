@@ -131,15 +131,22 @@ def use(kind, area, front=None, at=None, sit=None, focus=None):
     )
 
 
-def seat(who, pose, x, y, z, stand, aisle, visit, area, rise=None, team=None, rank=1):
+def nook(kind, front, top, spots=()):
+    """Where the department holds its small meetings: at the seats of this `kind`, or
+    standing at `spots`. Papers lie on `top`, the table numbered `front`."""
+    room["nook"] = {"kind": kind, "front": front, "top": top, "spots": spots}
+
+
+def seat(who, pose, x, y, z, stand, aisle, visit, area, behind=None, rise=None, team=None, rank=1):
     """A desk chair with an owner: "staff", "spare" or a name from build.py.
 
     The owner gets up from `stand` to `aisle`, or to `rise` if they only stand for a
-    moment; a visitor talks to them from `visit`.
+    moment; a visitor talks to them from `visit`, where they can be seen. `behind` is
+    for looking over a shoulder.
     """
     room["seats"].append(
         dict(who=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
-        | dict(team=team, rank=rank, rise=rise)
+        | dict(team=team, rank=rank, rise=rise, behind=behind)
     )
 
 
@@ -889,6 +896,7 @@ def person_key(hair, skin, coat, trousers, tie, long):
     """Letters used by the character art, mapped to one person's colours."""
     key = dict(k="ink", w="cr2", l="le1", r=tie)
     key["a"], key["A"] = HAIR[hair]
+    key["m"] = "le0"  # mouth
     key["s"], key["S"] = SKIN[skin]
     key["c"], key["C"], key["G"] = COATS[coat]
     key["n"], key["N"] = ("wal1", "wal2") if trousers == "brown" else ("navy", "navy2")
@@ -907,7 +915,7 @@ SEATED = """
 .kSsskssssksSSk.
 .kSsskssssksSsk.
 ..kssssssssssk..
-..kSssshhsssSk..
+..kSssssssssSk..
 ...kSSssssSSk...
 ..kkkwwrrwwkkk..
 .kggkwwrrwwkggk.
@@ -932,7 +940,7 @@ SEATED_LONG = "\n".join(
                 8: "khSsskssssksSShk",
                 9: "khSsskssssksSshk",
                 10: "khhssssssssssHhk",
-                11: "khhSsssrrsssShhk",
+                11: "khhSssssssssShhk",
                 12: "khhhSSssssSShhhk",
                 13: "khhkkwwggwwkkhhk",
                 14: ".khgkkwwwwkkghk.",
@@ -1158,20 +1166,120 @@ def rows_of(art, long):
     return rows
 
 
+HEAD = 12  # rows of a figure that are head; long hair hangs a little lower
+HEAD_CELL = (17, 16)
+
+
+def bald_body(rows):
+    """The figure from the collar down, without any hair, ready for a separate head."""
+    return ["." * len(rows[0])] * HEAD + rows[HEAD:]
+
+
+def head_only(rows, short):
+    """The head and whatever hair falls over the shoulders. `short` is the same art with
+    short hair: below the collar, only what differs from it is hair."""
+    hair = [
+        "".join(a if a != b and a in "khHaA" else "." for a, b in zip(row, plain))
+        for row, plain in zip(rows[HEAD : HEAD_CELL[1]], short[HEAD:])
+    ]
+    return rows[:HEAD] + hair
+
+
+# What a face does, as in the game's EXPRESSIONS. Each is a few pixels: you have to look.
+EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"]
+
+
+def with_expression(rows, kind):
+    """Redraw a head's brows, eyes and mouth. An eye is dark with skin on both sides."""
+    eyes = [
+        i
+        for i in range(1, len(rows[7]) - 1)
+        if rows[7][i] == "k" and rows[7][i - 1] in "sS" and rows[7][i + 1] in "sS"
+    ]
+    if kind == "plain" or not eyes:
+        return rows
+    out = [list(r) for r in rows]
+
+    def put(row, col, letter):
+        if out[row][col] in "sSkhm":
+            out[row][col] = letter
+
+    # The mouth sits between the eyes, or under the only one we see.
+    middle = sum(eyes) // len(eyes)
+    mouth = [middle - 1, middle, middle + 1] if len(eyes) > 1 else [middle - 1, middle]
+    if kind != "shut":
+        for i in mouth:
+            put(10, i, "s")
+    for i in eyes:
+        inward = 1 if i < middle else -1
+        if kind in ("shut", "laugh"):
+            put(7, i, "s")
+            put(8, i, "S" if kind == "shut" else "k")
+        elif kind == "happy":  # cheeks push the eyes narrow
+            put(8, i, "S")
+        elif kind == "upset":  # eyes down, brows up in the middle
+            put(7, i, "s")
+            put(6, i + inward, "S")
+        elif kind == "irritated":  # brows down in the middle
+            put(6, i - inward, "k")
+        elif kind == "startled":
+            put(6, i, "k")
+    corners = [mouth[-1] + 1] + ([mouth[0] - 1] if len(eyes) > 1 else [])
+    if kind in ("happy", "laugh"):
+        for i in mouth:
+            put(10, i, "S" if kind == "happy" else "m")
+        for i in corners:
+            put(9, i, "S")
+    elif kind == "upset":
+        for i in mouth[1:-1] or mouth[:1]:
+            put(9, i, "S")
+        put(10, mouth[0], "S")
+        put(10, mouth[-1], "S")
+    elif kind == "irritated":
+        for i in mouth:
+            put(10, i, "S")
+    elif kind == "startled":
+        put(10, middle, "k")
+    return ["".join(r) for r in out]
+
+
 def walk_sheet(people):
-    """One row per person, a column of three frames for each of POSES."""
+    """One row per person, a column of three frames for each of POSES. No heads."""
     w, h = CELL
 
     def draw():
         for n, person in enumerate(people):
             for p, (art, facing, mirror) in enumerate(POSES):
                 for phase in range(3):
-                    rows = step_frame(rows_of(art, person[5]), facing, phase)
+                    rows = step_frame(bald_body(rows_of(art, False)), facing, phase)
                     rows = [r[::-1] if mirror else r for r in rows]
                     x = (p * 3 + phase) * w
                     sprite(x, n * h, "\n" + "\n".join(rows), person_key(*person))
 
     return cutout(w * 3 * len(POSES), h * len(people), draw)
+
+
+def head_sheet(people):
+    """One row per person: heads for each of POSES and the one used behind a desk, then
+    the same again for each of the other EXPRESSIONS."""
+    w, h = HEAD_CELL
+
+    def draw():
+        for n, person in enumerate(people):
+            heads = []
+            for art, _, mirror in POSES:
+                rows = head_only(rows_of(art, person[5]), rows_of(art, False))
+                heads.append([" " + (r[::-1] if mirror else r) for r in rows])
+            short = SEATED.strip("\n").split("\n")
+            long = SEATED_LONG.strip("\n").split("\n")
+            heads.append(head_only(long if person[5] else short, short))
+            for e, kind in enumerate(EXPRESSIONS):
+                for p, rows in enumerate(heads):
+                    rows = with_expression(rows, kind)
+                    x = (p + e * len(heads)) * w
+                    sprite(x, n * h, "\n" + "\n".join(rows), person_key(*person))
+
+    return cutout(w * len(EXPRESSIONS) * (len(POSES) + 1), h * len(people), draw)
 
 
 SEAT_CELL = (30, 32)  # people sitting; their art starts 4px in, so arms can reach out
@@ -1314,8 +1422,8 @@ def gesture_front(x, y, key, kind, frame):
 
 
 # Columns of the seated sheet after the body and working arms: first column of each.
-SEAT_COLUMNS = {"body": dict(left=0, right=2, down=4, up=6), "arms": {}}
-_column = 7
+SEAT_COLUMNS = {"body": dict(left=0, right=1, down=2, up=3), "arms": {}}
+_column = 4
 for _pose in ("left", "right", "down"):
     SEAT_COLUMNS["arms"][_pose] = _column
     _column += ARM_FRAMES
@@ -1329,25 +1437,20 @@ SEAT_SHEET_COLUMNS = _column
 
 
 def seat_sheet(people):
-    """One row per person: left, left blinking, right, right blinking, front, front
-    blinking, back, then everything in SEAT_COLUMNS: working arms and gestures."""
+    """One row per person: headless bodies seated facing left, right, front and back,
+    then everything in SEAT_COLUMNS: working arms and gestures."""
     w, h = SEAT_CELL
 
     def draw():
         for n, person in enumerate(people):
             key = person_key(*person)
             y = n * h
-            for col, (face, blink) in enumerate(
-                [("left", 0), ("left", 1), ("right", 0), ("right", 1)]
-            ):
-                sit_side(col * w + 4, y, face, key, person[5], blink)
-            for blink in (0, 1):
-                rows = (SEATED_LONG if person[5] else SEATED).strip("\n").split("\n")
-                if blink:
-                    for r, lid in ((7, "s"), (8, "S")):
-                        rows[r] = rows[r][:5] + lid + rows[r][6:10] + lid + rows[r][11:]
-                sprite((4 + blink) * w + 4, y, "\n".join(rows), key)
-            sprite(6 * w + 4, y, "\n".join(rows_of(BACK, person[5])[:19]), key)
+            for col, face in enumerate(("left", "right")):
+                sit_side(col * w + 4, y, face, key)
+            front = bald_body(SEATED.strip("\n").split("\n"))
+            sprite(2 * w + 4, y, "\n" + "\n".join(front), key)
+            back = bald_body(rows_of(BACK, False))[:19]
+            sprite(3 * w + 4, y, "\n" + "\n".join(back), key)
             for frame in range(ARM_FRAMES):
                 for face in ("left", "right"):
                     col = SEAT_COLUMNS["arms"][face] + frame
@@ -1606,16 +1709,13 @@ def office_chair(x, y, face):
     rect(m(3, 1), y + 15, 1, 1, "br1")
 
 
-def sit_side(x, y, face, key, long, blink):
-    """Person sitting side-on; x and y match office_chair()."""
+def sit_side(x, y, face, key):
+    """Headless person sitting side-on; x and y match office_chair()."""
     m = mx(x, 22, face)
-    rows = rows_of(SIDE, long)[:19]
-    if blink:
-        rows[7] = rows[7][:3] + "s" + rows[7][4:]
-        rows[8] = rows[8][:3] + "S" + rows[8][4:]
+    rows = bald_body(rows_of(SIDE, False))[:19]
     if face == "right":
         rows = [r[::-1] for r in rows]
-    sprite(m(4, 15), y, "\n".join(rows), key)
+    sprite(m(4, 15), y, "\n" + "\n".join(rows), key)
     box(m(16, 6), y + 18, 6, 11, key["n"])
     box(m(9, 13), y + 17, 13, 5, key["n"])
     rect(m(17, 5), y + 27, 5, 2, "le1")

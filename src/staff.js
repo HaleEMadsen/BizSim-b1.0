@@ -17,7 +17,7 @@
   const LINGER = {
     coffee: [60, 150], microwave: [60, 100], sink: [12, 30], fridge: [10, 30],
     sofa: [100, 240], stool: [70, 180], fiddling: [40, 110], visit: [12, 28],
-    chess: [150, 300], meeting: [110, 220],
+    chess: [150, 300], meeting: [110, 220], huddle: [45, 85],
   };
   // What people do with their hands while seated: how likely, and for how long.
   const HABITS = {
@@ -46,6 +46,9 @@
     let nextChat = 6;
     let nextChatter = 4;
     let clock = 0;
+    let nextHuddle = between(40, 120);
+    let calling = null; // the department about to have one
+    let huddle = null; // a mini-meeting at a department's own little table
     let nextChess = between(60, 300);
     const greeted = new Map(); // when each pair last spoke in passing
     let meeting = null; // the one in the conference room, if any
@@ -57,6 +60,7 @@
     let nextRound = between(20, 70); // when the CEO next leaves the office
     let nextCourier = 4;
     let nextAcross = 3;
+    let nextTemper = 0;
     let nextToss = between(40, 160);
     let nextOddity = between(150, 300);
     const scraps = []; // papers dropped on the floor
@@ -95,8 +99,13 @@
         glanced: new Map(),
         carry: false, // holding a document
         cup: null, // holding a cup, full or empty
+        stared: 0, // seconds the player has been staring at them
+        noted: 0, // and how often they have let on that they noticed
+        facing: 0, // seconds left turned toward the player
         eyes: 0, // seconds of eye contact with the player, fading once it breaks
         bumps: 0, // how often the player has walked into them lately
+        nod: 0,
+        away: 0, // seconds of looking elsewhere before meeting someone's eye again
         gaze: null, // who they are looking at: { at, seconds }
         head: null, // which way that turns their head, if not straight ahead
         mood: null, // { kind: "happy", "upset", "irritated" or "startled", seconds }
@@ -174,9 +183,9 @@
 
     // ---- leading from the front
 
-    /** Stand behind someone for a while and watch them work. */
+    /** Stand behind someone for a while and watch them work. Only the boss does this. */
     function overShoulder(friend) {
-      const [x, y, face] = friend.home.seat.visit;
+      const [x, y, face] = friend.home.seat.behind;
       return {
         room: friend.home.room, thing: friend, stop: [x, y], face, friend,
         oversee: true, seconds: between(7, 14),
@@ -287,8 +296,8 @@
       });
     }
 
-    const attending = (p) =>
-      p.plan[0]?.meeting === meeting && (p.plan[0].sit ? p.plan[0].settled : p.plan[0].there);
+    const inPlace = (step) => (step.sit ? step.settled : step.there);
+    const attending = (p) => p.plan[0]?.meeting === meeting && inPlace(p.plan[0]);
 
     function runMeeting(dt, player) {
       if (!meeting) {
@@ -349,6 +358,115 @@
       meeting.watched = inside;
     }
 
+    // ---- mini-meetings, at a department's own little table
+
+    /** A director or a team lead fetches two people for a few minutes over some papers. */
+    function callHuddle(player) {
+      // Settle on a department and keep people in until nearly everyone is at their desk.
+      if (!calling || random() < 0.05) {
+        const depts = Object.keys(rooms).filter((id) => rooms[id].nook);
+        calling = depts.includes(player?.room) && random() < 0.5 ? player.room : pick(depts);
+      }
+      const room = calling;
+      if (awayFrom(room) > 1) return false;
+      const { nook, uses } = rooms[room];
+      const places = nook.spots.length
+        ? nook.spots.map((stop) => ({ stop, thing: { area: nook.top } }))
+        : uses.filter((u) => u.kind === nook.kind && u.sit).map((u) => ({ stop: u.at, thing: u, sit: u }));
+      if (places.some(({ sit, thing }) => sit?.taken || inUse(thing))) return false;
+      if (uses.some((u) => u.kind === nook.kind && inUse(u))) return false;
+      const staff = people.filter((p) => p.home.room === room && atDesk(p) && !p.talk && !p.nap);
+      const leader = pick(staff.filter((p) => rankOf(p) === (random() < 0.7 ? 3 : 2)));
+      if (!leader) return false;
+      const { team, rank } = leader.home.seat;
+      const free = staff.filter(
+        (p) => rankOf(p) < rank && (rank === 3 || p.home.seat.team === team),
+      );
+      if (free.length < 2) return false;
+      const guests = [pick(free)];
+      guests.push(pick(free.filter((p) => p !== guests[0])));
+      calling = null;
+      const [tx, ty, tw, th] = nook.top;
+      huddle = { room, leader, places, members: [leader, ...guests], phase: "gather", clock: 0, next: 0, shuffle: 2 };
+      huddle.papers = [0, 1, 2].map((n) => {
+        const x = tx + ((tw - 7) * (n + 0.5)) / 3;
+        const y = ty + between(0.3, 0.7) * (th - 8);
+        return { x, y, tx: x, ty: y };
+      });
+      const fetching = guests.map((friend) => {
+        const [x, y, face] = friend.home.seat.visit;
+        return { room, thing: friend, stop: [x, y], face, friend, seconds: between(3, 5), invites: huddle };
+      });
+      leader.hurry = false;
+      send(leader, [...fetching, placeAt(huddle, 0)]);
+      return true;
+    }
+
+    const placeAt = (group, n) => ({ room: group.room, ...group.places[n], huddle: group, leave: between(0, 5) });
+
+    /** "Have you got five minutes?" */
+    function join(who, group) {
+      if (group.over || who.plan.length || who.seated !== who.home.seat) {
+        group.members = group.members.filter((p) => p !== who);
+        return;
+      }
+      who.hurry = false;
+      send(who, { ...placeAt(group, group.members.indexOf(who)), carry: random() < 0.5 });
+    }
+
+    function runHuddle(dt, player) {
+      if (!huddle) {
+        if ((nextHuddle -= dt) <= 0) nextHuddle = callHuddle(player) ? between(120, 260) : 6;
+        return;
+      }
+      huddle.clock += dt;
+      const here = huddle.members.filter((p) => p.plan[0]?.huddle === huddle && inPlace(p.plan[0]));
+      if (huddle.phase === "gather") {
+        if (here.length < huddle.members.length && huddle.clock < 100) return;
+        huddle.phase = "on";
+        huddle.clock = 0;
+        huddle.length = linger("huddle");
+      }
+      if (huddle.clock > huddle.length || here.length < 2) {
+        huddle.over = true;
+        if (random() < 0.6 && here.length) feel(pick(here), "happy");
+        huddle = null;
+        return;
+      }
+      for (const sheet of huddle.papers) {
+        sheet.x += (sheet.tx - sheet.x) * Math.min(1, dt * 4);
+        sheet.y += (sheet.ty - sheet.y) * Math.min(1, dt * 4);
+      }
+      if ((huddle.next -= dt) <= 0) {
+        huddle.next = between(2, 5);
+        huddle.speaker = random() < 0.12 ? null : random() < 0.45 ? huddle.leader : pick(here);
+        if (!here.includes(huddle.speaker)) huddle.speaker = null;
+      }
+      if ((huddle.shuffle -= dt) <= 0) {
+        huddle.shuffle = between(3, 7);
+        workOnPapers(pick(here));
+      }
+    }
+
+    /** Slide a sheet across the table, or pick one up and read it. */
+    function workOnPapers(p) {
+      const { nook } = rooms[huddle.room];
+      const [x, y, w, h] = nook.top;
+      if (random() < 0.35) {
+        if (p.seated) gesture(p, "read");
+        else p.carry = !p.carry; // on their feet, they hold on to it for a while
+        return;
+      }
+      const sheet = pick(huddle.papers);
+      // It stops in front of someone, or in the middle for everybody.
+      const to = pick([...huddle.members, { x: x + w / 2, y: y + h / 2 }]);
+      const within = (at, from, size) => Math.max(from, Math.min(from + size, at + between(-4, 4)));
+      sheet.tx = within(to.x - 3, x, w - 7);
+      sheet.ty = within(to.y - 8, y, h - 8);
+      if (p.seated) p.fidget = { kind: "move", seconds: 1.4 };
+      for (const q of huddle.members) if (q !== p && random() < 0.4) q.nod = 0.7;
+    }
+
     // ---- looking at people
 
     const lookAt = (p, at, seconds) => (p.gaze = { at, seconds });
@@ -370,6 +488,41 @@
       const gone = at.room !== p.room || Math.hypot(at.x - p.x, at.y - p.y) > 220;
       if (p.gaze.seconds <= 0 || gone) p.gaze = null;
       else if (!p.nap) p.head = headOf(p);
+    }
+
+    /** Everyone who is in a conversation right now, group by group. */
+    function conversations() {
+      const groups = [];
+      for (const p of people) {
+        const step = p.plan[0];
+        if (p.talk?.leads && p.talk.total > 2) groups.push([p, p.talk.with]);
+        else if (step?.there && step.friend && !step.oversee && !p.moving && !step.over)
+          groups.push([p, step.friend]);
+      }
+      const { quiet } = meeting || {};
+      if (meeting?.phase === "on" && quiet <= 0) groups.push(meeting.members.filter(attending));
+      if (huddle?.phase === "on") groups.push(huddle.members.filter((p) => inPlace(p.plan[0] || {})));
+      return groups;
+    }
+
+    /**
+     * Nobody stares through a whole conversation. They look at whoever is speaking, away
+     * for a moment, and back; listeners look for longer, and nod.
+     */
+    function attend(dt) {
+      for (const group of conversations()) {
+        const speaker = group.find((p) => p.bubble === "talk");
+        for (const p of group) {
+          if (p !== speaker && speaker && !p.nod && random() < dt * 0.15) p.nod = 0.7;
+          if (p.gaze || p.nap || (p.away -= dt) > 0) continue;
+          const others = group.filter((q) => q !== p);
+          if (!others.length) continue;
+          const listening = speaker && p !== speaker;
+          const at = listening && random() < 0.8 ? speaker : pick(others);
+          lookAt(p, at, listening ? between(1.8, 4.5) : between(1, 2.6));
+          p.away = listening ? between(0.4, 1.4) : between(0.7, 2);
+        }
+      }
     }
 
     // ---- eye contact
@@ -431,6 +584,51 @@
       for (const p of people) meetEyes(p, player, dt);
     }
 
+    /**
+     * Keep staring at someone and they always acknowledge you. The one you are looking
+     * straight at feels it first; keep it up and it stops being charming.
+     */
+    function stares(dt, player) {
+      const inView = (p) => {
+        const gap = player?.room === p.room ? Math.hypot(p.x - player.x, p.y - player.y) : 999;
+        return player?.face && gap < 100 && facing(player, p, player.face) ? gap : null;
+      };
+      const [dx, dy] = player?.face ? World.DIRS[player.face] : [0, 0];
+      const aside = (p) => Math.abs((p.x - player.x) * dy - (p.y - player.y) * dx);
+      const watched = people.filter((p) => inView(p) !== null);
+      const score = (p) => inView(p) + aside(p) * 2;
+      const [target] = watched.sort((a, b) => score(a) - score(b));
+      for (const p of people) {
+        p.facing = Math.max(0, p.facing - dt);
+        if (!watched.includes(p)) {
+          p.stared = Math.max(0, p.stared - dt * 1.5);
+          if (!p.stared) p.noted = 0;
+          continue;
+        }
+        p.stared += p === target ? dt : dt * 0.4;
+        if (p.stared < [2.2, 9][p.noted] || p.noted > 1) continue;
+        p.noted++;
+        acknowledge(p, player);
+      }
+    }
+
+    function acknowledge(p, player) {
+      const rude = p.noted > 1 || p.bumps > 1;
+      lookAt(p, player, 2.4);
+      p.facing = 2.4;
+      if (p.nap) {
+        p.nap = 0;
+        feel(p, "startled");
+        return;
+      }
+      if (rude) feel(p, "irritated");
+      else {
+        p.nod = 0.7;
+        if (!p.mood && random() < 0.6) feel(p, "happy", between(3, 6));
+        if (!p.talk && !p.plan[0]?.meeting && random() < 0.4) p.hello = 1.2;
+      }
+    }
+
     /** Look at someone and they may look back; hold it and they will acknowledge you. */
     function meetEyes(p, player, dt) {
       const near = player?.room === p.room && Math.hypot(p.x - player.x, p.y - player.y) < 80;
@@ -482,8 +680,14 @@
 
     // ---- moods
 
-    const MOOD_LASTS = { happy: [2.5, 4], upset: [12, 25], irritated: [4, 8], startled: [1.2, 1.8], laugh: [2, 3] };
-    const feel = (p, kind) => (p.mood = { kind, seconds: between(...MOOD_LASTS[kind]), age: 0 });
+    const MOOD_LASTS = { happy: [8, 20], upset: [15, 35], irritated: [9, 20], startled: [1.5, 2.2], laugh: [2, 3.5] };
+    const feel = (p, kind, seconds = between(...MOOD_LASTS[kind])) => (p.mood = { kind, seconds, age: 0 });
+
+    /** Some people are simply having a good day, or a bad one. It shows, if you look. */
+    function temper() {
+      const p = pick(people.filter((q) => !q.mood && !q.nap));
+      if (p) feel(p, pick(["happy", "happy", "irritated", "upset"]), between(40, 110));
+    }
 
     // ---- cake in the break room, once in a long while
 
@@ -546,8 +750,13 @@
     }
 
     // Standing up for someone doesn't count: they haven't left their desk.
+    // Those about to be fetched for a mini-meeting do.
     const awayFrom = (id) =>
-      people.filter((p) => p.home.room === id && p.plan.length && !p.plan[0].attend).length;
+      people.filter(
+        (p) =>
+          p.home.room === id &&
+          ((p.plan.length && !p.plan[0].attend) || huddle?.members.includes(p)),
+      ).length;
 
     function startTrip() {
       const ready = people.filter(
@@ -557,6 +766,7 @@
           !p.plan.length &&
           !p.chatting &&
           p.rested > 45 &&
+          p.home.room !== calling &&
           awayFrom(p.home.room) < MOST_AWAY_PER_ROOM &&
           !inUse(p) &&
           rankOf(p) < 4 && // the CEO keeps a diary of their own: see ceoOut()
@@ -613,6 +823,7 @@
           p.rested > 20 &&
           rankOf(p) < 4 &&
           !STAY_PUT.includes(p.home.seat.role) &&
+          p.home.room !== calling &&
           awayFrom(p.home.room) < MOST_WITH_COURIERS,
       );
       if (!ready.length) return;
@@ -701,8 +912,8 @@
     function chat(a, b, seconds, kind = "talk") {
       a.talk = { with: b, seconds, total: seconds, leads: true, kind };
       b.talk = { with: a, seconds, total: seconds, kind };
-      lookAt(a, b, seconds + 0.3);
-      lookAt(b, a, seconds + 0.3);
+      lookAt(a, b, Math.min(seconds, between(1.5, 3)));
+      lookAt(b, a, Math.min(seconds, between(1.5, 3)));
       if (random() < 0.3) feel(pick([a, b]), "happy");
     }
 
@@ -713,7 +924,7 @@
 
     /** People who have settled near each other strike up a chat, on a break most of all. */
     function chatter() {
-      const busy = (p) => meeting?.phase === "on" && p.plan[0].meeting === meeting;
+      const busy = (p) => p.plan[0].huddle || (meeting?.phase === "on" && p.plan[0].meeting === meeting);
       const free = people.filter((p) => loitering(p) && !p.talk && !busy(p));
       for (const a of free) {
         if (a.talk) continue;
@@ -1039,7 +1250,9 @@
 
     // ---- carrying it out
 
-    const pace = (who) => PACE * (who.hurry ? 1.7 : 1);
+    // Bad news slows people down, and a temper speeds them up.
+    const GAIT = { upset: 0.8, irritated: 1.15 };
+    const pace = (who) => PACE * (who.hurry ? 1.7 : (GAIT[who.mood?.kind] ?? 1));
 
     /** Step between a chair and the floor beside it, where walking isn't allowed. */
     function shuffle(who, to, dt) {
@@ -1186,13 +1399,17 @@
         // Down into the seat, stay a while, then back to where they stood.
         const [, x, y] = step.sit.sit;
         if (!step.settled) {
+          if (step.sit.taken && step.huddle) {
+            step.sit = null; // the player has the seat, so they stand next to it
+            return false;
+          }
           if (step.sit.taken) return !(step.meeting && anotherChair(step)); // the player got there first
           step.settled = shuffle(who, [x + 11, y + 23], dt);
           if (step.settled) who.seated = { sofa: step.sit };
           return false;
         }
         if (!step.done) {
-          who.carry &&= !step.meeting; // papers go on the table
+          who.carry &&= !(step.meeting || step.huddle); // papers go on the table
           if (!finished(step, dt)) return false;
           step.done = true;
         }
@@ -1200,7 +1417,10 @@
         who.seated = null;
         return shuffle(who, step.stop, dt);
       }
-      who.face = step.face || towards(who, step.thing.area);
+      // Turn to whoever they are talking to, and otherwise to what they are doing.
+      const company =
+        (who.facing > 0 && player) || (step.friend && !step.oversee && step.friend) || who.talk?.with;
+      who.face = company ? faceTo(who, company) : step.face || towards(who, step.thing.area);
       if (step.friend) {
         const { friend } = step;
         if (step.honour && !step.greeted && friend.seated === friend.home.seat) {
@@ -1228,6 +1448,7 @@
         if (random() < 0.12) feel(step.friend, pick(["upset", "irritated"]));
         else if (random() < 0.2) feel(step.friend, "happy");
       }
+      if (step.invites) join(step.friend, step.invites);
       if (step.oversee) verdict(who, step.friend);
       else if (step.honour && random() < 0.5) feel(step.friend, random() < 0.75 ? "happy" : "upset");
       step.over = true;
@@ -1258,7 +1479,7 @@
 
     /** Time's up, or the meeting has ended and they have gathered their things. */
     function finished(step, dt) {
-      const gathering = step.meeting || step.party;
+      const gathering = step.meeting || step.party || step.huddle;
       if (gathering) return gathering.over && (step.leave -= dt) <= 0;
       return (step.seconds -= dt) <= 0;
     }
@@ -1271,6 +1492,10 @@
       Object.assign(step, { thing, sit: thing, stop: thing.at, there: false, path: null });
       return true;
     }
+
+    /** Which of the eight directions someone is in. */
+    const faceTo = (who, at) =>
+      COMPASS[(Math.round(Math.atan2(at.y - who.y, at.x - who.x) / (Math.PI / 4)) + 8) % 8];
 
     function towards(who, [x, y, w, h]) {
       const dx = x + w / 2 - who.x;
@@ -1303,6 +1528,7 @@
         if (p.wants) p.bubble = "wants";
       }
       if (meeting?.phase === "on" && meeting.speaker) meeting.speaker.bubble = "talk";
+      if (huddle?.phase === "on" && huddle.speaker) huddle.speaker.bubble = "talk";
       if (party?.length && party.speaker?.room === "break") party.speaker.bubble = "talk";
     }
 
@@ -1319,6 +1545,10 @@
         nextCourier = between(14, 30);
       }
       if ((nextRound -= dt) <= 0) nextRound = ceoOut() ? between(210, 360) : 5;
+      if ((nextTemper -= dt) <= 0) {
+        temper();
+        nextTemper = between(12, 30);
+      }
       if ((nextToss -= dt) <= 0) {
         toss();
         nextToss = between(70, 180);
@@ -1351,6 +1581,7 @@
           who.mood.age += dt;
           if ((who.mood.seconds -= dt) <= 0) who.mood = null;
         }
+        who.nod = Math.max(0, who.nod - dt);
         if (who.pause > 0) who.pause -= dt;
         else if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
         fidget(who, dt);
@@ -1359,14 +1590,17 @@
       passing();
       noticePlayer(player, dt);
       runMeeting(dt, player);
+      runHuddle(dt, player);
       playChess(dt);
       glances(player);
       runEyeContact(dt, player);
+      stares(dt, player);
       runParty(dt);
       runTosses(dt);
       runOddities(dt, player);
       desks.update(dt);
       converse(clock);
+      attend(dt);
     }
 
     // ---- what the drawing needs to know
@@ -1388,6 +1622,7 @@
     return {
       people, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       meeting: () => meeting,
+      huddles: () => (huddle?.phase === "on" ? [huddle] : []),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),
       chessTurn: () => chess.turn,
       inRoom: (id) => people.filter((p) => p.room === id),

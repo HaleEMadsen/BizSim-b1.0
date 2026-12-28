@@ -33,6 +33,7 @@ test("every desk and piece of furniture can be reached", () => {
       ...room.uses.map((u) => [u.kind, u.at]),
       ...room.seats.flatMap((s) => [
         ["aisle", s.aisle], ["visit", s.visit], ["rise", s.rise || s.aisle],
+        ...(s.behind ? [["behind", s.behind]] : []),
       ]),
     ];
     for (const [what, [x, y]] of spots)
@@ -40,7 +41,7 @@ test("every desk and piece of furniture can be reached", () => {
   }
 });
 
-const { isFree, reach } = globalThis.World;
+const { isFree, reach, behind } = globalThis.World;
 const usable = (u) => Boolean(globalThis.FURNITURE[u.kind]);
 
 test("only seats, readable things and slow appliances can be used", () => {
@@ -67,6 +68,28 @@ test("furniture works from every side you can stand on", () => {
         const got = reach(room, ...spot, face, usable);
         assert.ok(got, `${id}: nothing from the ${face} side of ${use.kind} at ${use.area}`);
       }
+    }
+});
+
+test("nobody gets into a seat from the back", () => {
+  for (const [id, room] of Object.entries(rooms))
+    for (const use of room.uses.filter((u) => u.sit))
+      assert.ok(!behind(use, ...use.at), `${id}: ${use.kind} at ${use.at}`);
+  const chair = rooms.cfo.uses.find((u) => u.kind === "chair"); // faces up
+  const [x, y, w, h] = chair.area;
+  assert.ok(behind(chair, x + w / 2, y + h + 6));
+  assert.ok(!behind(chair, x + w + 6, y + h / 2));
+});
+
+test("visitors stand in view; only a boss stands behind", () => {
+  const { DIRS } = globalThis.World;
+  for (const [id, room] of Object.entries(rooms))
+    for (const seat of room.seats) {
+      // A desk chair faces its desk: in front of it, or no more than level with it.
+      const [dx, dy] = DIRS[seat.pose];
+      const ahead = ([x, y]) => (x - seat.stand[0]) * dx + (y - seat.stand[1]) * dy;
+      assert.ok(ahead(seat.visit) > 0, `${id}: visitor at ${seat.visit}`);
+      if (seat.behind) assert.ok(ahead(seat.behind) < 0, `${id}: boss at ${seat.behind}`);
     }
 });
 
@@ -115,7 +138,7 @@ test("over an hour, people come and go and always get back to their desks", () =
     for (const p of staff.people) if (p.fidget) seen[p.fidget.kind] += DT;
     const away = {};
     for (const p of staff.people) {
-      const inMeeting = p.plan.some((step) => step.meeting || step.party);
+      const inMeeting = p.plan.some((step) => step.meeting || step.party || step.huddle);
       if (p.plan.length && !p.plan[0].attend && !inMeeting) away[p.home.room] = (away[p.home.room] || 0) + 1;
       if (p.room === "lobby" && !p.seated) lobby++;
       if (p.seated?.sofa) seen.sofa++;
@@ -230,4 +253,65 @@ test("a bump is funny if they saw you coming and annoying if they didn't", () =>
   assert.ok(staff.bump(b, player));
   assert.ok(["irritated", "startled"].includes(b.mood.kind));
   assert.equal(staff.bump(b, player), false, "one reaction at a time");
+});
+
+test("departments hold mini-meetings at their own tables", () => {
+  const held = new Set();
+  const spoke = new Set();
+  let moved = 0;
+  let turned = 0;
+  let time = 0;
+  for (const seed of [3, 4, 5]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    let sheet = null;
+    for (let t = 0; t < 1800; t += 0.1) {
+      staff.update(0.1, null);
+      const [group] = staff.huddles();
+      if (!group) continue;
+      time += 0.1;
+      held.add(group.room);
+      assert.ok(group.members.length <= 3 && group.members.every((p) => p.home.room === group.room));
+      if (group.speaker) spoke.add(group.speaker);
+      if (group.members.some((p) => p.gaze && group.members.includes(p.gaze.at))) turned += 0.1;
+      if (sheet !== null && Math.abs(group.papers[0].x - sheet) > 0.5) moved++;
+      sheet = group.papers[0].x;
+    }
+  }
+  console.log(`mini-meetings: ${time | 0}s in ${[...held]}, papers moved ${moved}`);
+  assert.equal(held.size, 3);
+  assert.ok(time > 200 && time < 2700);
+  assert.ok(spoke.size > 5 && moved > 5);
+  assert.ok(turned > time * 0.6, "they look at each other");
+});
+
+test("people in a chat look at each other, and away", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(6));
+  let looking = 0;
+  let away = 0;
+  for (let t = 0; t < 1200; t += 0.1) {
+    staff.update(0.1, null);
+    for (const p of staff.people) {
+      if (!p.talk || p.talk.total < 4) continue;
+      if (p.gaze?.at === p.talk.with) looking++;
+      else away++;
+    }
+  }
+  assert.ok(looking > away && away > looking * 0.1, `${looking} looking, ${away} not`);
+});
+
+test("stare at anyone for long enough and they acknowledge you", () => {
+  for (const seed of [1, 2, 3]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    for (const p of staff.people) {
+      if (!p.seated || p.seated !== p.home.seat || p.plan.length) continue;
+      const player = { room: p.room, x: p.x + 40, y: p.y, face: "left", moving: false };
+      let noticed = false;
+      for (let t = 0; t < 8 && !noticed; t += 0.1) {
+        staff.update(0.1, player);
+        if (p.room !== player.room || p.moving) Object.assign(player, { room: p.room, x: p.x + 40, y: p.y });
+        noticed = p.noted > 0 && p.gaze?.at === player;
+      }
+      assert.ok(noticed, `person ${p.look}`);
+    }
+  }
 });

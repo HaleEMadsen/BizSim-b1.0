@@ -2,8 +2,8 @@
 // the furniture. Room art and data come from assets/data.js; the staff look after
 // themselves in staff.js.
 {
-  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo } = World;
-  const { rooms, cell: CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
+  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind } = World;
+  const { rooms, cell: CELL, headCell: HEAD_CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
   const SMALLEST = 1.4;
@@ -93,6 +93,13 @@
     } else finish(use);
   }
 
+  /** Chairs are entered from the side, so from the back it takes a few steps. */
+  function walkRound(use) {
+    const [x, y] = use.at;
+    const path = findPath(room(), player, { x, y }, 12);
+    if (path) route = { path, use, waited: 0 };
+  }
+
   function standUp() {
     player.sitting.taken = false;
     player.sitting = null;
@@ -108,6 +115,7 @@
       return;
     }
     if (player.sitting) standUp();
+    else if (target && behind(target, player.x, player.y)) walkRound(target);
     else if (target) interact(target);
   }
 
@@ -311,6 +319,10 @@
   const POSES = [
     "down", "up", "left", "right", "down-left", "down-right", "up-left", "up-right",
   ];
+  // assets/heads.png adds one more, bent over a desk, and has the lot in each expression.
+  const HEADS = [...POSES, "desk"];
+  const EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"];
+
   function drawPerson(who) {
     const [w, h] = CELL;
     const phase = who.moving ? [1, 0, 2, 0][Math.floor(who.walked / 7) % 4] : 0;
@@ -321,18 +333,25 @@
     const col = POSES.indexOf(who.face) * 3 + phase;
     const hop = who.dance > 0 ? Math.floor(clock * 5) % 2 : 0;
     const top = y - (phase ? 1 : 0) - hop;
-    ctx.drawImage(images.people, col * w, who.look * h + HEAD, w, h - HEAD, x, top + HEAD, w, h - HEAD);
-    const [dx, dy] = headOffset(who, who.face);
-    drawHead(who.look, who.head || who.face, x + dx, top + dy);
+    ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
+    drawHead(who, who.face, who.face, x, top);
     const cup = who.mugUntil > clock || who.cup;
     if (cup && !who.face.startsWith("up")) drawMug(x + 6, y + 15, who.cup?.left === 0);
   }
 
-  const HEAD = 12; // rows of a sprite that are head
-
-  function drawHead(look, face, x, y) {
-    const [w, h] = CELL;
-    ctx.drawImage(images.people, POSES.indexOf(face) * 3 * w, look * h, w, HEAD, x, y, w, HEAD);
+  /**
+   * The head, hair and all, over a body that is drawn without one. `ahead` is the head
+   * to draw when it isn't turned.
+   */
+  function drawHead(who, body, ahead, x, y) {
+    const [w, h] = HEAD_CELL;
+    const asleep = who.nap > 0;
+    const blink = asleep || (clock + who.look * 0.73) % 4.3 < 0.13;
+    const face = blink ? "shut" : who.mood?.kind || "plain";
+    const pose = HEADS.indexOf((!asleep && who.head) || ahead);
+    const column = pose + EXPRESSIONS.indexOf(face) * HEADS.length;
+    const [dx, dy] = headOffset(who, body);
+    ctx.drawImage(images.heads, column * w, who.look * h, w, h, x + dx, y + dy, w, h);
   }
 
   /** Heads hang when someone is upset, drop when they doze and jerk when they sneeze. */
@@ -342,6 +361,7 @@
     if (who.sneeze > 0) return [ahead * 2, 3];
     if (who.stumble > 0) return [ahead * 3, 4];
     if (who.mood?.kind === "upset") return [ahead, 2];
+    if (who.nod > 0) return [0, Math.floor(who.nod * 6) % 2];
     if (who.mood?.kind === "laugh") return [0, Math.floor(clock * 7) % 2];
     return [0, 0];
   }
@@ -383,18 +403,11 @@
   /** Someone sitting down: the body, then a head that can turn, hang or nod off. */
   function drawSeated(who, pose, x, y) {
     const [w, h] = SEAT_CELL;
-    const asleep = who.nap > 0;
-    const blinking = pose !== "up" && (asleep || (clock + who.look * 0.73) % 4.3 < 0.13);
-    const column = COLUMNS.body[pose] + (blinking ? 1 : 0);
     const left = Math.round(x) - 4;
     const top = Math.round(y);
-    const row = who.look * h;
-    ctx.drawImage(images.seated, column * w, row + HEAD, w, h - HEAD, left, top + HEAD, w, h - HEAD);
-    const [dx, dy] = headOffset(who, pose);
-    if (who.head && !asleep) {
-      const nudge = { left: 2, right: 3, down: 0, up: -1 }[pose];
-      drawHead(who.look, who.head, Math.round(x) + nudge + dx, top + dy);
-    } else ctx.drawImage(images.seated, column * w, row, w, HEAD, left + dx, top + dy, w, HEAD);
+    ctx.drawImage(images.seated, COLUMNS.body[pose] * w, who.look * h, w, h, left, top, w, h);
+    const nudge = { left: 2, right: 3, down: 0, up: -1 }[pose];
+    drawHead(who, pose, pose === "down" ? "desk" : pose, Math.round(x) + nudge, top);
   }
 
   function drawWork(look, seat, resting, diligent) {
@@ -488,6 +501,11 @@
         dot("#f3e9cd", Math.round(x), Math.round(y), 3, 3);
       } });
     }
+    for (const { papers } of staff.huddles().filter(here)) {
+      const { front } = room().nook;
+      const draw = () => papers.forEach((p) => drawPaper(Math.round(p.x), Math.round(p.y)));
+      parts.push({ y: room().fronts[front].base + 0.2, draw });
+    }
     const cake = roomId === "break" && staff.cake();
     if (cake) parts.push({ y: cake[1] + 32, draw: () => drawCake(...cake) });
     return parts;
@@ -504,45 +522,6 @@
     }
   }
 
-  // Tiny faces and marks beside the head, for the first moments of a mood.
-  const EMOTES = {
-    happy: ["#eccf7c", [".xxxxx.", "xxxxxxx", "xx.x.xx", "xxxxxxx", "x.xxx.x", "xx...xx", ".xxxxx."]],
-    // A small knot of temper, clearer than a frown at this size.
-    irritated: ["#d9662b", ["x..x.", ".xx.x", ".xx..", "x..xx", "..x.."]],
-    upset: ["#6f97a8", ["..x..", ".xx..", ".xxx.", "xxxxx", "xxxxx", ".xxx."]],
-    laugh: ["#eccf7c", [".xxxxx.", "xxxxxxx", "xxxxxxx", "xxxxxxx", "xxxxxxx", "xxxxxxx", ".xxxxx."]],
-    startled: ["#a85c3c", ["xx", "xx", "xx", "..", "xx"]],
-  };
-
-  function drawEmote(who, x, y) {
-    const { kind, age } = who.mood;
-    if (age > 2.6) return;
-    const [colour, rows] = EMOTES[kind];
-    const rise = Math.min(3, Math.floor(age * 8));
-    const left = Math.round(x) + 7;
-    const top = Math.round(y) - rise;
-    for (const [ink, grow] of [["#2e1d17", 1], [colour, 0]])
-      rows.forEach((row, j) =>
-        [...row].forEach((pixel, i) => {
-          if (pixel === "x") dot(ink, left + i - grow, top + j - grow, 1 + grow * 2, 1 + grow * 2);
-        }),
-      );
-    if (kind === "laugh") {
-      // Eyes shut, mouth open.
-      dot("#2e1d17", left + 1, top + 2, 2);
-      dot("#2e1d17", left + 4, top + 2, 2);
-      dot("#84412c", left + 2, top + 4, 3, 2);
-    }
-    if (kind === "happy") {
-      dot("#2e1d17", left + 2, top + 2);
-      dot("#2e1d17", left + 4, top + 2);
-      dot("#2e1d17", left + 1, top + 4);
-      dot("#2e1d17", left + 5, top + 4);
-      dot("#2e1d17", left + 2, top + 5, 3);
-    }
-  }
-
-  /** Zs drifting up from someone asleep at their desk. */
   function drawSnore(x, y) {
     const age = (clock * 0.6) % 1;
     const left = Math.round(x) + 6 + Math.round(age * 4);
@@ -704,7 +683,6 @@
       const depth = settling ? seat.z : who.y;
       parts.push({ y: depth, draw: () => (who.carry ? drawCarrying(who) : drawPerson(who)) });
     }
-    if (who.mood) parts.push({ y: 9998, draw: () => drawEmote(who, ...head) });
     if (who.nap > 0) parts.push({ y: 9998, draw: () => drawSnore(...head) });
     if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
     return parts;
@@ -774,7 +752,7 @@
     canvas.focus();
   });
 
-  const names = ["people", "seated", "carry", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
+  const names = ["people", "heads", "seated", "carry", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
   Promise.all(names.map(load)).then(
     () => {
       addEventListener("resize", resize);

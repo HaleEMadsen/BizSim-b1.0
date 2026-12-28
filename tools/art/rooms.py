@@ -18,6 +18,7 @@ def put_desk(x, y, w, top, front, *colours, extras=lambda: None, kind=None):
     n = place(draw, y + top + front, area)
     if kind:
         use(kind, area, n)
+    return n
 
 
 def put_couch(x, y, w, h, face, colour="g", seats=2, from_below=False):
@@ -28,19 +29,22 @@ def put_couch(x, y, w, h, face, colour="g", seats=2, from_below=False):
     for k in range(seats):
         top = y + 8 + k * each
         sit = [face, x + w - 20 if face == "right" else x - 2, top + each // 2 - 18, y + h + 0.5]
-        at = [x + w // 2, y + h + 7] if from_below else [front, top + each // 2 + 4]
+        corner = x + w if face == "right" else x
+        at = [corner, y + h + 7] if from_below else [front, top + each // 2 + 4]
         use("sofa", (x, y + 6, w, h - 6), n, at, sit, [x + w // 2, top + each // 2])
 
 
 def put_chair_front(x, y):
     """A chair facing the viewer, tucked in behind a table drawn after it."""
     n = place(lambda: chair_front(x, y), y + 24, (x + 1, y + 8, 18, 15))
-    use("chair", (x + 1, y + 8, 18, 15), n, [x + 10, y + 4], ["down", x + 2, y + 1, y + 24.5])
+    use("chair", (x + 1, y + 8, 18, 15), n, [x + 27, y + 16], ["down", x + 2, y + 1, y + 24.5])
 
 
-def put_chair_back(x, y):
+def put_chair_back(x, y, side=1):
+    """A chair seen from behind. People get in from its left (-1) or right (1)."""
+    beside = x + 27 if side > 0 else x - 7
     n = place(lambda: chair_back(x, y), y + 23, (x + 1, y + 8, 18, 14))
-    use("chair", (x + 1, y + 8, 18, 14), n, [x + 10, y + 30], ["up", x + 2, y - 11, y + 22.5])
+    use("chair", (x + 1, y + 8, 18, 14), n, [beside, y + 17], ["up", x + 2, y - 11, y + 22.5])
 
 
 def put_ficus(cx, bottom):
@@ -77,11 +81,12 @@ def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff"):
         sides.append(side)
         x = cx - 46 if side < 0 else cx + 24
         place(lambda: office_chair(x, y - 13, face), y + 17, (x + 1, y + 5, 20, 13))
-        aisle = [cx + side * 55, y + 16]
+        aisle = [cx + side * 37, y + 26]  # beside the chair, never behind it
+        behind = [cx + side * 55, y + 16, face]
+        visit = [cx + side * 14, y + 41, "up"]
         stand = [cx + side * 34, y + 10]
         area = [x, y + 4, 22, 14]
-        rise = [cx + side * 37, y + 26]
-        seat(who, face, x, y - 13, y + 18, stand, aisle, [*aisle, face], area, rise, team)
+        seat(who, face, x, y - 13, y + 18, stand, aisle, visit, area, behind, team=team)
         if who == "spare":
             use("spare-desk", area, None, aisle, [face, x, y - 13, y + 18])
     clutter = {-1: on_left, 1: on_right}
@@ -114,7 +119,7 @@ def lead_desk(cx, y, team, first, second):
         y + 30,
         stand=[cx, y + 3],
         aisle=[cx - 38, y + 4],
-        visit=[cx + 37, y + 18, "left"],
+        visit=[cx + 10, y + 38, "up"],
         area=[cx - 11, y - 14, 22, 14],
         rise=[cx - 20, y + 1],
         team=team,
@@ -135,7 +140,7 @@ def coffee_table(x, y):
         for dx, dy, colour in ((6, 23, "le2"), (9, 22, "g3"), (9, 25, "le2")):
             rect(x + dx, y + dy, 3, 3, colour)
 
-    put_desk(x, y, 18, 32, 5, *OAK, extras=on_top, kind="magazine")
+    return put_desk(x, y, 18, 32, 5, *OAK, extras=on_top, kind="magazine")
 
 
 def drawers(xs, y, w, h, fill, edge, handle=True):
@@ -181,7 +186,7 @@ def boss_desk(who, cx, y, w=64, rank=3):
         area=[cx - 13, y - 14, 26, 14],
         rank=rank,
     )
-    put_chair_back(cx - 26, y + 38)
+    put_chair_back(cx - 26, y + 38, -1)
     put_chair_back(cx + 6, y + 38)
 
 
@@ -385,7 +390,7 @@ def cfo():
     put_pod(306, corp, "Corporate Development", (folders, 5, None), (ledger, 1, apple))
     for x in (30, 58, 86):
         put_cabinet(x, 310)
-    meeting_table(84, 236)
+    nook("stool", meeting_table(84, 236), [66, 240, 36, 18])
     put_ficus(456, 344)
     return finish()
 
@@ -425,7 +430,9 @@ def coo():
     stack = 30, 314, 54, 20
     place(crates, 334, stack)
     planning = 58, 214, 60, 32
-    use("blueprints", planning, place(lambda: planning_table(58, 210), 246, planning))
+    n = place(lambda: planning_table(58, 210), 246, planning)
+    use("blueprints", planning, n)
+    nook("blueprints", n, [62, 213, 52, 20], [[74, 253], [102, 253], [127, 234]])
     put_ficus(460, 344)
     return finish()
 
@@ -458,7 +465,7 @@ def cao():
     rug(362, 196, 104, 66, "r")
     put_couch(358, 198, 28, 62, "right")
     put_couch(438, 212, 24, 32, "left", "l", 1, from_below=True)
-    coffee_table(398, 210)
+    nook("sofa", coffee_table(398, 210), [399, 212, 16, 26])
     put_ficus(40, 344)
     return finish()
 
@@ -467,12 +474,13 @@ def meeting_table(cx, y):
     """Round table with three stools."""
     top = cx - 9, y - 12, 18, 8
     n = place(lambda: stool(cx, y - 12), y + 1, top)
-    use("stool", top, n, [cx, y - 17], ["down", cx - 8, y - 20, y + 1.5])
+    use("stool", top, n, [cx + 17, y - 5], ["down", cx - 8, y - 20, y + 1.5])
     place(lambda: table(cx, y), y + 36, (cx - 42, y + 18, 84, 13), (cx - 26, y, 54, 34))
     for side, face in ((-1, "right"), (1, "left")):
         x = cx + side * 34
         sit = [face, x - 11, y - 5, y + 36.5]
-        use("stool", (x - 8, y + 14, 16, 14), n + 1, [x + side * 14, y + 24], sit)
+        use("stool", (x - 8, y + 14, 16, 14), n + 1, [x, y + 37], sit)
+    return n + 1
 
 
 def planning_table(x, y):
@@ -520,7 +528,7 @@ def executive():
         lamp(253, 96)
 
     n = place(apprentice_desk, 131, (248, 108, 56, 23))
-    use("my-desk", (248, 94, 56, 37), n, [276, 138], ["down", 268, 85, 130])
+    use("my-desk", (248, 94, 56, 37), n, [296, 103], ["down", 268, 85, 130])
     put_cabinet(322, 72)
     rug(24, 184, 104, 66, "r")
     put_couch(20, 186, 28, 62, "right")
