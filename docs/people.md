@@ -277,6 +277,17 @@ file and ends with a verdict: let off, warning or fired. The first is nearly alw
 warning and the next can end the game; warnings for crowding people count too. Leaving in
 the middle counts against you.
 
+A hearing runs to at least three answers from you, and usually five to seven.
+
+**Room for doubt.** Nobody may ask you something and leave before you answer. Something
+offensive can get "What's that supposed to mean?" first: explain it well and it is dropped,
+dodge or walk off and it is reported. With a vague remark, how much benefit of the doubt you
+get depends on their opinion of you, agreeableness, neuroticism, busyness, what they have
+heard, and sex: men are slower to see harm in it (`goodwill` in `src/talk.js`).
+
+**Cut short.** Any chat can end early because work calls. The chance per answer, from the
+second on, is 30% for the swamped and next to nothing for the idle *(chosen)*.
+
 Nobody involved forgets a case. It is in their brief whenever you talk to them, and it is
 the first thing they pass on when they gossip, with a bigger pull on the listener's opinion.
 

@@ -88,7 +88,7 @@ test("Claude is told who it is playing, and what it says is taken to heart", asy
     return { text: JSON.stringify({ say: "Oh, *sighs* I know the type.", feel: 4, end: asked.length > 1, note: "Their name is Sam.", about: { name: colleague.name, shift: -5 } }) };
   };
   const talk = createTalk({
-    ...start, who: p.who, opener: start.line, ask: () => ask, crew: staff.crew, company: createCompany(),
+    ...start, who: p.who, opener: start.line, random: () => 0.99, ask: () => ask, crew: staff.crew, company: createCompany(),
     scene: () => sceneOf(staff, p, staff.now()),
   });
   const before = staff.crew.opinion(p.who, colleague).believed.competence;
@@ -110,7 +110,7 @@ test("Claude is told who it is playing, and what it says is taken to heart", asy
 
 test("without Claude there is still small talk, and it comes to an end", async () => {
   const { staff, p, start } = approach(1, { busyness: 5, regard: 0 });
-  const talk = createTalk({ ...start, who: p.who, opener: start.line, patience: 3, ask: () => null, crew: staff.crew, company: createCompany(), scene: () => sceneOf(staff, p, 0) });
+  const talk = createTalk({ ...start, who: p.who, opener: start.line, patience: 3, random: () => 0.99, ask: () => null, crew: staff.crew, company: createCompany(), scene: () => sceneOf(staff, p, 0) });
   const replies = [await talk.reply("Hello"), await talk.reply("How are you?"), await talk.reply("Nice weather")];
   assert.ok(replies.every((r) => r.say && r.failed === "absent"));
   assert.deepEqual(replies.map((r) => r.end), [false, false, true]);

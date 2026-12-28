@@ -391,7 +391,7 @@
   const ABUSED = [
     ["That was a horrible thing to say.", "I don't deserve that. Nobody does."],
     ["Right. I'll remember that exactly as you said it.", "Interesting choice. We're done."],
-    ["WHAT did you say to me?", "How DARE you!"],
+    ["Oh, we are DONE here!", "How DARE you!"],
   ];
   const POOLS = {
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,

@@ -84,7 +84,7 @@ function talkTo(staff, p, answers, more = {}) {
   };
   const talk = createTalk({
     who: p.who, patience: 5, opener: "Yes?", ask, crew: staff.crew, company: createCompany(), spare: (last, abuse) => (abuse ? "abused" : "Hm."),
-    scene: () => sceneOf(staff, p, 0), ...more,
+    scene: () => sceneOf(staff, p, 0), random: () => 0.99, ...more,
   });
   return { talk, asked };
 }
@@ -111,9 +111,12 @@ test("the CEO opens the hearing knowing what was said, and turns always alternat
   const staff = createStaff(rooms, seededRandom(2));
   const ceo = staff.people.find((q) => q.home.seat.rank === 4);
   const file = { by: person(staff).who, heard: [ceo.who], status: "heard", ...OFFENCE };
-  const { talk, asked } = talkTo(staff, ceo, [{ say: "Explain." }, { say: "Go on." }, { say: "You're warned.", end: true, verdict: "warning" }], { hearing: { file, warnings: 0 } });
+  const { talk, asked } = talkTo(staff, ceo, [{ say: "Explain." }, { say: "Go on.", end: true }, { say: "Why was it funny?", end: true, verdict: "warning" }, { say: "I see." }, { say: "You're warned.", end: true, verdict: "warning" }], { hearing: { file, warnings: 0 } });
   assert.equal((await talk.begin()).say, "Explain.");
   assert.equal((await talk.reply("It was a joke.")).verdict, null);
+  // Asking a question means waiting for the answer.
+  assert.deepEqual(await talk.reply("It wasn't meant that way.").then((r) => [r.end, r.verdict]), [false, null]);
+  assert.equal((await talk.reply("It wasn't funny.")).end, false);
   const last = await talk.reply("Sorry.");
   assert.ok(last.end && last.verdict === "warning");
   assert.ok(asked[0][0].content.includes(OFFENCE.quote) && asked[0][0].content.includes(file.by.name));
@@ -147,4 +150,60 @@ test("kindness and cruelty both spread by gossip", () => {
   const [good, bad] = [spread(80), spread(-80)];
   console.log({ good, bad });
   assert.ok(good > 0.5 && bad < -0.5);
+});
+
+test("asked what you meant, you can explain it, dodge it or walk off", async () => {
+  const staff = createStaff(rooms, seededRandom(1));
+  const p = person(staff);
+  const asks = { say: "What's that supposed to mean?", offence: 2, gist: "made a crack", end: true };
+  const start = async (then) => {
+    const { talk, asked } = talkTo(staff, p, [asks, then]);
+    const first = await talk.reply("Nice work. For you.");
+    assert.ok(!first.end && !first.offence, "they wait for an answer");
+    return { talk, asked };
+  };
+  const good = await start({ say: "Oh. Right. Fine.", offence: 0 });
+  assert.equal((await good.talk.reply("I meant it was a hard job.")).offence, null);
+  assert.ok(good.asked[1].at(-1).content.includes("Nice work. For you."));
+  assert.equal(good.talk.unexplained(), null);
+  const bad = await start({ say: "Is that right?", offence: 2 });
+  const got = await bad.talk.reply("You heard.");
+  assert.ok(got.end);
+  assert.equal(got.offence.quote, "Nice work. For you.");
+  assert.equal((await start(asks)).talk.unexplained().quote, "Nice work. For you.");
+});
+
+test("the busy break off even a pleasant chat, and the idle hardly ever", async () => {
+  const staff = createStaff(rooms, seededRandom(1));
+  const p = person(staff);
+  const length = async (busyness) => {
+    p.who.busyness = busyness;
+    const random = seededRandom(77);
+    let total = 0;
+    for (let n = 0; n < 40; n++) {
+      const { talk } = talkTo(staff, p, [{ say: "Ha, yes." }], { patience: 9, random });
+      for (total++; !(await talk.reply("Nice day.")).end; ) total++;
+    }
+    return total / 40;
+  };
+  const [idle, swamped] = [await length(10), await length(95)];
+  console.log({ idle, swamped });
+  assert.ok(idle > 8 && swamped < 6);
+});
+
+test("how a vague remark is taken depends on who hears it", () => {
+  const staff = createStaff(rooms, seededRandom(1));
+  const p = person(staff);
+  const { who } = p;
+  const told = (change, heard = []) => {
+    Object.assign(who, { sex: "woman", regard: 0, busyness: 40, ...change });
+    Object.assign(who.traits, { neuroticism: 50, agreeableness: 50 });
+    const text = talkParts.brief({ who, crew: staff.crew, company: createCompany(), ...sceneOf(staff, p, 0), heard, past: [], topics: new Set() });
+    return ["strikes you as sinister", "warily", "worst way"].findIndex((word) => text.includes(word));
+  };
+  assert.equal(told({ sex: "man" }), 0);
+  assert.equal(told({}), 1);
+  assert.equal(told({ regard: 40 }), 0);
+  assert.equal(told({ busyness: 95 }), 2);
+  assert.equal(told({}, [1, 2].map((n) => ({ text: `Leered ${n}`, from: null, hops: 0, grave: true }))), 2);
 });

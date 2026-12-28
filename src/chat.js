@@ -73,9 +73,11 @@
       closing = 0;
       bubble.hidden = true;
       if (live) {
+        const offence = held.unexplained();
         held.finish();
         if (hearing) staff.closeHearing(verdict, player());
         else staff.endChat(person);
+        if (offence) staff.accuse(person, offence, player());
       }
       onEnd();
     }

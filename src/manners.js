@@ -427,7 +427,9 @@
       visit.hearing = true;
       who.withPlayer = true;
       remark = {
-        kind: "hearing", who, line, patience: 4,
+        kind: "hearing", who, line,
+        // The busy want it over with. Nobody gets fewer than four answers.
+        patience: Math.max(4, Math.round(8 - who.who.busyness / 25 + off(who, "agreeableness"))),
         spare: (last) => remarks.plain(last ? "hearing-over" : "hearing-reply", tone),
         hearing: { file: topic.file, warnings: toldByCeo },
       };
