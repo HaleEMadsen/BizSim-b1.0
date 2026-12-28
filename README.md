@@ -38,6 +38,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/sound.js` | The music, room noise and effects, all generated; no audio files |
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |
 | `src/boards.js` | The pages you can read on boards, cabinets and shelves |
+| `src/orgchart.js` | The org chart in the lobby |
 | `src/furniture.js` | Seats, appliances and curiosities, and what they say |
 | `src/world.js` | Obstacles, doorways, walking and route-finding |
 | `assets/` | The room and character art, made by the scripts below |

@@ -54,14 +54,8 @@
   const PAGES = {
     "org-chart": (company, turn, staffing) => ({
       title: "Who reports to whom",
-      rows: [
-        ["CEO", "Both chiefs, both VPs and you"],
-        ["CFO", "Accounting, Corporate Development"],
-        ["COO", "Engineering, Product, Customer Success"],
-        ["VP, Sales & Marketing", "Sales, Marketing"],
-        ["VP, People & Legal", "People, Legal, Office"],
-      ],
-      note: `${staffing.total} people work here, ${staffing.remote} of them from home, or so they say.`,
+      chart: true,
+      note: `${staffing.total} people work here, ${staffing.remote} of them from home (*), or so they say.`,
       term: ["Chain of command", "Each person answers to one boss, in an unbroken line up to the CEO."],
     }),
     glance({ state, income }) {

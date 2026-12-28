@@ -117,11 +117,25 @@
   const opened = new Map(); // how often each thing has been read, so shelves have more to say
   let reading = null;
 
+  /** A small picture of someone's face, or of the player's without one. */
+  function portrait(who) {
+    const look = who ? who.id + 1 : 0;
+    const [w, h] = HEAD_CELL;
+    const face = document.createElement("canvas");
+    const [wide, high] = [w, h + 3];
+    Object.assign(face, { width: wide, height: high, className: "face" });
+    const pen = face.getContext("2d");
+    const front = POSES.indexOf("down") * 3;
+    pen.drawImage(images.people, front * CELL[0], look * CELL[1], w, high - BIZSIM.headroom, 0, BIZSIM.headroom, w, high - BIZSIM.headroom);
+    pen.drawImage(images.heads, HEADS.indexOf("down") * w, look * h, w, h, 0, 0, w, h);
+    return face;
+  }
+
   /** Show what a board, cabinet or shelf says, as things stand now. */
   function openPage(use) {
     const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
     opened.set(use, turn + 1);
-    const { title: heading, rows, note, term } = PAGES[use.info](company, turn, staffing);
+    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing);
     const add = (parent, tag, text = "") => {
       const node = parent.appendChild(document.createElement(tag));
       node.textContent = text;
@@ -129,6 +143,8 @@
     };
     page.replaceChildren();
     add(page, "h2", heading);
+    page.classList.toggle("wide", Boolean(chart));
+    if (chart) drawOrgChart(page, crew.people, portrait);
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
@@ -144,6 +160,7 @@
       box.append(term[1]);
     }
     page.hidden = false;
+    page.scrollTop = 0;
     message.hidden = true;
     reading = use;
     sound.effect("paper");

@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../src/relations.js");
 require("../src/people.js");
+require("../src/orgchart.js");
 
 const { createPeople, charm, TRAITS } = globalThis;
 
@@ -172,4 +173,17 @@ test("friends in People protect you from complaints", () => {
     return mean(outcomes);
   };
   assert.ok(rate(true) < rate(false) / 2);
+});
+
+test("the org chart shows everyone once, each under the right boss", () => {
+  const { people } = crews[0];
+  const { ceo, departments } = globalThis.hierarchy(people);
+  const shown = [ceo, ...departments.flatMap(({ head, teams }) => [head, ...teams.flatMap((t) => [t.lead, ...t.reports])])];
+  assert.equal(shown.length, people.length);
+  assert.equal(new Set(shown).size, people.length);
+  assert.equal(departments.reduce((sum, d) => sum + d.size, 1), people.length);
+  for (const { head, teams } of departments) {
+    assert.equal(head.job.rank, 3);
+    for (const { lead, reports } of teams) assert.ok(lead.job.rank === 2 && reports.length > 0, lead.job.title);
+  }
 });
