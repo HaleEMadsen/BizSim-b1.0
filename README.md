@@ -26,10 +26,12 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/game.js` | Drawing, controls, changing rooms, using furniture |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
-| `src/desks.js` | The papers and coffee cups on each desk |
+| `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock and the sky outside |
 | `src/sound.js` | The music, room noise and effects, all generated; no audio files |
-| `src/furniture.js` | What you can use and what it says: edit this to change the words |
+| `src/company.js` | The company's figures. Game events should change them here, and every board follows |
+| `src/boards.js` | The pages you can read on boards, cabinets and shelves |
+| `src/furniture.js` | Seats, appliances and curiosities, and what they say |
 | `src/world.js` | Obstacles, doorways, walking and route-finding |
 | `assets/` | The room and character art, made by the scripts below |
 | `tools/art/rooms.py` | The layout of each room: edit this to move furniture |

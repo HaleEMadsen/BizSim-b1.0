@@ -8,7 +8,7 @@
       name="claude:search"
       content="BizSim, a 16-bit pixel-art business simulator in the style of a classic overworld RPG. Walk an apprentice around a rustic software company office, from the lobby to the executive office, conference room, break room and three departments, in eight directions with WASD, the arrow keys or by clicking, and press Enter to sit down, pour a coffee or read the org chart while colleagues work at their desks. Warm oak, walnut and forest green."
     />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=VT323&display=swap" />
     <link rel="stylesheet" href="src/style.css" />
   </head>
   <body>
@@ -17,11 +17,12 @@
       <div id="start">
         <h1>BizSim</h1>
         <p>Your first day as the CEO's apprentice. Have a look around.</p>
-        <p class="keys">Walk with WASD or the arrows, or click. Shift hurries. Enter uses things. G says hello.</p>
+        <p class="keys">Walk with WASD or the arrows, or click. Shift hurries. Enter uses and reads things. G says hello.</p>
         <button type="button">Start</button>
       </div>
       <header id="room" aria-live="polite">Loading…</header>
       <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
+      <section id="page" aria-live="polite" hidden></section>
       <p id="message" role="status" hidden></p>
     </main>
     <script src="assets/data.js"></script>
@@ -30,6 +31,8 @@
     <script src="src/manners.js"></script>
     <script src="src/staff.js"></script>
     <script src="src/furniture.js"></script>
+    <script src="src/company.js"></script>
+    <script src="src/boards.js"></script>
     <script src="src/scenery.js"></script>
     <script src="src/sound.js"></script>
     <script src="src/game.js"></script>

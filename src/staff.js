@@ -35,7 +35,8 @@
   // Things nobody is proud of. How likely each is when the rare moment comes round.
   const ODDITIES = { nap: 3, nose: 3, sneeze: 3, spill: 2, gas: 2, stumble: 4, dance: 3, fish: 2 };
 
-  function createStaff(rooms, random = Math.random) {
+  /** `onDone` hears about each piece of furniture someone has finished using. */
+  function createStaff(rooms, random = Math.random, onDone = () => {}) {
     const desks = createDesks(rooms, random);
     const between = (a, b) => a + random() * (b - a);
     const pick = (list) => list[Math.floor(random() * list.length)];
@@ -51,6 +52,7 @@
     let calling = null; // the department about to have one
     const huddles = []; // mini-meetings: at a department's little table, or a boss's desk
     let nextAudience = between(15, 50);
+    let nextCard = between(10, 50);
     let nextErrand = between(60, 200); // to the storage closet
     let nextChess = between(60, 300);
     const greeted = new Map(); // when each pair last spoke in passing
@@ -199,6 +201,15 @@
         shelves.forEach((thing, n) => go(n ? other : one, thing, seconds));
       } else go(one, pick(shelves), linger("stores"));
       return true;
+    }
+
+    /** Operations lives by its planning boards: up, move a card, and back to work. */
+    function toTheBoard() {
+      const free = people.filter((p) => p.home.room === "coo" && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3);
+      if (!free.length || calling === "coo" || awayFrom("coo") >= MOST_WITH_COURIERS) return false;
+      const errand = useSomething("coo", ["planning"], between(8, 20));
+      if (errand) send(pick(free), errand);
+      return Boolean(errand);
     }
 
     // ---- leading from the front
@@ -837,6 +848,7 @@
       if (!ready.length || startChess(ready)) return;
       const who = pick(ready);
       if (desks.needsWashing(who.home.seat) && random() < 0.35 && washUp(who)) return;
+      if (desks.congested(who.home.seat) && random() < 0.5 && fileAway(who)) return;
       // Now and then two teammates take their coffee together.
       if (who.home.seat.rank < 3 && random() < 0.18 && coffeeTogether(who)) return;
       const errand = idea(who);
@@ -862,6 +874,7 @@
         if (sink || list[0].thing.kind === "sink") who.cup = desks.takeCup(seat);
       }
       who.carry = Boolean(list[0].deliver || list[0].carry);
+      if (list[0].deliver) desks.takePaper(seat);
       who.fidget = null;
       who.nap = 0;
       who.plan = [{ getUp: true }];
@@ -894,6 +907,16 @@
       if (!errand) return;
       who.hurry = random() < 0.12;
       send(who, errand);
+    }
+
+    /** Can't see the desk any more: most of the pile goes in a cabinet, or the closet. */
+    function fileAway(who) {
+      const [room, kind] = who.home.room === "coo" ? ["storage", "archive"] : [who.home.room, "cabinet"];
+      const errand = useSomething(room, [kind], between(10, 24));
+      if (!errand) return false;
+      desks.clearOut(who.home.seat);
+      send(who, { ...errand, carry: true, filing: true });
+      return true;
     }
 
     /** An empty cup eventually shames its owner into washing it. */
@@ -1509,9 +1532,12 @@
       if (step.deliver) {
         Object.assign(step.friend, { nextHabit: "read", nextFidget: between(1, 5) });
         who.carry = step.bringBack;
+        if (step.bringBack) desks.takePaper(step.friend.home.seat);
         if (random() < 0.12) feel(step.friend, pick(["upset", "irritated"]));
         else if (random() < 0.2) feel(step.friend, "happy");
       } else if (step.bringBack) who.carry = true; // something off the shelf
+      if (step.filing) who.carry = false;
+      onDone(step.thing);
       if (step.invites) join(step.friend, step.invites);
       if (step.oversee) verdict(who, step.friend);
       else if (step.honour && random() < 0.5) feel(step.friend, random() < 0.75 ? "happy" : "upset");
@@ -1597,6 +1623,12 @@
       if (party?.length && party.speaker?.room === "break") party.speaker.bubble = "talk";
     }
 
+    const owners = new Map(people.map((p) => [p.home.seat, p]));
+    const isWorking = (seat) => {
+      const p = owners.get(seat);
+      return p.seated === seat && !p.plan.length && !p.nap;
+    };
+
     const manners = createManners({ people, random, between, pick, lookAt, feel, send, atDesk, near });
 
     function update(dt, player) {
@@ -1612,6 +1644,7 @@
         nextCourier = between(14, 30);
       }
       if ((nextRound -= dt) <= 0) nextRound = ceoOut() ? between(210, 360) : 5;
+      if ((nextCard -= dt) <= 0) nextCard = toTheBoard() ? between(50, 120) : 6;
       if ((nextErrand -= dt) <= 0) nextErrand = toStorage() ? between(150, 320) : 8;
       if ((nextTemper -= dt) <= 0) {
         temper();
@@ -1667,7 +1700,7 @@
       runParty(dt);
       runTosses(dt);
       runOddities(dt, player);
-      desks.update(dt);
+      desks.update(dt, isWorking);
       converse(clock);
       attend(dt);
     }

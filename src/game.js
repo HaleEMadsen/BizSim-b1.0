@@ -43,7 +43,8 @@
   const sound = createSound();
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, moving: false };
-  const staff = createStaff(rooms);
+  const company = createCompany();
+  const staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info));
   for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
 
   function playerBlocked(x, y) {
@@ -66,7 +67,7 @@
   let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-  const usable = (use) => FURNITURE[use.kind] && !(use.sit && isTaken(use));
+  const usable = (use) => (use.info || FURNITURE[use.kind]) && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
@@ -83,7 +84,8 @@
   function interact(use) {
     const [ax, ay, w, h] = use.area;
     player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
-    if (use.sit) {
+    if (use.info) openPage(use);
+    else if (use.sit) {
       player.sitting = use;
       use.taken = true; // so no colleague heads for the same seat
       finish(use);
@@ -92,6 +94,57 @@
       sound.effect(use.kind);
       message.hidden = true;
     } else finish(use);
+  }
+
+  // ---- reading
+
+  const NAMES = { executive: "Executive", lobby: "Reception", cfo: "Finance", coo: "Operations", cao: "Administration" };
+  const staffing = (() => {
+    const count = (id) => rooms[id].seats.filter((s) => s.person !== null).length;
+    const ids = Object.keys(NAMES);
+    // One more in the executive office: you.
+    const heads = ids.map((id) => count(id) + (id === "executive" ? 1 : 0));
+    return { departments: ids.map((id, n) => [NAMES[id], heads[n]]), total: heads.reduce((a, b) => a + b) };
+  })();
+  const page = document.getElementById("page");
+  const opened = new Map(); // how often each thing has been read, so shelves have more to say
+  let reading = null;
+
+  /** Show what a board, cabinet or shelf says, as things stand now. */
+  function openPage(use) {
+    const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
+    opened.set(use, turn + 1);
+    const { title: heading, rows, note, term } = PAGES[use.info](company, turn, staffing);
+    const add = (parent, tag, text = "") => {
+      const node = parent.appendChild(document.createElement(tag));
+      node.textContent = text;
+      return node;
+    };
+    page.replaceChildren();
+    add(page, "h2", heading);
+    if (rows) {
+      const list = add(page, "dl");
+      for (const [label, value] of rows) {
+        add(list, "dt", label);
+        add(list, "dd", value);
+      }
+    }
+    if (note) add(page, "p", note);
+    if (term) {
+      const box = add(page, "p");
+      box.className = "term";
+      add(box, "strong", `${term[0]}. `);
+      box.append(term[1]);
+    }
+    page.hidden = false;
+    message.hidden = true;
+    reading = use;
+    sound.effect("paper");
+  }
+
+  function closePage() {
+    page.hidden = true;
+    reading = null;
   }
 
   /** Chairs are entered from the side, so from the back it takes a few steps. */
@@ -108,6 +161,10 @@
   }
 
   function pressEnter() {
+    if (reading) {
+      closePage();
+      return;
+    }
     if (change || task) return;
     const colleague = staff.hoverer({ room: roomId, x: player.x, y: player.y });
     if (colleague) {
@@ -180,12 +237,14 @@
       if (!e.repeat) pressEnter();
       return;
     }
+    if (e.code === "Escape" && reading) closePage();
     if (e.code === "KeyG" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) greet();
     const face = KEYS[e.code];
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     route = null;
     task = null;
+    closePage();
     if (!held.includes(face)) held.push(face);
   });
   addEventListener("keyup", (e) => {
@@ -199,6 +258,10 @@
 
   canvas.addEventListener("pointerdown", (e) => {
     if (change) return;
+    if (reading) {
+      closePage();
+      return;
+    }
     const box = canvas.getBoundingClientRect();
     const x = (e.clientX - box.left) / view.zoom + view.x;
     const y = (e.clientY - box.top) / view.zoom + view.y;
@@ -229,7 +292,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task), running });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading), running });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -287,7 +350,7 @@
       finish(task.use);
       task = null;
     }
-    const idle = !player.sitting && !change && !task;
+    const idle = !player.sitting && !change && !task && !reading;
     target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
   }
 
@@ -497,13 +560,59 @@
     return rank > 2 ? [[x - 15, y + 24], [x + 28, y + 30]] : [[x + 17, y + 26], [x - 4, y + 31]];
   }
 
-  function drawDesk({ seat, papers, cup, spill }, owner) {
+  /** Free corners of a desk where the rest collects, one for each item. */
+  function itemSpots({ pose, x, y, rank, role }) {
+    const POD = [[29, 24], [41, 26], [20, 33], [40, 33], [30, 33], [22, 26]];
+    if (pose === "right") return POD.map(([dx, dy]) => [x + dx, y + dy]);
+    if (pose === "left") return POD.map(([dx, dy]) => [x + 16 - dx, y + dy]);
+    if (role === "receptionist") return [[x - 7, y + 33]];
+    const WIDE = rank > 2
+      ? [[-23, 23], [-22, 31], [24, 31]]
+      : [[-5, 23], [28, 31], [-18, 31], [10, 31], [27, 22], [-11, 27]];
+    return WIDE.map(([dx, dy]) => [x + dx, y + dy]);
+  }
+
+  const NOTES = ["#eccf7c", "#9db587", "#d58a5c"];
+  const COVERS = ["#84412c", "#456075", "#4f7150"];
+
+  /** One small thing left lying on a desk. */
+  function drawItem({ kind, shade, dx, dy }, x, y) {
+    x += dx;
+    y += dy;
+    if (kind === "note") {
+      dot(NOTES[shade], x, y, 5, 4);
+      dot("#8c6424", x + 1, y + 1, 3, 1);
+    } else if (kind === "cup") {
+      dot("#2e1d17", x, y - 1, 5, 6);
+      dot("#e6d6b0", x + 1, y, 3, 4);
+      dot("#a85c3c", x + 1, y + 2, 3, 1);
+    } else if (kind === "wrapper") {
+      dot("#8d8478", x + 1, y, 3, 4);
+      dot("#e6d6b0", x, y + 1, 3, 2);
+      dot("#a85c3c", x + 3, y + 1, 2, 2);
+    } else if (kind === "folder") {
+      dot("#2e1d17", x - 1, y - 1, 9, 7);
+      dot(COVERS[shade], x, y, 7, 5);
+      dot("#f3e9cd", x + 1, y, 4, 1);
+    } else if (kind === "book") {
+      dot("#2e1d17", x - 1, y - 1, 9, 6);
+      dot(COVERS[shade], x, y, 7, 2);
+      dot(COVERS[(shade + 1) % 3], x, y + 2, 7, 2);
+    } else if (kind === "parcel") {
+      dot("#2e1d17", x - 1, y - 2, 8, 7);
+      dot("#d6a873", x, y - 1, 6, 5);
+      dot("#cdb78e", x + 2, y - 1, 2, 5);
+    }
+  }
+
+  function drawDesk({ seat, papers, items, cup, spill }, owner) {
     const [[px, py], [cx, cy]] = deskSpots(seat);
     if (spill > 0) {
       ctx.fillStyle = `rgba(91, 43, 32, ${Math.min(0.75, spill / 8)})`;
       ctx.fillRect(cx - 4, cy + 4, 11, 3);
       ctx.fillRect(cx - 2, cy + 3, 8, 5);
     }
+    for (const item of items) drawItem(item, ...itemSpots(seat)[item.spot]);
     papers.forEach(({ dx, dy }, n) => drawPaper(px + dx, py + dy - n));
     const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
     if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
@@ -757,6 +866,7 @@
       ...deskParts(),
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock),
+      ...boardParts(ctx, room(), company),
       ...room().fronts.map((f, n) => {
         const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
         return { y: f.base, draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, x, f.y, f.w, f.h) };

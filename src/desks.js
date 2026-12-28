@@ -1,40 +1,92 @@
-// What is lying about on each desk: a coffee cup that empties, and papers that pile up,
-// get straightened and get filed. The fixed clutter that hints at someone's job is
-// part of the room art instead.
+// What is lying about on each desk: coffee, a pile of papers, and whatever the job
+// sheds. Papers only arrive when somebody brings them or work produces them, and they
+// leave when somebody takes them away. Left alone, a desk slowly fills up.
+// The fixed things that hint at someone's job are part of the room art instead.
 {
-  const MOST_PAPERS = { Legal: 6, Compliance: 4, Controller: 4, "Human Resources": 3 };
+  // For each team: how high the papers can pile, what else collects, how many of those
+  // fit, and about how many seconds of work it takes to add something.
+  const JOBS = {
+    Legal: { papers: 12, items: ["folder", "book", "folder", "note"], room: 5, pace: 90 },
+    Compliance: { papers: 9, items: ["folder", "note"], room: 4, pace: 130 },
+    Controller: { papers: 9, items: ["folder", "note", "cup"], room: 4, pace: 120 },
+    "Corporate Development": { papers: 7, items: ["folder", "note", "cup"], room: 4, pace: 150 },
+    "Human Resources": { papers: 5, items: ["note", "folder", "wrapper"], room: 3, pace: 170 },
+    "Sales & Marketing": { papers: 4, items: ["note", "cup", "wrapper", "note"], room: 5, pace: 120 },
+    "Product Development": { papers: 3, items: ["note", "cup", "wrapper", "note"], room: 6, pace: 110 },
+    Logistics: { papers: 6, items: ["parcel", "note"], room: 4, pace: 140 },
+    "Supply Chain": { papers: 6, items: ["parcel", "folder"], room: 4, pace: 140 },
+    "Front desk": { papers: 0, items: ["note"], room: 1, pace: 440 },
+  };
+  const DIRECTOR = { papers: 8, items: ["folder", "note"], room: 3, pace: 190 };
+  const CHIEF = { papers: 5, items: ["note"], room: 1, pace: 440 }; // somebody tidies up after the CEO
   const FULL = 3; // sips in a cup
 
   function createDesks(rooms, random = Math.random) {
     const between = (a, b) => a + random() * (b - a);
+    const pick = (list) => list[Math.floor(random() * list.length)];
     const desks = new Map();
     const sheet = () => ({ dx: Math.round(between(-1, 1)), dy: Math.round(between(-1, 1)) });
+    const jobOf = ({ team, rank }) => JOBS[team] || (rank === 4 ? CHIEF : DIRECTOR);
 
     for (const [room, { seats }] of Object.entries(rooms))
       for (const seat of seats) {
         if (seat.person === null) continue;
-        const most = seat.role === "receptionist" ? 0 : (MOST_PAPERS[seat.team] ?? 2);
-        const papers = Array.from({ length: Math.round(random() * most * 0.8) }, sheet);
-        const cup = random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null;
-        desks.set(seat, { room, seat, most, papers, cup, spill: 0 });
+        const job = jobOf(seat);
+        const desk = {
+          room, seat, job, papers: [], items: [], spill: 0,
+          cup: random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null,
+          mess: between(0.6, 1.6), // some people are tidier than others
+          next: 0,
+        };
+        desks.set(seat, desk);
+        const started = random() * 0.55 * desk.mess;
+        while (desk.papers.length < job.papers * started) desk.papers.push(sheet());
+        while (desk.items.length < Math.floor(job.room * started)) drop(desk);
+        desk.next = between(0.3, 1) * job.pace;
       }
 
     const at = (seat) => desks.get(seat);
 
-    function addPaper(seat) {
-      const desk = at(seat);
-      if (desk.papers.length >= desk.most) desk.papers.shift();
-      if (desk.most) desk.papers.push(sheet());
+    /** Put one more of the things this job collects in a free spot. */
+    function drop(desk) {
+      const { items, job } = desk;
+      const free = Array.from({ length: job.room }, (_, n) => n).filter(
+        (n) => !items.some((item) => item.spot === n),
+      );
+      if (!free.length) return;
+      items.push({ kind: pick(job.items), spot: pick(free), shade: Math.floor(random() * 3), ...sheet() });
     }
 
-    /** Move things about a little: nudge the cup, square up, add or file a sheet. */
+    /** How full a desk is, from 0 to 1. */
+    function fullness(seat) {
+      const { papers, items, job } = at(seat);
+      return (papers.length / (job.papers || 1) + items.length / job.room) / 2;
+    }
+    const congested = (seat) => fullness(seat) > 0.7;
+
+    function addPaper(seat) {
+      const { papers, job } = at(seat);
+      if (papers.length < job.papers) papers.push(sheet());
+    }
+
+    /** Take the top sheet to give to someone. */
+    const takePaper = (seat) => Boolean(at(seat).papers.pop());
+
+    /** Clear most of the pile to be filed, and the worst of the rest with it. */
+    function clearOut(seat) {
+      const desk = at(seat);
+      desk.papers.splice(Math.ceil(desk.papers.length * 0.25));
+      desk.items = desk.items.filter(() => random() < 0.3);
+    }
+
+    /** Move things about a little: nudge the cup, square up, bin something. */
     function tidy(seat) {
       const desk = at(seat);
       if (desk.cup) desk.cup.dx = Math.round(between(-1, 1));
       desk.papers = desk.papers.map(sheet);
-      const roll = random();
-      if (roll < 0.35) desk.papers.pop();
-      else if (roll < 0.7 && desk.papers.length < desk.most) desk.papers.push(sheet());
+      if (random() > 0.45 / desk.mess) return;
+      if (random() < 0.5) desk.papers.pop();
+      else desk.items.splice(Math.floor(random() * desk.items.length), 1);
     }
 
     const canSip = (seat) => at(seat)?.cup?.left > 0;
@@ -44,10 +96,12 @@
       at(seat).cup.left -= 1;
     }
 
-    /** Pick the cup up off the desk, if there is one. */
+    /** Pick the cup up off the desk, if there is one, and any others that have collected. */
     function takeCup(seat) {
-      const { cup } = at(seat);
-      at(seat).cup = null;
+      const desk = at(seat);
+      const { cup } = desk;
+      desk.cup = null;
+      desk.items = desk.items.filter((item) => item.kind !== "cup");
       return cup;
     }
 
@@ -60,12 +114,20 @@
       at(seat).cup.left = 0;
     }
 
-    function update(dt) {
-      for (const desk of desks.values()) desk.spill = Math.max(0, desk.spill - dt);
+    /** `working` says whether the owner of a seat is at it: only work makes a mess. */
+    function update(dt, working) {
+      for (const desk of desks.values()) {
+        desk.spill = Math.max(0, desk.spill - dt);
+        if (!working(desk.seat) || (desk.next -= dt * desk.mess) > 0) continue;
+        desk.next = between(0.6, 1.4) * desk.job.pace;
+        if (random() < 0.55) addPaper(desk.seat);
+        else drop(desk);
+      }
     }
 
     return {
-      at, addPaper, tidy, canSip, needsWashing, sip, takeCup, putCup, spill, update,
+      at, addPaper, takePaper, clearOut, fullness, congested, tidy, canSip, needsWashing, sip,
+      takeCup, putCup, spill, update,
       freshCup: () => ({ left: FULL }),
       inRoom: (id) => [...desks.values()].filter((d) => d.room === id),
     };

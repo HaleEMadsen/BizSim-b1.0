@@ -9,7 +9,7 @@ from kit import *
 # ---- furniture that comes with its own footprint
 
 
-def put_desk(x, y, w, top, front, *colours, extras=lambda: None, kind=None):
+def put_desk(x, y, w, top, front, *colours, extras=lambda: None, kind=None, info=None):
     def draw():
         desk(x, y, w, top, front, *colours)
         extras()
@@ -17,7 +17,7 @@ def put_desk(x, y, w, top, front, *colours, extras=lambda: None, kind=None):
     area = x, y + 4, w, top + front - 4
     n = place(draw, y + top + front, area)
     if kind:
-        use(kind, area, n)
+        use(kind, area, n, info=info)
     return n
 
 
@@ -57,18 +57,18 @@ def put_snake(cx, bottom):
     use("plant", area, place(lambda: snake(cx, bottom - 79), bottom, area))
 
 
-def put_cabinet(x, y):
+def put_cabinet(x, y, info):
     area = x, y + 12, 26, 24
-    use("cabinet", area, place(lambda: cabinet(x, y), y + 36, area))
+    use("cabinet", area, place(lambda: cabinet(x, y), y + 36, area), info=info)
 
 
-def put_shelf(x, y, books=0):
+def put_shelf(x, y, books=0, info=None):
     area = x, y + 30, 38, 19
-    use("books", area, place(lambda: shelf(x, y, books), y + 49, area))
+    use("books", area, place(lambda: shelf(x, y, books), y + 49, area), info=info)
 
 
-def on_wall(kind, cx, w=36, stand=None):
-    use(kind, (cx - w // 2, 40, w, 16), None, [stand or cx, 63])
+def on_wall(kind, cx, w=36, stand=None, info=None):
+    use(kind, (cx - w // 2, 40, w, 16), None, [stand or cx, 63], info=info)
 
 
 def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff"):
@@ -140,7 +140,7 @@ def coffee_table(x, y):
         for dx, dy, colour in ((6, 23, "le2"), (9, 22, "g3"), (9, 25, "le2")):
             rect(x + dx, y + dy, 3, 3, colour)
 
-    return put_desk(x, y, 18, 32, 5, *OAK, extras=on_top, kind="magazine")
+    return put_desk(x, y, 18, 32, 5, *OAK, extras=on_top, kind="magazine", info="market")
 
 
 def drawers(xs, y, w, h, fill, edge, handle=True):
@@ -324,7 +324,7 @@ def lobby():
     picture(352, 0, 2)
     on_wall("picture", 352)
     org_chart(200)
-    on_wall("org-chart", 200, 50)
+    on_wall("org-chart", 200, 50, info="org-chart")
     clock = 36, 50, 16, 13
     use("clock", clock, place(lambda: grandfather_clock(36, 14), 63, clock))
     compass(200, 228)
@@ -366,12 +366,12 @@ def cfo():
     begin(*DEPARTMENT)
     shell([16, 80, 148, 216, 284, 352, 420, 480])
     side_exit("right", 122, "lobby")
-    put_shelf(28, 13)
+    put_shelf(28, 13, info="accounting")
     picture(114, 0, 1)
     chartboard(182, 0)
-    on_wall("chart", 182)
+    on_wall("chart", 182, info="recurring")
     certs(250, 0)
-    on_wall("certificates", 250)
+    on_wall("certificates", 250, info="credentials")
     picture(386, 0, 3)
     vault = 437, 50, 26, 15
     use("safe", vault, place(lambda: safe(437, 35), 65, vault))
@@ -388,8 +388,8 @@ def cfo():
     put_pod(306, control, "Controller", (calculator, 10, pens), (ledger, 3, None))
     lead_desk(200, corp, "Corporate Development", folders, ledger)
     put_pod(306, corp, "Corporate Development", (folders, 5, None), (ledger, 1, apple))
-    for x in (30, 58, 86):
-        put_cabinet(x, 310)
+    for x, info in ((30, "income"), (58, "balance"), (86, "cash")):
+        put_cabinet(x, 310, info)
     nook("stool", meeting_table(84, 236), [66, 240, 36, 18])
     put_ficus(456, 344)
     return finish()
@@ -403,12 +403,12 @@ def coo():
     bookcase = place(lambda: shelf(28, 13, 2), 60)
     use("books", (28, 43, 38, 19), bookcase)
     hidden_door(47, "storage", bookcase)
-    for cx in (114, 182):
+    for cx, info in ((114, "sprint"), (182, "supplies")):
         kanban(cx, 0)
-        on_wall("planning", cx, 44)
+        on_wall("planning", cx, 44, info=info)
     picture(250, 0, 3)
     chartboard(386, 0)
-    on_wall("chart", 386)
+    on_wall("chart", 386, info="support")
     put_snake(456, 71)
     route_map(318, 0)
     head_office("coo", 88, "r")
@@ -434,7 +434,7 @@ def coo():
     place(crates, 334, stack)
     planning = 58, 214, 60, 32
     n = place(lambda: planning_table(58, 210), 246, planning)
-    use("blueprints", planning, n)
+    use("blueprints", planning, n, info="process")
     nook("blueprints", n, [62, 213, 52, 20], [[74, 253], [102, 253], [127, 234]])
     put_ficus(460, 344)
     return finish()
@@ -445,14 +445,15 @@ def cao():
     shell([16, 76, 144, 212, 280, 348, 416, 480])
     side_exit("left", 122, "lobby")
     certs(46, 0)
-    on_wall("certificates", 46)
+    on_wall("certificates", 46, info="credentials")
     picture(110, 0, 4)
     for n, x in enumerate((160, 228, 296, 364, 432)):
-        put_shelf(x, 13, n * 2 + 1)
+        put_shelf(x, 13, n * 2 + 1, "law")
     put_snake(80, 71)
     head_office("cao", 408, "c")
     stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16)
     stand_on_floor(notice_board, 322, 309, 54, 42, 8)
+    use("notices", (322, 343, 54, 8), None, [349, 336], info="calendar")
     stand_on_floor(water_cooler, 244, 312, 15, 36)
     people, legal, compliance = ROWS
     lead_desk(296, people, "Human Resources", photo_frame, candy_jar)
@@ -462,8 +463,8 @@ def cao():
     lead_desk(296, compliance, "Compliance", binders, stamp)
     put_pod(190, compliance, "Compliance", (stamp, 12, pens), (binders, 2, note))
     put_pod(84, compliance, "Compliance", None, left=None, right="spare")
-    for x in (382, 410, 438):
-        put_cabinet(x, 310)
+    for x, info in ((382, "staffing"), (410, "contracts"), (438, "register")):
+        put_cabinet(x, 310, info)
     # reading corner
     rug(362, 196, 104, 66, "r")
     put_couch(358, 198, 28, 62, "right")
@@ -506,7 +507,7 @@ def executive():
     begin(368, 280)
     shell([16, 72, 136, 200, 276, 352])
     south_exit(248, "lobby")
-    put_shelf(25, 13)
+    put_shelf(25, 13, info="management")
     hearth = 81, 50, 46, 17
     use("fireplace", hearth, place(lambda: fireplace(104, 0), 67, hearth))
     picture(168, 0)
@@ -532,7 +533,7 @@ def executive():
 
     n = place(apprentice_desk, 131, (248, 108, 56, 23))
     use("my-desk", (248, 94, 56, 37), n, [296, 103], ["down", 268, 85, 130])
-    put_cabinet(322, 72)
+    put_cabinet(322, 72, "glance")
     rug(24, 184, 104, 66, "r")
     put_couch(20, 186, 28, 62, "right")
     put_couch(100, 200, 24, 32, "left", "l", 1)
@@ -553,12 +554,10 @@ def conference():
     rect(123, 21, 58, 24, "cr2")
     rect(127, 41, 32, 1, "wal0")
     rect(127, 25, 1, 17, "wal0")
-    for i, h in enumerate((4, 7, 6, 10, 14)):
-        rect(131 + i * 6, 41 - h, 4, h, ("g2", "g2", "le1", "g2", "br1")[i])
     for k in range(4):
         rect(164, 26 + k * 4, 1, 1, "le1")
         rect(167, 26 + k * 4, 11 if k % 2 else 8, 1, "cr0")
-    on_wall("chart", 152, 64)
+    on_wall("chart", 152, 64, info="quarters")
     rug(40, 72, 224, 106, "g")
     seats = (90, 124, 160, 194)
     for x in seats:
@@ -608,7 +607,7 @@ def break_room():
         rect(202, 54, 8, 7, "g3")
         rect(205, 52, 2, 3, "le1")
 
-    use("fridge", (188, 56, 30, 28), place(fridge, 84, (188, 56, 30, 28)))
+    use("fridge", (188, 56, 30, 28), place(fridge, 84, (188, 56, 30, 28)), info="calendar")
 
     def counter():
         desk(60, 46, 124, 14, 22, "cr0", "g1", "cr2", "g0")

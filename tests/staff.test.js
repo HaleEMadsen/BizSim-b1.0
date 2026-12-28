@@ -7,6 +7,8 @@ require("../src/desks.js");
 require("../src/manners.js");
 require("../src/staff.js");
 require("../src/furniture.js");
+require("../src/company.js");
+require("../src/boards.js");
 
 const { rooms } = globalThis.BIZSIM;
 const { arrival, findPath } = globalThis.World;
@@ -43,13 +45,15 @@ test("every desk and piece of furniture can be reached", () => {
 });
 
 const { isFree, reach, behind } = globalThis.World;
-const usable = (u) => Boolean(globalThis.FURNITURE[u.kind]);
+const usable = (u) => Boolean(u.info || globalThis.FURNITURE[u.kind]);
 
 test("only seats, readable things and slow appliances can be used", () => {
   const kinds = new Set(Object.values(rooms).flatMap((r) => r.uses.filter(usable).map((u) => u.kind)));
-  for (const scenery of ["plant", "picture", "window", "fireplace", "safe", "cabinet"])
+  for (const scenery of ["plant", "picture", "window", "fireplace", "safe"])
     assert.ok(!kinds.has(scenery), scenery);
-  for (const kind of kinds) assert.ok(globalThis.FURNITURE[kind].say(), kind);
+  for (const room of Object.values(rooms))
+    for (const use of room.uses.filter((u) => usable(u) && !u.info))
+      assert.ok(globalThis.FURNITURE[use.kind].say(), use.kind);
 });
 
 test("furniture works from every side you can stand on", () => {

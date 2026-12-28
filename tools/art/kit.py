@@ -117,8 +117,9 @@ def place(draw, base, *solids):
     return len(room["fronts"]) - 1
 
 
-def use(kind, area, front=None, at=None, sit=None, focus=None):
-    """Something Enter works on. `at` is where to stand; src/furniture.js has the words.
+def use(kind, area, front=None, at=None, sit=None, focus=None, info=None):
+    """Something people use. `at` is where to stand. The player can use it too if it has
+    words in src/furniture.js, or if `info` names a page in src/boards.js.
 
     `sit` is (pose, x, y, z): how to draw someone sitting there, and their depth.
     """
@@ -128,6 +129,7 @@ def use(kind, area, front=None, at=None, sit=None, focus=None):
         | ({"front": front} if front is not None else {})
         | ({"sit": sit} if sit else {})
         | ({"focus": focus} if focus else {})
+        | ({"info": info} if info else {})
     )
 
 
@@ -525,30 +527,19 @@ def picture(cx, y, v=0, w=38):
 
 
 def chartboard(cx, y):
-    """Whiteboard with a bar chart."""
+    """Whiteboard with the axes of a chart; src/boards.js draws the bars."""
     box(cx - 20, y + 20, 40, 24, "wal2")
     rect(cx - 18, y + 22, 36, 20, "cr2")
     rect(cx - 15, y + 39, 30, 1, "wal0")
     rect(cx - 15, y + 24, 1, 16, "wal0")
-    for i, h in enumerate((4, 6, 5, 9, 12)):
-        rect(cx - 12 + i * 5, y + 39 - h, 3, h, ("g2", "g2", "le1", "g2", "br1")[i])
 
 
 def kanban(cx, y):
-    """Cork planning board."""
+    """Cork planning board in three columns; src/boards.js pins up the cards."""
     box(cx - 22, y + 20, 44, 24, "wal2")
     rect(cx - 20, y + 22, 40, 20, "oak3")
     for i in (1, 2):
         rect(cx - 20 + i * 13, y + 22, 1, 20, "oak0")
-    for a, b, c in (
-        (3, 2, "cr2"),
-        (3, 8, "g3"),
-        (3, 14, "cr2"),
-        (16, 2, "br2"),
-        (16, 8, "cr2"),
-        (29, 2, "g3"),
-    ):
-        rect(cx - 20 + a, y + 22 + b, 8, 4, c)
 
 
 def certs(cx, y):

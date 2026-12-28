@@ -1,0 +1,115 @@
+// Run with:  node --test
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../assets/data.js");
+require("../src/world.js");
+require("../src/desks.js");
+require("../src/manners.js");
+require("../src/staff.js");
+require("../src/company.js");
+require("../src/boards.js");
+
+const { rooms } = globalThis.BIZSIM;
+const { createCompany, createDesks, createStaff, PAGES } = globalThis;
+const STAFFING = { departments: [["Finance", 10]], total: 36 };
+
+function seededRandom(seed) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+
+test("every page in the rooms exists, and every page is somewhere", () => {
+  const shown = new Set(Object.values(rooms).flatMap((r) => r.uses.map((u) => u.info).filter(Boolean)));
+  assert.deepEqual([...shown].sort(), Object.keys(PAGES).sort());
+});
+
+test("pages have something on every line", () => {
+  const company = createCompany();
+  for (const [name, page] of Object.entries(PAGES))
+    for (let turn = 0; turn < 9; turn++) {
+      const { title, rows = [], term } = page(company, turn, STAFFING);
+      assert.ok(title && (rows.length || term), name);
+      for (const cell of [...rows.flat(), ...(term || [])])
+        assert.ok(!/undefined|NaN|^$/.test(String(cell)), `${name}: ${cell}`);
+    }
+});
+
+test("the statements agree with each other", () => {
+  const company = createCompany();
+  const { state } = company;
+  const { won, expanded, lost } = state.bridge;
+  const [before, now] = state.mrr.slice(-2);
+  assert.equal(before + won + expanded - lost, now);
+  const { assets, liabilities, equity } = company.position();
+  assert.equal(assets, liabilities + equity);
+  assert.equal(company.quarters().reduce((a, b) => a + b), state.mrr.reduce((a, b) => a + b));
+});
+
+test("an event changes what the boards say", () => {
+  const company = createCompany();
+  const read = (name) => JSON.stringify(PAGES[name](company, 0, STAFFING));
+  const before = ["recurring", "income", "glance", "quarters", "staffing", "calendar"].map(read);
+  company.closeMonth({ won: 40, expanded: 10, lost: 5, people: { openRoles: 0 } });
+  const after = ["recurring", "income", "glance", "quarters", "staffing", "calendar"].map(read);
+  before.forEach((page, n) => assert.notEqual(page, after[n]));
+  assert.equal(company.state.mrr.at(-1), 825);
+  assert.equal(company.state.mrr.length, 12);
+  assert.equal(createCompany().state.mrr.at(-1), 780, "each game starts afresh");
+  assert.throws(() => company.update({ mispelt: 1 }));
+});
+
+test("cards move across a planning board without going missing", () => {
+  const company = createCompany();
+  const { sprint } = company.state.boards;
+  const total = sprint.todo + sprint.doing + sprint.done;
+  for (let n = 0; n < 100; n++) {
+    company.moveCard("sprint");
+    assert.equal(sprint.todo + sprint.doing + sprint.done, total);
+  }
+  assert.ok(sprint.round > 12, "one sprint follows another");
+});
+
+test("desks fill up with work, some jobs faster than others", () => {
+  const desks = createDesks(rooms, seededRandom(3));
+  const all = Object.values(rooms).flatMap((r) => desks.inRoom(rooms.cfo === r ? "cfo" : r === rooms.cao ? "cao" : r === rooms.coo ? "coo" : "lobby"));
+  const load = () => all.reduce((sum, d) => sum + desks.fullness(d.seat), 0);
+  const before = load();
+  for (let t = 0; t < 1800; t++) desks.update(1, () => true);
+  assert.ok(load() > before * 1.4);
+  const papers = (team) => Math.max(...all.filter((d) => d.seat.team === team).map((d) => d.papers.length));
+  assert.ok(papers("Legal") > papers("Product Development") * 2);
+  const still = load();
+  for (let t = 0; t < 900; t++) desks.update(1, () => false);
+  assert.equal(load(), still, "an empty chair makes no mess");
+});
+
+test("documents leave one desk and land on another, and full desks get cleared", () => {
+  const used = [];
+  const staff = createStaff(rooms, seededRandom(5), (thing) => used.push(thing.info));
+  let filed = 0;
+  let delivered = 0;
+  const wasFiling = new Set();
+  let total = 0;
+  let steps = 0;
+  for (let t = 0; t < 2700; t += 0.1) {
+    staff.update(0.1, null);
+    for (const p of staff.people) {
+      const step = p.plan[0];
+      if (step?.handed && !step.counted) delivered += step.counted = 1;
+      const filing = p.plan.some((s) => s.filing);
+      if (filing && !wasFiling.has(p)) filed++;
+      if (filing) wasFiling.add(p);
+      else wasFiling.delete(p);
+      total += staff.desks.fullness(p.home.seat);
+      steps++;
+    }
+  }
+  const usual = total / steps;
+  console.log(`delivered ${delivered}, filed ${filed}, desks ${(usual * 100).toFixed()}% full`);
+  const atBoards = used.filter((info) => info === "sprint" || info === "supplies").length;
+  assert.ok(atBoards > 3, `${atBoards} visits to the planning boards`);
+  assert.ok(delivered > 40 && filed > 3);
+  assert.ok(usual > 0.3 && usual < 0.75, "cluttered, not buried");
+});

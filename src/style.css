@@ -50,6 +50,48 @@ header {
   white-space: pre-line;
   transform: translateX(-50%);
 }
+#page {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(92%, 560px);
+  max-height: 86%;
+  padding: 20px 24px;
+  overflow: auto;
+  border: 3px solid #7a4d33;
+  outline: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  /* Pixelify's 5 looks like an S, which won't do for figures. */
+  font: 24px/1.15 VT323, "Courier New", monospace;
+  transform: translate(-50%, -50%);
+}
+#page h2 {
+  margin: 0 0 12px;
+  font: 600 24px/1.2 "Pixelify Sans", monospace;
+}
+#page dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+#page dt,
+#page dd {
+  margin: 0;
+  padding: 5px 0;
+  border-top: 1px solid #cdb78e;
+}
+#page dd {
+  padding-left: 24px;
+  text-align: right;
+}
+#page p {
+  margin: 14px 0 0;
+}
+#page .term {
+  padding: 10px 14px;
+  background: #e6d6b0;
+}
 #start {
   display: grid;
   position: absolute;
