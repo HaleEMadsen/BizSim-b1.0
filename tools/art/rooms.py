@@ -1,4 +1,4 @@
-"""The seven rooms of the office. Each function draws one room and returns its data.
+"""The rooms of the office. Each function draws one room and returns its data.
 
 Rugs and wall decorations are drawn straight onto the floor or wall. Anything the
 player can bump into or walk behind goes through kit.place().
@@ -399,7 +399,10 @@ def coo():
     begin(*DEPARTMENT)
     shell([16, 80, 148, 216, 284, 352, 420, 480])
     side_exit("right", 122, "lobby")
-    put_shelf(28, 13, 2)
+    # This bookcase is also the way into the storage closet.
+    bookcase = place(lambda: shelf(28, 13, 2), 60)
+    use("books", (28, 43, 38, 19), bookcase)
+    hidden_door(47, "storage", bookcase)
     for cx in (114, 182):
         kanban(cx, 0)
         on_wall("planning", cx, 44)
@@ -638,6 +641,23 @@ def break_room():
     return finish()
 
 
+def storage():
+    """The closet behind the bookcase in Operations."""
+    begin(200, 168)
+    shell([16, 100, 184])
+    south_exit(100, "coo")
+    for x in (24, 112):
+        area = x, 54, 64, 14
+        use("stores", area, place(lambda: stock_rack(x, 36), 68, area))
+    area = 22, 114, 47, 22
+    use("archive", area, place(lambda: file_boxes(22, 100), 136, area))
+    area = 154, 104, 26, 12
+    use("portrait", area, place(lambda: old_portrait(154, 85), 116, area))
+    stand_on_floor(mop_and_bucket, 128, 100, 16, 36)
+    stand_on_floor(crate, 154, 124, 26, 22)
+    return finish()
+
+
 ROOMS = {
     "lobby": ("Lobby", lobby),
     "executive": ("Executive Office", executive),
@@ -646,4 +666,5 @@ ROOMS = {
     "coo": ("Operations · COO", coo),
     "cao": ("Administration · CAO", cao),
     "break": ("Break Room", break_room),
+    "storage": ("Storage Closet", storage),
 }

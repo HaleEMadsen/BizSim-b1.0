@@ -7,6 +7,7 @@
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
   const SMALLEST = 1.4;
+  const LARGEST = 4.6; // so the closet still feels like a closet
   const WALK = 55; // pixels per second
   const RUN = 98;
   const FADE = 0.16; // seconds
@@ -119,6 +120,15 @@
     else if (target) interact(target);
   }
 
+  /** Say hello to whoever is nearest, with a nod in their direction. */
+  function greet() {
+    if (change || you.greeting) return;
+    const to = staff.greet(you);
+    you.greeting = 1.1;
+    sound.effect("hello");
+    if (to) player.head = World.headTurn(player.sitting ? player.sitting.sit[0] : player.face, you, to);
+  }
+
   // ---- rooms
 
   function enter(id, from) {
@@ -170,6 +180,7 @@
       if (!e.repeat) pressEnter();
       return;
     }
+    if (e.code === "KeyG" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) greet();
     const face = KEYS[e.code];
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
@@ -218,7 +229,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting) });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task), running });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -227,6 +238,11 @@
     for (const puff of staff.puffs)
       if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
     if (staff.takeInterruption()) say(LINES.interrupting());
+    const remark = staff.takeRemark();
+    if (remark) say(LINES[remark.kind](remark.tier));
+    you.greeting = Math.max(0, (you.greeting || 0) - dt);
+    player.nod = you.greeting ? you.greeting / 1.5 : 0;
+    if (!you.greeting) player.head = null;
     if (change) {
       change.t += dt;
       if (change.t >= FADE && !change.done) {
@@ -236,6 +252,7 @@
       if (change.t >= FADE * 2) change = null;
       return;
     }
+    moveCover(dt);
     player.moving = false;
     const face = heldDirection();
     const distance = (running ? RUN : WALK) * dt;
@@ -274,6 +291,27 @@
     target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
   }
 
+  // The furniture hiding a way out, if this room has any: how far it has slid open, 0 to 1.
+  let cover = null;
+
+  function moveCover(dt) {
+    const exit = room().exits.find((e) => e.cover !== undefined);
+    if (!exit) {
+      cover = null;
+      return;
+    }
+    if (cover?.room !== roomId) cover = { room: roomId, n: exit.cover, open: 0 };
+    const [x, y] = exit.arrive;
+    const close = (p) => Math.abs(p.x - x) < 16 && p.y < y + 14;
+    // It gives way to anyone who walks up to it, and shuts behind whoever came out.
+    const wanted =
+      (close(player) && (player.moving ? player.face.includes("up") : cover.open > 0.5)) ||
+      staff.inRoom(roomId).some((p) => close(p) && !p.seated && (p.plan[0]?.exit === exit.to || p.moving));
+    const before = cover.open;
+    cover.open = Math.max(0, Math.min(1, cover.open + (wanted ? 5 : -2.5) * dt));
+    if (!before && cover.open) sound.effect("slide");
+  }
+
   /** Which way to turn to look at something `dx`, `dy` away and `h` tall. */
   function facing(dx, dy, h) {
     if (Math.abs(dy) > h / 2) return dy > 0 ? "down" : "up";
@@ -288,7 +326,7 @@
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const whole = Math.min(w / room().w, h / room().h);
-    view.zoom = Math.max(whole, SMALLEST);
+    view.zoom = Math.min(LARGEST, Math.max(whole, SMALLEST));
     const along = (size, screen, focus) => {
       const seen = screen / view.zoom;
       if (seen >= size) return (size - seen) / 2; // room to spare: centre it
@@ -501,7 +539,7 @@
         dot("#f3e9cd", Math.round(x), Math.round(y), 3, 3);
       } });
     }
-    for (const { papers } of staff.huddles().filter(here)) {
+    for (const { papers } of staff.huddles().filter((h) => h.papers && here(h))) {
       const { front } = room().nook;
       const draw = () => papers.forEach((p) => drawPaper(Math.round(p.x), Math.round(p.y)));
       parts.push({ y: room().fronts[front].base + 0.2, draw });
@@ -689,9 +727,14 @@
   }
 
   function playerParts() {
-    if (!player.sitting) return [{ y: player.y, draw: () => drawPerson(player) }];
-    const [pose, x, y, z] = player.sitting.sit;
-    return [{ y: z, draw: () => drawSeated(player, pose, x, y) }];
+    const seat = player.sitting && player.sitting.sit;
+    const [pose, x, y, z] = seat || [];
+    const parts = seat
+      ? [{ y: z, draw: () => drawSeated(player, pose, x, y) }]
+      : [{ y: player.y, draw: () => drawPerson(player) }];
+    const head = seat ? [x + 11, y - 1] : [player.x, player.y - 24];
+    if (you.greeting) parts.push({ y: 9999, draw: () => drawBubble(...head, "talk") });
+    return parts;
   }
 
   function draw() {
@@ -714,10 +757,10 @@
       ...deskParts(),
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock),
-      ...room().fronts.map((f) => ({
-        y: f.base,
-        draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x, f.y, f.w, f.h),
-      })),
+      ...room().fronts.map((f, n) => {
+        const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
+        return { y: f.base, draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, x, f.y, f.w, f.h) };
+      }),
     ];
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
     if (target && start.hidden) drawKey(target);

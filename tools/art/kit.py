@@ -781,6 +781,20 @@ def back_door(cx, to, symbol):
     add_exit(to, "up", [cx - 10, 56, 20, 8], [cx, 72], [cx - 16, 14, 32, 46])
 
 
+def hidden_door(cx, to, cover):
+    """A gap in the back wall behind front number `cover`, which slides out of the way
+    when somebody walks up to it."""
+    x = cx - 14
+    rect(x, 18, 28, 38, "ink")
+    rect(x + 2, 20, 24, 36, "wal0")
+    for y in (28, 40):  # shelves in the gloom
+        rect(x + 4, y, 20, 1, "wal1")
+        for dx, w in ((5, 6), (13, 9)):
+            rect(x + dx, y - 5, w, 5, "wal1")
+    add_exit(to, "up", [cx - 10, 56, 20, 8], [cx, 74], [cx - 19, 14, 38, 48])
+    room["exits"][-1]["cover"] = cover
+
+
 def south_exit(cx, to):
     """Doorway in the bottom wall, with a mat."""
     top = H - WALL
@@ -1601,6 +1615,39 @@ def hand_truck(x, y):
     rect(x, y + 31, 19, 2, "ink")
     for dx in (0, 14):
         box(x + dx, y + 30, 5, 6, "st0")
+
+
+def mop_and_bucket(x, y):
+    shadow(x, y + 34, 18, 3)
+    rect(x + 11, y, 2, 30, "oak1")
+    rect(x + 11, y, 1, 30, "oak3")
+    box(x + 1, y + 22, 14, 14, "st1")
+    rect(x + 2, y + 23, 12, 3, "sky")
+    rect(x + 2, y + 30, 12, 1, "st0")
+    rect(x + 9, y + 18, 6, 6, "cr1")
+
+
+def old_portrait(x, y):
+    """Somebody important, once, propped against the boxes with their face half hidden."""
+    shadow(x + 1, y + 30, 26, 3)
+    box(x, y, 26, 31, "br1")
+    rect(x + 3, y + 3, 20, 25, "g0")
+    rect(x + 6, y + 18, 14, 10, "ink")
+    rect(x + 11, y + 18, 4, 5, "cr1")
+    rect(x + 9, y + 8, 8, 10, "sk1")
+    rect(x + 8, y + 6, 10, 4, "hair")
+    rect(x + 3, y + 3, 9, 25, "cr0")  # the dust sheet
+    rect(x + 11, y + 3, 1, 25, "cr1")
+
+
+def file_boxes(x, y):
+    """Archive boxes, nobody knows from when."""
+    shadow(x + 1, y + 34, 46, 3)
+    for dx, dy in ((0, 18), (24, 18), (11, 0)):
+        box(x + dx, y + dy, 23, 18, "cr0")
+        rect(x + dx + 1, y + dy + 1, 21, 4, "cr1")
+        rect(x + dx + 7, y + dy + 8, 9, 5, "cr2")
+        rect(x + dx + 9, y + dy + 10, 5, 1, "le1")
 
 
 def justice(cx, y):

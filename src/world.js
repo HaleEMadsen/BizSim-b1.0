@@ -33,6 +33,16 @@
     return room.exits.find((e) => face.split("-").includes(e.face) && inside(x, y, e.zone));
   }
 
+  /** The rooms to walk through from one to another, ending with `to`. */
+  function roomsBetween(rooms, from, to) {
+    const came = new Map([[from, null]]);
+    for (const id of came.keys())
+      for (const exit of rooms[id].exits) if (!came.has(exit.to)) came.set(exit.to, id);
+    const list = [];
+    for (let id = to; id !== from; id = came.get(id)) list.unshift(id);
+    return list;
+  }
+
   /** Where you appear after walking from room `from` into `room`. */
   function arrival(room, from) {
     const exit = room.exits.find((e) => e.to === from);
@@ -166,6 +176,15 @@
     "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right",
   ];
 
+  /** Which way a head turns to look from `a` to `b`: null for straight ahead, and never
+   *  further round than a neck allows. */
+  function headTurn(body, a, b) {
+    const from = COMPASS.indexOf(body);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const turn = ((Math.round(angle / (Math.PI / 4)) - from + 12) % 8) - 4;
+    return turn ? COMPASS[(from + Math.max(-2, Math.min(2, turn)) + 8) % 8] : null;
+  }
+
   /** Walk along `points`, returning true on arrival. */
   function follow(who, points, distance, blocked) {
     while (points.length && distance > 0) {
@@ -226,6 +245,6 @@
   }
 
   globalThis.World = {
-    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind, reach,
+    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, roomsBetween, arrival, findPath, walk, headTurn, follow, gapTo, behind, reach,
   };
 }

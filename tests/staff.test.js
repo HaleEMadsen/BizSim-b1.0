@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 require("../assets/data.js");
 require("../src/world.js");
 require("../src/desks.js");
+require("../src/manners.js");
 require("../src/staff.js");
 require("../src/furniture.js");
 
@@ -138,7 +139,7 @@ test("over an hour, people come and go and always get back to their desks", () =
     for (const p of staff.people) if (p.fidget) seen[p.fidget.kind] += DT;
     const away = {};
     for (const p of staff.people) {
-      const inMeeting = p.plan.some((step) => step.meeting || step.party || step.huddle);
+      const inMeeting = p.plan.some((step) => step.meeting || step.party || step.huddle || step.fromHuddle);
       if (p.plan.length && !p.plan[0].attend && !inMeeting) away[p.home.room] = (away[p.home.room] || 0) + 1;
       if (p.room === "lobby" && !p.seated) lobby++;
       if (p.seated?.sofa) seen.sofa++;
@@ -266,7 +267,7 @@ test("departments hold mini-meetings at their own tables", () => {
     let sheet = null;
     for (let t = 0; t < 1800; t += 0.1) {
       staff.update(0.1, null);
-      const [group] = staff.huddles();
+      const [group] = staff.huddles().filter((h) => h.papers);
       if (!group) continue;
       time += 0.1;
       held.add(group.room);
@@ -314,4 +315,128 @@ test("stare at anyone for long enough and they acknowledge you", () => {
       assert.ok(noticed, `person ${p.look}`);
     }
   }
+});
+
+test("people sit down in front of a boss's desk to talk", () => {
+  const held = new Set();
+  let visitors = 0;
+  let crossed = 0;
+  let pairs = 0;
+  for (const seed of [3, 4]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    for (let t = 0; t < 1800; t += 0.1) {
+      staff.update(0.1, null);
+      for (const { host, members } of staff.huddles().filter((h) => h.host)) {
+        assert.equal(host.seated, host.home.seat);
+        assert.ok(host.home.seat.rank >= 3 && members.length <= 2);
+        for (const p of members) if (p.seated?.sofa?.kind === "chair") visitors += 0.1;
+        if (members.length === 2) pairs += 0.1;
+        if (members.some((p) => p.home.room !== host.home.room)) crossed += 0.1;
+        held.add(host.home.room);
+      }
+    }
+  }
+  console.log(`boss's desk: ${visitors | 0}s in ${[...held]}, ${crossed | 0}s with another department, ${pairs | 0}s with two`);
+  assert.equal(held.size, 4, "the CEO and all three directors");
+  assert.ok(visitors > 300 && crossed > 100 && pairs > 200);
+});
+
+test("Operations uses its hidden closet now and then", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(8));
+  let inside = 0;
+  for (let t = 0; t < 2400; t += 0.1) {
+    staff.update(0.1, null);
+    const here = staff.inRoom("storage");
+    if (here.length) inside += 0.1;
+    assert.ok(here.every((p) => p.home.room === "coo"));
+  }
+  console.log(`closet in use: ${inside | 0}s`);
+  assert.ok(inside > 60 && inside < 1000);
+});
+
+test("greetings get all sorts of answers, and wear thin", () => {
+  const replies = new Set();
+  let staff;
+  for (const seed of [1, 2, 3, 4]) {
+    staff = globalThis.createStaff(rooms, seededRandom(seed));
+    for (const p of staff.people) {
+      const player = { room: p.room, x: p.x + 12, y: p.y, face: "left", moving: false, sitting: true };
+      const to = staff.greet(player);
+      assert.ok(to);
+      replies.add(to.reply);
+      staff.update(0.1, player);
+    }
+  }
+  assert.ok(replies.size >= 6, [...replies].join());
+  const [p] = staff.people;
+  const player = { room: p.room, x: p.x + 12, y: p.y, face: "left", moving: false, sitting: true };
+  let to;
+  for (let n = 0; n < 5; n++) to = staff.greet(player);
+  assert.equal(to.reply, "irritated");
+  assert.equal(staff.greet({ ...player, x: -500 }), null, "nobody there");
+});
+
+test("loiter in a department and someone comes, until you act normal", () => {
+  for (const [room, seed] of [["cao", 1], ["cfo", 2], ["coo", 3]]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const [x, y] = rooms[room].exits[0].arrive;
+    const player = { room, x: room === "cao" ? x + 30 : x - 30, y: y + 20, face: "down", moving: false };
+    const tiers = [];
+    const listen = () => {
+      const said = staff.takeRemark();
+      if (said) tiers.push(said.kind === "satisfied" ? "satisfied" : said.tier);
+    };
+    for (let t = 0; t < 120; t += 0.1) {
+      staff.update(0.1, player);
+      listen();
+    }
+    const who = staff.visitor();
+    assert.ok(who && Math.hypot(who.x - player.x, who.y - player.y) < 50, `${room}: ${tiers}`);
+    assert.deepEqual(tiers.slice(0, 4), [0, 1, 2, 3], "patience runs out by degrees");
+    player.sitting = true;
+    for (let t = 0; t < 3; t += 0.1) {
+      staff.update(0.1, player);
+      listen();
+    }
+    assert.equal(tiers.at(-1), "satisfied");
+    assert.equal(staff.visitor(), null);
+  }
+});
+
+test("passing through a department with purpose bothers nobody", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(4));
+  for (let t = 0; t < 80; t += 0.1) {
+    const room = ["lobby", "cao"][Math.floor(t / 20) % 2];
+    const { exits } = rooms[room];
+    staff.update(0.1, { room, x: exits[0].arrive[0] + ((t % 20) * 8), y: 150, face: "right", moving: true });
+    assert.equal(staff.visitor(), null);
+  }
+});
+
+test("running turns far more heads than walking", () => {
+  const { exits } = rooms.cao;
+  const dash = (running) => {
+    let looks = 0;
+    const faces = new Set();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const staff = globalThis.createStaff(rooms, seededRandom(seed));
+      const seen = new Set();
+      const player = { room: "cao", y: exits[0].arrive[1] + 20, face: "right", moving: true, running };
+      for (let t = 0; t < 3; t += 0.05) {
+        staff.update(0.05, Object.assign(player, { x: 40 + t * (running ? 98 : 55) }));
+        for (const p of staff.inRoom("cao")) {
+          if (p.gaze?.at !== player) continue;
+          seen.add(p);
+          if (running && p.sawRun && p.mood) faces.add(p.mood.kind);
+        }
+      }
+      looks += seen.size;
+    }
+    return { looks, faces };
+  };
+  const walking = dash(false);
+  const running = dash(true);
+  console.log(`looks: ${walking.looks} walking, ${running.looks} running`, ...running.faces);
+  assert.ok(running.looks > walking.looks * 1.5 && running.looks >= 12);
+  assert.ok(running.faces.size >= 2);
 });

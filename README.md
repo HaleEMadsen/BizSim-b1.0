@@ -3,7 +3,8 @@
 Immersive RPG-style business simulator to learn business skills and strategic thinking in context.
 
 So far: a walkable office. You are the CEO's apprentice, and you can explore the
-lobby, executive office, conference room, break room and three departments.
+lobby, executive office, conference room, break room and three departments. One of them
+hides a storage closet.
 
 ## Play it
 
@@ -14,6 +15,7 @@ lobby, executive office, conference room, break room and three departments.
 Walk with **WASD** or the **arrow keys** (hold two for diagonals), hold **Shift** to
 hurry, or click where you want to go. Walk into a doorway to change rooms. When a
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
+Press **G** to greet whoever is nearest. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
@@ -23,6 +25,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `index.html`, `src/style.css` | The page around the game |
 | `src/game.js` | Drawing, controls, changing rooms, using furniture |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
+| `src/manners.js` | How they take to you: greetings, and patience with loiterers |
 | `src/desks.js` | The papers and coffee cups on each desk |
 | `src/scenery.js` | The fire, the lobby clock and the sky outside |
 | `src/sound.js` | The music, room noise and effects, all generated; no audio files |

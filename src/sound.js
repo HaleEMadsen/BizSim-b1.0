@@ -28,6 +28,7 @@
     cfo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
     coo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
     cao: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
+    storage: { music: 0.2, bright: 700, murmur: 0.004, keys: 0 },
   };
 
   /** The band, able to play into any audio context. */
@@ -212,6 +213,13 @@
       door(at) {
         band.hiss(at, { freq: 260, q: 1, level: 0.12, length: 0.16, to: master });
         band.tone(at + 0.07, { freq: 130, bend: 80, level: 0.08, length: 0.12, to: master });
+      },
+      slide(at) {
+        band.hiss(at, { freq: 180, q: 0.9, level: 0.1, attack: 0.08, length: 0.4, to: master });
+      },
+      hello(at) {
+        band.tone(at, { type: "triangle", freq: 330, bend: 392, level: 0.035, attack: 0.02, length: 0.12, to: master });
+        band.tone(at + 0.13, { type: "triangle", freq: 392, bend: 330, level: 0.03, attack: 0.02, length: 0.16, to: master });
       },
       bump(at) {
         band.hiss(at, { freq: 200, q: 1, level: 0.16, length: 0.09, to: master });
