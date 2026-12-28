@@ -117,7 +117,7 @@ def place(draw, base, *solids):
     return len(room["fronts"]) - 1
 
 
-def use(kind, area, front=None, at=None, sit=None):
+def use(kind, area, front=None, at=None, sit=None, focus=None):
     """Something Enter works on. `at` is where to stand; src/furniture.js has the words.
 
     `sit` is (pose, x, y, z): how to draw someone sitting there, and their depth.
@@ -127,17 +127,18 @@ def use(kind, area, front=None, at=None, sit=None):
         {"kind": kind, "area": list(area), "at": at or [x + w // 2, y + h + 7]}
         | ({"front": front} if front is not None else {})
         | ({"sit": sit} if sit else {})
+        | ({"focus": focus} if focus else {})
     )
 
 
-def seat(who, pose, x, y, z, stand, aisle, visit, area, hand=None):
+def seat(who, pose, x, y, z, stand, aisle, visit, area, team=None, rank=1):
     """A desk chair with an owner: "staff", "spare" or a name from build.py.
 
     The owner gets up from `stand` to `aisle`; a visitor talks to them from `visit`.
     """
     room["seats"].append(
         dict(who=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
-        | ({"hand": hand} if hand else {})
+        | dict(team=team, rank=rank)
     )
 
 
@@ -1168,10 +1169,31 @@ def walk_sheet(people):
 SEAT_CELL = (30, 32)  # people sitting; their art starts 4px in, so arms can reach out
 
 
+def typing_arm(x, y, face, key, tap):
+    """Upper arm from the shoulder, forearm on the desk, hand on the keyboard."""
+    m = mx(x, 22, face)
+    rect(m(7, 6), y + 14, 6, 8, "ink")
+    rect(m(8, 4), y + 14, 4, 7, key["c"])
+    rect(m(12, 10), y + 17, 10, 5, "ink")
+    rect(m(11, 11), y + 18, 11, 3, key["c"])
+    rect(m(22, 4), y + 17 + tap, 4, 4, "ink")
+    rect(m(22, 3), y + 18 + tap, 3, 2, key["s"])
+
+
+def writing_arms(x, y, key, tap):
+    """Both arms from the shoulders down to the desk, one hand writing."""
+    for left, hand in ((1, 3), (11, 9 + tap)):
+        rect(x + left - 1, y + 17, 6, 7, "ink")
+        rect(x + left, y + 17, 4, 6, key["c"])
+        rect(x + hand - 1, y + 21, 6, 6, "ink")
+        rect(x + hand, y + 21, 4, 3, key["c"])
+        rect(x + hand, y + 24, 4, 2, key["s"])
+
+
 def seat_sheet(people):
     """One row per person: left, left blinking, right, right blinking, front, front
-    blinking, back, then two frames each of the left and right typing arm, then the
-    hand that writes at a desk."""
+    blinking, back, then two frames each of the arms that reach to a keyboard (facing
+    left, facing right) and to a desk in front (facing the viewer)."""
     w, h = SEAT_CELL
 
     def draw():
@@ -1192,16 +1214,11 @@ def seat_sheet(people):
             for col, (face, tap) in enumerate(
                 [("left", 0), ("left", 1), ("right", 0), ("right", 1)], start=7
             ):
-                m = mx(col * w + 4, 22, face)
-                rect(m(14, 9), y + 16, 9, 4, "ink")
-                rect(m(14, 8), y + 16, 8, 3, key["c"])
-                rect(m(22, 3), y + 17 + tap, 3, 2, key["s"])
-            x = 11 * w + 4
-            rect(x, y, 4, 3, key["c"])
-            rect(x, y + 3, 4, 2, key["s"])
-            rect(x - 1, y + 3, 1, 3, "ink")
+                typing_arm(col * w + 4, y, face, key, tap)
+            for col, tap in ((11, 0), (12, 1)):
+                writing_arms(col * w + 4, y, key, tap)
 
-    return cutout(w * 12, h * len(people), draw)
+    return cutout(w * 13, h * len(people), draw)
 
 
 # ---- furniture and staff seen side-on
@@ -1277,13 +1294,128 @@ def lap_side(x, y, face):
     rect(m(9, 1), y, 1, 8, "sky")
 
 
-def pod_desk(cx, y):
-    """Two desks pushed together, with a laptop for the person at each end."""
-    desk(cx - 28, y, 56, 26, 9, "oak1", "oak0", "oak3", "wal1")
-    rect(cx, y + 1, 1, 25, "oak0")
-    rect(cx - 23, y + 27, 5, 7, "wal2")
-    rect(cx + 18, y + 27, 5, 7, "wal2")
-    lap_side(cx - 20, y + 2, "right")
-    lap_side(cx + 9, y + 2, "left")
-    paper(cx - 17, y + 17)
-    paper(cx + 9, y + 17)
+def pod_desk(cx, y, sides, items):
+    """One or two staff desks pushed together. `sides` holds -1 for the left desk and
+    1 for the right; `items` draws the clutter that hints at the job."""
+    left = cx - 28 if -1 in sides else cx
+    width = 28 * len(sides)
+    desk(left, y, width, 26, 9, "oak1", "oak0", "oak3", "wal1")
+    if len(sides) == 2:
+        rect(cx, y + 1, 1, 25, "oak0")
+    rect(left + 5, y + 27, 5, 7, "wal2")
+    rect(left + width - 10, y + 27, 5, 7, "wal2")
+    for side in sides:
+        lap_side(cx - 24 if side < 0 else cx + 12, y - 2, "right" if side < 0 else "left")
+        if items:
+            items(cx - 19 if side < 0 else cx + 7, y + 13)
+        else:
+            paper(cx - 17 if side < 0 else cx + 9, y + 15)
+
+
+# ---- desk clutter: each fits in about 14 x 11
+
+
+def headset(x, y):
+    box(x + 1, y, 10, 8, "oak1")
+    rect(x + 3, y + 2, 6, 6, "oak1")
+    box(x, y + 4, 4, 6, "navy")
+    box(x + 8, y + 4, 4, 6, "navy")
+
+
+def stickies(x, y):
+    for dx, dy, colour in ((0, 0, "br2"), (7, 1, "g4"), (3, 6, "tc2")):
+        rect(x + dx, y + dy, 5, 5, colour)
+        rect(x + dx + 1, y + dy + 2, 3, 1, "wal2")
+
+
+def calculator(x, y):
+    box(x + 1, y, 9, 11, "st0")
+    rect(x + 3, y + 2, 5, 2, "sky")
+    for i in range(3):
+        for j in range(2):
+            rect(x + 3 + i * 2, y + 6 + j * 2, 1, 1, "cr2")
+
+
+def ledger(x, y):
+    box(x, y, 13, 9, "g1")
+    rect(x + 2, y + 1, 9, 7, "cr2")
+    rect(x + 6, y + 1, 1, 7, "cr0")
+    for j in (3, 5):
+        rect(x + 3, y + j, 3, 1, "le1")
+        rect(x + 8, y + j, 2, 1, "le1")
+
+
+def folders(x, y):
+    for dx, dy, colour in ((3, 0, "br1"), (1, 3, "navy2"), (0, 6, "cr0")):
+        box(x + dx, y + dy, 11, 5, colour)
+
+
+def phone_mockup(x, y):
+    box(x + 2, y, 7, 11, "st0")
+    rect(x + 3, y + 2, 5, 6, "sky")
+    rect(x + 4, y + 3, 3, 1, "cr2")
+    rect(x + 4, y + 5, 3, 1, "cr2")
+
+
+def parcel(x, y):
+    box(x + 1, y + 1, 11, 9, "oak3")
+    rect(x + 6, y + 2, 2, 7, "cr0")
+    rect(x + 2, y + 4, 9, 1, "oak0")
+
+
+def truck(x, y):
+    box(x, y + 1, 9, 7, "cr2")
+    box(x + 8, y + 3, 5, 5, "le1")
+    rect(x + 9, y + 4, 2, 2, "sky")
+    for dx in (2, 9):
+        rect(x + dx, y + 8, 2, 2, "ink")
+
+
+def clipboard(x, y):
+    box(x + 2, y, 9, 11, "wal2")
+    rect(x + 3, y + 2, 7, 8, "cr2")
+    rect(x + 5, y, 3, 2, "st2")
+    for j in (4, 6, 8):
+        rect(x + 4, y + j, 5, 1, "cr0")
+
+
+def photo_frame(x, y):
+    box(x + 1, y, 10, 9, "br1")
+    rect(x + 3, y + 2, 6, 5, "sky")
+    rect(x + 4, y + 4, 2, 3, "le1")
+    rect(x + 7, y + 3, 2, 4, "g1")
+
+
+def candy_jar(x, y):
+    box(x + 2, y + 1, 8, 9, "sky")
+    box(x + 3, y, 6, 3, "br1")
+    for dx, dy, colour in ((4, 4, "le2"), (6, 6, "br2"), (4, 7, "g3"), (7, 4, "tc1")):
+        rect(x + dx, y + dy, 2, 2, colour)
+
+
+def law_books(x, y):
+    for dy, dx, colour in ((0, 1, "le1"), (4, 0, "g1"), (7, 1, "le0")):
+        box(x + dx, y + dy, 12, 4, colour)
+        rect(x + dx + 2, y + dy + 1, 1, 2, "br2")
+        rect(x + dx + 9, y + dy + 1, 1, 2, "br2")
+
+
+def scales(x, y):
+    rect(x + 6, y, 1, 10, "br1")
+    rect(x + 1, y + 1, 11, 1, "br1")
+    rect(x + 4, y + 10, 5, 1, "br0")
+    for dx in (0, 9):
+        rect(x + dx + 1, y + 2, 1, 3, "br0")
+        rect(x + dx, y + 5, 4, 2, "br2")
+
+
+def binders(x, y):
+    for i, colour in enumerate(("navy", "le1", "g1")):
+        box(x + i * 4, y, 5, 11, colour)
+        rect(x + i * 4 + 1, y + 3, 3, 3, "cr2")
+
+
+def stamp(x, y):
+    box(x + 3, y, 5, 5, "le2")
+    box(x + 1, y + 4, 9, 4, "wal1")
+    rect(x + 2, y + 9, 8, 2, "le1")

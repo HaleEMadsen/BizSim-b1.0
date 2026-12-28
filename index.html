@@ -12,20 +12,17 @@
     <link rel="stylesheet" href="src/style.css" />
   </head>
   <body>
-    <header id="room" aria-live="polite">Loading…</header>
     <main>
       <canvas id="game" tabindex="0" aria-label="The office, seen from above"></canvas>
       <div id="start">
         <h1>BizSim</h1>
         <p>Your first day as the CEO's apprentice. Have a look around.</p>
+        <p class="keys">Walk with WASD or the arrows, or click. Shift hurries. Enter uses things.</p>
         <button type="button">Start</button>
       </div>
+      <header id="room" aria-live="polite">Loading…</header>
       <p id="message" role="status" hidden></p>
     </main>
-    <footer>
-      <p id="hint"></p>
-      <p>WASD or arrow keys to walk, Shift to hurry, Enter to use things. Or just click.</p>
-    </footer>
     <script src="assets/data.js"></script>
     <script src="src/world.js"></script>
     <script src="src/staff.js"></script>

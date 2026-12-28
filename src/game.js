@@ -2,12 +2,10 @@
 // the furniture. Room art and data come from assets/data.js; the staff look after
 // themselves in staff.js.
 {
-  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow } = World;
+  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo } = World;
   const { rooms, cell: CELL, seatCell: SEAT_CELL } = BIZSIM;
-  const VIEW = {
-    w: Math.max(...Object.values(rooms).map((r) => r.w)),
-    h: Math.max(...Object.values(rooms).map((r) => r.h)),
-  };
+  // How far past "the whole room fits" the camera may zoom before it starts to pan.
+  const CLOSE = 1.35;
   const WALK = 55; // pixels per second
   const RUN = 98;
   const FADE = 0.16; // seconds
@@ -17,7 +15,6 @@
   const title = document.getElementById("room");
   const start = document.getElementById("start");
   const message = document.getElementById("message");
-  const hint = document.getElementById("hint");
 
   const images = {};
   function load(name) {
@@ -56,26 +53,10 @@
   // ---- using furniture
 
   let target = null; // what Enter would work on now
-  let wobble = null; // the furniture that just reacted
-
-  const gapTo = (x, y, [ax, ay, w, h]) =>
-    Math.hypot(Math.max(ax - x, 0, x - ax - w), Math.max(ay - y, 0, y - ay - h));
+  let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-
-  /** The nearest thing in front of the player, within arm's reach. */
-  function findTarget() {
-    const [dx, dy] = World.DIRS[player.face];
-    const x = player.x + dx * 7;
-    const y = player.y - 2 + dy * 7;
-    let best = null;
-    let nearest = 8;
-    for (const use of room().uses) {
-      const gap = gapTo(x, y, use.area);
-      if (gap < nearest && !isTaken(use)) [best, nearest] = [use, gap];
-    }
-    return best;
-  }
+  const usable = (use) => FURNITURE[use.kind] && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
@@ -83,16 +64,23 @@
     message.until = clock + 4 + text.length / 25;
   }
 
-  function interact(use) {
+  function finish(use) {
     const { say: words, mug } = FURNITURE[use.kind];
     say(words());
     if (mug) player.mugUntil = clock + 60;
+  }
+
+  function interact(use) {
+    const [ax, ay, w, h] = use.area;
+    player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
     if (use.sit) {
       player.sitting = use;
       use.taken = true; // so no colleague heads for the same seat
-    } else {
-      wobble = { front: use.front, until: clock + 0.3 };
-    }
+      finish(use);
+    } else if (FURNITURE[use.kind].seconds) {
+      task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
+      message.hidden = true;
+    } else finish(use);
   }
 
   function standUp() {
@@ -102,7 +90,7 @@
   }
 
   function pressEnter() {
-    if (change) return;
+    if (change || task) return;
     if (player.sitting) standUp();
     else if (target) interact(target);
   }
@@ -112,6 +100,7 @@
   function enter(id, from) {
     roomId = id;
     route = null;
+    task = null;
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     title.textContent = room().title;
@@ -143,6 +132,7 @@
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     route = null;
+    task = null;
     if (!held.includes(face)) held.push(face);
   });
   addEventListener("keyup", (e) => {
@@ -157,9 +147,9 @@
   canvas.addEventListener("pointerdown", (e) => {
     if (change) return;
     const box = canvas.getBoundingClientRect();
-    const [ox, oy] = roomOffset();
-    const x = ((e.clientX - box.left) / box.width) * VIEW.w - ox;
-    const y = ((e.clientY - box.top) / box.height) * VIEW.h - oy;
+    const x = (e.clientX - box.left) / view.zoom + view.x;
+    const y = (e.clientY - box.top) / view.zoom + view.y;
+    task = null;
     const exit = room().exits.find((r) => inside(x, y, r.hit));
     if (player.sitting) standUp();
     const use = !exit && useAt(x, y);
@@ -170,7 +160,7 @@
 
   /** The furniture drawn at a clicked point, frontmost first. */
   function useAt(x, y) {
-    const hits = room().uses.filter((use) => {
+    const hits = room().uses.filter(usable).filter((use) => {
       const front = room().fronts[use.front];
       if (inside(x, y, use.area)) return true;
       if (use.sit) return false;
@@ -209,8 +199,6 @@
       if (arrived && route.exit) walk(player, route.exit.face, distance, blocked);
       if (!player.moving) route.waited += dt;
       if (arrived && route.use) {
-        const [ax, ay, w, h] = route.use.area;
-        player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
         if (isTaken(route.use)) say("Someone got there first.");
         else interact(route.use);
         route = null;
@@ -218,9 +206,12 @@
     }
     const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
     if (exit) change = { to: exit.to, t: 0, done: false };
-    target = player.sitting || change ? null : findTarget();
-    const words = player.sitting ? "stand up" : target && FURNITURE[target.kind].verb;
-    hint.textContent = words ? `Enter to ${words}` : "";
+    if (task && (task.done += dt) >= task.seconds) {
+      finish(task.use);
+      task = null;
+    }
+    const idle = !player.sitting && !change && !task;
+    target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
   }
 
   /** Which way to turn to look at something `dx`, `dy` away and `h` tall. */
@@ -229,10 +220,41 @@
     return dx > 0 ? "right" : "left";
   }
 
-  const roomOffset = () => [
-    Math.floor((VIEW.w - room().w) / 2),
-    Math.floor((VIEW.h - room().h) / 2),
-  ];
+  // The canvas covers the whole window, in device pixels. `view` is where the camera
+  // is: the room point at its top left corner, and CSS pixels per art pixel.
+  const view = { x: 0, y: 0, zoom: 1, dpr: 1 };
+
+  function aim() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const whole = Math.min(w / room().w, h / room().h);
+    const cover = Math.max(w / room().w, h / room().h);
+    view.zoom = Math.min(cover, whole * CLOSE);
+    const along = (size, screen, focus) => {
+      const seen = screen / view.zoom;
+      if (seen >= size) return (size - seen) / 2; // room to spare: centre it
+      return Math.min(size - seen, Math.max(0, focus - seen / 2));
+    };
+    view.x = along(room().w, w, player.x);
+    view.y = along(room().h, h, player.y - 10);
+  }
+
+  /** Outside the room's walls: the dark timber of the rest of the building. */
+  function drawSurround() {
+    const left = Math.floor(view.x);
+    const top = Math.floor(view.y);
+    const right = view.x + canvas.clientWidth / view.zoom;
+    const bottom = view.y + canvas.clientHeight / view.zoom;
+    ctx.fillStyle = "#452a1f";
+    ctx.fillRect(left, top, right - left + 1, bottom - top + 1);
+    for (let y = Math.floor(top / 8) * 8; y < bottom; y += 8) {
+      ctx.fillStyle = "#3a2219";
+      ctx.fillRect(left, y + 7, right - left + 1, 1);
+      const shift = ((((y / 8) % 4) + 4) % 4) * 17;
+      for (let x = Math.floor((left - shift) / 64) * 64 + shift; x < right; x += 64)
+        ctx.fillRect(x, y, 1, 7);
+    }
+  }
 
   // Column order of assets/people.png, as listed in tools/art/kit.py.
   const POSES = [
@@ -264,8 +286,7 @@
 
   // Columns of assets/seated.png, as listed in tools/art/kit.py.
   const SEAT_COLUMN = { left: 0, right: 2, down: 4, up: 6 };
-  const ARM_COLUMN = { left: 7, right: 9 };
-  const HAND_COLUMN = 11;
+  const ARM_COLUMN = { left: 7, right: 9, down: 11 };
   function drawSeatArt(look, column, x, y) {
     const [w, h] = SEAT_CELL;
     ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
@@ -277,16 +298,11 @@
     drawSeatArt(look, SEAT_COLUMN[pose] + (blinking ? 1 : 0), x, y);
   }
 
-  function drawWork(look, seat) {
+  function drawWork(look, seat, resting) {
     // Two slow waves out of step give each person their own bursts and pauses.
-    const busy = Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3;
+    const busy = Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3 && !resting;
     const tap = busy ? Math.floor(clock * 5 + look * 1.3) % 2 : 0;
-    if (ARM_COLUMN[seat.pose]) {
-      drawSeatArt(look, ARM_COLUMN[seat.pose] + tap, seat.x, seat.y);
-    } else if (seat.hand) {
-      const along = busy ? Math.floor(clock * 2.5 + look) % 4 : 0;
-      drawSeatArt(look, HAND_COLUMN, seat.hand[0] - along, seat.hand[1] + (along % 2));
-    }
+    drawSeatArt(look, ARM_COLUMN[seat.pose] + tap, seat.x, seat.y);
   }
 
   function drawBubble(x, y) {
@@ -302,6 +318,18 @@
     ctx.fillStyle = "#38543c";
     const dots = 1 + (Math.floor(clock * 4) % 3);
     for (let n = 0; n < dots; n++) ctx.fillRect(left + 3 + n * 4, top + 4, 2, 2);
+  }
+
+  /** A small gauge over the player while an appliance does its work. */
+  function drawTask() {
+    const x = Math.round(player.x) - 10;
+    const y = Math.round(player.y) - 31;
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x, y, 21, 6);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(x + 1, y + 1, 19, 4);
+    ctx.fillStyle = "#4f7150";
+    ctx.fillRect(x + 1, y + 1, Math.round((19 * task.done) / task.seconds), 4);
   }
 
   /** The little Enter key that floats over whatever you can use. */
@@ -333,7 +361,11 @@
     } else if (who.seated) {
       const { pose, x, y, z } = who.seated;
       parts.push({ y: z, draw: () => drawSeated(who.look, pose, x, y) });
-      if (!who.chatting) parts.push({ y: z + 1.5, draw: () => drawWork(who.look, who.seated) });
+      // Arms stay put while talking, so nobody is ever left without them.
+      const resting = who.chatting > 0;
+      // Arms rest on top of the desk, which sits further forward than the chair.
+      const onDesk = pose === "down" ? z + 1.5 : z + 17.5;
+      parts.push({ y: onDesk, draw: () => drawWork(who.look, who.seated, resting) });
       head = [x + (pose === "down" ? 8 : 11), y - 1];
     } else {
       // While getting in or out of a chair they are behind the desk, not on top of it.
@@ -352,11 +384,12 @@
   }
 
   function draw() {
-    ctx.fillStyle = "#2e1d17";
-    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
-    const [ox, oy] = roomOffset();
+    aim();
+    const scale = view.zoom * view.dpr;
+    ctx.setTransform(scale, 0, 0, scale, Math.round(-view.x * scale), Math.round(-view.y * scale));
+    ctx.imageSmoothingEnabled = false;
+    drawSurround();
     ctx.save();
-    ctx.translate(ox, oy);
     ctx.beginPath();
     ctx.rect(0, 0, room().w, room().h);
     ctx.clip();
@@ -366,23 +399,20 @@
     const things = [
       ...playerParts(),
       ...staff.inRoom(roomId).flatMap(staffParts),
-      ...room().fronts.map((f, n) => ({
+      ...room().fronts.map((f) => ({
         y: f.base,
-        draw: () => {
-          const shaking = wobble && wobble.front === n && clock < wobble.until;
-          const nudge = shaking ? (Math.floor(clock * 20) % 2) * 2 - 1 : 0;
-          ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x + nudge, f.y, f.w, f.h);
-        },
+        draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x, f.y, f.w, f.h),
       })),
     ];
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
     if (target && start.hidden) drawKey(target);
+    if (task) drawTask();
     ctx.restore();
     if (change) {
       // Fade in four flat steps, to keep the 16-bit look.
       const dark = 1 - Math.abs(change.t - FADE) / FADE;
       ctx.fillStyle = `rgba(46, 29, 23, ${Math.ceil(dark * 4) / 4})`;
-      ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+      ctx.fillRect(view.x - 1, view.y - 1, canvas.width / scale + 2, canvas.height / scale + 2);
     }
   }
 
@@ -395,15 +425,10 @@
     requestAnimationFrame(frame);
   }
 
-  /** Biggest whole-number zoom, so every pixel stays square, unless that wastes the screen. */
   function resize() {
-    const stage = canvas.parentElement;
-    const dpr = devicePixelRatio || 1;
-    const fit = Math.min(stage.clientWidth / VIEW.w, stage.clientHeight / VIEW.h);
-    const whole = Math.floor(fit * dpr) / dpr;
-    const zoom = whole > fit * 0.85 ? whole : fit;
-    canvas.style.width = `${VIEW.w * zoom}px`;
-    canvas.style.height = `${VIEW.h * zoom}px`;
+    view.dpr = devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * view.dpr);
+    canvas.height = Math.round(canvas.clientHeight * view.dpr);
   }
 
   start.querySelector("button").addEventListener("click", () => {
@@ -414,8 +439,6 @@
   const names = ["people", "seated", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
   Promise.all(names.map(load)).then(
     () => {
-      canvas.width = VIEW.w;
-      canvas.height = VIEW.h;
       addEventListener("resize", resize);
       resize();
       enter(roomId);

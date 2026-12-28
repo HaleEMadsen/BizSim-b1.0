@@ -187,5 +187,34 @@
     return !points.length;
   }
 
-  globalThis.World = { DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow };
+  const REACH = 14;
+
+  /** Distance from a point to a rectangle, 0 inside it. */
+  const gapTo = (x, y, [ax, ay, w, h]) =>
+    Math.hypot(Math.max(ax - x, 0, x - ax - w), Math.max(ay - y, 0, y - ay - h));
+
+  /**
+   * What someone at (x, y) facing `face` would use: anything within reach on any
+   * side, preferring what they look at and, between two seats, the closer cushion.
+   */
+  function reach(room, x, y, face, usable) {
+    const [dx, dy] = DIRS[face];
+    let best = null;
+    let bestScore = Infinity;
+    for (const use of room.uses) {
+      const gap = gapTo(x, y - 2, use.area);
+      if (gap > REACH || !usable(use)) continue;
+      const [ax, ay, w, h] = use.area;
+      const [fx, fy] = use.focus || [ax + w / 2, ay + h / 2];
+      const away = Math.hypot(fx - x, fy - y + 2) || 1;
+      const facing = ((fx - x) * dx + (fy - y + 2) * dy) / away; // 1 ahead, -1 behind
+      const score = gap + (1 - facing) * 4 + away * 0.05;
+      if (score < bestScore) [best, bestScore] = [use, score];
+    }
+    return best;
+  }
+
+  globalThis.World = {
+    DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, reach,
+  };
 }

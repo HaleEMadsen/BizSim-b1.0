@@ -37,16 +37,58 @@ test("every desk and piece of furniture can be reached", () => {
   }
 });
 
-test("all furniture has something to say", () => {
-  for (const room of Object.values(rooms))
-    for (const { kind } of room.uses) assert.ok(globalThis.FURNITURE[kind]?.say(), kind);
+const { isFree, reach } = globalThis.World;
+const usable = (u) => Boolean(globalThis.FURNITURE[u.kind]);
+
+test("only seats, readable things and slow appliances can be used", () => {
+  const kinds = new Set(Object.values(rooms).flatMap((r) => r.uses.filter(usable).map((u) => u.kind)));
+  for (const scenery of ["plant", "picture", "window", "fireplace", "safe", "cabinet"])
+    assert.ok(!kinds.has(scenery), scenery);
+  for (const kind of kinds) assert.ok(globalThis.FURNITURE[kind].say(), kind);
+});
+
+test("furniture works from every side you can stand on", () => {
+  const sides = { down: [0, -1], up: [0, 1], right: [-1, 0], left: [1, 0] };
+  for (const [id, room] of Object.entries(rooms))
+    for (const use of room.uses.filter(usable)) {
+      const [x, y, w, h] = use.area;
+      for (const [face, [sx, sy]] of Object.entries(sides)) {
+        // The nearest spot on this side where someone can actually stand.
+        const spot = [...Array(9).keys()]
+          .map((n) => [
+            x + w / 2 + sx * (w / 2 + 3 + n),
+            y + h / 2 + sy * (h / 2 + 1 + n) + (sy >= 0 ? 4 * sy : 0),
+          ])
+          .find(([px, py]) => isFree(room, px, py));
+        if (!spot) continue; // a wall or table is in the way
+        const got = reach(room, ...spot, face, usable);
+        assert.ok(got, `${id}: nothing from the ${face} side of ${use.kind} at ${use.area}`);
+      }
+    }
+});
+
+test("everyone reports to a director, and each team has one lead", () => {
+  for (const id of ["cfo", "coo", "cao"]) {
+    const list = rooms[id].seats;
+    assert.equal(list.filter((s) => s.rank === 3).length, 1, id);
+    const teams = new Set(list.filter((s) => s.rank < 3).map((s) => s.team));
+    assert.equal(teams.size, 3, id);
+    for (const team of teams)
+      assert.equal(list.filter((s) => s.team === team && s.rank === 2).length, 1, team);
+  }
+});
+
+test("an empty floor beside a desk chair can be walked on", () => {
+  for (const [id, room] of Object.entries(rooms))
+    for (const seat of room.seats.filter((s) => s.pose === "left" || s.pose === "right"))
+      assert.ok(isFree(room, seat.x + 11, seat.y + 37), `${id}: under the chair at ${seat.x},${seat.y}`);
 });
 
 test("over an hour, people come and go and always get back to their desks", () => {
   const staff = globalThis.createStaff(rooms, seededRandom(11));
   const DT = 0.1;
   const trips = new Map();
-  const seen = { sofa: 0, chat: 0 };
+  const seen = { sofa: 0, chat: 0, stood: 0 };
   let lobby = 0;
   let steps = 0;
   for (let t = 0; t < 3600; t += DT) {
@@ -54,10 +96,11 @@ test("over an hour, people come and go and always get back to their desks", () =
     steps++;
     const away = {};
     for (const p of staff.people) {
-      if (p.plan.length) away[p.home.room] = (away[p.home.room] || 0) + 1;
+      if (p.plan.length && !p.plan[0].attend) away[p.home.room] = (away[p.home.room] || 0) + 1;
       if (p.room === "lobby" && !p.seated) lobby++;
       if (p.seated?.sofa) seen.sofa++;
       if (p.bubble) seen.chat++;
+      if (p.plan[0]?.attend) seen.stood++;
       if (!p.plan.length) trips.delete(p);
       else {
         trips.set(p, (trips.get(p) || 0) + DT);
@@ -67,6 +110,7 @@ test("over an hour, people come and go and always get back to their desks", () =
     assert.ok(Math.max(0, ...Object.values(away)) <= 2, "departments stay mostly full");
   }
   assert.ok(seen.sofa > 0 && seen.chat > 0, "people sit and chat");
+  assert.ok(seen.stood > 0, "someone stands up for their director");
   const inLobby = lobby / steps;
   assert.ok(inLobby > 0.4 && inLobby < 3.2, `${inLobby.toFixed(1)} people crossing the lobby`);
   console.log(`crossing the lobby: ${inLobby.toFixed(2)}`);

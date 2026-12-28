@@ -19,6 +19,7 @@
       for (const seat of room.seats)
         if (seat.person !== null) people.push(newcomer(id, seat));
     let nextTrip = 2;
+    let nextChat = 6;
 
     function newcomer(id, seat) {
       return {
@@ -58,32 +59,57 @@
       return { room: roomId, thing, stop: thing.at, sit: thing.sit && thing, seconds };
     }
 
-    function chatWith(who, roomId) {
-      const free = people.filter(
-        (p) => p !== who && p.room === roomId && p.seated === p.home.seat && !p.plan.length,
-      );
-      const friend = free.length && pick(free);
-      if (!friend || inUse(friend)) return null;
+    const atDesk = (p) => p.seated === p.home.seat && !p.plan.length && !inUse(p);
+
+    /** Who someone has a reason to walk over to: their chain of command and team. */
+    function colleagues(who) {
+      const me = who.home.seat;
+      const dept = who.home.room;
+      return people.filter((p) => {
+        const them = p.home.seat;
+        if (p === who || !atDesk(p)) return false;
+        const sameDept = p.home.room === dept;
+        if (me.rank === 1) return sameDept && them.team === me.team;
+        if (me.rank === 2)
+          return sameDept && (them.team === me.team || them.rank === 3 || them.rank === 2);
+        return (sameDept && them.rank < 3) || them.rank === 4 || them.rank === 3;
+      });
+    }
+
+    function chatWith(who) {
+      const free = colleagues(who);
+      if (!free.length) return null;
+      const friend = pick(free);
+      const roomId = friend.home.room;
       const [x, y, face] = friend.home.seat.visit;
-      return { room: roomId, thing: friend, stop: [x, y], face, friend, seconds: between(6, 11) };
+      // A director at your desk gets you on your feet.
+      const honour = who.home.seat.rank === 3 && friend.home.seat.rank < 3;
+      return {
+        room: roomId, thing: friend, stop: [x, y], face, friend, honour, seconds: between(6, 11),
+      };
     }
 
     function idea(who) {
       const here = who.home.room;
       const roll = random();
-      if (roll < 0.25) return useSomething(here, HANDY, between(3, 7));
-      if (roll < 0.42) return chatWith(who, here);
-      if (roll < 0.62) return useSomething("break", BREAKS, between(6, 12));
-      if (roll < 0.78) return useSomething("break", RESTFUL, between(14, 26));
-      if (roll < 0.86) return useSomething("lobby", RESTFUL, between(12, 22));
-      return chatWith(who, pick(["cfo", "coo", "cao", "executive"]));
+      // Directors spend much of their time calling on their own people.
+      if (who.home.seat.rank === 3 && roll < 0.5) return chatWith(who);
+      if (roll < 0.22) return useSomething(here, HANDY, between(3, 7));
+      if (roll < 0.48) return chatWith(who);
+      if (roll < 0.66) return useSomething("break", BREAKS, between(6, 12));
+      if (roll < 0.82) return useSomething("break", RESTFUL, between(14, 26));
+      return useSomething("lobby", RESTFUL, between(12, 22));
     }
 
+    // Standing up for a director doesn't count: they haven't left their desk.
+    const awayFrom = (id) =>
+      people.filter((p) => p.home.room === id && p.plan.length && !p.plan[0].attend).length;
+
     function startTrip() {
-      const awayFrom = (id) => people.filter((p) => p.plan.length && p.home.room === id).length;
       const ready = people.filter(
         (p) =>
           p.seated === p.home.seat &&
+          !p.talk &&
           !p.plan.length &&
           !p.chatting &&
           p.rested > 45 &&
@@ -93,8 +119,13 @@
       );
       if (!ready.length) return;
       const who = pick(ready);
+      // Now and then two teammates take their coffee together.
+      if (who.home.seat.rank < 3 && random() < 0.18 && coffeeTogether(who)) return;
       const errand = idea(who);
-      if (!errand) return;
+      if (errand) send(who, errand);
+    }
+
+    function send(who, errand) {
       who.plan = [
         { getUp: true },
         ...route(who.room, errand.room),
@@ -102,6 +133,40 @@
         ...route(errand.room, who.home.room),
         { home: true },
       ];
+    }
+
+    function coffeeTogether(who) {
+      const mates = colleagues(who).filter(
+        (p) => p.home.room === who.home.room && p.home.seat.team === who.home.seat.team,
+      );
+      if (!mates.length) return false;
+      const seconds = between(12, 20);
+      const first = useSomething("break", ["coffee"], seconds);
+      if (!first) return false;
+      send(who, first);
+      if (awayFrom(who.home.room) >= MOST_AWAY_PER_ROOM) return true;
+      const second = useSomething("break", ["sink"], seconds);
+      const free = mates.filter((p) => p.rested > 45);
+      if (second && free.length) send(pick(free), second);
+      return true;
+    }
+
+    /** Pod partners swap a few words without leaving their chairs. */
+    function neighbourChat() {
+      const free = people.filter((p) => atDesk(p) && !p.talk && p.home.seat.rank === 1);
+      if (!free.length) return;
+      const a = pick(free);
+      const b = free.find(
+        (p) =>
+          p !== a &&
+          p.home.room === a.home.room &&
+          p.home.seat.y === a.home.seat.y &&
+          Math.abs(p.home.seat.x - a.home.seat.x) < 80,
+      );
+      if (!b) return;
+      const seconds = between(5, 9);
+      a.talk = { with: b, seconds, leads: true };
+      b.talk = { with: a, seconds };
     }
 
     // ---- carrying it out
@@ -130,6 +195,16 @@
 
     /** Do the current step of someone's plan; true when it is finished. */
     function act(who, step, dt, player) {
+      if (step.attend) {
+        // On their feet behind the desk until the director moves on.
+        const visitor = step.attend;
+        if (visitor.over || !visitor.from.plan.includes(visitor)) {
+          who.seated = who.home.seat;
+          return true;
+        }
+        who.face = towards(who, [visitor.from.x - 4, visitor.from.y - 4, 8, 8]);
+        return false;
+      }
       if (step.getUp) {
         who.seated = null;
         return shuffle(who, who.home.seat.aisle, dt);
@@ -175,8 +250,19 @@
         return shuffle(who, step.stop, dt);
       }
       who.face = step.face || towards(who, step.thing.area);
-      if (step.friend) step.friend.chatting = 0.5;
-      return (step.seconds -= dt) <= 0;
+      if (step.friend) {
+        const { friend } = step;
+        if (step.honour && !step.greeted && friend.seated === friend.home.seat) {
+          step.greeted = true;
+          step.from = who;
+          friend.seated = null;
+          friend.plan.unshift({ attend: step });
+        }
+        friend.chatting = 0.5;
+      }
+      if ((step.seconds -= dt) > 0) return false;
+      step.over = true;
+      return true;
     }
 
     function towards(who, [x, y, w, h]) {
@@ -197,6 +283,7 @@
         b.bubble = turn === 1;
       };
       const idle = [];
+      for (const p of people) if (p.talk?.leads && p.talk.with.talk) pair(p, p.talk.with);
       for (const p of people) {
         const step = p.plan[0];
         if (!step?.there || p.moving || step.exit || step.home) continue;
@@ -217,11 +304,21 @@
         if (people.filter((p) => p.plan.length).length < MOST_AWAY) startTrip();
         nextTrip = between(3, 7);
       }
+      nextChat -= dt;
+      if (nextChat <= 0) {
+        neighbourChat();
+        nextChat = between(9, 20);
+      }
       for (const who of people) {
         who.moving = false;
         who.rested += dt;
         who.chatting = Math.max(0, who.chatting - dt);
         who.squeeze = Math.max(0, (who.squeeze || 0) - dt);
+        if (who.talk) {
+          who.talk.seconds -= dt;
+          if (who.talk.seconds <= 0 || who.plan.length) who.talk = null;
+          else who.chatting = Math.max(who.chatting, 0.1);
+        }
         if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
       }
       converse(clock);
