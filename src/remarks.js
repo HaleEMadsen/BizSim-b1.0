@@ -335,6 +335,11 @@
     ["Why were you checking out {name}? Take your time. My lawyer charges for it.", "{name} says you're a pervert. I hired an apprentice. Clear that up for me."],
     ["You've been OGLING {name}! In MY building! WHY?", "A PERVERT! They tell me my apprentice is a PERVERT! Well? ARE you?"],
   ];
+  const HEARING_BELIEVED = [
+    ["All right. I believe you. Let's say no more, and do keep your distance.", "You sound as baffled as I'd be. I'll let it go."],
+    ["I've heard her side, and now I've heard yours. Yours is less tiring. Go.", "Fine. No evidence, no case. Get back to work."],
+    ["ALL RIGHT! I believe you! Don't make me REGRET it!", "She complains about the CARPET, for heaven's sake! Go on! GO!"],
+  ];
   const REPORTING_WOMAN = [
     ["No. I feel harassed, and I'm going to tell the {boss}.", "I did ask you to stop looking at me like that. The {boss} can ask you now.", "I'm going to the {boss}. Please don't watch me leave."],
     ["That's sexual harassment, and that's the {boss}'s door. Watch me connect them.", "I'm off to tell the {boss} about the pervert. That's you, in case you were wondering.", "Enjoy the view. It's going to fetch the {boss}."],
@@ -395,7 +400,7 @@
   ];
   const POOLS = {
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
-    abused: ABUSED, "hearing-leer": HEARING_LEER, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
+    abused: ABUSED, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,
     opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
     "small-talk": SMALL_TALK, parting: PARTING,

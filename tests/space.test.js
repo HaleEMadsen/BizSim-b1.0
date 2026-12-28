@@ -64,7 +64,7 @@ test("then the supervisor comes about it, wherever you have got to", () => {
   for (const sex of ["woman", "man"]) {
     let came = 0;
     for (const seed of SEEDS.slice(0, 4)) {
-      const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 60 });
+      const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 80 });
       if (log.some((r) => r.kind === "scolding" && r.about === sex)) came++;
       assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text ?? r.line)));
       assert.ok(p.who.regard < 0);
@@ -116,4 +116,27 @@ test("a long stare across the room gets a woman's attention, and not a man's", (
   const caught = (sex) => SEEDS.filter((seed) => crowd({ seed, sex, gap: 54, until: 30 }).own.some((r) => r.kind === "too-close") || (sex === "woman" && crowd({ seed, sex, gap: 54, until: 30 }).log.left)).length;
   assert.ok(caught("woman") >= 6);
   assert.equal(caught("man"), 0);
+});
+
+test("walking about and waiting at the printer offend nobody", () => {
+  let complaints = 0;
+  for (const seed of SEEDS.slice(0, 4)) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    for (const p of staff.people) Object.assign(p.who, { sex: "woman", age: "young", regard: -20 });
+    const room = "cfo";
+    const printer = rooms[room].uses.find((u) => u.kind === "printer");
+    const player = { room, x: 0, y: 0, face: "right", moving: true };
+    for (let t = 0; t < 120; t += 0.1) {
+      // Up and down past every desk at a walk, then a wait at the printer, over and over.
+      const lap = t % 24;
+      const walking = lap < 12;
+      Object.assign(player, walking
+        ? { x: 40 + ((lap * 55) % 400), y: 110 + (Math.floor(t / 24) % 5) * 40, moving: true, face: "right" }
+        : { x: printer.at[0], y: printer.at[1], moving: false, face: "up" });
+      staff.update(0.1, player);
+      staff.takeRemark();
+    }
+    complaints += staff.crew.cases.length + staff.people.filter((p) => p.warnings || p.report).length;
+  }
+  assert.equal(complaints, 0);
 });

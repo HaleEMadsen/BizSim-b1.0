@@ -207,3 +207,30 @@ test("how a vague remark is taken depends on who hears it", () => {
   assert.equal(told({ busyness: 95 }), 2);
   assert.equal(told({}, [1, 2].map((n) => ({ text: `Leered ${n}`, from: null, hops: 0, grave: true }))), 2);
 });
+
+test("whether the CEO believes a denial depends on the CEO, and on her", async () => {
+  const staff = createStaff(rooms, seededRandom(2));
+  const ceo = staff.people.find((q) => q.home.seat.rank === 4);
+  const { who: her } = person(staff);
+  her.sex = "woman";
+  const file = { kind: "leering", by: her, heard: [ceo.who], status: "heard", gravity: 2, gist: "leered at her", warned: 0 };
+  const lean = (politics, beauty, regard, warned) => {
+    Object.assign(ceo.who, { politics, regard });
+    her.traits.beauty = beauty;
+    return talkParts.disbelief(staff.crew, ceo.who, { ...file, warned }, 0).lean;
+  };
+  const [sceptic, believer] = [lean(95, 10, 30, 0), lean(5, 90, -10, 2)];
+  console.log({ sceptic, believer });
+  assert.ok(sceptic > 0.6 && believer < -0.2);
+  // The same denial, without Claude to weigh it.
+  const plead = async () => {
+    const { talk } = talkTo(staff, ceo, [], { ask: () => null, patience: 3, hearing: { file, warnings: 0 } });
+    await talk.begin();
+    await talk.reply("I have no idea what you mean.");
+    await talk.reply("I was walking to the printer.");
+    return (await talk.reply("I never looked at her.")).verdict;
+  };
+  assert.equal(await plead(), "warning");
+  lean(95, 10, 30, 0);
+  assert.equal(await plead(), "let_off");
+});

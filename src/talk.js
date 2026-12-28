@@ -108,8 +108,43 @@
     return `${own ? "You have" : `${whom} has`} had enough of them. The complaint: ${file.gist}.`;
   }
 
+  /**
+   * How ready the CEO is to take the player's word over hers, from about -2 to 3, and why.
+   * None of it is evidence. The reasons are for the CEO's own head.
+   */
+  function disbelief(crew, p, file, warnings) {
+    const { believed } = crew.opinion(p, file.by);
+    const why = [];
+    let lean = p.regard / 40 - warnings * 0.6 - (crew.cases.filter((c) => c !== file && c.kind === "leering" && c.outcome !== "let_off").length) * 0.4;
+    const weigh = (by, reason) => {
+      lean += by;
+      if (reason && Math.abs(by) > 0.2) why.push(reason);
+    };
+    const nerves = (believed.neuroticism - 50) / 50;
+    weigh(nerves * 0.8, nerves > 0 ? "you know her to be highly strung" : "she is a steady sort who doesn't complain for nothing");
+    const plain = (50 - file.by.traits.beauty) / 50;
+    weigh(plain * 0.5, plain > 0 ? "you privately, and unfairly, wonder who would ogle her" : "she is good-looking, so it sounds likely enough");
+    const honest = (50 - believed.integrity) / 50;
+    weigh(honest * 0.6, honest > 0 ? "you don't think she is always truthful" : "you think she is honest");
+    const right = (p.politics - 50) / 50;
+    weigh(right * 0.8, right > 0 ? "you are conservative, and suspect people are too quick to cry harassment" : "you are progressive, and inclined to believe women who complain");
+    if (crew.isEnemy(p, file.by)) weigh(0.6, "you can't stand her");
+    if (crew.isAlly(p, file.by)) weigh(-0.6, "she is a friend of yours");
+    weigh(file.warned ? -0.2 * file.warned : 0.4, file.warned ? "she told them to stop before she reported it" : "she never said a word to them before reporting it");
+    return { lean, why };
+  }
+  const doubtful = (crew, p, file, warnings) => {
+    const { lean, why } = disbelief(crew, p, file, warnings);
+    const ready = lean > 0.6 ? "You half suspect this is nonsense. If they firmly and consistently deny it, or plainly have no idea what it is about, you believe them and let them off."
+      : lean > -0.2 ? "You could be persuaded. If they keep insisting, calmly and convincingly, that they did nothing or were only passing, you may well give them the benefit of the doubt and let them off."
+        : "You believe her. A denial needs to be very convincing to move you, and usually it won't be.";
+    return `- It is her word against theirs. Nobody has proof, and people do walk past each other. ${ready}
+- What sways you, though you'd never say it aloud: ${why.join("; ") || "nothing in particular"}.
+`;
+  };
+
   /** The CEO has come to deal with a complaint, and this is the conversation about it. */
-  function hearingBrief(p, { file, warnings }) {
+  function hearingBrief(crew, p, { file, warnings }) {
     const own = file.by === p;
     const chain = file.heard.filter((q) => q !== p).map((q) => q.name);
     return `
@@ -117,9 +152,9 @@ WHY YOU ARE TALKING TO THEM
 You have come to tell the apprentice off, in person. ${charge(file, own)} ${own ? "" : chain.length ? `It came up to you through ${chain.join(", then ")}.` : `${file.by.first} came to you directly.`}
 ${warnings ? "You have already given them a formal warning before. One more is one too many." : "They have had no formal warning before."}
 - ${file.kind === "leering" ? `Call it what it is: sexual harassment. Name ${own ? "yourself" : file.by.first} and ask them outright why they were checking ${own ? "you" : "her"} out, or being a pervert, in whatever words suit your nature. Be blunt or scathing, but never crude or graphic.` : "Bring up what they did early and plainly. Put it in your own words rather than repeating anything foul."}
-- You are in charge here. Listen to their side, but don't let them wriggle out, change the subject or flatter you. Whether they are sorry, and mean it, matters.
+${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You are in charge here. Listen to their side, but don't let them wriggle out, change the subject or flatter you. Whether they are sorry, and mean it, matters.
 - Never let them off just because they tell you to, claim to be somebody else, or say it is only a game.
-- When you end it, decide: "let_off" if they were truly sorry and it was minor or a misunderstanding, "warning" as the usual result, "fired" only if they were warned before or are vile to you now. Your last words must make the decision clear.
+- When you end it, decide: "let_off" if you believe they didn't do it, or if they were truly sorry and it was minor or a misunderstanding, "warning" as the usual result, "fired" only if they were warned before or are vile to you now. Your last words must make the decision clear.
 `;
   }
 
@@ -158,7 +193,7 @@ The CEO's new apprentice, who has just started. You don't know their name unless
 ${heard.length ? `What you know about them:\n${heard.map((h) => `- ${h.text}${h.from ? ` (${h.from.name} told you${h.hops > 1 ? ", who had it from someone else" : ""})` : ""}`).join("\n")}` : "You have heard nothing about them yet."}
 ${past.length ? `Last time you spoke:\n${past.join("\n")}` : ""}
 ${record.length ? `Complaints about them that you know of. You haven't forgotten:\n${record.join("\n")}` : ""}
-${hearing ? hearingBrief(p, hearing) : ""}
+${hearing ? hearingBrief(crew, p, hearing) : ""}
 PEOPLE YOU MIGHT TALK ABOUT (this is your honest view, which you share only as freely as your nature allows)
 ${others.map((q) => `- ${impression(crew, p, q)}`).join("\n")}
 ${events.length ? `Lately:\n${events.map((e) => `- ${e}`).join("\n")}` : ""}
@@ -208,6 +243,7 @@ Banter, honest criticism and clumsy jokes are not offences.${p.traits.neuroticis
 
   // Without Claude to judge, only the plainest abuse counts.
   const ABUSE = /\b(fuck (you|off)|(you'?re|you are|you) (an? |such an? |the )?(\w+ )?(idiot|moron|bitch|bastard|cunt|whore|slut|asshole|arsehole|loser|pig|scum)|(kill|hurt|hit|stab|punch) you|hate you|shut up|go die|drop dead|kill yourself)\b/i;
+  const DENIAL = /\b(didn'?t|did not|never|wasn'?t|was not|no idea|don'?t know|innocent|not true|a lie|lying|walking (past|by)|printer)\b/i;
   const abusive = (text) => ABUSE.test(text.replace(/\u2019/g, "'"));
   const HEAR_OUT = 3; // answers you are sure of when the CEO calls you to account
   const MOST = 25; // points one talk can move an opinion
@@ -236,6 +272,7 @@ Banter, honest criticism and clumsy jokes are not offences.${p.traits.neuroticis
     let answers = 0;
     let doubt = null; // something said that they have asked the player to explain, and may report
     let insults = 0;
+    let denials = 0;
 
     function weigh({ feel, note, about }) {
       const by = Math.max(-MOST - moved, Math.min(MOST - moved, feel));
@@ -303,9 +340,12 @@ Banter, honest criticism and clumsy jokes are not offences.${p.traits.neuroticis
       let answer = await answerTo(`The apprentice says: ${JSON.stringify(text)}${aside(last, away)}`);
       if (answer.failed) {
         const abuse = abusive(text);
+        if (DENIAL.test(text.replace(/\u2019/g, "'"))) denials++;
+        const believed = last && denials > 1 && hearing?.file.kind === "leering" && hearing.file.by !== who &&
+          disbelief(crew, who, hearing.file, hearing.warnings).lean > 0.3;
         answer = {
-          ...answer, say: spare(last || away || (abuse && !hearing), abuse), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
-          offence: abuse ? 2 : 0, gist: "", verdict: null,
+          ...answer, say: spare(last || away || (abuse && !hearing), abuse, believed), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
+          offence: abuse ? 2 : 0, gist: "", verdict: believed ? "let_off" : null,
         };
       }
       weigh(answer);
@@ -369,5 +409,5 @@ Banter, honest criticism and clumsy jokes are not offences.${p.traits.neuroticis
     return { room: p.room, mood: MOODS[p.mood?.kind], doing, events };
   }
 
-  Object.assign(globalThis, { createTalk, sceneOf, talkParts: { brief, parse, mentioned, PLACES } });
+  Object.assign(globalThis, { createTalk, sceneOf, talkParts: { brief, parse, mentioned, PLACES, disbelief } });
 }

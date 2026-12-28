@@ -11,16 +11,18 @@
 
   // Personal space. Across a desk is about 55 away, and beside a chair about 30.
   const IN_THEIR_FACE = 30;
+  const ERRAND = 15; // seconds anyone may stand at a printer or a bookshelf, whoever is beside it
   const AGE_WARY = { young: 0.35, old: -0.25 };
 
   /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
+  function createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
     const remarks = createRemarks(random);
     let reports = 0; // times somebody has complained of being crowded
     let toldByCeo = 0; // and times that has reached the top
+    let errand = 0; // seconds the player has stood at a printer, a shelf and so on
     let run = 0; // seconds the player has been running
     let answers = []; // reactions to a greeting, on their way
     const conduct = { room: null, x: 0, y: 0, progress: 0, arrived: 0, oddness: 0 };
@@ -265,7 +267,7 @@
     function crowds(player, p, wary) {
       if (p.room !== player.room || p.nap || p.wants || p === visit?.who) return false;
       if (player.sitting || (player.using && !p.withPlayer)) return false;
-      if (p.moving && !player.moving) return false; // they are the one passing by
+      if (p.moving !== player.moving) return false; // one of them is only passing by
       if (p.withPlayer && p.who.regard >= 0) return false; // a welcome chat
       const distance = gap(p, player);
       if (isWoman(p)) return distance < 36 + Math.min(12, wary * 6);
@@ -276,25 +278,39 @@
     /** Or staring at a woman from further off, which staff.js keeps count of. */
     const ogles = (player, p, wary) =>
       isWoman(p) && p.room === player.room && p.ogled && p.stared > 5 / wary && !p.nap && !p.wants && !p.withPlayer &&
-      !player.sitting && !player.using && !p.talk && !p.plan[0]?.meeting && p !== visit?.who;
+      !player.moving && !player.sitting && !player.using && !p.talk && !p.plan[0]?.meeting && p !== visit?.who;
+
+    /** Standing at something people have reason to stand at. */
+    function atSomething({ room, x, y }) {
+      return rooms[room].uses.some(({ kind, area: [left, top, w, h] }) =>
+        !["chair", "sofa", "stool"].includes(kind) && x > left - 20 && x < left + w + 20 && y > top - 20 && y < top + h + 24);
+    }
+    /** Are they what the player is looking at, more or less? */
+    function faces(player, p) {
+      const [dx, dy] = World.DIRS[player.face] || [0, 0];
+      return (p.x - player.x) * dx + (p.y - player.y) * dy > gap(p, player) * 0.6;
+    }
 
     /**
      * Stand too close to someone and they notice, then mind. A woman takes it for
      * harassment. She says so, or says nothing and goes straight to her supervisor. A man
-     * takes about twice as long over it: a look, a scowl, and only then words.
+     * takes about twice as long over it: a look, a scowl, and only then words. Walking past
+     * is nothing, nor is waiting at the printer, and with your back turned it takes far longer.
      */
     function personalSpace(dt, player) {
+      errand = !player.moving && atSomething(player) ? errand + dt : 0;
+      const excused = errand > 0 && errand < ERRAND;
       const inHand = visit?.near; // somebody is dealing with the player, so the rest let them
       for (const p of people) {
         const wary = wariness(p);
         const close = crowds(player, p, wary);
-        if ((inHand && !p.warnings) || (!close && !ogles(player, p, wary))) {
+        if (excused || (inHand && !p.warnings) || (!close && !ogles(player, p, wary))) {
           p.crowded = Math.max(0, (p.crowded || 0) - dt * 1.5);
           if (!p.crowded) p.uneasy = 0;
           continue;
         }
-        const limit = (isWoman(p) && close ? 5.5 : 11) / wary;
-        p.crowded = (p.crowded || 0) + dt;
+        const limit = (!isWoman(p) ? 13 : close ? 7 : 14) / wary;
+        p.crowded = (p.crowded || 0) + dt * (faces(player, p) ? 1 : 0.35);
         thinkWorse(p, 0.3 * dt);
         if (p.crowded > limit * 0.4 && !p.uneasy) {
           p.uneasy = 1;
@@ -324,7 +340,7 @@
       thinkWorse(p, 4);
       const woman = isWoman(p);
       crew.learn(p.who, woman ? `They were leering at ${p.who.name}. A bit of a pervert.` : `They got right in ${p.who.name}'s face.`);
-      const silent = woman && random() < off(p, "neuroticism") * 0.7 + (wary - 1) * 0.5;
+      const silent = woman && random() < off(p, "neuroticism") * 0.6 + (wary - 1) * 0.5 - 0.1;
       const most = woman ? (wary > 1.5 ? 1 : wary > 0.9 ? 2 : 3) : 3;
       if (silent || p.warnings >= most) {
         p.report = silent ? "silent" : woman ? "reporting-woman" : "reporting";
@@ -351,6 +367,7 @@
       const { sex } = p.who;
       const file = p.file ?? {
         by: p.who, kind: sex === "woman" ? "leering" : "crowding", gravity: 2, time: clock, heard: [], status: "open", buriedBy: null, outcome: null,
+        warned: p.warnings || 0, // times they told the player first
         gist: sex === "woman" ? "leered at her, kept staring and stood far too close" : "kept getting right in his face",
       };
       const before = crew.cases.findLast((c) => c.kind === "leering" && c.by !== p.who)?.by;
@@ -430,7 +447,7 @@
         kind: "hearing", who, line,
         // The busy want it over with. Nobody gets fewer than four answers.
         patience: Math.max(4, Math.round(8 - who.who.busyness / 25 + off(who, "agreeableness"))),
-        spare: (last) => remarks.plain(last ? "hearing-over" : "hearing-reply", tone),
+        spare: (last, abuse, believed) => remarks.plain(believed ? "hearing-believed" : last ? "hearing-over" : "hearing-reply", tone),
         hearing: { file: topic.file, warnings: toldByCeo },
       };
     }
@@ -452,6 +469,14 @@
       if (outcome === "fired" && !toldByCeo && !(file.gravity > 2 && who.who.regard < 0)) outcome = "warning";
       file.outcome = outcome;
       if (outcome === "let_off") {
+        if (file.kind === "leering") {
+          // It was her word against the player's. She won't thank either of them.
+          crew.learn(who.who, `They swore they never leered at ${file.by.name}, and I believed them.`);
+          crew.learn(file.by, "The CEO took their word over mine.");
+          crew.think(file.by, -5);
+          crew.sway(file.by, who.who, -10);
+          reports = Math.max(0, reports - 1);
+        }
         dismiss();
         return;
       }

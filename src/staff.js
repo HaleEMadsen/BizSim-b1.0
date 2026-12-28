@@ -1884,7 +1884,7 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
+    const manners = createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,

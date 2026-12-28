@@ -202,12 +202,13 @@ off first and they come after you, into any room. Walk off again, or keep out of
 40 seconds, and they go straight to their own boss.
 
 **Too close.** Stand on top of someone and they mind. Across a desk is a proper distance;
-beside the chair is not. A woman takes it for harassment after about 5 seconds, a man for
-squaring up after about 10, and only if you are facing him, right up close. The time
+beside the chair is not. A woman takes it for harassment after about 7 seconds, a man for
+squaring up after about 13, and only if you are facing him, right up close. The time
 shrinks with neuroticism, a poor opinion of you and, for women, youth, and grows with
 agreeableness *(all chosen)*. A woman also minds being stared at from
 further off: she takes it that you are checking her out. A look comes first, then a scowl,
-then words. The wary give
+then words. Walking past never counts, nor do 15 seconds at a printer, a board or any other
+fixture, and with your back turned it takes three times as long. The wary give
 one warning before they report you, most two, the placid and men three. Highly strung women
 may skip all that and go to their supervisor without a word.
 
@@ -287,6 +288,12 @@ heard, and sex: men are slower to see harm in it (`goodwill` in `src/talk.js`).
 
 **Cut short.** Any chat can end early because work calls. The chance per answer, from the
 second on, is 30% for the swamped and next to nothing for the idle *(chosen)*.
+
+**Her word against yours.** Deny a harassment complaint firmly and the CEO may believe you.
+That leans on prejudice as much as evidence (`disbelief` in `src/talk.js`): it helps if the
+CEO is conservative, likes you, dislikes her, or thinks her neurotic, dishonest or plain, or if
+she never told you to stop. Earlier complaints and warnings count against you. If you are
+let off, that report no longer counts, and she resents you both.
 
 Nobody involved forgets a case. It is in their brief whenever you talk to them, and it is
 the first thing they pass on when they gossip, with a bigger pull on the listener's opinion.
