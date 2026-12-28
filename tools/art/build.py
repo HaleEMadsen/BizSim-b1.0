@@ -89,7 +89,16 @@ def main():
     people = seat_everyone(rooms)
     kit.walk_sheet(people).save(ASSETS / "people.png")
     kit.seat_sheet(people).save(ASSETS / "seated.png")
-    data = {"cell": kit.CELL, "seatCell": kit.SEAT_CELL, "people": len(people), "rooms": rooms}
+    kit.carry_sheet(people).save(ASSETS / "carry.png")
+    data = {
+        "cell": kit.CELL,
+        "seatCell": kit.SEAT_CELL,
+        "seatColumns": kit.SEAT_COLUMNS,
+        "gestureFrames": kit.GESTURES,
+        "carryCell": kit.CARRY_CELL,
+        "people": len(people),
+        "rooms": rooms,
+    }
     (ASSETS / "data.js").write_text(
         "// Written by tools/art/build.py. Do not edit by hand.\n"
         f"globalThis.BIZSIM = {json.dumps(data, ensure_ascii=False)};\n",

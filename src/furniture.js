@@ -27,4 +27,20 @@
     microwave: { seconds: 6, say: () => "Lunch is hot in the middle and frozen at the edges." },
     sink: { seconds: 4, say: () => "Clean hands. Useful before signing anything." },
   };
+
+  globalThis.LINES = {
+    interrupting: () =>
+      pick([
+        "The talking stops. Every head turns to you.",
+        "Silence. Somebody straightens their papers.",
+        "This is not your meeting. Everyone here knows it.",
+      ]),
+    hovering: () =>
+      pick([
+        "\u201cOh. Er. Never mind. Another time.\u201d",
+        "\u201cYou didn\u2019t hear anything about... no? Forget I asked.\u201d",
+        "\u201cI was going to say something. Not here, though.\u201d",
+        "\u201cHave you got a minute? No, you look busy.\u201d",
+      ]),
+  };
 }

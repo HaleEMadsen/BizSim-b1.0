@@ -3,7 +3,7 @@
 // themselves in staff.js.
 {
   const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo } = World;
-  const { rooms, cell: CELL, seatCell: SEAT_CELL } = BIZSIM;
+  const { rooms, cell: CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
   const SMALLEST = 1.4;
@@ -92,6 +92,12 @@
 
   function pressEnter() {
     if (change || task) return;
+    const colleague = staff.hoverer({ room: roomId, x: player.x, y: player.y });
+    if (colleague) {
+      say(LINES.hovering());
+      staff.brushOff(colleague);
+      return;
+    }
     if (player.sitting) standUp();
     else if (target) interact(target);
   }
@@ -176,7 +182,8 @@
   function update(dt) {
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
-    staff.update(dt, { room: roomId, x: player.x, y: player.y });
+    staff.update(dt, { room: roomId, x: player.x, y: player.y, moving: player.moving });
+    if (staff.takeInterruption()) say(LINES.interrupting());
     if (change) {
       change.t += dt;
       if (change.t >= FADE && !change.done) {
@@ -272,6 +279,19 @@
     if (who.mugUntil > clock && !who.face.startsWith("up")) drawMug(x + 6, y + 15);
   }
 
+  /** Someone walking with a document. From behind, only its edge shows. */
+  function drawCarrying(who) {
+    const [w, h] = CARRY_CELL;
+    const away = who.face.startsWith("up");
+    const lift = who.moving && Math.floor(who.walked / 7) % 2 === 0 ? 1 : 0;
+    if (!away) drawPerson(who);
+    ctx.drawImage(
+      images.carry, POSES.indexOf(who.face) * w, who.look * h, w, h,
+      Math.round(who.x) - 12, Math.round(who.y) - 23 - lift, w, h,
+    );
+    if (away) drawPerson(who);
+  }
+
   function drawMug(x, y) {
     ctx.fillStyle = "#2e1d17";
     ctx.fillRect(x - 1, y - 1, 6, 6);
@@ -284,15 +304,9 @@
     ctx.fillRect(x + 1 + (drift % 2), y - 3 - drift, 1, 2);
   }
 
-  // Columns of assets/seated.png, as listed in tools/art/kit.py.
-  const SEAT_COLUMN = { left: 0, right: 2, down: 4, up: 6 };
-  const ARM_COLUMN = { left: 7, right: 9, down: 11 };
-  const GESTURE_COLUMN = {
-    scratch: { left: 13, right: 15, down: 17 },
-    think: { left: 19, right: 20, down: 21 },
-    phone: { left: 22, right: 23, down: 24 },
-  };
-  const GLANCE_COLUMN = { left: 25, right: 26, down: 27 };
+  // Columns of assets/seated.png, by what is drawn and then which way they sit.
+  const COLUMNS = BIZSIM.seatColumns;
+  const FRAME_RATE = { scratch: 6, phone: 1.5, read: 0.4, sip: 0.9, stretch: 1.5 };
   function drawSeatArt(look, column, x, y) {
     const [w, h] = SEAT_CELL;
     ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
@@ -301,18 +315,36 @@
   /** Someone sitting down. At a desk they type, write and pause for thought. */
   function drawSeated(look, pose, x, y) {
     const blinking = pose !== "up" && (clock + look * 0.73) % 4.3 < 0.13;
-    drawSeatArt(look, SEAT_COLUMN[pose] + (blinking ? 1 : 0), x, y);
+    drawSeatArt(look, COLUMNS.body[pose] + (blinking ? 1 : 0), x, y);
   }
 
   function drawWork(look, seat, resting) {
     // Two slow waves out of step give each person their own bursts and pauses.
     const busy = Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3 && !resting;
-    const tap = busy ? Math.floor(clock * 5 + look * 1.3) % 2 : 0;
-    drawSeatArt(look, ARM_COLUMN[seat.pose] + tap, seat.x, seat.y);
+    const frame = busy ? workFrame(look, seat.pose) : 0;
+    drawSeatArt(look, COLUMNS.arms[seat.pose] + frame, seat.x, seat.y);
+  }
+
+  /** Which of the working positions the hands are in: never a steady to and fro. */
+  function workFrame(look, pose) {
+    const noise = (n) => Math.abs(Math.sin((n + 1) * 12.9898 + look * 78.233) * 43758.5453) % 1;
+    if (pose === "down") {
+      // A line of writing: across the page, a short think, then back to the start.
+      const beat = Math.floor(clock * 2.6 + look * 1.7);
+      return [3, 0, 4, 1, 2, 2, noise(Math.floor(beat / 8)) < 0.5 ? 2 : 0, 0][beat % 8];
+    }
+    // Typing comes in phrases of about a second and a half, each at its own speed.
+    const time = clock + look * 0.61;
+    const phrase = Math.floor(time / 1.5);
+    const pace = noise(phrase);
+    if (pace < 0.2) return 0; // reading it back
+    const key = noise(Math.floor(time * (3.5 + pace * 4)) + phrase * 31);
+    return key < 0.3 ? 0 : key < 0.62 ? 1 : key < 0.78 ? 2 : key < 0.92 ? 3 : 4;
   }
 
   function gestureColumn({ kind }, pose) {
-    return GESTURE_COLUMN[kind][pose] + (kind === "scratch" ? Math.floor(clock * 6) % 2 : 0);
+    const frame = Math.floor(clock * (FRAME_RATE[kind] || 1)) % BIZSIM.gestureFrames[kind];
+    return COLUMNS[kind][pose] + frame;
   }
 
   /** A sheet of paper, in someone's hand or on a desk. */
@@ -358,8 +390,9 @@
       ctx.fillRect(left + 7, top + 7, 2, 1);
       return;
     }
-    ctx.fillStyle = "#38543c";
-    const dots = 1 + (Math.floor(clock * 4) % 3);
+    // Someone with something on their mind hesitates; everyone else rattles on.
+    ctx.fillStyle = kind === "wants" ? "#84402a" : "#38543c";
+    const dots = kind === "wants" ? Math.floor(clock * 1.2) % 4 : 1 + (Math.floor(clock * 4) % 3);
     for (let n = 0; n < dots; n++) ctx.fillRect(left + 3 + n * 4, top + 4, 2, 2);
   }
 
@@ -443,8 +476,7 @@
     const use = room().uses.find((u) => u.kind === "chess");
     if (!use) return;
     const [x, y] = use.area;
-    const playing = staff.playing(roomId);
-    const turn = playing ? Math.floor(clock / 7) : 0;
+    const turn = staff.chessTurn();
     Object.entries(MOVES).forEach(([side, spots], n) => {
       const [dx, dy] = spots[Math.floor((turn + 1 - n) / 2) % spots.length];
       dot(side === "black" ? "#2e1d17" : "#eccf7c", x + dx, y - 2 + dy, 2, 5);
@@ -475,8 +507,9 @@
       const [pose, x, y, z] = sofa ? sofa.sit : [null, 0, 0, 0];
       const seat = sofa ? { pose, x, y, z } : who.seated;
       parts.push({ y: seat.z, draw: () => drawSeated(who.look, seat.pose, seat.x, seat.y) });
-      if (fidget?.kind === "glance" && seat.pose !== "up") {
-        const column = GLANCE_COLUMN[seat.pose] + (seat.pose === "down" ? fidget.side : 0);
+      if (fidget?.kind === "glance") {
+        const twoWays = seat.pose === "down" || seat.pose === "up";
+        const column = COLUMNS.glance[seat.pose] + (twoWays ? fidget.side : 0);
         parts.push({
           y: seat.z + 0.1,
           draw: () => drawSeatArt(who.look, column, seat.x, seat.y),
@@ -498,12 +531,7 @@
       const { seat } = who.home;
       const settling = who.room === who.home.room && gapTo(who.x, who.y, seat.area) < 1;
       const depth = settling ? seat.z : who.y;
-      parts.push({ y: depth, draw: () => drawPerson(who) });
-      if (who.carry && !who.face.startsWith("up")) {
-        const side = who.face.includes("left") ? -7 : who.face.includes("right") ? 1 : 2;
-        const at = () => drawPaper(Math.round(who.x) + side, Math.round(who.y) - 11);
-        parts.push({ y: depth + 0.05, draw: at });
-      }
+      parts.push({ y: depth, draw: () => (who.carry ? drawCarrying(who) : drawPerson(who)) });
     }
     if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
     return parts;
@@ -570,7 +598,7 @@
     canvas.focus();
   });
 
-  const names = ["people", "seated", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
+  const names = ["people", "seated", "carry", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
   Promise.all(names.map(load)).then(
     () => {
       addEventListener("resize", resize);

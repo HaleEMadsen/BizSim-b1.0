@@ -88,7 +88,8 @@ test("over an hour, people come and go and always get back to their desks", () =
   const staff = globalThis.createStaff(rooms, seededRandom(11));
   const DT = 0.1;
   const trips = new Map();
-  const seen = { sofa: 0, chat: 0, stood: 0, hurry: 0, paused: 0, chess: 0, papers: 0, scratch: 0, phone: 0, glance: 0 };
+  const seen = { sofa: 0, chat: 0, stood: 0, hurry: 0, paused: 0, chess: 0, papers: 0, crossDept: 0, meeting: 0,
+    scratch: 0, phone: 0, glance: 0, think: 0, read: 0, sip: 0, stretch: 0, move: 0 };
   let lobby = 0;
   let steps = 0;
   for (let t = 0; t < 3600; t += DT) {
@@ -97,14 +98,18 @@ test("over an hour, people come and go and always get back to their desks", () =
     if (staff.playing("lobby")) seen.chess += DT;
     if (staff.people.some((p) => p.bubble === "hurry")) seen.hurry++;
     if (staff.people.some((p) => p.pause > 0)) seen.paused++;
+    if (staff.meeting()?.phase === "on") seen.meeting += DT;
     seen.papers = Math.max(seen.papers, staff.papers.length);
     for (const p of staff.people) if (p.fidget) seen[p.fidget.kind] += DT;
     const away = {};
     for (const p of staff.people) {
-      if (p.plan.length && !p.plan[0].attend) away[p.home.room] = (away[p.home.room] || 0) + 1;
+      const inMeeting = p.plan.some((step) => step.meeting);
+      if (p.plan.length && !p.plan[0].attend && !inMeeting) away[p.home.room] = (away[p.home.room] || 0) + 1;
       if (p.room === "lobby" && !p.seated) lobby++;
       if (p.seated?.sofa) seen.sofa++;
       if (p.bubble) seen.chat++;
+      const visit = p.carry && p.plan.find((step) => step.deliver);
+      if (visit && visit.room !== p.home.room) seen.crossDept++;
       if (p.plan[0]?.attend) seen.stood++;
       if (!p.plan.length) trips.delete(p);
       else {
@@ -121,8 +126,48 @@ test("over an hour, people come and go and always get back to their desks", () =
   assert.ok(seen.chess > 100 && seen.chess < 1500, `chess is occasional: ${seen.chess | 0}s`);
   assert.ok(seen.papers > 0, "documents land on desks");
   assert.ok(seen.scratch > 0 && seen.glance > 0, "people fidget and glance");
-  assert.ok(seen.phone < seen.scratch, "phones stay rare");
+  assert.ok(seen.phone < seen.read / 3, "phones stay rare");
+  for (const kind of ["read", "sip", "stretch", "think", "move"]) assert.ok(seen[kind] > 0, kind);
+  assert.ok(seen.crossDept > 0, "documents go to other departments");
+  assert.ok(seen.meeting > 100 && seen.meeting < 1500, `meetings are occasional: ${seen.meeting | 0}s`);
   const inLobby = lobby / steps;
   assert.ok(inLobby > 0.4 && inLobby < 3.2, `${inLobby.toFixed(1)} people crossing the lobby`);
   console.log(`crossing the lobby: ${inLobby.toFixed(2)}`);
+});
+
+test("walking in on a meeting stops the talk and turns every head", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(5));
+  for (let t = 0; t < 2000 && !(staff.meeting()?.phase === "on"); t += 0.1) staff.update(0.1, null);
+  const { members } = staff.meeting();
+  assert.ok(members.length >= 3);
+  for (let t = 0; t < 4; t += 0.1) staff.update(0.1, null);
+  assert.equal(staff.takeInterruption(), false);
+  staff.update(0.1, { room: "conference", x: 80, y: 200, moving: true });
+  assert.equal(staff.takeInterruption(), true);
+  staff.update(0.1, { room: "conference", x: 80, y: 200, moving: true });
+  const present = members.filter((p) => p.room === "conference");
+  for (const p of present.filter((q) => q.seated)) assert.equal(p.fidget?.kind, "glance");
+  assert.ok(present.every((p) => !p.bubble), "nobody speaks");
+  assert.equal(staff.takeInterruption(), false, "only the once");
+});
+
+test("staff usually ignore the player, and rarely hover", () => {
+  const seen = { met: new Set(), hello: new Set(), wants: new Set() };
+  for (const seed of [1, 2, 3, 4]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    for (let t = 0; t < 1800; t += 0.1) {
+      // Pacing up and down the lobby, as one does.
+      staff.update(0.1, { room: "lobby", x: 200 + 130 * Math.sin(t / 15), y: 225, moving: true });
+      for (const p of staff.people) {
+        const encounter = `${seed} ${p.look} ${p.sawPlayer}`;
+        if (p.sawPlayer > 0) seen.met.add(encounter);
+        if (p.hello) seen.hello.add(encounter);
+        if (p.wants) seen.wants.add(encounter);
+      }
+    }
+  }
+  const { met, hello, wants } = seen;
+  console.log(`met ${met.size}, greeted by ${hello.size}, hovered over by ${wants.size}`);
+  assert.ok(wants.size > 0 && hello.size > 0);
+  assert.ok(hello.size + wants.size < met.size * 0.35);
 });
