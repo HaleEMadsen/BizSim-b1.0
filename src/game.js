@@ -325,7 +325,7 @@
     const words = { KeyG: staff.greet, KeyE: excuseMe }[e.code];
     if (words && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speak(words);
     const face = KEYS[e.code];
-    if (face && chat.person()) chat.end();
+    if (face && chat.person() && !chat.active()) chat.end();
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     route = null;
@@ -392,6 +392,10 @@
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
+    if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
+      chat.cutOff(remark.text.slice(1, -1));
+      return;
+    }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
     else if (remark?.kind === "hearing") talkTo(remark);

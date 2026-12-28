@@ -214,12 +214,14 @@ may skip all that and go to their supervisor without a word.
 
 The supervisor comes to find you wherever you are, and calls it what it is. They name her,
 ask why you were ogling her, and bring up the last woman who complained. Hear them out and
-they go. A second report starts a step higher and a third at the top. When it reaches the
+they go. A boss who has already told you off about it
+passes the next report up instead. When it reaches the
 CEO there is a hearing (section 9), usually ending in a warning the first time and the sack
 the second. It is a case like any other, so those involved remember it, and word that you
 are a pervert gets round.
-Someone who agreed to a chat and thinks well of you doesn't mind you close, and E can
-win back a warning.
+A man who agreed to a chat and thinks well of you doesn't mind you close. A woman puts up
+with it for twice as long, says so, and then breaks off. The arrow keys still walk while the
+line is empty, so you can step back. E can win back a warning.
 
 **The sack.** The CEO warns you once: for staying put after being let go, or for walking
 off twice. Ignore that and you are fired, which ends the game.
@@ -279,6 +281,13 @@ warning and the next can end the game; warnings for crowding people count too. L
 the middle counts against you.
 
 A hearing runs to at least three answers from you, and usually five to seven.
+
+**Slips.** A creepy, weird or rude remark that isn't worth reporting still costs you 3 to 7
+points with whoever heard it. It goes round by gossip and costs you with each listener too.
+
+**Order of march.** A complaint goes to the next boss up, and waits for them if they are
+busy, for up to three minutes. Only people who can't stand you, the very neurotic and the very
+disagreeable may skip a step (`leapfrogs` in `src/manners.js`).
 
 **Room for doubt.** Nobody may ask you something and leave before you answer. Something
 offensive can get "What's that supposed to mean?" first: explain it well and it is dropped,

@@ -82,6 +82,14 @@
       onEnd();
     }
 
+    /** They have had enough, whatever you were typing. */
+    function cutOff(line) {
+      if (!talk) return;
+      talk.cut = true;
+      show(line, true);
+      document.getElementById("game").focus();
+    }
+
     function warn(code) {
       const text = NOTICES[code];
       if (!text || noticed.has(code)) return;
@@ -98,11 +106,12 @@
       box.value = "";
       notice.hidden = true;
       ponder();
-      const { say, end: over, failed, offence, verdict } = await now.talk.reply(text);
+      const { say, end: over, failed, offence, slip, verdict } = await now.talk.reply(text);
       // Walking off before they answer doesn't unsay it.
       if (offence && !now.hearing) staff.accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
-      if (talk !== now) return; // the player has left them to it
+      if (slip && !now.hearing) staff.slip(now.person, slip, player());
+      if (talk !== now || now.cut) return; // it ended in the meantime
       waiting = false;
       now.verdict = verdict;
       warn(NO_USE.includes(failed) ? "not_granted" : failed);
@@ -111,7 +120,8 @@
     });
     // The game's own keys don't work while typing, and Escape always gets you out.
     bubble.addEventListener("keydown", (e) => {
-      e.stopPropagation();
+      // With nothing typed, the arrow keys still walk: a step back can save a conversation.
+      if (!(e.key.startsWith("Arrow") && !box.value)) e.stopPropagation();
       if (e.key === "Escape") end();
     });
     bubble.querySelector(".leave").addEventListener("click", end);
@@ -138,7 +148,7 @@
     }
 
     return {
-      open, end, update,
+      open, end, cutOff, update,
       person: () => talk?.person ?? null,
       /** In a conversation, rather than just being told no. */
       active: () => Boolean(talk?.live),

@@ -34,11 +34,11 @@
 
     const think = (p, points) => (p.regard = clamp(p.regard + points));
 
-    /** Someone learns something about the player, at first hand or `from` a colleague. Nobody forgets what is `grave`. */
-    function learn(p, text, from = null, hops = 0, grave = false) {
+    /** Someone learns something about the player, at first hand or `from` a colleague. Nobody forgets what is `grave`. `sting` is what it does to the opinion of whoever is told. */
+    function learn(p, text, from = null, hops = 0, grave = false, sting = 0) {
       const mine = known[p.id];
       if (mine.some((fact) => fact.text === text)) return false;
-      mine.push({ text, from, hops, grave });
+      mine.push({ text, from, hops, grave, sting });
       if (mine.length > REMEMBERED) mine.splice(Math.max(0, mine.findIndex((fact) => !fact.grave)), 1);
       return true;
     }
@@ -52,7 +52,8 @@
       );
       const fact = news.findLast((item) => item.grave) ?? news.at(-1);
       if (!fact) return null;
-      learn(listener, fact.text, teller, fact.hops + 1, fact.grave);
+      learn(listener, fact.text, teller, fact.hops + 1, fact.grave, fact.sting);
+      think(listener, fact.sting / (fact.hops + 1));
       // An opinion comes with it, though nobody takes on the whole of somebody else's.
       think(listener, (teller.regard - listener.regard) * (fact.grave ? 0.35 : 0.2));
       return fact;

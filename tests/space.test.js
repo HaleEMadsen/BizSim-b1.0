@@ -67,6 +67,7 @@ test("then the supervisor comes about it, wherever you have got to", () => {
       const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 80 });
       if (log.some((r) => (r.kind === "scolding" && r.about === sex) || (r.kind === "hearing" && r.hearing.file.by.sex === sex))) came++;
       assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text ?? r.line)));
+      if (!p.warnings) continue; // somebody else got in first
       assert.ok(p.who.regard < 0);
       assert.ok(staff.crew.known(p.who).some((fact) => /leering|face/.test(fact.text)));
       if (seed === 1) console.log(log.map((r) => `${r.t.toFixed(0)}s ${r.kind}: ${r.text}`).join("\n"));
@@ -139,4 +140,31 @@ test("walking about and waiting at the printer offend nobody", () => {
     complaints += staff.crew.cases.length + staff.people.filter((p) => p.warnings || p.report).length;
   }
   assert.equal(complaints, 0);
+});
+
+test("chat to a woman from too close and she says so, then breaks it off", () => {
+  let cut = 0;
+  for (const seed of SEEDS.slice(0, 5)) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const p = staff.people.find((q) => q.home.seat.rank === 1 && q.home.room !== "lobby" && q.seated === q.home.seat && !q.plan.length && !q.talk);
+    Object.assign(p.who, { sex: "woman", age: "middle-aged", regard: 15, busyness: 5 });
+    Object.assign(p.who.traits, { neuroticism: 50, agreeableness: 50, extraversion: 70 });
+    const chat = (gap, seconds) => {
+      const player = { room: p.room, x: p.x + gap, y: p.y, face: "left", moving: false, using: true };
+      const start = staff.startChat(player);
+      if (!start?.patience || start.who !== p) return null;
+      for (let t = 0; t < seconds; t += 0.1) {
+        staff.update(0.1, player);
+        const said = staff.takeRemark();
+        if (said?.from === p.who.name) return t;
+      }
+      staff.endChat(p);
+      return Infinity;
+    };
+    assert.ok([null, Infinity].includes(chat(54, 25)), "from a proper distance it is fine");
+    const t = chat(26, 40);
+    if (t > 8 && t < 40) cut++;
+    assert.ok(!p.report, "and it isn't reported the first time");
+  }
+  assert.ok(cut >= 3, `${cut}`);
 });

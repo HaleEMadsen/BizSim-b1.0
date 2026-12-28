@@ -20,7 +20,6 @@
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
     const remarks = createRemarks(random);
-    let reports = 0; // times somebody has complained of being crowded
     let toldByCeo = 0; // and times that has reached the top
     let errand = 0; // seconds the player has stood at a printer, a shelf and so on
     let run = 0; // seconds the player has been running
@@ -221,7 +220,8 @@
       if (to.nap) feel(to, "startled");
       to.nap = 0;
       if (to.who.regard < -45) return turnedAway("cold-shoulder");
-      const will = willingness(to) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0);
+      const crowded = isWoman(to) && crowds(player, to, wariness(to));
+      const will = willingness(to) - (crowded ? 12 * wariness(to) : 0) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0);
       if (will <= 0) {
         to.refusedAt = clock;
         return turnedAway("busy");
@@ -229,12 +229,12 @@
       to.withPlayer = true;
       to.fidget = null;
       attendTo(to, player);
-      return { who: to, line: remarks.plain("opening", tone), patience: Math.round(3 + will / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
+      return { who: to, line: remarks.plain(crowded ? "opening-close" : "opening", tone), patience: Math.round(3 + will / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     /** Stay put and look at them. */
     function attendTo(p, player) {
-      if (!player || player.room !== p.room) {
+      if (!player || player.room !== p.room || gap(p, player) > 95) {
         endChat(p);
         return;
       }
@@ -268,7 +268,7 @@
       if (p.room !== player.room || p.nap || p.wants || p === visit?.who) return false;
       if (player.sitting || (player.using && !p.withPlayer)) return false;
       if (p.moving !== player.moving) return false; // one of them is only passing by
-      if (p.withPlayer && p.who.regard >= 0) return false; // a welcome chat
+      if (p.withPlayer && p.who.regard >= 0 && !isWoman(p)) return false; // a welcome chat
       const distance = gap(p, player);
       if (isWoman(p)) return distance < 36 + Math.min(12, wary * 6);
       const [dx, dy] = World.DIRS[player.face] || [0, 0];
@@ -303,13 +303,14 @@
       const inHand = visit?.near; // somebody is dealing with the player, so the rest let them
       for (const p of people) {
         const wary = wariness(p);
-        const close = crowds(player, p, wary);
+        const close = (p.close = crowds(player, p, wary));
         if (excused || (inHand && !p.warnings) || (!close && !ogles(player, p, wary))) {
           p.crowded = Math.max(0, (p.crowded || 0) - dt * 1.5);
           if (!p.crowded) p.uneasy = 0;
           continue;
         }
-        const limit = (!isWoman(p) ? 13 : close ? 7 : 14) / wary;
+        const base = (!isWoman(p) ? 13 : close ? 7 : 14) / wary;
+        const limit = p.withPlayer ? Math.min(20, base * 2) : base; // a chat buys some time
         p.crowded = (p.crowded || 0) + dt * (faces(player, p) ? 1 : 0.35);
         thinkWorse(p, 0.3 * dt);
         if (p.crowded > limit * 0.4 && !p.uneasy) {
@@ -339,10 +340,10 @@
       p.warnings ??= 0;
       thinkWorse(p, 4);
       const woman = isWoman(p);
-      crew.learn(p.who, woman ? `They were leering at ${p.who.name}. A bit of a pervert.` : `They got right in ${p.who.name}'s face.`);
-      const silent = woman && random() < off(p, "neuroticism") * 0.6 + (wary - 1) * 0.5 - 0.1;
+      crew.learn(p.who, woman ? `They were leering at ${p.who.name}. A bit of a pervert.` : `They got right in ${p.who.name}'s face.`, null, 0, false, woman ? -6 : -3);
+      const silent = woman && !p.withPlayer && random() < off(p, "neuroticism") * 0.6 + (wary - 1) * 0.5 - 0.1;
       const most = woman ? (wary > 1.5 ? 1 : wary > 0.9 ? 2 : 3) : 3;
-      if (silent || p.warnings >= most) {
+      if (silent || (p.warnings >= most && !p.withPlayer)) {
         p.report = silent ? "silent" : woman ? "reporting-woman" : "reporting";
         if (p.withPlayer) endChat(p);
         return;
@@ -354,7 +355,8 @@
       p.tooClose ??= new Set();
       const tone = remarks.toneOf(p.who.traits);
       const stage = Math.min(2, p.warnings);
-      const text = close ? remarks.tooClose(p.who.sex, tone, stage, p.tooClose) : remarks.leering(tone, stage, p.tooClose);
+      const text = p.withPlayer && woman ? remarks.other("breaking-off", tone)
+        : close ? remarks.tooClose(p.who.sex, tone, stage, p.tooClose) : remarks.leering(tone, stage, p.tooClose);
       if (text) remark = { kind: "too-close", text, from: p.who.name, sex: p.who.sex, stage: p.warnings };
       p.warnings++;
     }
@@ -372,7 +374,7 @@
       };
       const before = crew.cases.findLast((c) => c.kind === "leering" && c.by !== p.who)?.by;
       if (!p.file) crew.cases.push(file);
-      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex, file, words: file.kind === "words", before }, above: p.file ? 0 : ++reports };
+      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex, file, words: file.kind === "words", before } };
       p.file = null;
       begin(p);
       if (superiors(p).length) {
@@ -403,6 +405,23 @@
       }
       p.report = "reporting-words";
       p.file = file;
+    }
+
+    /**
+     * Something short of an offence, but not nothing: `manner` is "creepy", "weird" or "rude".
+     * Nobody reports it. They tell people instead.
+     */
+    function slip(p, { manner, gist }, player) {
+      const sting = { creepy: -7, weird: -3, rude: -4 }[manner];
+      const news = `They said something ${manner} to ${p.who.name}${gist ? `: ${gist.replace(/\.$/, "")}` : ""}.`;
+      crew.think(p.who, sting);
+      crew.learn(p.who, news, null, 0, false, sting);
+      for (const q of near(player, 80)) {
+        if (q === p || q.nap || random() > 0.5) continue;
+        lookAt(q, player, 2);
+        crew.think(q.who, sting / 2);
+        crew.learn(q.who, news, null, 0, false, sting);
+      }
     }
 
     /** How likely a boss is to let a complaint about the player drop. Most like nobody that much. */
@@ -475,7 +494,7 @@
           crew.learn(file.by, "The CEO took their word over mine.");
           crew.think(file.by, -5);
           crew.sway(file.by, who.who, -10);
-          reports = Math.max(0, reports - 1);
+          for (const q of people) q.toldOff = false; // as if it had never come up
         }
         dismiss();
         return;
@@ -537,6 +556,7 @@
       Object.assign(visit, {
         who, phase: "talk", // or "fetch" and "wait" while the next one up is on the way
         voice: remarks.voiceOf(traits), tone: remarks.toneOf(traits), said: new Set(),
+        leaps: leapfrogs(who), waited: 0, // seconds spent trying to get hold of their boss
         stage: 0, // how often they have asked
         next: 0, calm: 0, near: false, called: null, pleaded: null, warned: false,
         released: false, // the player has heard them out and may go
@@ -571,12 +591,28 @@
     /** Or at their own desk with company, who will just have to wait. */
     const canBeDraggedOut = (p) => p.seated === p.home.seat && !p.plan.length && !p.nap && !hosting(p);
     /**
-     * The nearest of them who can come. If the boss is busy, it goes over their head, and
-     * if everyone is and it is `urgent`, somebody gets interrupted.
+     * Whether someone goes over their boss's head. Only those who can't stand the player,
+     * the very highly strung and the very disagreeable ever do.
+     */
+    const leapfrogs = (p) => {
+      const over = (by, limit) => Math.max(0, by - limit);
+      const chance = over(-p.who.regard, 45) / 60 + over(off(p, "neuroticism"), 0.4) * 0.7 + over(-off(p, "agreeableness"), 0.4) * 0.7;
+      return random() < Math.min(0.7, chance);
+    };
+    /** Who this visitor reports to, nearest first. */
+    const lineUp = (p) => {
+      const line = superiors(p);
+      return visit.leaps && line.length > 1 ? line.slice(1) : line;
+    };
+    /**
+     * Whoever is next in line, if they can come. An `urgent` matter interrupts them at their
+     * desk, and otherwise waits for them. Only after three minutes of that does it go further up.
      */
     const nextUp = (p, urgent) => {
-      const bosses = superiors(p).filter((q) => q.home.seat.rank > Math.min(3, visit.above || 0));
-      return bosses.find(canCome) ?? (urgent ? bosses.find(canBeDraggedOut) : undefined);
+      const [boss, ...others] = lineUp(p);
+      if (!boss) return undefined;
+      if (canCome(boss) || (urgent && canBeDraggedOut(boss))) return boss;
+      return urgent && visit.waited > 180 ? others.find(canCome) ?? others.find(canBeDraggedOut) : undefined;
     };
 
     /** Say something, if the player is there to hear it. */
@@ -598,7 +634,7 @@
     function goAbove(player, walked = false, how = null) {
       const { who } = visit;
       const boss = nextUp(who, walked || how || visit.stage > 5);
-      const [above] = superiors(who);
+      const [above] = lineUp(who);
       if (!above) return false;
       // With everyone in meetings they carry on alone, but not for ever. The boss will be told.
       if (!boss && !walked && !how && visit.stage < 7) return false;
@@ -640,7 +676,14 @@
       if (visit.topic) {
         const { file } = visit.topic;
         file.heard.push(boss.who);
-        file.status = boss.home.seat.rank === 4 ? "heard" : "told off";
+        const top = boss.home.seat.rank === 4;
+        file.status = top ? "heard" : "told off";
+        if (boss.toldOff && !top) {
+          thinkWorse(boss, 6);
+          goAbove(null, false, "silent"); // once was enough: let somebody bigger try
+          return;
+        }
+        boss.toldOff = true;
       }
       thinkWorse(boss, 6); // they were in the middle of something
       approach(boss);
@@ -648,16 +691,17 @@
 
     function runVisit(dt, player) {
       visit.next -= dt;
-      if (visit.phase !== "talk") runFetching(player);
+      if (visit.phase !== "talk") runFetching(dt, player);
       else if (visit.climbed) runBoss(dt, player);
       else runColleague(dt, player);
     }
 
     /** From here on it is official, and walking away won't stop it. */
-    function runFetching(player) {
+    function runFetching(dt, player) {
       const { who } = visit;
+      visit.waited += dt;
       visit.room = player.room;
-      // Went to fetch someone who had left by the time they arrived? Try the next.
+      // Went to fetch someone who had left by the time they arrived? Then wait for them.
       const lost = visit.phase === "fetch" && !visit.phoned && !who.plan.some((step) => step.fetched);
       if (lost || visit.next <= 0) summon();
     }
@@ -937,7 +981,7 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null };
   }
 
   globalThis.createManners = createManners;

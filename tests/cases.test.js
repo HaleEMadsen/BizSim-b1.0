@@ -201,7 +201,7 @@ test("how a vague remark is taken depends on who hears it", () => {
     const text = talkParts.brief({ who, crew: staff.crew, company: createCompany(), ...sceneOf(staff, p, 0), heard, past: [], topics: new Set() });
     return ["strikes you as sinister", "warily", "worst way"].findIndex((word) => text.includes(word));
   };
-  assert.equal(told({ sex: "man" }), 0);
+  assert.equal(told({ sex: "man", regard: 12 }), 0);
   assert.equal(told({}), 1);
   assert.equal(told({ regard: 40 }), 0);
   assert.equal(told({ busyness: 95 }), 2);
@@ -233,4 +233,46 @@ test("whether the CEO believes a denial depends on the CEO, and on her", async (
   assert.equal(await plead(), "warning");
   lean(95, 10, 30, 0);
   assert.equal(await plead(), "let_off");
+});
+
+test("complaints climb one boss at a time, unless somebody is in a state", () => {
+  const { people } = createStaff(rooms, seededRandom(1));
+  assert.ok(people.length);
+  const steps = (change) => {
+    let skipped = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const staff = createStaff(rooms, seededRandom(seed));
+      for (const { who } of staff.people) {
+        Object.assign(who.traits, { neuroticism: 50, agreeableness: 50, ...change });
+        who.regard = -10;
+      }
+      const p = person(staff);
+      const player = { room: "cfo", x: 270, y: 240, face: "down", sitting: true };
+      staff.accuse(p, OFFENCE, player);
+      const [file] = staff.crew.cases;
+      for (let t = 0; t < 500 && file.status === "open"; t += 0.1) staff.update(0.1, player);
+      if (file.heard.map((q) => q.job.rank).join() !== "2,3,4") skipped++;
+    }
+    return skipped;
+  };
+  const [level, frantic] = [steps({}), steps({ neuroticism: 98, agreeableness: 5 })];
+  console.log({ level, frantic });
+  assert.equal(level, 0);
+  assert.ok(frantic >= 2);
+});
+
+test("a creepy remark isn't reported, but it gets about", async () => {
+  const staff = createStaff(rooms, seededRandom(4));
+  const p = [...staff.people].sort((a, b) => b.who.traits.gossip - a.who.traits.gossip)[0];
+  const { talk } = talkTo(staff, p, [{ say: "Ha. Okay.", offence: 1, manner: "creepy", gist: "remarked on her legs" }]);
+  const { slip, offence } = await talk.reply("Nice legs. For stairs.");
+  assert.equal(offence, null);
+  assert.deepEqual(slip, { manner: "creepy", gist: "remarked on her legs" });
+  const before = p.who.regard;
+  staff.slip(p, slip, { room: p.room, x: p.x, y: p.y });
+  assert.ok(p.who.regard <= before - 7 && !staff.crew.cases.length);
+  for (let t = 0; t < 1800; t += 0.1) staff.update(0.1, null);
+  const heard = staff.people.filter((q) => staff.crew.known(q.who).some((fact) => /creepy/.test(fact.text)));
+  console.log(`${heard.length} have heard`);
+  assert.ok(heard.length > 3);
 });

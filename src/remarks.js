@@ -340,6 +340,18 @@
     ["I've heard her side, and now I've heard yours. Yours is less tiring. Go.", "Fine. No evidence, no case. Get back to work."],
     ["ALL RIGHT! I believe you! Don't make me REGRET it!", "She complains about the CARPET, for heaven's sake! Go on! GO!"],
   ];
+  // She'll talk, but you are standing on her.
+  const OPENING_CLOSE = [
+    ["Oh! Hello. You're very near. What is it?", "Hi. Would you mind taking a step back? There. What's up?", "Goodness, you startled me. A bit of room, please. Yes?"],
+    ["Yes? You can ask me from there.", "Hi. One step back, then we'll talk.", "You're close. Is it a secret?"],
+    ["Whoa. Hi. Too close. What?", "Why are you standing like that? What do you want?", "Step BACK. Okay. Yes?"],
+  ];
+  // Too close for too long, so the chat is over.
+  const BREAKING_OFF = [
+    ["Sorry, I... you're standing awfully close. I'm going to get back to work.", "This has got a bit uncomfortable, dear. Let's leave it there.", "I'd rather stop now. It's how near you are. It's not nice."],
+    ["You keep drifting closer. We're done here.", "I can't have a conversation with somebody who's practically in my lap. Bye.", "This feels less like a chat and more like a police matter. Goodbye."],
+    ["Okay, no. You're way too close and it's creeping me OUT. Bye!", "Why do you keep looking at me like that? No. We're finished. GO.", "I can smell your LUNCH! This is over!"],
+  ];
   const REPORTING_WOMAN = [
     ["No. I feel harassed, and I'm going to tell the {boss}.", "I did ask you to stop looking at me like that. The {boss} can ask you now.", "I'm going to the {boss}. Please don't watch me leave."],
     ["That's sexual harassment, and that's the {boss}'s door. Watch me connect them.", "I'm off to tell the {boss} about the pervert. That's you, in case you were wondering.", "Enjoy the view. It's going to fetch the {boss}."],
@@ -400,7 +412,7 @@
   ];
   const POOLS = {
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
-    abused: ABUSED, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
+    abused: ABUSED, "opening-close": OPENING_CLOSE, "breaking-off": BREAKING_OFF, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,
     opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
     "small-talk": SMALL_TALK, parting: PARTING,
