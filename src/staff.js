@@ -20,7 +20,7 @@
     coffee: [60, 150], microwave: [60, 100], sink: [12, 30], fridge: [10, 30],
     sofa: [100, 240], stool: [70, 180], fiddling: [40, 110], visit: [12, 28],
     chess: [150, 300], meeting: [110, 220], huddle: [45, 85], audience: [40, 100],
-    stores: [15, 40],
+    stores: [15, 40], servers: [20, 60],
   };
   // What people do with their hands while seated: how likely, and for how long.
   const HABITS = {
@@ -87,6 +87,7 @@
     let nextAudience = between(15, 50);
     let nextCard = between(10, 50);
     let nextErrand = between(60, 200); // to the storage closet
+    let nextReboot = between(40, 160); // to the server room
     let nextChess = between(60, 300);
     const greeted = new Map(); // when each pair last spoke in passing
     let meeting = null; // the one in the conference room, if any
@@ -249,6 +250,23 @@
         confide(one, other);
         confide(other, one);
       } else go(one, pick(shelves), linger("stores"));
+      return true;
+    }
+
+    /** Something is humming at the wrong pitch. Engineers go and look, and so does IT. */
+    function toServers() {
+      const free = people.filter(
+        (p) =>
+          (p.home.seat.team === "Engineering" || p.who.job.title === "IT Support") &&
+          atDesk(p) && !p.talk && !p.nap &&
+          calling !== p.home.room && awayFrom(p.home.room) < MOST_WITH_COURIERS,
+      );
+      const errand = free.length && useSomething("servers", ["rack", "console"], linger("servers"));
+      if (!errand) return false;
+      // DevOps and IT are the ones paid to care.
+      const who = favour(free, (p) => (/DevOps|IT/.test(p.who.job.title) ? 4 : 1));
+      who.hurry = random() < 0.25;
+      send(who, errand);
       return true;
     }
 
@@ -1859,6 +1877,7 @@
       if ((nextRound -= dt) <= 0) nextRound = ceoOut() ? between(210, 360) : 5;
       if ((nextCard -= dt) <= 0) nextCard = toTheBoard() ? between(50, 120) : 6;
       if ((nextErrand -= dt) <= 0) nextErrand = toStorage() ? between(150, 320) : 8;
+      if ((nextReboot -= dt) <= 0) nextReboot = toServers() ? between(140, 300) : 8;
       if ((nextTemper -= dt) <= 0) {
         temper();
         nextTemper = between(12, 30);

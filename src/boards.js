@@ -208,6 +208,19 @@
         term: ["Service level agreement", "The uptime and reply times we promise customers, and what we owe them if we miss."],
       };
     },
+    servers({ state }) {
+      const { uptime } = state.service;
+      return {
+        title: "Server status",
+        rows: [
+          ["Uptime, this month", `${uptime}%`],
+          ["Down for", `${Math.round((100 - uptime) * 432)} minutes`],
+          ["Last backup", "Overnight, complete"],
+        ],
+        note: "Do not switch anything off to see what it does.",
+        term: ["Business continuity", "The plan for carrying on when something vital fails. Write it before you need it, and test it."],
+      };
+    },
     process: () => ({
       title: "From signature to live customer",
       rows: [

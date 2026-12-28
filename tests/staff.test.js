@@ -498,3 +498,17 @@ test("the outgoing say hello more than the shy", () => {
   }
   assert.ok(warm.outgoing > warm.shy * 1.3, JSON.stringify(warm));
 });
+
+test("engineers and IT look in on the server room", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(12));
+  let inside = 0;
+  for (let t = 0; t < 1500; t += 0.1) {
+    staff.update(0.1, null);
+    const here = staff.inRoom("servers");
+    if (here.length) inside += 0.1;
+    for (const p of here)
+      assert.ok(p.home.seat.team === "Engineering" || p.who.job.title === "IT Support", p.who.job.title);
+  }
+  console.log(`server room in use: ${inside | 0}s`);
+  assert.ok(inside > 40 && inside < 800);
+});

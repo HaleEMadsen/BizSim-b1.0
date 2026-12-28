@@ -408,9 +408,9 @@ def coo():
     on_wall("window", 318)
     chartboard(386, 0)
     on_wall("chart", 386, info="support")
+    back_door(450, "servers", "srv")
     put_snake(206, 347)
     head_office("coo", 88, "r")
-    stand_on_floor(server_rack, 425, 12, 51, 52, 14)
     stand_on_floor(water_cooler, 104, 298, 15, 36)
     engineering, product, success = ROWS
     lead_desk(200, engineering, "Engineering", phone_mockup, stickies)
@@ -692,6 +692,21 @@ def storage():
     return finish()
 
 
+def servers():
+    """The machine room off Operations. Cold, loud and full of small lights."""
+    begin(232, 176)
+    vented_shell([16, 84, 148, 216])
+    south_exit(116, "coo")
+    for x, y in ((24, 14), (82, 14), (24, 92)):
+        area = x, y + 38, 51, 14
+        use("rack", area, place(lambda: server_rack(x, y), y + 52, area))
+    area = 150, 52, 44, 21
+    n = place(lambda: console(150, 48), 77, (150, 52, 44, 25))
+    use("console", area, n, info="servers")
+    stand_on_floor(air_conditioner, 186, 92, 24, 48, 14)
+    return finish()
+
+
 ROOMS = {
     "lobby": ("Lobby", lobby),
     "executive": ("Executive Office", executive),
@@ -702,4 +717,5 @@ ROOMS = {
     "hr": ("People & Legal · VP", hr),
     "break": ("Break Room", break_room),
     "storage": ("Storage Closet", storage),
+    "servers": ("Server Room", servers),
 }

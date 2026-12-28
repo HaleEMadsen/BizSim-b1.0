@@ -76,6 +76,8 @@ SHADE = {
     "le1": "le0",
     "le2": "le1",
     "tc0": "le1",
+    "st1": "st0",
+    "st2": "st1",
 }
 SHADE = {PAL[a]: PAL[b] for a, b in SHADE.items()}
 
@@ -675,6 +677,13 @@ ICON = dict(
 .ooooooooo.
 ...........
 .ooooooooo.""",
+    srv=""".ooooooooo.
+.oo.o.o.oo.
+.ooooooooo.
+...........
+.ooooooooo.
+.oo.o.o.oo.
+.ooooooooo.""",
     conf=""".oooooo....
 .oooooo....
 .oooooo.oo.
@@ -752,6 +761,19 @@ def tiled_shell(posts):
     for j in range(56, H - WALL, 8):
         for i in range(WALL, W - WALL, 8):
             rect(i, j, 8, 8, "cr0" if (i + j) // 8 % 2 else "cr1")
+    room_walls(posts)
+
+
+def vented_shell(posts):
+    """Like shell(), with the raised metal floor that machines stand on."""
+    for j in range(56, H - WALL, 16):
+        for i in range(WALL, W - WALL, 16):
+            w, h = min(16, W - WALL - i), min(16, H - WALL - j)
+            rect(i, j, w, h, "st1")
+            rect(i, j, w - 1, h - 1, "st2")
+            if (i // 16 + j // 16 * 2) % 5 == 0:  # cold air comes up through these
+                for dy in range(4, h - 3, 3):
+                    rect(i + 4, j + dy, w - 8, 1, "st0")
     room_walls(posts)
 
 
@@ -1762,6 +1784,32 @@ def server_rack(x, y):
         rect(left + 6, y + 43, 14, 1, "ink")
         rect(left + 23, y + 23, 1, 6, "br1")  # handle
         rect(left + 2, y + 48, 22, 2, "st0")
+
+
+def air_conditioner(x, y):
+    """Tall, white and never off."""
+    shadow(x + 1, y + 46, 24, 3)
+    box(x, y, 24, 48, "cr1")
+    rect(x + 1, y + 1, 22, 2, "cr2")
+    for row in range(5):
+        rect(x + 4, y + 6 + row * 3, 16, 1, "st1")
+    box(x + 6, y + 24, 12, 7, "st0")
+    rect(x + 8, y + 26, 5, 3, "sky")
+    rect(x + 15, y + 27, 1, 1, "g3")
+    rect(x + 3, y + 43, 18, 1, "cr0")
+
+
+def console(x, y):
+    """Where somebody finds out what has gone wrong this time."""
+    desk(x, y, 44, 16, 13, "oak1", "oak0", "oak3", "wal1")
+    rect(x + 20, y + 1, 4, 5, "ink")
+    box(x + 12, y - 13, 20, 15, "st0")
+    rect(x + 14, y - 11, 16, 11, "g0")
+    for row, length in enumerate((9, 12, 6, 10)):
+        rect(x + 15, y - 9 + row * 2, length, 1, "br2" if row == 2 else "g4")
+    box(x + 13, y + 7, 18, 5, "st1")  # keyboard
+    desk_mug(x + 4, y + 5)
+    note(x + 35, y + 5)
 
 
 def gong(x, y):

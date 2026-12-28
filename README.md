@@ -4,7 +4,7 @@ Immersive RPG-style business simulator to learn business skills and strategic th
 
 So far: a walkable office. You are the CEO's apprentice, and you can explore the
 lobby, executive office, conference room, break room and four departments. One of them
-hides a storage closet. Every new game hires a different 46 colleagues, with characters,
+has a server room, and hides a storage closet. Every new game hires a different 46 colleagues, with characters,
 politics, allies and enemies of their own. [How they work](docs/people.md) (spoilers).
 
 ## Play it

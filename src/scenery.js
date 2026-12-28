@@ -125,7 +125,18 @@
     ctx.restore();
   }
 
-  const MOVING = { fireplace: fire, clock: clockFace, window: sky };
+  /** Each machine flickers in its own time. The amber ones are nothing to worry about. */
+  function lights(ctx, [x, y], clock) {
+    for (const left of [x, x + 25])
+      for (let row = 0; row < 7; row++) {
+        if (row === (left === x ? 5 : 3)) continue; // only cables here
+        const beat = Math.sin(Math.floor(clock * 5 + row * 3.7) * 12.9898 + left * 7.1 + row * 78.2);
+        ctx.fillStyle = beat > 0.85 ? "#eccf7c" : beat > -0.2 ? "#9db587" : "#38543c";
+        ctx.fillRect(left + 19, y - 38 + 8 + row * 5, 1, 1);
+      }
+  }
+
+  const MOVING = { fireplace: fire, clock: clockFace, window: sky, rack: lights };
 
   /** One part to draw, with its depth, for each moving thing in a room. */
   globalThis.sceneryParts = (ctx, room, clock) =>
