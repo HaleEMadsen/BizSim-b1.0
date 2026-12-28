@@ -47,7 +47,7 @@
       );
       if (!seat) throw new Error(`No desk for the ${who.job.title}`);
       taken.add(seat);
-      return { who, room: dept, seat, care: who.traits.conscientiousness };
+      return { who, room: dept, seat, care: who.traits.conscientiousness, load: () => who.busyness };
     });
   }
 
@@ -130,6 +130,7 @@
         pause: 0, // seconds stopped to say hello
         hurry: false,
         quietUntil: 0, // no more passing hellos before this
+        withPlayer: false, // in conversation with the player: see chat.js
         bubble: false, // false, "talk", "hurry" or "wants"
         fidget: null, // a passing gesture or glance: { kind, seconds }
         nextFidget: between(2, 60),
@@ -177,7 +178,7 @@
     const rankOf = (p) => p.home.seat.rank;
     /** Holding a meeting from their own chair, or about to. */
     const hosting = (p) => huddles.some((h) => h.host === p);
-    const atDesk = (p) => p.seated === p.home.seat && !p.plan.length && !inUse(p) && !hosting(p);
+    const atDesk = (p) => !p.withPlayer && p.seated === p.home.seat && !p.plan.length && !inUse(p) && !hosting(p);
 
     /** Who someone has a reason to walk over to: their chain of command and team. */
     function colleagues(who) {
@@ -1098,6 +1099,7 @@
 
     /** One tells the other something about a third person, if they are the type. */
     function confide(teller, listener) {
+      crew.passOn(teller.who, listener.who); // the apprentice is as good a subject as any
       if (random() >= crew.indiscretion(teller.who, listener.who)) return;
       const about = crew.gossip(teller.who, listener.who);
       if (about) record("gossip", teller.who, about, { to: listener.who, room: teller.room });
@@ -1880,7 +1882,7 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
+    const manners = createManners({ crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,
@@ -1929,6 +1931,7 @@
         nextChatter = between(3, 6);
       }
       for (const who of people) {
+        if (who.withPlayer) manners.attendTo(who, player);
         who.moving = false;
         who.rested += dt;
         who.chatting = Math.max(0, who.chatting - dt);
@@ -1966,6 +1969,12 @@
       attend(dt);
     }
 
+    /** A new month or quarter: fresh workloads, and desks to match. Nothing calls it yet. */
+    function newRound() {
+      crew.newRound();
+      desks.newPeriod();
+    }
+
     // ---- what the drawing needs to know
 
     const using = (p, roomId) => {
@@ -1984,7 +1993,7 @@
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: manners.greet, excuseMe: manners.excuseMe, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
+      greet: manners.greet, excuseMe: manners.excuseMe, startChat: manners.startChat, endChat: manners.endChat, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),

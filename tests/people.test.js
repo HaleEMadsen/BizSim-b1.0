@@ -2,6 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../src/relations.js");
+require("../src/repute.js");
 require("../src/people.js");
 require("../src/orgchart.js");
 

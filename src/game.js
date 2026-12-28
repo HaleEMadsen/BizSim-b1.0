@@ -183,6 +183,29 @@
   }
   fired.querySelector("button").addEventListener("click", () => location.reload());
 
+  /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
+  const chat = createChat({
+    staff,
+    launch: ({ person, ...rest }) =>
+      createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, ...rest }),
+    onEnd: () => canvas.focus(),
+  });
+  function startChat() {
+    if (change || reading || task) return;
+    const start = staff.startChat(you);
+    if (!start) {
+      say("Nobody is close enough to talk to.");
+      return;
+    }
+    held = [];
+    route = null;
+    message.hidden = true;
+    sound.effect("hello");
+    chat.open(start);
+    player.head = null;
+    if (!player.sitting) player.face = World.facingOf(you, start.who);
+  }
+
   function closePage() {
     page.hidden = true;
     reading = null;
@@ -242,6 +265,7 @@
     roomId = id;
     route = null;
     task = null;
+    chat.end();
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     title.textContent = room().title;
@@ -289,9 +313,15 @@
       return;
     }
     if (e.code === "Escape" && reading) closePage();
+    if (e.code === "KeyC" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault(); // or the C ends up in the box
+      startChat();
+      return;
+    }
     const words = { KeyG: staff.greet, KeyE: excuseMe }[e.code];
     if (words && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speak(words);
     const face = KEYS[e.code];
+    if (face && chat.person()) chat.end();
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     route = null;
@@ -318,6 +348,7 @@
     const x = (e.clientX - box.left) / view.zoom + view.x;
     const y = (e.clientY - box.top) / view.zoom + view.y;
     task = null;
+    chat.end();
     const exit = room().exits.find((r) => inside(x, y, r.hit));
     if (player.sitting) standUp();
     const use = !exit && useAt(x, y);
@@ -344,7 +375,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading), running });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active()), running });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -356,6 +387,7 @@
     if (heard) sound.effect(heard);
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
+    if (remark && chat.active()) chat.end(); // somebody has cut in
     if (remark?.kind === "fired") dismissal(remark);
     else if (remark) say(remark.text || LINES[remark.kind](remark));
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
@@ -891,6 +923,7 @@
     return parts;
   }
 
+  let headOfPartner = [0, 0]; // whoever the player is talking to
   /** Everything to draw for one colleague, each part with its depth. */
   function staffParts(who) {
     const parts = [];
@@ -920,7 +953,8 @@
       parts.push({ y: depth, draw: () => (who.carry ? drawCarrying(who) : drawPerson(who)) });
     }
     if (who.nap > 0) parts.push({ y: 9998, draw: () => drawSnore(...head) });
-    if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
+    if (who === chat.person()) headOfPartner = head;
+    else if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
     return parts;
   }
 
@@ -979,6 +1013,8 @@
     last = now;
     if (start.hidden && fired.hidden) update(dt);
     draw();
+    const [x, y] = headOfPartner;
+    chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
     requestAnimationFrame(frame);
   }
 

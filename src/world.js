@@ -175,6 +175,9 @@
   const COMPASS = [
     "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right",
   ];
+  /** The direction from one spot to another. */
+  const facingOf = (from, to) =>
+    COMPASS[(Math.round(Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 4)) + 8) % 8];
 
   /** Which way a head turns to look from `a` to `b`: null for straight ahead, and never
    *  further round than a neck allows. */
@@ -245,6 +248,6 @@
   }
 
   globalThis.World = {
-    DIRS, COMPASS, feet, overlap, inside, isFree, exitAt, roomsBetween, arrival, findPath, walk, headTurn, follow, gapTo, behind, reach,
+    DIRS, COMPASS, facingOf, feet, overlap, inside, isFree, exitAt, roomsBetween, arrival, findPath, walk, headTurn, follow, gapTo, behind, reach,
   };
 }

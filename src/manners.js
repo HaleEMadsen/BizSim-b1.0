@@ -10,7 +10,7 @@
   const AT_A_LOSS = 100; // seconds in a room without doing anything there
 
   /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
+  function createManners({ crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
@@ -28,11 +28,10 @@
       Math.max(0, Math.min(3, Math.round((off(p, "neuroticism") + 1) * 1.5 + between(-0.6, 0.6))));
     const harshness = (p) => Math.max(0.1, 1 + off(p, "neuroticism") * 1.2);
     const thinkWorse = (p, points) =>
-      (p.who.regard = Math.max(-100, (p.who.regard || 0) - harshness(p) * points));
+      crew.think(p.who, -harshness(p) * points);
 
     /**
-     * What someone thinks of the player, from -100 to 100, starting at 0. Everyone who
-     * sees them idling thinks a little less of them, and the neurotic a good deal less.
+     * Everyone who sees the player idling thinks a little less of them, and the neurotic a good deal less.
      */
     function thinkLess(dt, player) {
       for (const p of near(player, 200)) {
@@ -130,8 +129,11 @@
         feel(p, "happy", between(3, 6));
         p.nod = 0.7;
         p.bumps = Math.max(0, p.bumps - 1);
-        p.who.regard = Math.min(100, (p.who.regard || 0) + 1);
-      } else feel(p, "irritated");
+        crew.think(p.who, 1);
+      } else {
+        feel(p, "irritated");
+        crew.learn(p.who, "They walk into people without looking.");
+      }
       p.hello = 1.4;
       remark = { kind: "apology", forgiven, temper: temperOf(p) };
       return p;
@@ -171,6 +173,73 @@
         p.facing = 3;
       }
       remark = { kind: "attention", temper: cross ? Math.max(2, temperOf(p)) : Math.min(1, temperOf(p)) };
+    }
+
+    // ---- conversation
+
+    /**
+     * How willing someone is to talk just now. Above zero they will, and the more the longer.
+     * Mostly it is a matter of how busy they are. The rest is character, mood and the player.
+     */
+    function willingness(p) {
+      const moods = { happy: 12, laugh: 12, irritated: -22, upset: -14, startled: -6 };
+      return (
+        52 - p.who.busyness * 0.85 + off(p, "extraversion") * 14 + off(p, "agreeableness") * 12 +
+        p.who.regard * 0.35 + (moods[p.mood?.kind] || 0) - (p.hurry ? 25 : 0) - (p.home.seat.rank - 1) * 2 + between(-8, 8)
+      );
+    }
+
+    /**
+     * The player wants a word. Returns null with nobody about, or { who, line, patience, spare }:
+     * their opening words, and how many answers they are good for, 0 if they turn the player
+     * away.
+     */
+    function startChat(player) {
+      const to = visit?.near && visit.room === player.room ? visit.who : whoIsBy(player, 70);
+      if (!to) return null;
+      const { traits } = to.who;
+      const tone = remarks.toneOf(traits);
+      const turnedAway = (kind) => {
+        lookAt(to, player, 2);
+        to.hello = 1.4;
+        if (kind !== "elsewhere" && off(to, "neuroticism") > 0.2) feel(to, "irritated", 5);
+        return { who: to, line: remarks.plain(kind, tone), patience: 0 };
+      };
+      if (to === visit?.who) return turnedAway("not-a-chat");
+      const [step] = to.plan;
+      if (to.talk || step?.meeting || step?.huddle || step?.friend || step?.attend || hosting(to)) return turnedAway("elsewhere");
+      if (to.nap) feel(to, "startled");
+      to.nap = 0;
+      if (to.who.regard < -45) return turnedAway("cold-shoulder");
+      const will = willingness(to) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0);
+      if (will <= 0) {
+        to.refusedAt = clock;
+        return turnedAway("busy");
+      }
+      to.withPlayer = true;
+      to.fidget = null;
+      attendTo(to, player);
+      return { who: to, line: remarks.plain("opening", tone), patience: Math.round(3 + will / 7), spare: (last) => remarks.plain(last ? "parting" : "small-talk", tone) };
+    }
+
+    /** Stay put and look at them. */
+    function attendTo(p, player) {
+      if (!player || player.room !== p.room) {
+        endChat(p);
+        return;
+      }
+      p.pause = Math.max(p.pause, 0.5);
+      p.facing = Math.max(p.facing, 0.5);
+      p.chatting = 0.5;
+      p.wants = false;
+      lookAt(p, player, 0.5);
+      if (!p.seated) p.face = World.facingOf(p, player);
+    }
+
+    function endChat(p) {
+      p.withPlayer = false;
+      p.pause = 0;
+      p.nod = 0.7;
     }
 
     // ---- acting normal
@@ -357,6 +426,7 @@
       if (visit.stage > 4 && goAbove(player)) return;
       if (visit.stage > 1 || temperOf(who) > 1) feel(who, "irritated");
       if (visit.stage > 1) stare(player);
+      if (visit.stage === 2) crew.learn(who.who, `They hang about in ${place(player.room)} with nothing to do.`);
       // With nobody to fetch they use up what they have left to say, and then just glare.
       tell(player, "loitering", remarks.loitering(visit.voice, Math.min(4, visit.stage), visit.said), { stage: visit.stage });
       visit.stage++;
@@ -364,6 +434,12 @@
     }
 
     const pauseOf = (who) => between(9, 13) * (1 - off(who, "neuroticism") * 0.35);
+    /** Everyone who sees it, and the one it happened to, has something to tell the others. */
+    function witness(p, text) {
+      for (const q of [p, ...near(p, 110)]) if (!q.nap) crew.learn(q.who, text);
+    }
+    const place = (room) => talkParts.PLACES[room] || "the office";
+
     const stare = (player) => {
       for (const p of near(visit.who, 110).slice(0, 3)) lookAt(p, player, 2.5);
     };
@@ -384,6 +460,7 @@
 
     function walkedOut(player) {
       visit.walked++;
+      witness(visit.who, `They walked off while ${visit.who.who.name} was telling them off.`);
       thinkWorse(visit.who, 10);
       feel(visit.who, "irritated");
       const top = visit.who.home.seat.rank === 4;
@@ -441,6 +518,7 @@
         fire(player, "ignored the CEO, at length and in person");
         return;
       }
+      if (visit.stage === 0) witness(who, `${who.who.name} had to tell them off for loitering in ${place(player.room)}.`);
       if (visit.stage > 2) {
         if (top) {
           warn(player);
@@ -530,6 +608,7 @@
       if (rank > 2 || p.runs > 2) {
         // Those in charge disapprove. So does anyone who has seen it three times.
         if (roll < 0.75) feel(p, "irritated");
+        crew.learn(p.who, "They run about the office.");
         if (roll < 0.6) p.hello = 1.4;
         if (roll < 0.35 && !remark) remark = { kind: "running", temper: temperOf(p) };
       } else if (distance < 34 && roll < 0.55) {
@@ -564,7 +643,7 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, confront, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, takeRemark, conduct, visitor: () => visit?.who ?? null };
   }
 
   globalThis.createManners = createManners;

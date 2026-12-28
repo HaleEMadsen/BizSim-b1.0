@@ -187,6 +187,11 @@
       return { depth, from: from === null ? null : people[from], believed };
     }
 
+    /** Something `a` was told about `b` changes how they see them. */
+    const sway = (a, b, points) => {
+      slant[a.id][b.id] = Math.max(-40, Math.min(40, slant[a.id][b.id] + points));
+    };
+
     const strikes = people.map(() => 0); // complaints that stuck
 
     /** `by` reports `about` to somebody in People. It helps to have friends there. */
@@ -219,7 +224,7 @@
     return {
       allies: (p) => [...allies[p.id]].map((id) => people[id]),
       enemies: (p) => [...enemies[p.id]].map((id) => people[id]),
-      isAlly, isEnemy, gossip, indiscretion, opinion, complain, standing,
+      isAlly, isEnemy, gossip, indiscretion, opinion, sway, complain, standing,
     };
   }
 

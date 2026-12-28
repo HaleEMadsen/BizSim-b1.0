@@ -5,7 +5,8 @@ each other. The source is *NPC Personality Mechanics* in the BizSim Drive folder
 that document as built. Where the numbers had to be chosen, they are marked *(chosen)*.
 
 **None of this is shown to the player.** They read it off faces, desks, clothes and who
-sits with whom. Nothing here uses an LLM yet, but the data is laid out for one.
+sits with whom. Claude sees the parts one person
+would know, when you talk to them (section 9).
 
 | Part | Code |
 | --- | --- |
@@ -156,16 +157,24 @@ of high integrity.
 
 `crew.opinion(a, b)` gives what *a* believes about *b*: a guess at every trait and at their
 politics, how sure *a* is, and who told them. Beauty is plain to all. Integrity is almost
-invisible until you know someone. Beauty and friendship flatter; enmity blackens. This is
-the call to feed an LLM when the player asks somebody for gossip.
+invisible until you know someone. Beauty and friendship flatter; enmity blackens. A
+conversation with *a* draws on it for the colleagues they would bring up.
 
 `staff.events` keeps the last 300 things done behind people's backs: gossip, arguments,
 complaints and sabotage, each with who, about whom, when and where.
 
 ## 7. What they think of you
 
-`who.regard` is each person's view of the player, from −100 to 100, starting at 0. So far one
-thing moves it: standing about or wandering with nothing to do. After a few seconds'
+`who.regard` is each person's view of the player, from −100 to 100. It starts near 0
+with a spread of about 5 *(chosen)*; the CEO starts 18 higher, because you are their
+apprentice. Three people in ten also have a **hunch**, a private superstition about you
+worth 9 to 16 points either way: you look like someone who once wronged them, say.
+
+What you say in conversation moves it by up to 15 points per talk. So does hearing about
+you: whoever gossips passes on facts about you and pulls the listener's view a little
+towards their own (`src/repute.js`).
+
+It also moves when you stand about or wander with nothing to do. After a few seconds'
 grace, everyone who can see it thinks a little less of you for as long as it lasts. The most
 neurotic lose regard more than twice as fast as the average, the calmest a tenth as fast.
 Your own office is safe, and people mind less in the lobby and the break room.
@@ -174,7 +183,8 @@ Neuroticism also sets how long someone waits before walking over: about 12 secon
 most neurotic, 22 for the average and 32 for the calmest. The scale is
 graduated throughout: how soon they come, how fast they walk, how often they repeat
 themselves and how much regard they lose all follow neuroticism in a straight line, and so
-does the wording. Nothing uses the regard yet.
+does the wording. A poor regard makes people
+less willing to talk to you, and below a point they refuse.
 
 **What they say.** `src/remarks.js` holds some 380 lines. Neuroticism and agreeableness
 each fall in one of three bands, which gives nine voices, and each voice has five stages
@@ -198,8 +208,7 @@ off twice. Ignore that and you are fired, which ends the game.
 come to complain, and otherwise gets the nearest person's attention. The chance that a
 complainer lets you off falls in a straight line from 95% for the least neurotic to nothing
 at the middle of the scale; from there up they stay and push. Forgiveness for a bump falls
-the same way, and each further bump makes it less likely. `getAttention` in
-`src/manners.js` is where a conversation can start once there are any.
+the same way, and each further bump makes it less likely. 
 
 ## 8. Standing
 
@@ -208,6 +217,30 @@ but the allies and enemies they have count for more, weighted by rank, with Lega
 and their VP counting above theirs. Beauty helps. An upheld complaint hurts.
 Nothing uses it yet. It is there for promotions and layoffs.
 
-## 9. Not built yet
+## 9. Busyness and conversation
 
-Written conversations, promotions, scandals, and anything the player can do about any of it.
+`who.busyness`, from 1 to 100, is how much is on somebody's plate this round. The average
+rises with rank, from 46 for staff to 68 for the CEO *(chosen)*. It sets how fast paper
+gathers on their desk, so a clear desk means either somebody idle or somebody tidy.
+`staff.newRound()` rolls it again, a third of it carried over; nothing calls that until
+there are rounds.
+
+**C** asks the nearest person for a chat. Busyness, regard, extraversion and agreeableness
+decide whether they agree and how many replies you get. The busy, the hostile and anyone in
+a meeting turn you away with a ready-made line, so refusals never call Claude.
+
+If they agree, a bubble opens over their head. Each message goes to Claude Haiku 5.5 at low
+effort with a brief written by `src/talk.js`: who they are, their nature in words rather
+than numbers, what they are doing, how busy they are, what they think of you, what they
+have heard about you, the colleagues they might mention, and what has happened around them.
+The answer carries the words, how their opinion of you moved, whether they are leaving,
+anything new they learned about you, and any change in their view of a colleague you talked
+about. What they learned then travels by gossip.
+
+End it with Escape, the × or by clicking elsewhere. They may end it first. Claude is only
+there in the claude.ai version, on the player's own account; elsewhere, or if it fails,
+people fall back on small talk.
+
+## 10. Not built yet
+
+Rounds, promotions, scandals, and anything the player can do about any of it.

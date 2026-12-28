@@ -1,7 +1,7 @@
 // Who works here this time. Every new game hires a fresh company into the same org chart:
 // sex, age and race by quota, nine traits rolled on a bell curve and then nudged, politics
 // that follow from those, and a web of allies and enemies nobody will admit to.
-// None of it is ever shown to the player. docs/people.md is the full specification.
+// Busyness is rolled afresh each round. None of it is ever shown to the player. docs/people.md is the full specification.
 {
   const TRAITS = [
     "beauty", "competence", "gossip", "integrity", "extraversion",
@@ -198,7 +198,19 @@
       if (team.filter((q) => q.remote).length < Math.floor(team.length / 2)) p.remote = true;
     }
 
-    return { people, ...createRelations(people, random) };
+    // ---- how much is on their plate, from 1 to 100
+
+    const WORKLOAD = [0, 46, 55, 62, 68]; // the average, by rank
+    /** Roll everybody's work for a month or a quarter. Last round's backlog carries over. */
+    function newRound() {
+      for (const p of people) {
+        const fresh = clamp(WORKLOAD[p.job.rank] + normal() * 20);
+        p.busyness = Math.round(p.busyness ? p.busyness * 0.35 + fresh * 0.65 : fresh);
+      }
+    }
+    const relations = createRelations(people, random);
+    newRound();
+    return { people, newRound, ...relations, ...createRepute(people, random, relations.indiscretion) };
   }
 
   Object.assign(globalThis, { createPeople, charm, TRAITS, JOBS });

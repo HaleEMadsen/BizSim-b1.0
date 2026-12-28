@@ -51,6 +51,90 @@ header {
   white-space: pre-line;
   transform: translateX(-50%);
 }
+/* A speech bubble over somebody's head. chat.js moves it about. */
+#chat {
+  position: absolute;
+  width: max-content;
+  min-width: 230px;
+  max-width: min(300px, 92vw);
+  padding: 5px 10px 8px;
+  border: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  font: 20px/1.05 VT323, "Courier New", monospace;
+}
+#chat::after {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--tail, 50%) - 9px);
+  border: 7px solid transparent;
+  border-top-color: #2e1d17;
+  content: "";
+}
+#chat.under::after {
+  display: none;
+}
+#chat header {
+  display: flex;
+  position: static;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7a4d33;
+  font-size: 16px;
+  pointer-events: auto;
+}
+#chat .leave {
+  min-height: 0;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+}
+#chat .words {
+  min-height: 1em;
+  margin: 1px 0 0;
+}
+#chat .thinking::after {
+  animation: thinking 1.2s steps(4) infinite;
+  content: "...";
+  display: inline-block;
+  overflow: hidden;
+  width: 0;
+  vertical-align: bottom;
+}
+@keyframes thinking {
+  to {
+    width: 2em;
+  }
+}
+#chat form {
+  margin: 6px 0 0;
+}
+#chat input {
+  width: 100%;
+  padding: 3px 0 1px;
+  border: 0;
+  border-top: 1px solid #cdb78e;
+  outline: none;
+  background: none;
+  color: #2e1d17;
+  font: inherit;
+}
+#chat input::placeholder {
+  color: #8c6424;
+  opacity: 0.8;
+}
+#chat .notice {
+  margin: 4px 0 0;
+  color: #84412c;
+  font-size: 16px;
+}
 #page,
 #fired {
   position: absolute;

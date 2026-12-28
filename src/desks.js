@@ -37,7 +37,11 @@
     Office: ["receipt", "form", "text"],
   };
 
-  /** `owners` lists the desks in use: { room, seat, care }, care being conscientiousness. */
+  /**
+   * `owners` lists the desks in use: { room, seat, care, load }. Care is conscientiousness
+   * and load() is how busy they are now, both up to 100. A clear desk means someone tidy or
+   * someone with nothing to do, and it takes a while to tell which.
+   */
   function createDesks(owners, random = Math.random) {
     const between = (a, b) => a + random() * (b - a);
     const pick = (list) => list[Math.floor(random() * list.length)];
@@ -49,7 +53,7 @@
     });
     const jobOf = ({ team, rank }) => JOBS[team] || (rank === 4 ? CHIEF : DIRECTOR);
 
-    for (const { room, seat, care } of owners) {
+    for (const { room, seat, care, load = () => 50 } of owners) {
       const job = jobOf(seat);
       const desk = {
         room, seat, job, papers: [], items: [], spill: 0,
@@ -57,11 +61,12 @@
         page: sheet(seat), // what they are working on now
         cup: random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null,
         mess: 1.6 - care / 100, // you can tell a good deal about someone from this
+        work: () => 0.4 + (load() / 100) * 1.2,
         next: 0,
         turn: between(20, 120), // seconds of work before they get to the next page
       };
       desks.set(seat, desk);
-      const started = between(0.2, 0.45) * desk.mess ** 2;
+      const started = between(0.2, 0.45) * desk.mess ** 2 * desk.work();
       while (desk.papers.length < job.papers * started) desk.papers.push(sheet(seat));
       while (desk.items.length < Math.floor(job.room * started)) drop(desk);
       if (job.papers) desk.tray = desk.tray.map(() => (random() < 0.4 ? sheet(seat) : null));
@@ -189,7 +194,7 @@
         desk.spill = Math.max(0, desk.spill - dt);
         if (!working(desk.seat)) continue;
         if ((desk.turn -= dt) <= 0) turnOver(desk);
-        if ((desk.next -= dt * desk.mess) > 0) continue;
+        if ((desk.next -= dt * desk.mess * desk.work()) > 0) continue;
         desk.next = between(0.6, 1.4) * desk.job.pace;
         if (random() < 0.55) addPaper(desk.seat);
         else drop(desk);

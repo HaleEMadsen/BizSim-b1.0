@@ -17,7 +17,9 @@ Walk with **WASD** or the **arrow keys** (hold two for diagonals), hold **Shift*
 hurry, or click where you want to go. Walk into a doorway to change rooms. When a
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
 Press **G** to greet whoever is nearest, and **E** to say "excuse me": an apology after
-a bump, or a way to get somebody's attention. Run or hang about, and people notice.
+a bump, or a way to get somebody's attention. Press **C** to talk to them: type in the
+bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the version on
+claude.ai; a downloaded copy only makes small talk. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
@@ -31,6 +33,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/looks.js` | What each of them looks like |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
+| `src/repute.js` | What people think and hear about you |
+| `src/talk.js` | Conversations: what Claude is told about a character, and what comes of the answer |
+| `src/chat.js` | The bubble you talk in |
 | `src/remarks.js` | Several hundred things they say about it, by temperament |
 | `src/printing.js` | The office printers: queues, jams and rushes |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |

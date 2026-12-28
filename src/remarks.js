@@ -180,7 +180,46 @@
     ["You're fired. Do leave the pen.", "That will be all. For ever."],
     ["You're FIRED! OUT! Take the plant! TAKE THE PLANT!", "FIRED! And I'm keeping your CHAIR!"],
   ];
+  // You asked for a chat. They will, or they won't.
+  const OPENING = [
+    ["Hello, you. What's on your mind?", "Oh, hi. Go on, I could do with a break.", "Hello! How are you getting on?", "Pull up a bit of floor.", "Hello, dear. All well?", "Ah, the new face. How's it going?"],
+    ["Hey. What's up?", "Yes?", "Hm? Oh. Hi.", "Morning. Or whatever it is.", "You're the apprentice, right?", "Go on, then."],
+    ["What? Oh. Hi.", "Is something wrong?", "Yes? Quickly, if you can.", "Oh, you. What is it?", "If it's about the printer, it wasn't me.", "Hi. Sorry. Hi. What?"],
+  ];
+  const BUSY = [
+    ["I'd love to, but I'm up to my ears. Later?", "Can we do this another time? I've got to get this out.", "Not just now, love. Ask me when I've seen daylight.", "Oh, I wish I could. It's one of those days.", "Hold that thought. For about a week.", "Sorry, I'm drowning a bit. Come back and rescue me later."],
+    ["Can't. Busy.", "Not now.", "I've got a thing due. Several things.", "Later, maybe.", "Bad time.", "If it isn't on fire, it can wait.", "I'm in the middle of something. I'm always in the middle of something."],
+    ["Do I LOOK free?", "No. No time. Look at this desk!", "Not NOW!", "I haven't had lunch since Thursday. Go away!", "I can't, I can't, I can't.", "Whatever it is, no!", "I've lost my place now. Thanks. Thanks a lot."],
+  ];
+  const ELSEWHERE = [
+    ["One moment, dear, we're just talking.", "Can I find you after this?", "Let us finish, would you? Won't be long."],
+    ["We're talking here.", "In a minute.", "After this."],
+    ["Do you mind? We're in the middle of something!", "Wait your TURN!", "Can't you see I'm talking to somebody?"],
+  ];
+  const COLD_SHOULDER = [
+    ["I don't think so. Not today.", "I'd rather not, if it's all the same to you.", "Let's just both get on, shall we?"],
+    ["I've nothing to say to you.", "No, thanks.", "Try someone who hasn't met you."],
+    ["You've got a nerve!", "Talk to you? TO YOU?", "Get away from my desk!"],
+  ];
+  const NOT_A_CHAT = [
+    ["We're not having a chat, dear. We're having a word.", "Nice try. I'm still waiting."],
+    ["This isn't a conversation. This is me telling you something.", "Don't change the subject."],
+    ["I'm not here to CHAT!", "Oh, NOW you want to talk!"],
+  ];
+  // For when there is no Claude to speak for them.
+  const SMALL_TALK = [
+    ["Is that right? Well, I never.", "Oh, I know. Tell me about it.", "It's always the same in here, isn't it?", "You'll settle in. Everybody does, or leaves.", "Have you tried the coffee? Don't.", "I like your attitude. Keep it hidden."],
+    ["Hm.", "Fair enough.", "That's one way to look at it.", "I just work here.", "If you say so.", "Could be worse. Could be a Monday."],
+    ["Right. Yes. Sorry, what?", "Don't tell anyone I said so, but yes.", "Is that a joke? I can never tell.", "Why, what have you heard?", "I can't think about that today.", "Great. Another thing."],
+  ];
+  const PARTING = [
+    ["Well, this won't write itself. Good to talk.", "I'd better get on, dear. Come again.", "Right, back to it. Look after yourself."],
+    ["Anyway. Work.", "Right. I'm off back to this.", "That's my break gone. See you."],
+    ["I've got to go. I've got so much to do.", "Sorry, no, I can't, I have to work!", "Is that the time? It is. Oh no."],
+  ];
   const POOLS = {
+    opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
+    "small-talk": SMALL_TALK, parting: PARTING,
     fetching: FETCHING, chasing: CHASING, "walked-out": WALKED_OUT, releasing: RELEASING, satisfied: SATISFIED,
     warning: WARNING, fired: FIRED,
   };
@@ -215,6 +254,7 @@
       /** A supervisor's. `stage` runs from 0 to 2. */
       scolding: (rank, tone, stage, said) => quote(fresh(BOSSES[rank][tone][stage], said)),
       other: (kind, tone, boss) => quote(fresh(POOLS[kind][tone]))?.replaceAll("{boss}", boss),
+      plain: (kind, tone) => fresh(POOLS[kind][tone]).replace(/'/g, "\u2019"),
     };
   }
 
