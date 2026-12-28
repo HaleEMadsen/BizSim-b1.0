@@ -1,0 +1,1062 @@
+{
+ "id": "winner",
+ "rounds_total": 20,
+ "scale": 0.05859872611464968,
+ "reveal": {
+  "name": "HubSpot, Inc.",
+  "cik": 1404655,
+  "headcount_sources": [
+   "https://stockanalysis.com/stocks/hubs/employees/",
+   "https://www.macrotrends.net/stocks/charts/HUBS/hubspot/number-of-employees"
+  ]
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "year": 1,
+   "quarter": 1,
+   "scaled": {
+    "revenue": 2236479,
+    "cost_of_revenue": 613236,
+    "gross_profit": 1623243,
+    "sales_marketing": 1400334,
+    "research_development": 439549,
+    "general_admin": 452089,
+    "operating_income": -668729,
+    "net_income": -636265,
+    "operating_cash_flow": -47758,
+    "other_operating_costs": 0,
+    "headcount": 51
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.1174,
+    "revenue_growth_yoy": 0.5788,
+    "gross_margin": 0.7258,
+    "sales_marketing_share": 0.6261,
+    "research_development_share": 0.1965,
+    "general_admin_share": 0.2021,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.299,
+    "net_margin": -0.2845,
+    "operating_cash_flow_margin": -0.0214
+   },
+   "actual": {
+    "period_end": "2015-03-31",
+    "revenue": 38166000,
+    "cost_of_revenue": 10465000,
+    "gross_profit": 27701000,
+    "sales_marketing": 23897000,
+    "research_development": 7501000,
+    "general_admin": 7715000,
+    "operating_income": -11412000,
+    "net_income": -10858000,
+    "operating_cash_flow": -815000,
+    "other_operating_costs": 0,
+    "headcount": 877
+   },
+   "derived": [],
+   "headcount_estimated": true,
+   "filings": [
+    "0001193125-15-177373"
+   ]
+  },
+  {
+   "round": 2,
+   "year": 1,
+   "quarter": 2,
+   "scaled": {
+    "revenue": 2516288,
+    "cost_of_revenue": 660583,
+    "gross_profit": 1855704,
+    "sales_marketing": 1540619,
+    "research_development": 478048,
+    "general_admin": 500492,
+    "operating_income": -663455,
+    "net_income": -667557,
+    "operating_cash_flow": 92469,
+    "other_operating_costs": 0,
+    "headcount": 57
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.1251,
+    "revenue_growth_yoy": 0.5847,
+    "gross_margin": 0.7375,
+    "sales_marketing_share": 0.6123,
+    "research_development_share": 0.19,
+    "general_admin_share": 0.1989,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.2637,
+    "net_margin": -0.2653,
+    "operating_cash_flow_margin": 0.0367
+   },
+   "actual": {
+    "period_end": "2015-06-30",
+    "revenue": 42941000,
+    "cost_of_revenue": 11273000,
+    "gross_profit": 31668000,
+    "sales_marketing": 26291000,
+    "research_development": 8158000,
+    "general_admin": 8541000,
+    "operating_income": -11322000,
+    "net_income": -11392000,
+    "operating_cash_flow": 1578000,
+    "other_operating_costs": 0,
+    "headcount": 969
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001193125-15-177373",
+    "0001564590-15-006500"
+   ]
+  },
+  {
+   "round": 3,
+   "year": 1,
+   "quarter": 3,
+   "scaled": {
+    "revenue": 2795804,
+    "cost_of_revenue": 731195,
+    "gross_profit": 2064609,
+    "sales_marketing": 1808825,
+    "research_development": 476290,
+    "general_admin": 558270,
+    "operating_income": -778777,
+    "net_income": -794130,
+    "operating_cash_flow": -224199,
+    "other_operating_costs": 0,
+    "headcount": 62
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.1111,
+    "revenue_growth_yoy": 0.567,
+    "gross_margin": 0.7385,
+    "sales_marketing_share": 0.647,
+    "research_development_share": 0.1704,
+    "general_admin_share": 0.1997,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.2786,
+    "net_margin": -0.284,
+    "operating_cash_flow_margin": -0.0802
+   },
+   "actual": {
+    "period_end": "2015-09-30",
+    "revenue": 47711000,
+    "cost_of_revenue": 12478000,
+    "gross_profit": 35233000,
+    "sales_marketing": 30868000,
+    "research_development": 8128000,
+    "general_admin": 9527000,
+    "operating_income": -13290000,
+    "net_income": -13552000,
+    "operating_cash_flow": -3826000,
+    "other_operating_costs": 0,
+    "headcount": 1063
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-15-006500",
+    "0001564590-15-009381"
+   ]
+  },
+  {
+   "round": 4,
+   "year": 1,
+   "quarter": 4,
+   "scaled": {
+    "revenue": 3113116,
+    "cost_of_revenue": 803213,
+    "gross_profit": 2309903,
+    "sales_marketing": 1850079,
+    "research_development": 508051,
+    "general_admin": 564071,
+    "operating_income": -612298,
+    "net_income": -600754,
+    "operating_cash_flow": 154701,
+    "other_operating_costs": 0,
+    "headcount": 68
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.1135,
+    "revenue_growth_yoy": 0.5553,
+    "gross_margin": 0.742,
+    "sales_marketing_share": 0.5943,
+    "research_development_share": 0.1632,
+    "general_admin_share": 0.1812,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1967,
+    "net_margin": -0.193,
+    "operating_cash_flow_margin": 0.0497
+   },
+   "actual": {
+    "period_end": "2015-12-31",
+    "revenue": 53126000,
+    "cost_of_revenue": 13707000,
+    "gross_profit": 39419000,
+    "sales_marketing": 31572000,
+    "research_development": 8670000,
+    "general_admin": 9626000,
+    "operating_income": -10449000,
+    "net_income": -10252000,
+    "operating_cash_flow": 2640000,
+    "other_operating_costs": 0,
+    "headcount": 1157
+   },
+   "derived": [
+    "general_admin",
+    "operating_cash_flow",
+    "operating_income",
+    "research_development",
+    "sales_marketing"
+   ],
+   "headcount_estimated": false,
+   "filings": [
+    "0001564590-15-009381",
+    "0001564590-16-013204"
+   ]
+  },
+  {
+   "round": 5,
+   "year": 2,
+   "quarter": 1,
+   "scaled": {
+    "revenue": 3454981,
+    "cost_of_revenue": 818683,
+    "gross_profit": 2636298,
+    "sales_marketing": 2062558,
+    "research_development": 574502,
+    "general_admin": 577080,
+    "operating_income": -577842,
+    "net_income": -595011,
+    "operating_cash_flow": 186227,
+    "other_operating_costs": 0,
+    "headcount": 74
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.1098,
+    "revenue_growth_yoy": 0.5448,
+    "gross_margin": 0.763,
+    "sales_marketing_share": 0.597,
+    "research_development_share": 0.1663,
+    "general_admin_share": 0.167,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1672,
+    "net_margin": -0.1722,
+    "operating_cash_flow_margin": 0.0539
+   },
+   "actual": {
+    "period_end": "2016-03-31",
+    "revenue": 58960000,
+    "cost_of_revenue": 13971000,
+    "gross_profit": 44989000,
+    "sales_marketing": 35198000,
+    "research_development": 9804000,
+    "general_admin": 9848000,
+    "operating_income": -9861000,
+    "net_income": -10154000,
+    "operating_cash_flow": 3178000,
+    "other_operating_costs": 0,
+    "headcount": 1266
+   },
+   "derived": [],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-16-017682"
+   ]
+  },
+  {
+   "round": 6,
+   "year": 2,
+   "quarter": 2,
+   "scaled": {
+    "revenue": 3807394,
+    "cost_of_revenue": 890408,
+    "gross_profit": 2916986,
+    "sales_marketing": 2293554,
+    "research_development": 660876,
+    "general_admin": 608899,
+    "operating_income": -646344,
+    "net_income": -648336,
+    "operating_cash_flow": 506469,
+    "other_operating_costs": 0,
+    "headcount": 81
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.102,
+    "revenue_growth_yoy": 0.5131,
+    "gross_margin": 0.7661,
+    "sales_marketing_share": 0.6024,
+    "research_development_share": 0.1736,
+    "general_admin_share": 0.1599,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1698,
+    "net_margin": -0.1703,
+    "operating_cash_flow_margin": 0.133
+   },
+   "actual": {
+    "period_end": "2016-06-30",
+    "revenue": 64974000,
+    "cost_of_revenue": 15195000,
+    "gross_profit": 49779000,
+    "sales_marketing": 39140000,
+    "research_development": 11278000,
+    "general_admin": 10391000,
+    "operating_income": -11030000,
+    "net_income": -11064000,
+    "operating_cash_flow": 8643000,
+    "other_operating_costs": 0,
+    "headcount": 1376
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-16-017682",
+    "0001564590-16-022377"
+   ]
+  },
+  {
+   "round": 7,
+   "year": 2,
+   "quarter": 3,
+   "scaled": {
+    "revenue": 4136425,
+    "cost_of_revenue": 926563,
+    "gross_profit": 3209862,
+    "sales_marketing": 2413857,
+    "research_development": 709045,
+    "general_admin": 670076,
+    "operating_income": -583116,
+    "net_income": -616166,
+    "operating_cash_flow": 308932,
+    "other_operating_costs": 0,
+    "headcount": 87
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0864,
+    "revenue_growth_yoy": 0.4795,
+    "gross_margin": 0.776,
+    "sales_marketing_share": 0.5836,
+    "research_development_share": 0.1714,
+    "general_admin_share": 0.162,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.141,
+    "net_margin": -0.149,
+    "operating_cash_flow_margin": 0.0747
+   },
+   "actual": {
+    "period_end": "2016-09-30",
+    "revenue": 70589000,
+    "cost_of_revenue": 15812000,
+    "gross_profit": 54777000,
+    "sales_marketing": 41193000,
+    "research_development": 12100000,
+    "general_admin": 11435000,
+    "operating_income": -9951000,
+    "net_income": -10515000,
+    "operating_cash_flow": 5272000,
+    "other_operating_costs": 0,
+    "headcount": 1486
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-16-022377",
+    "0001564590-16-027043"
+   ]
+  },
+  {
+   "round": 8,
+   "year": 2,
+   "quarter": 4,
+   "scaled": {
+    "revenue": 4479521,
+    "cost_of_revenue": 989557,
+    "gross_profit": 3489964,
+    "sales_marketing": 2760938,
+    "research_development": 750943,
+    "general_admin": 787918,
+    "operating_income": -809834,
+    "net_income": -810362,
+    "operating_cash_flow": 133195,
+    "other_operating_costs": 0,
+    "headcount": 94
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0829,
+    "revenue_growth_yoy": 0.4389,
+    "gross_margin": 0.7791,
+    "sales_marketing_share": 0.6163,
+    "research_development_share": 0.1676,
+    "general_admin_share": 0.1759,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1808,
+    "net_margin": -0.1809,
+    "operating_cash_flow_margin": 0.0297
+   },
+   "actual": {
+    "period_end": "2016-12-31",
+    "revenue": 76444000,
+    "cost_of_revenue": 16887000,
+    "gross_profit": 59557000,
+    "sales_marketing": 47116000,
+    "research_development": 12815000,
+    "general_admin": 13446000,
+    "operating_income": -13820000,
+    "net_income": -13829000,
+    "operating_cash_flow": 2273000,
+    "other_operating_costs": 0,
+    "headcount": 1597
+   },
+   "derived": [
+    "general_admin",
+    "operating_cash_flow",
+    "operating_income",
+    "research_development",
+    "sales_marketing"
+   ],
+   "headcount_estimated": false,
+   "filings": [
+    "0001564590-16-027043",
+    "0001564590-17-001694"
+   ]
+  },
+  {
+   "round": 9,
+   "year": 3,
+   "quarter": 1,
+   "scaled": {
+    "revenue": 4819862,
+    "cost_of_revenue": 1000397,
+    "gross_profit": 3819465,
+    "sales_marketing": 2734920,
+    "research_development": 783465,
+    "general_admin": 769870,
+    "operating_income": -468790,
+    "net_income": -473185,
+    "operating_cash_flow": 1118767,
+    "other_operating_costs": 0,
+    "headcount": 101
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.076,
+    "revenue_growth_yoy": 0.395,
+    "gross_margin": 0.7924,
+    "sales_marketing_share": 0.5674,
+    "research_development_share": 0.1625,
+    "general_admin_share": 0.1597,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0973,
+    "net_margin": -0.0982,
+    "operating_cash_flow_margin": 0.2321
+   },
+   "actual": {
+    "period_end": "2017-03-31",
+    "revenue": 82252000,
+    "cost_of_revenue": 17072000,
+    "gross_profit": 65180000,
+    "sales_marketing": 46672000,
+    "research_development": 13370000,
+    "general_admin": 13138000,
+    "operating_income": -8000000,
+    "net_income": -8075000,
+    "operating_cash_flow": 19092000,
+    "other_operating_costs": 0,
+    "headcount": 1716
+   },
+   "derived": [],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-17-008140"
+   ]
+  },
+  {
+   "round": 10,
+   "year": 3,
+   "quarter": 2,
+   "scaled": {
+    "revenue": 5220736,
+    "cost_of_revenue": 1089409,
+    "gross_profit": 4131327,
+    "sales_marketing": 2971424,
+    "research_development": 931075,
+    "general_admin": 848627,
+    "operating_income": -619799,
+    "net_income": -557918,
+    "operating_cash_flow": 511391,
+    "other_operating_costs": 0,
+    "headcount": 108
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0832,
+    "revenue_growth_yoy": 0.3712,
+    "gross_margin": 0.7913,
+    "sales_marketing_share": 0.5692,
+    "research_development_share": 0.1783,
+    "general_admin_share": 0.1625,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1187,
+    "net_margin": -0.1069,
+    "operating_cash_flow_margin": 0.098
+   },
+   "actual": {
+    "period_end": "2017-06-30",
+    "revenue": 89093000,
+    "cost_of_revenue": 18591000,
+    "gross_profit": 70502000,
+    "sales_marketing": 50708000,
+    "research_development": 15889000,
+    "general_admin": 14482000,
+    "operating_income": -10577000,
+    "net_income": -9521000,
+    "operating_cash_flow": 8727000,
+    "other_operating_costs": 0,
+    "headcount": 1837
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-17-008140",
+    "0001564590-17-014974"
+   ]
+  },
+  {
+   "round": 11,
+   "year": 3,
+   "quarter": 3,
+   "scaled": {
+    "revenue": 5726619,
+    "cost_of_revenue": 1113962,
+    "gross_profit": 4612657,
+    "sales_marketing": 3393101,
+    "research_development": 1103297,
+    "general_admin": 826828,
+    "operating_income": -710568,
+    "net_income": -620150,
+    "operating_cash_flow": 457129,
+    "other_operating_costs": 0,
+    "headcount": 115
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0969,
+    "revenue_growth_yoy": 0.3844,
+    "gross_margin": 0.8055,
+    "sales_marketing_share": 0.5925,
+    "research_development_share": 0.1927,
+    "general_admin_share": 0.1444,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1241,
+    "net_margin": -0.1083,
+    "operating_cash_flow_margin": 0.0798
+   },
+   "actual": {
+    "period_end": "2017-09-30",
+    "revenue": 97726000,
+    "cost_of_revenue": 19010000,
+    "gross_profit": 78716000,
+    "sales_marketing": 57904000,
+    "research_development": 18828000,
+    "general_admin": 14110000,
+    "operating_income": -12126000,
+    "net_income": -10583000,
+    "operating_cash_flow": 7801000,
+    "other_operating_costs": 0,
+    "headcount": 1959
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-17-014974",
+    "0001564590-17-020828"
+   ]
+  },
+  {
+   "round": 12,
+   "year": 3,
+   "quarter": 4,
+   "scaled": {
+    "revenue": 6243167,
+    "cost_of_revenue": 1233855,
+    "gross_profit": 5009312,
+    "sales_marketing": 3373822,
+    "research_development": 1305931,
+    "general_admin": 882321,
+    "operating_income": -552762,
+    "net_income": -675936,
+    "operating_cash_flow": 820031,
+    "other_operating_costs": 0,
+    "headcount": 122
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0902,
+    "revenue_growth_yoy": 0.3937,
+    "gross_margin": 0.8024,
+    "sales_marketing_share": 0.5404,
+    "research_development_share": 0.2092,
+    "general_admin_share": 0.1413,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0885,
+    "net_margin": -0.1083,
+    "operating_cash_flow_margin": 0.1313
+   },
+   "actual": {
+    "period_end": "2017-12-31",
+    "revenue": 106541000,
+    "cost_of_revenue": 21056000,
+    "gross_profit": 85485000,
+    "sales_marketing": 57575000,
+    "research_development": 22286000,
+    "general_admin": 15057000,
+    "operating_income": -9433000,
+    "net_income": -11535000,
+    "operating_cash_flow": 13994000,
+    "other_operating_costs": 0,
+    "headcount": 2081
+   },
+   "derived": [
+    "general_admin",
+    "operating_cash_flow",
+    "operating_income",
+    "research_development",
+    "sales_marketing"
+   ],
+   "headcount_estimated": false,
+   "filings": [
+    "0001564590-17-020828",
+    "0001564590-18-001962"
+   ]
+  },
+  {
+   "round": 13,
+   "year": 4,
+   "quarter": 1,
+   "scaled": {
+    "revenue": 6712836,
+    "cost_of_revenue": 1311264,
+    "gross_profit": 5401572,
+    "sales_marketing": 3510650,
+    "research_development": 1544194,
+    "general_admin": 1010301,
+    "operating_income": -663572,
+    "net_income": -905233,
+    "operating_cash_flow": 1565875,
+    "other_operating_costs": 0,
+    "headcount": 130
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0752,
+    "revenue_growth_yoy": 0.3927,
+    "gross_margin": 0.8047,
+    "sales_marketing_share": 0.523,
+    "research_development_share": 0.23,
+    "general_admin_share": 0.1505,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0989,
+    "net_margin": -0.1349,
+    "operating_cash_flow_margin": 0.2333
+   },
+   "actual": {
+    "period_end": "2018-03-31",
+    "revenue": 114556000,
+    "cost_of_revenue": 22377000,
+    "gross_profit": 92179000,
+    "sales_marketing": 59910000,
+    "research_development": 26352000,
+    "general_admin": 17241000,
+    "operating_income": -11324000,
+    "net_income": -15448000,
+    "operating_cash_flow": 26722000,
+    "other_operating_costs": 0,
+    "headcount": 2218
+   },
+   "derived": [],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-18-013006"
+   ]
+  },
+  {
+   "round": 14,
+   "year": 4,
+   "quarter": 2,
+   "scaled": {
+    "revenue": 7182797,
+    "cost_of_revenue": 1456237,
+    "gross_profit": 5726561,
+    "sales_marketing": 3825383,
+    "research_development": 1669185,
+    "general_admin": 1055422,
+    "operating_income": -823429,
+    "net_income": -1067962,
+    "operating_cash_flow": 791141,
+    "other_operating_costs": 0,
+    "headcount": 138
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.07,
+    "revenue_growth_yoy": 0.3758,
+    "gross_margin": 0.7973,
+    "sales_marketing_share": 0.5326,
+    "research_development_share": 0.2324,
+    "general_admin_share": 0.1469,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1146,
+    "net_margin": -0.1487,
+    "operating_cash_flow_margin": 0.1101
+   },
+   "actual": {
+    "period_end": "2018-06-30",
+    "revenue": 122576000,
+    "cost_of_revenue": 24851000,
+    "gross_profit": 97725000,
+    "sales_marketing": 65281000,
+    "research_development": 28485000,
+    "general_admin": 18011000,
+    "operating_income": -14052000,
+    "net_income": -18225000,
+    "operating_cash_flow": 13501000,
+    "other_operating_costs": 0,
+    "headcount": 2357
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-18-013006",
+    "0001564590-18-018534",
+    "0001564590-19-002699"
+   ]
+  },
+  {
+   "round": 15,
+   "year": 4,
+   "quarter": 3,
+   "scaled": {
+    "revenue": 7724836,
+    "cost_of_revenue": 1509796,
+    "gross_profit": 6215039,
+    "sales_marketing": 4177679,
+    "research_development": 1802555,
+    "general_admin": 1116716,
+    "operating_income": -881911,
+    "net_income": -1093628,
+    "operating_cash_flow": 674882,
+    "other_operating_costs": 0,
+    "headcount": 146
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0755,
+    "revenue_growth_yoy": 0.3489,
+    "gross_margin": 0.8046,
+    "sales_marketing_share": 0.5408,
+    "research_development_share": 0.2333,
+    "general_admin_share": 0.1446,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.1142,
+    "net_margin": -0.1416,
+    "operating_cash_flow_margin": 0.0874
+   },
+   "actual": {
+    "period_end": "2018-09-30",
+    "revenue": 131826000,
+    "cost_of_revenue": 25765000,
+    "gross_profit": 106061000,
+    "sales_marketing": 71293000,
+    "research_development": 30761000,
+    "general_admin": 19057000,
+    "operating_income": -15050000,
+    "net_income": -18663000,
+    "operating_cash_flow": 11517000,
+    "other_operating_costs": 0,
+    "headcount": 2498
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-18-018534",
+    "0001564590-18-028116",
+    "0001564590-19-002699"
+   ]
+  },
+  {
+   "round": 16,
+   "year": 4,
+   "quarter": 4,
+   "scaled": {
+    "revenue": 8439506,
+    "cost_of_revenue": 1603496,
+    "gross_profit": 6836010,
+    "sales_marketing": 4158166,
+    "research_development": 1875452,
+    "general_admin": 1261338,
+    "operating_income": -458945,
+    "net_income": -673417,
+    "operating_cash_flow": 1940262,
+    "other_operating_costs": 0,
+    "headcount": 155
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0925,
+    "revenue_growth_yoy": 0.3518,
+    "gross_margin": 0.81,
+    "sales_marketing_share": 0.4927,
+    "research_development_share": 0.2222,
+    "general_admin_share": 0.1495,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0544,
+    "net_margin": -0.0798,
+    "operating_cash_flow_margin": 0.2299
+   },
+   "actual": {
+    "period_end": "2018-12-31",
+    "revenue": 144022000,
+    "cost_of_revenue": 27364000,
+    "gross_profit": 116658000,
+    "sales_marketing": 70960000,
+    "research_development": 32005000,
+    "general_admin": 21525000,
+    "operating_income": -7832000,
+    "net_income": -11492000,
+    "operating_cash_flow": 33111000,
+    "other_operating_costs": 0,
+    "headcount": 2638
+   },
+   "derived": [
+    "general_admin",
+    "operating_cash_flow",
+    "operating_income",
+    "research_development",
+    "sales_marketing"
+   ],
+   "headcount_estimated": false,
+   "filings": [
+    "0001564590-18-028116",
+    "0001564590-19-002699"
+   ]
+  },
+  {
+   "round": 17,
+   "year": 5,
+   "quarter": 1,
+   "scaled": {
+    "revenue": 8895169,
+    "gross_profit": 7161936,
+    "sales_marketing": 4389338,
+    "research_development": 2061327,
+    "general_admin": 1240769,
+    "operating_income": -529498,
+    "net_income": -650446,
+    "operating_cash_flow": 2210110,
+    "cost_of_revenue": 1733233,
+    "other_operating_costs": 0,
+    "headcount": 165
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.054,
+    "revenue_growth_yoy": 0.3251,
+    "gross_margin": 0.8051,
+    "sales_marketing_share": 0.4935,
+    "research_development_share": 0.2317,
+    "general_admin_share": 0.1395,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0595,
+    "net_margin": -0.0731,
+    "operating_cash_flow_margin": 0.2485
+   },
+   "actual": {
+    "period_end": "2019-03-31",
+    "revenue": 151798000,
+    "gross_profit": 122220000,
+    "sales_marketing": 74905000,
+    "research_development": 35177000,
+    "general_admin": 21174000,
+    "operating_income": -9036000,
+    "net_income": -11100000,
+    "operating_cash_flow": 37716000,
+    "cost_of_revenue": 29578000,
+    "other_operating_costs": 0,
+    "headcount": 2823
+   },
+   "derived": [],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-19-016599"
+   ]
+  },
+  {
+   "round": 18,
+   "year": 5,
+   "quarter": 2,
+   "scaled": {
+    "revenue": 9566535,
+    "gross_profit": 7741654,
+    "sales_marketing": 4926922,
+    "research_development": 2370670,
+    "general_admin": 1365526,
+    "operating_income": -921465,
+    "net_income": -1017098,
+    "operating_cash_flow": 802627,
+    "cost_of_revenue": 1824882,
+    "other_operating_costs": 0,
+    "headcount": 176
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0755,
+    "revenue_growth_yoy": 0.3319,
+    "gross_margin": 0.8092,
+    "sales_marketing_share": 0.515,
+    "research_development_share": 0.2478,
+    "general_admin_share": 0.1427,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0963,
+    "net_margin": -0.1063,
+    "operating_cash_flow_margin": 0.0839
+   },
+   "actual": {
+    "period_end": "2019-06-30",
+    "revenue": 163255000,
+    "gross_profit": 132113000,
+    "sales_marketing": 84079000,
+    "research_development": 40456000,
+    "general_admin": 23303000,
+    "operating_income": -15725000,
+    "net_income": -17357000,
+    "operating_cash_flow": 13697000,
+    "cost_of_revenue": 31142000,
+    "other_operating_costs": 0,
+    "headcount": 3009
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-19-016599",
+    "0001564590-19-029455"
+   ]
+  },
+  {
+   "round": 19,
+   "year": 5,
+   "quarter": 3,
+   "scaled": {
+    "revenue": 10173969,
+    "gross_profit": 8224800,
+    "sales_marketing": 5349068,
+    "research_development": 2334983,
+    "general_admin": 1365350,
+    "operating_income": -824601,
+    "net_income": -878219,
+    "operating_cash_flow": 1152578,
+    "cost_of_revenue": 1949169,
+    "other_operating_costs": 0,
+    "headcount": 187
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0635,
+    "revenue_growth_yoy": 0.317,
+    "gross_margin": 0.8084,
+    "sales_marketing_share": 0.5258,
+    "research_development_share": 0.2295,
+    "general_admin_share": 0.1342,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0811,
+    "net_margin": -0.0863,
+    "operating_cash_flow_margin": 0.1133
+   },
+   "actual": {
+    "period_end": "2019-09-30",
+    "revenue": 173621000,
+    "gross_profit": 140358000,
+    "sales_marketing": 91283000,
+    "research_development": 39847000,
+    "general_admin": 23300000,
+    "operating_income": -14072000,
+    "net_income": -14987000,
+    "operating_cash_flow": 19669000,
+    "cost_of_revenue": 33263000,
+    "other_operating_costs": 0,
+    "headcount": 3198
+   },
+   "derived": [
+    "operating_cash_flow"
+   ],
+   "headcount_estimated": true,
+   "filings": [
+    "0001564590-19-029455",
+    "0001564590-19-040465"
+   ]
+  },
+  {
+   "round": 20,
+   "year": 5,
+   "quarter": 4,
+   "scaled": {
+    "revenue": 10910262,
+    "gross_profit": 8802173,
+    "sales_marketing": 5298380,
+    "research_development": 2505506,
+    "general_admin": 1476336,
+    "operating_income": -478048,
+    "net_income": -603684,
+    "operating_cash_flow": 2806352,
+    "cost_of_revenue": 2108089,
+    "other_operating_costs": 0,
+    "headcount": 198
+   },
+   "ratios": {
+    "revenue_growth_qoq": 0.0724,
+    "revenue_growth_yoy": 0.2928,
+    "gross_margin": 0.8068,
+    "sales_marketing_share": 0.4856,
+    "research_development_share": 0.2296,
+    "general_admin_share": 0.1353,
+    "other_operating_costs_share": 0.0,
+    "operating_margin": -0.0438,
+    "net_margin": -0.0553,
+    "operating_cash_flow_margin": 0.2572
+   },
+   "actual": {
+    "period_end": "2019-12-31",
+    "revenue": 186186000,
+    "gross_profit": 150211000,
+    "sales_marketing": 90418000,
+    "research_development": 42757000,
+    "general_admin": 25194000,
+    "operating_income": -8158000,
+    "net_income": -10302000,
+    "operating_cash_flow": 47891000,
+    "cost_of_revenue": 35975000,
+    "other_operating_costs": 0,
+    "headcount": 3387
+   },
+   "derived": [
+    "general_admin",
+    "operating_cash_flow",
+    "operating_income",
+    "research_development",
+    "sales_marketing"
+   ],
+   "headcount_estimated": false,
+   "filings": [
+    "0001564590-19-040465",
+    "0001564590-20-004381"
+   ]
+  }
+ ]
+}
