@@ -15,6 +15,7 @@
     microwave: { seconds: 6, say: () => "Lunch is hot in the middle and frozen at the edges." },
     stores: { say: () => "Paper, toner and nine hundred branded stress balls." },
     archive: { say: () => "Every box says URGENT. The newest is from years ago." },
+    gong: { seconds: 1, say: () => "It hums. Nobody looks up. You have not closed a deal." },
     portrait: { say: () => "The previous CEO. Nobody mentions the previous CEO." },
     sink: { seconds: 4, say: () => "Clean hands. Useful before signing anything." },
   };

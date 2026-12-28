@@ -14,13 +14,15 @@
     costs: { service: 187, selling: 262, research: 191, admin: 109 },
     balance: { cash: 4180, receivables: 910, equipment: 365, payables: 340, deferred: 1860 },
     cashFlow: { operating: 74, investing: -22, financing: 0 },
+    pipeline: { leads: 240, meetings: 58, proposals: 21, signed: 14 }, // this month
     service: { uptime: 99.93, tickets: [61, 55, 58, 50, 47], reply: 3.2 },
     people: { openRoles: 2, turnover: 11 },
     legal: { reviewing: 3, disputes: 0, renewals: "Cloud hosting, month 6" },
     compliance: { audit: "SOC 2, fieldwork in month 4", training: 88, findings: 2 },
     boards: {
       sprint: { round: 12, todo: 6, doing: 3, done: 3 },
-      supplies: { round: 5, todo: 4, doing: 2, done: 3 },
+      onboarding: { round: 9, todo: 4, doing: 2, done: 3 },
+      campaigns: { round: 6, todo: 3, doing: 2, done: 2 },
     },
   };
 

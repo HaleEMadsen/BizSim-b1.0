@@ -3,6 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
 require("../src/world.js");
+require("../src/relations.js");
+require("../src/people.js");
 require("../src/desks.js");
 require("../src/manners.js");
 require("../src/staff.js");
@@ -21,12 +23,19 @@ function seededRandom(seed) {
   };
 }
 
-test("everyone has their own desk, with one or two to spare", () => {
-  const owners = seats.map((s) => s.person).filter((p) => p !== null);
-  assert.equal(new Set(owners).size, owners.length);
-  assert.equal(owners.length, globalThis.BIZSIM.people - 1, "everyone but the player");
-  const spare = seats.length - owners.length;
-  assert.ok(spare >= 1 && spare <= 2, `${spare} spare desks`);
+test("everyone on the org chart has a desk, and those at home leave theirs empty", () => {
+  assert.equal(globalThis.JOBS.length, 46);
+  const spare = seats.filter((s) => s.role === "spare").length;
+  assert.equal(seats.length - spare, 46);
+  assert.ok(spare >= 1 && spare <= 4, `${spare} spare desks`);
+  for (const seed of [1, 2, 3]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const taken = new Set(staff.people.map((p) => p.home.seat));
+    assert.equal(taken.size, staff.people.length);
+    assert.ok(staff.people.every((p) => !p.who.remote && p.home.seat.team === p.who.job.team));
+    const remote = staff.crew.people.filter((p) => p.remote).length;
+    assert.equal(staff.people.length + remote, 46);
+  }
 });
 
 test("every desk and piece of furniture can be reached", () => {
@@ -99,11 +108,11 @@ test("visitors stand in view; only a boss stands behind", () => {
 });
 
 test("everyone reports to a director, and each team has one lead", () => {
-  for (const id of ["cfo", "coo", "cao"]) {
+  for (const [id, count] of [["cfo", 2], ["coo", 3], ["sales", 2], ["hr", 3]]) {
     const list = rooms[id].seats;
     assert.equal(list.filter((s) => s.rank === 3).length, 1, id);
     const teams = new Set(list.filter((s) => s.rank < 3).map((s) => s.team));
-    assert.equal(teams.size, 3, id);
+    assert.equal(teams.size, count, id);
     for (const team of teams)
       assert.equal(list.filter((s) => s.team === team && s.rank === 2).length, 1, team);
   }
@@ -283,7 +292,7 @@ test("departments hold mini-meetings at their own tables", () => {
     }
   }
   console.log(`mini-meetings: ${time | 0}s in ${[...held]}, papers moved ${moved}`);
-  assert.equal(held.size, 3);
+  assert.equal(held.size, 4);
   assert.ok(time > 200 && time < 2700);
   assert.ok(spoke.size > 5 && moved > 5);
   assert.ok(turned > time * 0.6, "they look at each other");
@@ -341,7 +350,7 @@ test("people sit down in front of a boss's desk to talk", () => {
     }
   }
   console.log(`boss's desk: ${visitors | 0}s in ${[...held]}, ${crossed | 0}s with another department, ${pairs | 0}s with two`);
-  assert.equal(held.size, 4, "the CEO and all three directors");
+  assert.equal(held.size, 5, "the CEO and all four heads");
   assert.ok(visitors > 300 && crossed > 100 && pairs > 200);
 });
 
@@ -381,10 +390,10 @@ test("greetings get all sorts of answers, and wear thin", () => {
 });
 
 test("loiter in a department and someone comes, until you act normal", () => {
-  for (const [room, seed] of [["cao", 1], ["cfo", 2], ["coo", 3]]) {
+  for (const [room, seed] of [["hr", 1], ["cfo", 2], ["coo", 3]]) {
     const staff = globalThis.createStaff(rooms, seededRandom(seed));
     const [x, y] = rooms[room].exits[0].arrive;
-    const player = { room, x: room === "cao" ? x + 30 : x - 30, y: y + 20, face: "down", moving: false };
+    const player = { room, x: room === "hr" ? x + 30 : x - 30, y: y + 20, face: "down", moving: false };
     const tiers = [];
     const listen = () => {
       const said = staff.takeRemark();
@@ -410,7 +419,7 @@ test("loiter in a department and someone comes, until you act normal", () => {
 test("passing through a department with purpose bothers nobody", () => {
   const staff = globalThis.createStaff(rooms, seededRandom(4));
   for (let t = 0; t < 80; t += 0.1) {
-    const room = ["lobby", "cao"][Math.floor(t / 20) % 2];
+    const room = ["lobby", "hr"][Math.floor(t / 20) % 2];
     const { exits } = rooms[room];
     staff.update(0.1, { room, x: exits[0].arrive[0] + ((t % 20) * 8), y: 150, face: "right", moving: true });
     assert.equal(staff.visitor(), null);
@@ -418,17 +427,17 @@ test("passing through a department with purpose bothers nobody", () => {
 });
 
 test("running turns far more heads than walking", () => {
-  const { exits } = rooms.cao;
+  const { exits } = rooms.hr;
   const dash = (running) => {
     let looks = 0;
     const faces = new Set();
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const staff = globalThis.createStaff(rooms, seededRandom(seed));
       const seen = new Set();
-      const player = { room: "cao", y: exits[0].arrive[1] + 20, face: "right", moving: true, running };
+      const player = { room: "hr", y: exits[0].arrive[1] + 20, face: "right", moving: true, running };
       for (let t = 0; t < 3; t += 0.05) {
         staff.update(0.05, Object.assign(player, { x: 40 + t * (running ? 98 : 55) }));
-        for (const p of staff.inRoom("cao")) {
+        for (const p of staff.inRoom("hr")) {
           if (p.gaze?.at !== player) continue;
           seen.add(p);
           if (running && p.sawRun && p.mood) faces.add(p.mood.kind);
@@ -443,4 +452,49 @@ test("running turns far more heads than walking", () => {
   console.log(`looks: ${walking.looks} walking, ${running.looks} running`, ...running.faces);
   assert.ok(running.looks > walking.looks * 1.5 && running.looks >= 12);
   assert.ok(running.faces.size >= 2);
+});
+
+test("allies seek each other out, and what goes on behind backs is remembered", () => {
+  const kinds = new Set();
+  const together = { ally: 0, enemy: 0 };
+  for (const seed of [21, 22]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const pairs = { ally: 0, enemy: 0 };
+    for (const a of staff.people)
+      for (const b of staff.people) {
+        pairs.ally += staff.crew.isAlly(a.who, b.who);
+        pairs.enemy += staff.crew.isEnemy(a.who, b.who);
+      }
+    for (let t = 0; t < 1500; t += 0.1) {
+      staff.update(0.1, null);
+      for (const p of staff.people) {
+        const other = p.talk?.with || (p.plan[0]?.there && !p.plan[0].oversee && p.plan[0].friend);
+        if (!other) continue;
+        if (staff.crew.isAlly(p.who, other.who)) together.ally += 0.1 / pairs.ally;
+        else if (staff.crew.isEnemy(p.who, other.who)) together.enemy += 0.1 / pairs.enemy;
+      }
+    }
+    for (const event of staff.events) kinds.add(event.kind);
+  }
+  console.log(`seconds together per pair: allies ${together.ally.toFixed(1)}, enemies ${together.enemy.toFixed(1)}`, [...kinds]);
+  assert.ok(together.ally > together.enemy * 1.5);
+  assert.ok(kinds.has("gossip") && kinds.has("argument"));
+  assert.ok(kinds.has("complaint") || kinds.has("sabotage"));
+});
+
+test("the outgoing say hello more than the shy", () => {
+  const warm = { shy: 0, outgoing: 0 };
+  const staff = globalThis.createStaff(rooms, seededRandom(3));
+  for (const p of staff.people) {
+    const player = { room: p.room, x: p.x + 12, y: p.y, face: "left", moving: false, sitting: true };
+    for (const [kind, extraversion] of [["shy", 5], ["outgoing", 95]])
+      for (let n = 0; n < 12; n++) {
+        p.who.traits.extraversion = extraversion;
+        const to = staff.greet(player);
+        if (to !== p) continue;
+        warm[kind] += ["hello", "stop"].includes(to.reply);
+        to.greetedAt = -999;
+      }
+  }
+  assert.ok(warm.outgoing > warm.shy * 1.3, JSON.stringify(warm));
 });

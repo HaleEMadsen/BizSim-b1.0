@@ -1,17 +1,19 @@
 // Everyone who works here. Each person has a desk, mostly stays at it, and now
 // and then gets up: for a coffee, a sit-down, a filing cabinet, a chat, to take a
 // document to someone, or for a meeting. Rank matters: the CEO and the directors do the
-// rounds, and people notice them coming.
+// rounds, and people notice them coming. So does character: who they are, and whose side
+// they are on, comes from people.js and tilts nearly every choice below.
 // The whole building is simulated, so whoever leaves a room turns up in the next.
 {
   const { feet, overlap, isFree, exitAt, roomsBetween, arrival, findPath, walk, follow, COMPASS } = World;
   const PACE = 30; // pixels per second
-  const MOST_AWAY = 8; // people up from their desks at once, in the whole building
+  const MOST_AWAY = 10; // people up from their desks at once, in the whole building
   const MOST_AWAY_PER_ROOM = 2; // and from any one department
   const MOST_WITH_COURIERS = 3; // counting those taking a document somewhere
   const STAY_PUT = ["receptionist"];
   const RESTFUL = ["sofa", "stool"]; // seats the staff sit in
   const HANDY = ["cabinet", "books", "plant", "crates", "blueprints", "planning", "chart"];
+  const DEPARTMENTS = ["cfo", "coo", "sales", "hr"];
   const BREAKS = ["coffee", "coffee", "sink", "fridge", "microwave"];
   // How long each thing holds someone, in seconds. Coffee is mostly loitering.
   const LINGER = {
@@ -35,15 +37,46 @@
   // Things nobody is proud of. How likely each is when the rare moment comes round.
   const ODDITIES = { nap: 3, nose: 3, sneeze: 3, spill: 2, gas: 2, stumble: 4, dance: 3, fish: 2 };
 
-  /** `onDone` hears about each piece of furniture someone has finished using. */
-  function createStaff(rooms, random = Math.random, onDone = () => {}) {
-    const desks = createDesks(rooms, random);
+  /** Give everyone the next desk of their team and rank, in the order of the org chart. */
+  function seatEveryone(rooms, crew) {
+    const taken = new Set();
+    return crew.map((who) => {
+      const { dept, team, rank } = who.job;
+      const seat = rooms[dept].seats.find(
+        (s) => s.role !== "spare" && s.team === team && s.rank === rank && !taken.has(s),
+      );
+      if (!seat) throw new Error(`No desk for the ${who.job.title}`);
+      taken.add(seat);
+      return { who, room: dept, seat, care: who.traits.conscientiousness };
+    });
+  }
+
+  /**
+   * `onDone` hears about each piece of furniture someone has finished using. `crew` is the
+   * company to put to work; those who work from home leave an empty desk.
+   */
+  function createStaff(rooms, random = Math.random, onDone = () => {}, crew = createPeople(random)) {
+    const workplaces = seatEveryone(rooms, crew.people).filter(({ who }) => !who.remote);
+    const desks = createDesks(workplaces, random);
     const between = (a, b) => a + random() * (b - a);
     const pick = (list) => list[Math.floor(random() * list.length)];
-    const people = [];
-    for (const [id, room] of Object.entries(rooms))
-      for (const seat of room.seats)
-        if (seat.person !== null) people.push(newcomer(id, seat));
+    /** Like pick, but some are likelier than others. */
+    const favour = (list, weight) => {
+      const weights = list.map(weight);
+      let roll = random() * weights.reduce((a, b) => a + b, 0);
+      return list.find((_, n) => (roll -= weights[n]) <= 0) ?? list.at(-1);
+    };
+    const people = workplaces.map(({ who, room, seat }) => newcomer(room, seat, who));
+
+    // ---- character
+
+    /** How far a trait is from the middle, from -1 to 1. */
+    const off = (p, trait) => (p.who.traits[trait] - 50) / 50;
+    const allied = (a, b) => crew.isAlly(a.who, b.who);
+    const hates = (a, b) => crew.isEnemy(a.who, b.who);
+    /** How glad `a` would be to deal with `b`: around 1, more for friends, less for foes. */
+    const liking = (a, b) =>
+      (allied(a, b) ? 4 : hates(a, b) ? 0.25 : 1) * (1 + charm(b.who) * 0.3);
     let nextTrip = 2;
     let nextChat = 6;
     let nextChatter = 4;
@@ -68,14 +101,17 @@
     let nextTemper = 0;
     let nextToss = between(40, 160);
     let nextOddity = between(150, 300);
+    let nextScheme = between(60, 200);
+    const events = []; // what went on behind people's backs, latest last
     const scraps = []; // papers dropped on the floor
     const puffs = []; // sneezes and worse
     const tosses = []; // paper balls in the air
     const oddities = {}; // how often each has happened
 
-    function newcomer(id, seat) {
+    function newcomer(id, seat, who) {
       return {
-        look: seat.person,
+        who, // the person: see people.js
+        look: who.id + 1, // their row in the character art, after the player
         home: { room: id, seat },
         room: id,
         x: seat.stand[0],
@@ -148,6 +184,8 @@
       return people.filter((p) => {
         const them = p.home.seat;
         if (p === who || !atDesk(p)) return false;
+        // Friends elsewhere are reason enough.
+        if (allied(who, p) && them.role !== "receptionist") return true;
         const sameDept = p.home.room === dept;
         if (me.rank === 1) return sameDept && them.team === me.team;
         if (me.rank === 2)
@@ -158,7 +196,7 @@
 
     function chatWith(who, free = colleagues(who)) {
       if (!free.length) return null;
-      const friend = pick(free);
+      const friend = favour(free, (p) => liking(who, p));
       const roomId = friend.home.room;
       const [x, y, face] = friend.home.seat.visit;
       // The CEO or a director at your desk usually gets you on your feet.
@@ -170,16 +208,24 @@
 
     function idea(who) {
       const here = who.home.room;
-      const roll = random();
+      // The unscrupulous find their way to the break room more often than the rest.
+      const roll = Math.min(0.999, random() ** (1 + off(who, "integrity") * 0.5));
       // Directors spend much of their time calling on their own people.
       if (rankOf(who) === 3 && roll < 0.25) return chatWith(who);
       if (rankOf(who) === 3 && roll < 0.5) return rounds(who, here);
       if (roll < 0.14) return delivery(who);
       if (roll < 0.28) return useSomething(here, HANDY);
       if (roll < 0.48) return chatWith(who);
-      if (roll < 0.66) return useSomething("break", BREAKS);
-      if (roll < 0.82) return useSomething("break", RESTFUL);
-      return useSomething("lobby", RESTFUL);
+      if (roll < 0.66) return rest(who, "break", BREAKS);
+      if (roll < 0.82) return rest(who, "break", RESTFUL);
+      return rest(who, "lobby", RESTFUL);
+    }
+
+    /** A break, which some stretch and others cut short. */
+    function rest(who, room, kinds) {
+      const errand = useSomething(room, kinds);
+      if (errand) errand.seconds *= 1 - off(who, "integrity") * 0.35;
+      return errand;
     }
 
     /** Off to the closet behind the bookcase: for supplies, or for a quiet word. */
@@ -194,21 +240,25 @@
         who.hurry = false;
         send(who, { room: "storage", thing, stop: thing.at, seconds, bringBack: random() < 0.7 });
       };
-      const other = free.find((p) => p !== one && p.home.seat.team === one.home.seat.team);
+      const mates = free.filter((p) => p !== one && !hates(one, p) && (allied(one, p) || p.home.seat.team === one.home.seat.team));
+      const other = mates.length && favour(mates, (p) => liking(one, p));
       // Two of them in a closet are not counting toner.
       if (other && awayFrom("coo") === 0 && random() < 0.35) {
         const seconds = between(40, 80);
         shelves.forEach((thing, n) => go(n ? other : one, thing, seconds));
+        confide(one, other);
+        confide(other, one);
       } else go(one, pick(shelves), linger("stores"));
       return true;
     }
 
-    /** Operations lives by its planning boards: up, move a card, and back to work. */
+    /** Some departments live by their planning boards: up, move a card, and back to work. */
     function toTheBoard() {
-      const free = people.filter((p) => p.home.room === "coo" && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3);
-      if (!free.length || calling === "coo" || awayFrom("coo") >= MOST_WITH_COURIERS) return false;
-      const errand = useSomething("coo", ["planning"], between(8, 20));
-      if (errand) send(pick(free), errand);
+      const room = random() < 0.7 ? "coo" : "sales";
+      const free = people.filter((p) => p.home.room === room && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3);
+      if (!free.length || calling === room || awayFrom(room) >= MOST_WITH_COURIERS) return false;
+      const errand = useSomething(room, ["planning"], between(8, 20));
+      if (errand) send(favour(free, (p) => 1 + off(p, "conscientiousness") * 0.6), errand);
       return Boolean(errand);
     }
 
@@ -227,8 +277,11 @@
     function rounds(who, dept) {
       const staff = people.filter((p) => p.home.room === dept && atDesk(p) && rankOf(p) === 1);
       const stops = [];
-      while (staff.length && stops.length < (random() < 0.5 ? 2 : 3))
-        stops.push(overShoulder(staff.splice(Math.floor(random() * staff.length), 1)[0]));
+      // Anyone the boss regards as a threat gets watched the most.
+      while (staff.length && stops.length < (random() < 0.5 ? 2 : 3)) {
+        const next = favour(staff, (p) => (hates(who, p) ? 4 : 1));
+        stops.push(overShoulder(staff.splice(staff.indexOf(next), 1)[0]));
+      }
       return stops.length ? stops : null;
     }
 
@@ -289,7 +342,7 @@
         const top = seated.filter((p) => rank(p) >= 3);
         return top.some((p) => rank(p) === 4) ? top : [];
       }
-      const dept = pick(["cfo", "coo", "cao"]);
+      const dept = pick(DEPARTMENTS);
       const here = seated.filter((p) => p.home.room === dept);
       if (random() < 0.5) return here.filter((p) => rank(p) >= 2);
       const leads = here.filter((p) => rank(p) === 2);
@@ -368,10 +421,23 @@
       // The leader does most of the talking, and there are pauses.
       if (random() < 0.2) meeting.speaker = null;
       else if (random() < 0.45 && here.includes(meeting.leader)) meeting.speaker = meeting.leader;
-      else meeting.speaker = pick(here);
-      if (meeting.speaker)
-        for (const p of here)
-          if (p !== meeting.speaker && random() < 0.6) lookAt(p, meeting.speaker, between(1.5, 4));
+      else meeting.speaker = favour(here, talkative);
+      if (meeting.speaker) hear(meeting.speaker, here);
+    }
+
+    /** Outgoing people do the talking, whether or not they have the most to say. */
+    const talkative = (p) => Math.max(0.1, 1 + off(p, "extraversion") * 1.2 + (rankOf(p) - 1) * 0.2);
+
+    /** The rest look at whoever has the floor, and some of them would rather not. */
+    function hear(speaker, here) {
+      for (const p of here) {
+        if (p === speaker) continue;
+        if (random() < 0.6 + charm(speaker.who) * 0.2) lookAt(p, speaker, between(1.5, 4));
+        if (p.mood) continue;
+        const pushy = Math.max(0, -off(speaker, "agreeableness"));
+        if (random() < (hates(p, speaker) ? 0.3 : pushy * 0.08)) feel(p, "irritated");
+        else if (allied(p, speaker) && random() < 0.12) p.nod = 0.7;
+      }
     }
 
     /** Walk in on a meeting and the talk stops while everyone looks at you. */
@@ -414,7 +480,7 @@
         (p) => rankOf(p) < rank && (rank === 3 || p.home.seat.team === team),
       );
       if (free.length < 2) return false;
-      const guests = [pick(free)];
+      const guests = [favour(free, (p) => liking(leader, p))];
       guests.push(pick(free.filter((p) => p !== guests[0])));
       calling = null;
       const [tx, ty, tw, th] = nook.top;
@@ -468,7 +534,8 @@
         return rankOf(p) === 2 || (rankOf(p) === 1 && p.home.room === room);
       });
       if (!chairs.length || !free.length) return false;
-      const guests = [pick(free)];
+      // The boss's door is open to all, and rather more open to some.
+      const guests = [favour(free, (p) => liking(host, p))];
       const others = free.filter((p) => p !== guests[0] && p.home.room !== guests[0].home.room);
       if (others.length && chairs.length > 1 && random() < 0.7) guests.push(pick(others));
       const places = chairs.map((u) => ({ stop: u.at, thing: u, sit: u }));
@@ -513,8 +580,9 @@
       if (group.host) group.host.chatting = 0.5; // hands off the paperwork
       if ((group.next -= dt) <= 0) {
         group.next = between(2, 5);
-        group.speaker = random() < 0.12 ? null : random() < 0.45 ? group.leader : pick(here);
+        group.speaker = random() < 0.12 ? null : random() < 0.45 ? group.leader : favour(here, talkative);
         if (!here.includes(group.speaker)) group.speaker = null;
+        else if (group.speaker) hear(group.speaker, here);
       }
       for (const sheet of group.papers || []) {
         sheet.x += (sheet.tx - sheet.x) * Math.min(1, dt * 4);
@@ -728,8 +796,11 @@
       p.pause = Math.max(p.pause, 0.7);
       lookAt(p, by, 1.8);
       const roll = random();
-      if (aware) feel(p, roll < 0.85 ? "laugh" : "happy");
-      else feel(p, roll < 0.7 ? "irritated" : "startled");
+      if (by.who && hates(p, by)) feel(p, "irritated"); // of all people
+      else if (aware) feel(p, roll < 0.85 ? "laugh" : "happy");
+      // The good-looking are forgiven almost anything.
+      else if (by.who && random() < charm(by.who) * 0.6) feel(p, "happy");
+      else feel(p, roll < 0.7 + off(p, "neuroticism") * 0.25 ? "irritated" : "startled");
     }
 
     function collide(a, b) {
@@ -753,12 +824,20 @@
     // ---- moods
 
     const MOOD_LASTS = { happy: [8, 20], upset: [15, 35], irritated: [9, 20], startled: [1.5, 2.2], laugh: [2, 3.5] };
-    const feel = (p, kind, seconds = between(...MOOD_LASTS[kind])) => (p.mood = { kind, seconds, age: 0 });
+    const feel = (p, kind, seconds) => {
+      seconds ??= between(...MOOD_LASTS[kind]);
+      // The highly strung take longer to get over things.
+      if (kind === "irritated" || kind === "upset") seconds *= 1 + off(p, "neuroticism") * 0.5;
+      p.mood = { kind, seconds, age: 0 };
+    };
 
     /** Some people are simply having a good day, or a bad one. It shows, if you look. */
     function temper() {
-      const p = pick(people.filter((q) => !q.mood && !q.nap));
-      if (p) feel(p, pick(["happy", "happy", "irritated", "upset"]), between(40, 110));
+      const free = people.filter((q) => !q.mood && !q.nap);
+      if (!free.length) return;
+      const p = favour(free, (q) => 1 + Math.abs(off(q, "neuroticism")) * 0.8);
+      const sour = 0.5 + off(p, "neuroticism") * 0.4;
+      feel(p, random() < sour ? pick(["irritated", "upset"]) : "happy", between(40, 110));
     }
 
     // ---- cake in the break room, once in a long while
@@ -846,7 +925,7 @@
           !STAY_PUT.includes(p.home.seat.role),
       );
       if (!ready.length || startChess(ready)) return;
-      const who = pick(ready);
+      const who = favour(ready, (p) => 1 - off(p, "integrity") * 0.4 + off(p, "extraversion") * 0.2);
       if (desks.needsWashing(who.home.seat) && random() < 0.35 && washUp(who)) return;
       if (desks.congested(who.home.seat) && random() < 0.5 && fileAway(who)) return;
       // Now and then two teammates take their coffee together.
@@ -930,7 +1009,7 @@
 
     function coffeeTogether(who) {
       const mates = colleagues(who).filter(
-        (p) => p.home.room === who.home.room && p.home.seat.team === who.home.seat.team,
+        (p) => p.home.room === who.home.room && !hates(who, p) && (allied(who, p) || p.home.seat.team === who.home.seat.team),
       );
       if (!mates.length) return false;
       const seconds = linger("coffee");
@@ -942,7 +1021,7 @@
       const second = useSomething("break", ["fridge", "sink"], seconds);
       const free = mates.filter((p) => p.rested > 45);
       if (second && free.length) {
-        const mate = pick(free);
+        const mate = favour(free, (p) => liking(who, p));
         mate.hurry = false;
         send(mate, second);
       }
@@ -953,7 +1032,7 @@
     function neighbourChat() {
       const free = people.filter((p) => atDesk(p) && !p.talk && p.home.seat.rank === 1);
       if (!free.length) return;
-      const a = pick(free);
+      const a = favour(free, (p) => 1 + off(p, "extraversion") * 0.7);
       const b = free.find(
         (p) =>
           p !== a &&
@@ -994,12 +1073,100 @@
 
     // ---- conversations
 
+    /** One tells the other something about a third person, if they are the type. */
+    function confide(teller, listener) {
+      if (random() >= crew.indiscretion(teller.who, listener.who)) return;
+      const about = crew.gossip(teller.who, listener.who);
+      if (about) record("gossip", teller.who, about, { to: listener.who, room: teller.room });
+    }
+
+    function record(kind, by, about, more = {}) {
+      events.push({ kind, by, about, time: clock, ...more });
+      if (events.length > 300) events.shift();
+    }
+
     function chat(a, b, seconds, kind = "talk") {
+      const [sour, warm] = [hates(a, b) || hates(b, a), allied(a, b)];
+      if (kind === "talk" && seconds > 2) {
+        // Friends take their time over it. Enemies keep it short, or have it out.
+        seconds *= warm ? 1.4 : sour ? 0.7 : 1;
+        const combative = 0.25 - (off(a, "agreeableness") + off(b, "agreeableness")) * 0.2;
+        if (sour && random() < combative) return argue(a, b, seconds + 3);
+        confide(a, b);
+        confide(b, a);
+      }
       a.talk = { with: b, seconds, total: seconds, leads: true, kind };
       b.talk = { with: a, seconds, total: seconds, kind };
       lookAt(a, b, Math.min(seconds, between(1.5, 3)));
       lookAt(b, a, Math.min(seconds, between(1.5, 3)));
-      if (random() < 0.3) feel(pick([a, b]), "happy");
+      if (sour && random() < 0.4) feel(hates(a, b) ? a : b, "irritated");
+      else if (random() < (warm ? 0.5 : 0.25)) feel(pick([a, b]), "happy");
+    }
+
+    /** Voices are not raised. Nobody nearby is fooled. */
+    function argue(a, b, seconds) {
+      a.talk = { with: b, seconds, total: seconds, leads: true, kind: "argue" };
+      b.talk = { with: a, seconds, total: seconds, kind: "argue" };
+      for (const [p, q] of [[a, b], [b, a]]) {
+        lookAt(p, q, seconds);
+        feel(p, off(p, "agreeableness") > 0.3 ? "upset" : "irritated");
+      }
+      for (const p of near(a, 90)) if (p !== b && random() < 0.6) lookAt(p, pick([a, b]), between(1.5, 3));
+      record("argument", a.who, b.who, { room: a.room });
+    }
+
+    // ---- behind people's backs
+
+    /** Someone with few scruples helps themselves to a paper from an absent enemy's desk. */
+    function sabotage() {
+      const schemers = people.filter(
+        (p) => atDesk(p) && !p.talk && rankOf(p) < 4 && off(p, "integrity") < 0 && !STAY_PUT.includes(p.home.seat.role),
+      );
+      for (const who of schemers.sort((a, b) => off(a, "integrity") - off(b, "integrity"))) {
+        const target = people.find(
+          (p) => hates(who, p) && p.room !== p.home.room && p.home.seat.role !== "receptionist" &&
+            desks.at(p.home.seat).papers.length && awayFrom(who.home.room) < MOST_WITH_COURIERS,
+        );
+        if (!target || who.home.room === calling) continue;
+        const { seat, room } = target.home;
+        const [x, y, face] = seat.visit;
+        who.hurry = true;
+        send(who, { room, thing: { area: seat.area }, stop: [x, y], face, seconds: between(3, 6), sabotage: target });
+        return true;
+      }
+      return false;
+    }
+
+    /** Others prefer to do it properly, and take the matter to Human Resources. */
+    function complain() {
+      const [desk] = people.filter((p) => p.home.room === "hr" && p.home.seat.team === "People" && atDesk(p) && !p.talk);
+      if (!desk) return false;
+      const sore = people.filter(
+        (p) => p !== desk && atDesk(p) && !p.talk && rankOf(p) < 4 && !STAY_PUT.includes(p.home.seat.role) &&
+          p.home.room !== calling && awayFrom(p.home.room) < MOST_WITH_COURIERS &&
+          crew.enemies(p.who).some((q) => q !== desk.who),
+      );
+      if (!sore.length) return false;
+      const who = favour(sore, (p) => 1.1 + off(p, "neuroticism") * 0.6 - off(p, "agreeableness") * 0.5);
+      const about = pick(crew.enemies(who.who).filter((q) => q !== desk.who));
+      send(who, { ...chatWith(who, [desk]), honour: false, complaint: about });
+      return true;
+    }
+
+    /** What a schemer has just done comes to light, though not who did it. */
+    function finishScheme(who, step) {
+      if (step.sabotage) {
+        const { seat } = step.sabotage.home;
+        if (step.sabotage.seated === seat || !desks.takePaper(seat)) return; // caught in time
+        who.carry = true;
+        step.sabotage.robbed = true;
+        record("sabotage", who.who, step.sabotage.who, { room: who.room });
+      }
+      if (step.complaint) {
+        const upheld = crew.complain(who.who, step.complaint, step.friend.who);
+        record("complaint", who.who, step.complaint, { to: step.friend.who, upheld });
+        feel(who, upheld ? "happy" : "irritated");
+      }
     }
 
     const onFoot = (p) => p.moving || p.pause > 0;
@@ -1017,7 +1184,10 @@
           (p) => p !== a && !p.talk && p.room === a.room && Math.hypot(p.x - a.x, p.y - a.y) < 100,
         );
         const sociable = a.room === "break" || a.room === "storage" || a.room === "conference";
-        if (b && random() < (sociable ? 0.3 : 0.08)) chat(a, b, between(4, 10));
+        if (!b) continue;
+        const keen = 1 + (off(a, "extraversion") + off(b, "extraversion")) * 0.4;
+        if (random() < (sociable ? 0.3 : 0.08) * keen * Math.sqrt(liking(a, b)))
+          chat(a, b, between(4, 10) * (1 - off(a, "integrity") * 0.3));
       }
     }
 
@@ -1035,7 +1205,17 @@
           // People make a point of greeting whoever runs the place.
           const top = Math.max(rankOf(a), rankOf(b)) - 2;
           const eager =
-            (b.moving ? 0.6 : 0.15) + (a.room === "break" ? 0.25 : 0) + (top > 0 ? top * 0.12 : 0);
+            (b.moving ? 0.55 : 0.15) + (a.room === "break" ? 0.25 : 0) + (top > 0 ? top * 0.12 : 0) +
+            (off(a, "extraversion") + off(b, "extraversion")) * 0.12 + (allied(a, b) ? 0.2 : 0);
+          if (hates(a, b) || hates(b, a)) {
+            // Not a word. Whoever minds the most makes sure it shows.
+            const [sore, other] = hates(a, b) ? [a, b] : [b, a];
+            if (random() < 0.5 + off(sore, "neuroticism") * 0.3) {
+              lookAt(sore, other, 1.2);
+              feel(sore, "irritated");
+            }
+            if (random() < 0.75) continue;
+          }
           if (random() >= eager) continue;
           a.quietUntil = b.quietUntil = clock + 15;
           if (a.hurry || b.hurry) chat(a, b, 0.8, "hurry");
@@ -1075,13 +1255,13 @@
         p.response = null;
         const roll = random();
         // You are the CEO's apprentice, so the CEO is the likeliest to say hello.
-        if (roll > (rankOf(p) === 4 ? 0.6 : 0.2)) {
+        if (roll > (rankOf(p) === 4 ? 0.6 : 0.2) + off(p, "extraversion") * 0.15) {
           if (roll > 0.7) lookAt(p, player, 1.2); // or they only look
           continue;
         }
         lookAt(p, player, 2);
         p.quietUntil = clock + 20;
-        if (roll < 0.025) {
+        if (roll < 0.025 + (off(p, "openness") + off(p, "gossip")) * 0.012) {
           p.wants = true;
           p.response = "wants";
           p.pause = between(6, 10);
@@ -1135,7 +1315,10 @@
       const step = who.plan[0];
       const where = !sofa ? "desk" : step?.chess ? "chess" : step?.meeting ? "meeting" : "lounge";
       who.nextFidget = where === "desk" ? between(25, 90) : between(8, 28);
-      let kind = who.nextHabit || choose(LIKELY[where]);
+      // The less conscientious have their phones out more.
+      const likely = { ...LIKELY[where] };
+      if (likely.phone) likely.phone *= 1 - off(who, "conscientiousness") * 0.8;
+      let kind = who.nextHabit || choose(likely);
       who.nextHabit = null;
       if (where === "desk") kind = sensible(kind, who.home.seat);
       if (where === "desk" && kind === "sip") desks.sip(who.home.seat);
@@ -1175,7 +1358,9 @@
           const key = walker === player ? "player" : walker;
           if (clock - (p.glanced.get(key) ?? -999) < 60) continue;
           p.glanced.set(key, clock);
-          if (random() < [0, 0.25, 0.3, 0.45, 0.75][rank]) lookAt(p, walker, between(1.2, 2.4));
+          // Heads turn for rank, for beauty, and for anyone they can't stand.
+          const pull = walker.who ? Math.max(0, charm(walker.who)) * 0.25 + (hates(p, walker) ? 0.3 : 0) : 0;
+          if (random() < [0, 0.25, 0.3, 0.45, 0.75][rank] + pull) lookAt(p, walker, between(1.2, 2.4));
           const respects = rank === 4 ? 0.14 : p.home.room === walker.home?.room ? 0.03 : 0;
           if (outranked && random() < respects) standFor(p, walker);
         }
@@ -1292,7 +1477,8 @@
       const able = people.filter((p) => !p.talk && !p.nap && CANDIDATES[kind](p));
       // Nobody dances with the apprentice watching.
       if (!able.length || (kind === "dance" && player?.room === "break")) return false;
-      ODD[kind](pick(able));
+      const careless = (p) => (kind === "sneeze" ? 1 : 1 - off(p, "conscientiousness") * 0.7);
+      ODD[kind](favour(able, careless));
       oddities[kind] = (oddities[kind] || 0) + 1;
       return true;
     }
@@ -1344,9 +1530,20 @@
       return follow(who, [{ x: to[0], y: to[1] }], PACE * dt, () => false);
     }
 
+    /** The same few routes are walked all day, so each is only worked out once. */
+    const paths = new Map();
+    function usualPath(who, x, y) {
+      const key = [who.room, who.x, who.y, x, y].join();
+      if (!paths.has(key)) {
+        if (paths.size > 2000) paths.clear();
+        paths.set(key, findPath(rooms[who.room], who, { x, y }, 12) || []);
+      }
+      return paths.get(key).map((point) => ({ ...point })); // walking it uses it up
+    }
+
     function walkTo(who, step, [x, y], dt, player) {
       const room = rooms[who.room];
-      step.path ||= findPath(room, who, { x, y }, 12) || [];
+      step.path ||= usualPath(who, x, y);
       const before = who.walked;
       let hit = null;
       const done = follow(who, step.path, pace(who) * dt, (nx, ny) => {
@@ -1469,6 +1666,13 @@
         who.rested = 0;
         who.hurry = false;
         if (who.carry) desks.addPaper(seat);
+        if (who.robbed) {
+          // Something is missing. They could have sworn it was here.
+          who.robbed = false;
+          who.nextHabit = "tidy";
+          who.nextFidget = 1.5;
+          feel(who, off(who, "neuroticism") > 0 ? "upset" : "irritated");
+        }
         if (who.cup) desks.putCup(seat, who.cup);
         who.carry = false;
         who.cup = null;
@@ -1533,9 +1737,16 @@
         Object.assign(step.friend, { nextHabit: "read", nextFidget: between(1, 5) });
         who.carry = step.bringBack;
         if (step.bringBack) desks.takePaper(step.friend.home.seat);
-        if (random() < 0.12) feel(step.friend, pick(["upset", "irritated"]));
+        const unwelcome = hates(step.friend, who) ? 0.5 : 0.12 + off(step.friend, "neuroticism") * 0.08;
+        if (random() < unwelcome) feel(step.friend, pick(["upset", "irritated"]));
         else if (random() < 0.2) feel(step.friend, "happy");
       } else if (step.bringBack) who.carry = true; // something off the shelf
+      else if (step.friend && !step.oversee && !step.complaint && !step.invites) {
+        // Whatever they came about, they don't leave without the news.
+        confide(who, step.friend);
+        confide(step.friend, who);
+      }
+      finishScheme(who, step);
       if (step.filing) who.carry = false;
       onDone(step.thing);
       if (step.invites) join(step.friend, step.invites);
@@ -1559,12 +1770,14 @@
 
     /** How that went. */
     function verdict(boss, friend) {
-      const roll = random();
-      if (roll < 0.45) {
+      // Good work helps. So do a pretty face and being on the right side.
+      const favoured =
+        0.45 + off(friend, "competence") * 0.2 + charm(friend.who) * 0.12 +
+        (allied(boss, friend) ? 0.2 : hates(boss, friend) ? -0.35 : 0);
+      if (random() < favoured) {
         feel(friend, "happy");
         if (random() < 0.5) feel(boss, "happy");
-      } else if (roll < 0.6) feel(friend, "irritated");
-      else if (roll < 0.72) feel(friend, "upset");
+      } else if (random() < 0.5) feel(friend, off(friend, "neuroticism") > 0 ? "upset" : "irritated");
     }
 
     /** Time's up, or the meeting has ended and they have gathered their things. */
@@ -1629,7 +1842,7 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ people, random, between, pick, lookAt, feel, send, atDesk, near });
+    const manners = createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near });
 
     function update(dt, player) {
       clock += dt;
@@ -1654,6 +1867,8 @@
         toss();
         nextToss = between(70, 180);
       }
+      if ((nextScheme -= dt) <= 0)
+        nextScheme = (random() < 0.5 ? sabotage() : complain()) ? between(240, 480) : 10;
       nextChat -= dt;
       if (nextChat <= 0) {
         neighbourChat();
@@ -1722,7 +1937,7 @@
     }
 
     return {
-      people, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
+      crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       greet: manners.greet, takeRemark: manners.takeRemark, visitor: manners.visitor,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),

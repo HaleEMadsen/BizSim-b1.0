@@ -55,12 +55,13 @@
     "org-chart": (company, turn, staffing) => ({
       title: "Who reports to whom",
       rows: [
-        ["CEO", "CFO, COO, CAO and you"],
-        ["CFO", "VP Sales & Marketing, Controller, Director of Corporate Development"],
-        ["COO", "Head of Product, Logistics Manager, Supply Chain Manager"],
-        ["CAO", "HR Director, General Counsel, Compliance Officer, Reception"],
+        ["CEO", "Both chiefs, both VPs and you"],
+        ["CFO", "Accounting, Corporate Development"],
+        ["COO", "Engineering, Product, Customer Success"],
+        ["VP, Sales & Marketing", "Sales, Marketing"],
+        ["VP, People & Legal", "People, Legal, Office"],
       ],
-      note: `${staffing.total} people work here.`,
+      note: `${staffing.total} people work here, ${staffing.remote} of them from home, or so they say.`,
       term: ["Chain of command", "Each person answers to one boss, in an unbroken line up to the CEO."],
     }),
     glance({ state, income }) {
@@ -156,8 +157,45 @@
     },
     sprint: work("Product sprint", ["To do", "Doing", "Done"], "sprint",
       "Cards move when someone from the team has been at the board."),
-    supplies: work("Supply orders, batch", ["Requested", "On order", "Arrived"], "supplies",
-      "Laptops, licences and hosting. Cards move as the team works through them."),
+    onboarding: work("New customers, week", ["Signed", "Importing data", "Live"], "onboarding",
+      "Customer Success moves a card when a customer moves along."),
+    campaigns: work("Campaigns, round", ["Ideas", "Running", "Finished"], "campaigns",
+      "Marketing's board. Sales would like it known that they have ideas too."),
+    pipeline({ state }) {
+      const { leads, meetings, proposals, signed } = state.pipeline;
+      return {
+        title: "Sales pipeline, this month",
+        rows: [
+          ["Leads", leads],
+          ["Meetings", `${meetings}, ${percent(meetings, leads)} of leads`],
+          ["Proposals", `${proposals}, ${percent(proposals, meetings)} of meetings`],
+          ["Signed", `${signed}, ${percent(signed, proposals)} of proposals`],
+        ],
+        term: ["Sales funnel", "Many enter, few buy. Fix the stage that loses the most before pouring more in at the top."],
+      };
+    },
+    territories: () => ({
+      title: "Sales territories",
+      rows: [
+        ["East", "Account executive one"],
+        ["Central", "Account executive two"],
+        ["West and abroad", "Account executive three"],
+      ],
+      term: ["Market segmentation", "Divide buyers into groups that behave alike, then sell to each in its own way."],
+    }),
+    accounts({ state, income }) {
+      const { total, won, lost } = state.customers;
+      return {
+        title: "Customer accounts",
+        rows: [
+          ["Customers", total],
+          ["Won this month", won],
+          ["Lost this month", lost],
+          ["Average revenue, monthly", `$${Math.round((income().revenue * 1000) / total).toLocaleString("en-US")}`],
+        ],
+        term: ["Customer lifetime value", "What a customer brings in before they leave. Spend less than that to win one."],
+      };
+    },
     support({ state }) {
       const { tickets, uptime, reply } = state.service;
       return {
@@ -194,6 +232,7 @@
       rows: [
         ...staffing.departments,
         ["Total", staffing.total],
+        ["Working from home", staffing.remote],
         ["Open roles", state.people.openRoles],
         ["Turnover, past year", `${state.people.turnover}%`],
       ],
@@ -263,7 +302,12 @@
       bars(ctx, values, place, (n) => values[n] < state.targets[n]);
     },
     sprint: (ctx, x, { state }) => cards(ctx, x, state.boards.sprint),
-    supplies: (ctx, x, { state }) => cards(ctx, x, state.boards.supplies),
+    onboarding: (ctx, x, { state }) => cards(ctx, x, state.boards.onboarding),
+    campaigns: (ctx, x, { state }) => cards(ctx, x, state.boards.campaigns),
+    pipeline(ctx, x, { state: { pipeline } }) {
+      const values = Object.values(pipeline).map(Math.sqrt);
+      bars(ctx, values, { x: x + 6, base: 39, step: 6, width: 4, height: 12 });
+    },
   };
 
   function cards(ctx, x, { todo, doing, done }) {

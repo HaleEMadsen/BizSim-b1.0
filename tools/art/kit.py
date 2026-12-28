@@ -147,7 +147,7 @@ def seat(who, pose, x, y, z, stand, aisle, visit, area, behind=None, rise=None, 
     for looking over a shoulder.
     """
     room["seats"].append(
-        dict(who=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
+        dict(role=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
         | dict(team=team, rank=rank, rise=rise, behind=behind)
     )
 
@@ -654,7 +654,14 @@ ICON = dict(
 ..ooooooo..
 ..o.ooo.o..
 ....ooo....""",
-    cao="""..oooooo...
+    sales=""".........oo
+.......oooo
+.oo.ooooooo
+.oo.ooooooo
+.oo.ooooooo
+...oo..oooo
+...oo....oo""",
+    hr="""..oooooo...
 ..o....oo..
 ..o.oo..o..
 ..o.....o..
@@ -875,38 +882,14 @@ def finish():
 # ---- people
 
 
-HAIR = dict(
-    grey=("hair", "hair2"),
-    brown=("wal1", "wal3"),
-    dark=("ink", "wal1"),
-    blond=("br1", "br2"),
-    red=("le1", "le2"),
-)
-
-
-SKIN = [("sk1", "sk0"), ("sk0", "tc0"), ("wal3", "wal2")]
-
-
-# main colour, shade, highlight
-COATS = dict(
-    mustard=("br1", "br0", "br2"),
-    green=("g1", "g0", "g2"),
-    navy=("navy2", "navy", "navy2"),
-    russet=("le1", "le0", "le2"),
-    brown=("wal2", "wal1", "wal3"),
-)
-
-
-def person_key(hair, skin, coat, trousers, tie, long):
-    """Letters used by the character art, mapped to one person's colours."""
-    key = dict(k="ink", w="cr2", l="le1", r=tie)
-    key["a"], key["A"] = HAIR[hair]
-    key["m"] = "le0"  # mouth
-    key["s"], key["S"] = SKIN[skin]
-    key["c"], key["C"], key["G"] = COATS[coat]
-    key["n"], key["N"] = ("wal1", "wal2") if trousers == "brown" else ("navy", "navy2")
-    # The desk portrait names hair and jacket differently.
-    return key | dict(h=key["a"], H=key["A"], g=key["c"])
+# Everyone is drawn once, in stand-in colours that the game swaps for each person's own:
+# see src/looks.js. These are the letters the character art uses for them.
+STAND_INS = "aAsScCGnNrm"
+for n, letter in enumerate(STAND_INS):
+    PAL["as_" + letter] = (1, 254, 100 + n * 10)
+FIGURE = dict(k="ink", w="cr2", l="le1") | {c: "as_" + c for c in STAND_INS}
+# The desk portrait names hair and jacket differently.
+FIGURE |= dict(h=FIGURE["a"], H=FIGURE["A"], g=FIGURE["c"], W="st0")
 
 
 SEATED = """
@@ -1172,7 +1155,8 @@ def rows_of(art, long):
 
 
 HEAD = 12  # rows of a figure that are head; long hair hangs a little lower
-HEAD_CELL = (17, 16)
+HEADROOM = 3  # rows above the skull, for a bun or a good deal of hair
+HEAD_CELL = (17, 16 + HEADROOM)
 
 
 def bald_body(rows):
@@ -1185,7 +1169,7 @@ def head_only(rows, short):
     short hair: below the collar, only what differs from it is hair."""
     hair = [
         "".join(a if a != b and a in "khHaA" else "." for a, b in zip(row, plain))
-        for row, plain in zip(rows[HEAD : HEAD_CELL[1]], short[HEAD:])
+        for row, plain in zip(rows[HEAD:16], short[HEAD:])
     ]
     return rows[:HEAD] + hair
 
@@ -1248,43 +1232,205 @@ def with_expression(rows, kind):
     return ["".join(r) for r in out]
 
 
-def walk_sheet(people):
-    """One row per person, a column of three frames for each of POSES. No heads."""
+# How a head of hair can be cut, as in src/looks.js.
+HAIRSTYLES = ["short", "long", "bob", "bun", "bald", "curly", "cropped"]
+HAIRY = "aAhH"
+
+
+def as_grid(rows):
+    """A head as lists of letters, a blank column each side and headroom above."""
+    wide = [list("." + r.ljust(16, ".")) for r in rows]
+    return [["."] * 17 for _ in range(HEADROOM)] + wide
+
+
+def cut_hair(style, art):
+    """One of the HAIRSTYLES on one of the heads: a figure from POSES, or SEATED."""
+    seated = art is SEATED
+    plain = SEATED.strip("\n").split("\n") if seated else rows_of(art, False)
+    if style in ("long", "bob"):
+        flowing = SEATED_LONG.strip("\n").split("\n") if seated else rows_of(art, True)
+        if style == "bob":
+            flowing = flowing[:HEAD] + plain[HEAD:]
+        return as_grid(head_only(flowing, plain))
+    grid = as_grid(head_only(plain, plain))
+    # Which way the face points, so that hair recedes from it: columns that stay hairy.
+    behind = {id(SIDE): range(10, 17), id(FRONT_LEFT): range(11, 17)}.get(id(art), ())
+    from_front = art in (FRONT, FRONT_LEFT, SIDE, SEATED)
+    sides = () if behind else (2, 3, 13, 14) if not seated else (2, 3, 13, 14, 15)
+    top = HEADROOM
+    if style == "bald":
+        for y in range(top + 1, top + (6 if from_front else 5)):
+            for x, letter in enumerate(grid[y]):
+                kept = y > top + 3 and (x in behind or x in sides)
+                if letter in HAIRY and not kept:
+                    grid[y][x] = "S" if y == top + 1 and x > 9 else "s"
+    elif style == "cropped":
+        for y in range(top, top + HEAD):
+            for x, letter in enumerate(grid[y]):
+                if letter in "AH":
+                    grid[y][x] = "a"
+        if from_front:
+            for x in range(4, 12 if not behind else 8):
+                if grid[top + 4][x] in HAIRY:
+                    grid[top + 4][x] = "s"
+    elif style == "curly":
+        hair = {(x, y) for y in range(top, top + 8) for x in range(17) if grid[y][x] in HAIRY}
+        grown = {(x + dx, y + dy) for x, y in hair for dx in (-1, 0, 1) for dy in (-2, -1, 0)}
+        grown = {(x, y) for x, y in grown if grid[y][x] in ".k" and 0 < x < 16 and y > 0}
+        for x, y in grown:
+            if grid[y][x] == "." or y < top + 6 and not (from_front and y > top + 4 and 3 < x < 13 and not behind):
+                grid[y][x] = "a"
+        for x, y in sorted(hair | grown):  # curls catch the light here and there
+            if grid[y][x] in HAIRY:
+                grid[y][x] = "A" if (x * 3 + y * 5) % 7 == 0 and y < top + 6 else "a"
+        for x, y in hair | grown:
+            for dx, dy in ((-1, 0), (1, 0), (0, -1)):
+                if 0 <= x + dx < 17 and y + dy >= 0 and grid[y + dy][x + dx] == ".":
+                    grid[y + dy][x + dx] = "k"
+    elif style == "bun":
+        middle = {id(SIDE): 11, id(FRONT_LEFT): 9, id(BACK_LEFT): 9}.get(id(art), 8)
+        knot = (".kkk.", "kaAak", "kaaak", "kaaak")
+        for dy, row in enumerate(knot):
+            for dx, letter in enumerate(row):
+                if letter != ".":
+                    grid[dy][middle - 2 + dx] = letter
+    return grid
+
+
+# What sets one face apart from the next, laid over any of the haircuts.
+FEATURES = ["messy", "aged", "stubble", "beard", "lovely", "handsome", "plain", "glasses"]
+
+
+def add_feature(name, grid, eyes):
+    """Change a face for one of the FEATURES. `eyes` are the columns the eyes are in."""
+    top = HEADROOM
+
+    def put(x, row, letter, over="sS"):
+        if 0 <= x < 17 and grid[top + row][x] in over:
+            grid[top + row][x] = letter
+
+    if name == "messy":  # tufts that would not lie down
+        for x, row in ((5, 0), (6, -1), (9, 0), (12, 0), (13, 1)):
+            if grid[top + row][x] in "k.":
+                grid[top + row][x] = "a"
+                if grid[top + row - 1][x] == ".":
+                    grid[top + row - 1][x] = "k"
+        return
+    if not eyes:
+        return
+    middle = sum(eyes) // len(eyes)
+    both = len(eyes) > 1
+    chin = range(middle - 2, middle + (3 if both else 2))
+    for x in eyes:
+        out = -1 if x < middle or not both else 1
+        if name == "aged":
+            put(x, 9, "S")
+            put(x - out, 9, "S")
+            put(x + out, 6, "S")
+        elif name == "lovely":
+            put(x + out, 7, "k")  # lashes
+            put(x + out, 9, "S")
+        elif name == "handsome":
+            put(x, 5, "a")  # a good brow, and cheekbones
+            put(x - out, 5, "a")
+            put(x + out, 9, "S")
+            put(x + out, 10, "S")
+        elif name == "plain":
+            put(x, 9, "S")
+            put(x - out, 6, "S")
+            put(x + out, 10, "S")
+        elif name == "glasses":
+            for dx, row in ((-1, 8), (1, 8), (-1, 9), (0, 9), (1, 9)):
+                put(x + dx, row, "W")
+            if both:
+                for bridge in range(min(eyes) + 2, max(eyes) - 1):
+                    put(bridge, 7, "W")
+    if name == "lovely":
+        for x in range(middle - 1, middle + (2 if both else 1)):
+            put(x, 10, "m")
+    elif name == "plain":
+        put(middle + 1, 8, "S")
+        put(middle, 9, "S")
+        put(middle + 2, 5, "S")
+    elif name in ("stubble", "beard"):
+        shade = "S" if name == "stubble" else "a"
+        for x in chin:
+            put(x, 11, shade, "sSm")
+            if name == "beard" and x in (min(chin), max(chin)) or name == "stubble":
+                put(x, 10, shade, "sS")
+            if name == "beard":
+                put(x, 9, shade)
+
+
+def head_sheet():
+    """A row for each of HAIRSTYLES, then one of overlays for each of FEATURES. Across:
+    heads for each of POSES and the one used behind a desk, in each of the EXPRESSIONS."""
+    w, h = HEAD_CELL
+    heads = [(art, mirror) for art, _, mirror in POSES] + [(SEATED, False)]
+
+    def eyes_of(grid):
+        row = grid[HEADROOM + 7]
+        return [x for x in range(1, 16) if row[x] == "k" and row[x - 1] in "sS" and row[x + 1] in "sS"]
+
+    def draw():
+        for e, kind in enumerate(EXPRESSIONS):
+            for p, (art, mirror) in enumerate(heads):
+                x = (p + e * len(heads)) * w
+
+                def face(style):
+                    grid = cut_hair(style, art)
+                    lower = ["".join(r) for r in grid[HEADROOM:]]
+                    return grid[:HEADROOM] + [list(r) for r in with_expression(lower, kind)]
+
+                def show(row, grid):
+                    rows = ["".join(r[::-1] if mirror else r) for r in grid]
+                    for dy, letters in enumerate(rows):
+                        for dx, letter in enumerate(letters):
+                            if letter in FIGURE:
+                                dot(x + dx, row * h + dy, FIGURE[letter])
+
+                for n, style in enumerate(HAIRSTYLES):
+                    show(n, face(style))
+                before = face("short")
+                for n, name in enumerate(FEATURES):
+                    after = [list(r) for r in before]
+                    add_feature(name, after, eyes_of(cut_hair("short", art)))
+                    changed = [
+                        [a if a != b else "." for a, b in zip(new, old)] for new, old in zip(after, before)
+                    ]
+                    show(len(HAIRSTYLES) + n, changed)
+
+    return cutout(w * len(EXPRESSIONS) * len(heads), h * (len(HAIRSTYLES) + len(FEATURES)), draw)
+
+
+# What people wear below the collar: in a skirt or not, turned out neatly or not.
+OUTFITS = [(False, False), (True, False), (False, True), (True, True)]
+
+
+def dress(rows, skirt, untidy):
+    """A figure from the collar down, in one of the OUTFITS."""
+    rows = bald_body(rows)
+    if skirt and len(rows) > 22:
+        rows[19] = rows[19].replace("nkn", "nnn")
+        rows[20:22] = [r.replace("n", "s").replace("N", "S") for r in rows[20:22]]
+    if untidy:  # a shirt tail out, a tie gone sideways
+        rows = [r.replace("CCCCC", "CwwCC").replace("wwrww", "wrwww").replace("wwrrww", "wrrwww") for r in rows]
+    return rows
+
+
+def walk_sheet():
+    """One row per outfit, a column of three frames for each of POSES. No heads."""
     w, h = CELL
 
     def draw():
-        for n, person in enumerate(people):
+        for n, outfit in enumerate(OUTFITS):
             for p, (art, facing, mirror) in enumerate(POSES):
                 for phase in range(3):
-                    rows = step_frame(bald_body(rows_of(art, False)), facing, phase)
+                    rows = step_frame(dress(rows_of(art, False), *outfit), facing, phase)
                     rows = [r[::-1] if mirror else r for r in rows]
-                    x = (p * 3 + phase) * w
-                    sprite(x, n * h, "\n" + "\n".join(rows), person_key(*person))
+                    sprite((p * 3 + phase) * w, n * h, "\n" + "\n".join(rows), FIGURE)
 
-    return cutout(w * 3 * len(POSES), h * len(people), draw)
-
-
-def head_sheet(people):
-    """One row per person: heads for each of POSES and the one used behind a desk, then
-    the same again for each of the other EXPRESSIONS."""
-    w, h = HEAD_CELL
-
-    def draw():
-        for n, person in enumerate(people):
-            heads = []
-            for art, _, mirror in POSES:
-                rows = head_only(rows_of(art, person[5]), rows_of(art, False))
-                heads.append([" " + (r[::-1] if mirror else r) for r in rows])
-            short = SEATED.strip("\n").split("\n")
-            long = SEATED_LONG.strip("\n").split("\n")
-            heads.append(head_only(long if person[5] else short, short))
-            for e, kind in enumerate(EXPRESSIONS):
-                for p, rows in enumerate(heads):
-                    rows = with_expression(rows, kind)
-                    x = (p + e * len(heads)) * w
-                    sprite(x, n * h, "\n" + "\n".join(rows), person_key(*person))
-
-    return cutout(w * len(EXPRESSIONS) * (len(POSES) + 1), h * len(people), draw)
+    return cutout(w * 3 * len(POSES), h * len(OUTFITS), draw)
 
 
 SEAT_CELL = (30, 32)  # people sitting; their art starts 4px in, so arms can reach out
@@ -1441,18 +1587,18 @@ SEAT_SHEET_COLUMNS = _column
 
 
 
-def seat_sheet(people):
-    """One row per person: headless bodies seated facing left, right, front and back,
+def seat_sheet():
+    """One row per outfit: headless bodies seated facing left, right, front and back,
     then everything in SEAT_COLUMNS: working arms and gestures."""
     w, h = SEAT_CELL
+    key = FIGURE
 
     def draw():
-        for n, person in enumerate(people):
-            key = person_key(*person)
+        for n, (skirt, untidy) in enumerate(OUTFITS):
             y = n * h
             for col, face in enumerate(("left", "right")):
-                sit_side(col * w + 4, y, face, key)
-            front = bald_body(SEATED.strip("\n").split("\n"))
+                sit_side(col * w + 4, y, face, key, skirt)
+            front = dress(SEATED.strip("\n").split("\n"), skirt, untidy)
             sprite(2 * w + 4, y, "\n" + "\n".join(front), key)
             back = bald_body(rows_of(BACK, False))[:19]
             sprite(3 * w + 4, y, "\n" + "\n".join(back), key)
@@ -1468,17 +1614,18 @@ def seat_sheet(people):
                         col = SEAT_COLUMNS[kind][pose] + frame
                         gesture(col * w + 4, y, pose, key, kind, frame)
 
-    return cutout(w * SEAT_SHEET_COLUMNS, h * len(people), draw)
+    return cutout(w * SEAT_SHEET_COLUMNS, h * len(OUTFITS), draw)
 
 
 CARRY_CELL = (25, 24)  # arms and a folder, laid over a walking frame 4px in
 
 
-def carry_sheet(people):
-    """One row per person, one column for each of POSES: arms holding a document."""
+def carry_sheet():
+    """One column for each of POSES: arms holding a document."""
     w, h = CARRY_CELL
+    key = FIGURE
 
-    def sleeve(x, y, w, key):
+    def sleeve(x, y, w):
         rect(x, y - 1, w, 5, "ink")
         rect(x, y, w, 3, key["c"])
 
@@ -1487,33 +1634,31 @@ def carry_sheet(people):
         held_page(x, y, w, h)
 
     def draw():
-        for n, person in enumerate(people):
-            key = person_key(*person)
-            y = n * h
-            for p, (art, _, mirror) in enumerate(POSES):
-                x = p * w + 4
-                # `m` mirrors a rectangle's left edge within the 17px walking frame.
-                m = (lambda a, b, x=x: x + 17 - a - b) if mirror else (lambda a, b, x=x: x + a)
-                if art is FRONT:
-                    for left in (2, 11):
-                        sleeve(x + left, y + 16, 4, key)
-                    folder(x + 4, y + 13, 9)
-                    for hand in (x + 3, x + 12):
-                        rect(hand, y + 17, 2, 3, key["s"])
-                elif art is FRONT_LEFT:
-                    folder(m(0, 10), y + 13, 10)
-                    sleeve(m(8, 5), y + 17, 5, key)
-                    rect(m(7, 2), y + 17, 2, 3, key["s"])
-                elif art is SIDE:
-                    folder(m(-2, 8), y + 12, 8)
-                    sleeve(m(4, 6), y + 16, 6, key)
-                    rect(m(3, 2), y + 16, 2, 3, key["s"])
-                elif art is BACK:
-                    folder(x + 12, y + 13, 5, 8)  # just its edge, past the elbow
-                else:
-                    folder(m(-1, 5), y + 13, 5, 8)
+        y = 0
+        for p, (art, _, mirror) in enumerate(POSES):
+            x = p * w + 4
+            # `m` mirrors a rectangle's left edge within the 17px walking frame.
+            m = (lambda a, b, x=x: x + 17 - a - b) if mirror else (lambda a, b, x=x: x + a)
+            if art is FRONT:
+                for left in (2, 11):
+                    sleeve(x + left, y + 16, 4)
+                folder(x + 4, y + 13, 9)
+                for hand in (x + 3, x + 12):
+                    rect(hand, y + 17, 2, 3, key["s"])
+            elif art is FRONT_LEFT:
+                folder(m(0, 10), y + 13, 10)
+                sleeve(m(8, 5), y + 17, 5)
+                rect(m(7, 2), y + 17, 2, 3, key["s"])
+            elif art is SIDE:
+                folder(m(-2, 8), y + 12, 8)
+                sleeve(m(4, 6), y + 16, 6)
+                rect(m(3, 2), y + 16, 2, 3, key["s"])
+            elif art is BACK:
+                folder(x + 12, y + 13, 5, 8)  # just its edge, past the elbow
+            else:
+                folder(m(-1, 5), y + 13, 5, 8)
 
-    return cutout(w * len(POSES), h * len(people), draw)
+    return cutout(w * len(POSES), h, draw)
 
 
 # ---- pieces that give each department its character
@@ -1593,19 +1738,34 @@ def stock_rack(x, y):
         rect(x + dx + 2, y + dy + h - 4, 3, 2, "le1")
 
 
-def hand_truck(x, y):
-    """A sack barrow with two parcels on it."""
-    shadow(x, y + 34, 22, 3)
-    rect(x + 1, y, 2, 34, "st0")
-    rect(x + 15, y, 2, 34, "st0")
-    rect(x + 1, y, 16, 2, "le1")
-    box(x + 2, y + 18, 15, 13, "oak3")
-    rect(x + 8, y + 19, 3, 11, "cr0")
-    box(x + 4, y + 8, 11, 11, "oak1")
-    rect(x + 8, y + 9, 2, 9, "oak3")
-    rect(x, y + 31, 19, 2, "ink")
-    for dx in (0, 14):
-        box(x + dx, y + 30, 5, 6, "st0")
+def server_rack(x, y):
+    """Two cabinets of machines, a few of them blinking about it."""
+    shadow(x + 1, y + 42, 62, 3)
+    for dx in (0, 32):
+        box(x + dx, y, 30, 44, "st0")
+        rect(x + dx + 2, y + 2, 26, 1, "st1")
+        rect(x + dx + 3, y + 5, 24, 35, "ink")
+        for row in range(6):
+            top = y + 6 + row * 5 + row // 3 * 3
+            rect(x + dx + 4, top, 22, 4, "navy")
+            rect(x + dx + 5, top + 1, 9, 1, "navy2")
+            rect(x + dx + 19, top + 1, 2, 1, "g3" if (row + dx) % 3 else "br2")
+            rect(x + dx + 23, top + 1, 1, 1, "g3" if row % 2 else "le2")
+
+
+def gong(x, y):
+    """Struck, at some length, whenever anybody closes a deal."""
+    shadow(x + 1, y + 42, 34, 3)
+    rect(x + 1, y, 32, 4, "ink")
+    rect(x + 2, y + 1, 30, 2, "wal3")
+    for dx in (2, 28):
+        rect(x + dx, y + 3, 4, 40, "ink")
+        rect(x + dx + 1, y + 3, 2, 39, "wal2")
+        box(x + dx - 3, y + 40, 10, 4, "wal2")
+    for dx in (12, 21):
+        rect(x + dx, y + 4, 1, 6, "cr0")
+    for inset, colour in ((0, "ink"), (1, "br1"), (4, "br0"), (5, "br1"), (8, "br2")):
+        pen.ellipse([x + 6 + inset, y + 9 + inset, x + 27 - inset, y + 31 - inset], fill=PAL[colour])
 
 
 def mop_and_bucket(x, y):
@@ -1747,7 +1907,7 @@ def office_chair(x, y, face):
     rect(m(3, 1), y + 15, 1, 1, "br1")
 
 
-def sit_side(x, y, face, key):
+def sit_side(x, y, face, key, skirt=False):
     """Headless person sitting side-on; x and y match office_chair()."""
     m = mx(x, 22, face)
     rows = bald_body(rows_of(SIDE, False))[:19]
@@ -1756,6 +1916,8 @@ def sit_side(x, y, face, key):
     sprite(m(4, 15), y, "\n" + "\n".join(rows), key)
     box(m(16, 6), y + 18, 6, 11, key["n"])
     box(m(9, 13), y + 17, 13, 5, key["n"])
+    if skirt:
+        rect(m(17, 4), y + 22, 4, 5, key["s"])
     rect(m(17, 5), y + 27, 5, 2, "le1")
     rect(m(16, 6), y + 29, 6, 1, "ink")
 
@@ -1875,12 +2037,18 @@ def parcel(x, y):
     rect(x + 2, y + 4, 9, 1, "oak0")
 
 
-def truck(x, y):
-    box(x, y + 1, 9, 7, "cr2")
-    box(x + 8, y + 3, 5, 5, "le1")
-    rect(x + 9, y + 4, 2, 2, "sky")
-    for dx in (2, 9):
-        rect(x + dx, y + 8, 2, 2, "ink")
+def draft(x, y):
+    """Copy for the website, much corrected."""
+    for dx, dy in ((2, 0), (0, 2)):
+        box(x + dx, y + dy, 10, 9, "cr2")
+    for j in (4, 6, 8):
+        rect(x + 2, y + j, 6, 1, "le2" if j == 6 else "oak0")
+
+
+def swatches(x, y):
+    """Colour cards fanned out, all of them nearly the right green."""
+    for i, colour in enumerate(("g1", "g3", "tc2", "br2")):
+        box(x + i * 3, y + i % 2, 5, 10, colour)
 
 
 def clipboard(x, y):

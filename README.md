@@ -3,8 +3,9 @@
 Immersive RPG-style business simulator to learn business skills and strategic thinking in context.
 
 So far: a walkable office. You are the CEO's apprentice, and you can explore the
-lobby, executive office, conference room, break room and three departments. One of them
-hides a storage closet.
+lobby, executive office, conference room, break room and four departments. One of them
+hides a storage closet. Every new game hires a different 46 colleagues, with characters,
+politics, allies and enemies of their own. [How they work](docs/people.md) (spoilers).
 
 ## Play it
 
@@ -24,6 +25,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | --- | --- |
 | `index.html`, `src/style.css` | The page around the game |
 | `src/game.js` | Drawing, controls, changing rooms, using furniture |
+| `src/people.js` | Who works here: the org chart, traits and politics, rolled for each game |
+| `src/relations.js` | Allies, enemies, gossip and who knows what about whom |
+| `src/looks.js` | What each of them looks like |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |

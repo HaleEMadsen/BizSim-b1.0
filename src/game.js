@@ -20,12 +20,12 @@
   const message = document.getElementById("message");
 
   const images = {};
-  function load(name) {
+  function load(name, src = `assets/${name}.png`) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve((images[name] = img));
       img.onerror = () => reject(new Error(`Could not load assets/${name}.png`));
-      img.src = `assets/${name}.png`;
+      img.src = src;
     });
   }
 
@@ -44,7 +44,9 @@
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, moving: false };
   const company = createCompany();
-  const staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info));
+  const crew = createPeople();
+  const looks = [PLAYER_LOOK, ...crew.people.map((who) => lookOf(who))]; // one row of art each
+  const staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
   for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
 
   function playerBlocked(x, y) {
@@ -98,14 +100,18 @@
 
   // ---- reading
 
-  const NAMES = { executive: "Executive", lobby: "Reception", cfo: "Finance", coo: "Operations", cao: "Administration" };
-  const staffing = (() => {
-    const count = (id) => rooms[id].seats.filter((s) => s.person !== null).length;
-    const ids = Object.keys(NAMES);
+  const NAMES = {
+    executive: "Executive", lobby: "Reception", cfo: "Finance", coo: "Operations",
+    sales: "Sales & Marketing", hr: "People & Legal",
+  };
+  const staffing = {
     // One more in the executive office: you.
-    const heads = ids.map((id) => count(id) + (id === "executive" ? 1 : 0));
-    return { departments: ids.map((id, n) => [NAMES[id], heads[n]]), total: heads.reduce((a, b) => a + b) };
-  })();
+    departments: Object.entries(NAMES).map(([id, name]) => [
+      name, crew.people.filter((p) => p.job.dept === id).length + (id === "executive" ? 1 : 0),
+    ]),
+    total: crew.people.length + 1,
+    remote: crew.people.filter((p) => p.remote).length,
+  };
   const page = document.getElementById("page");
   const opened = new Map(); // how often each thing has been read, so shelves have more to say
   let reading = null;
@@ -416,11 +422,11 @@
     }
   }
 
-  // Column order of assets/people.png, as listed in tools/art/kit.py.
+  // Column order of the walking sheet in assets/figures.js, as listed in tools/art/kit.py.
   const POSES = [
     "down", "up", "left", "right", "down-left", "down-right", "up-left", "up-right",
   ];
-  // assets/heads.png adds one more, bent over a desk, and has the lot in each expression.
+  // The sheet of heads adds one more, bent over a desk, and has the lot in each expression.
   const HEADS = [...POSES, "desk"];
   const EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"];
 
@@ -452,7 +458,7 @@
     const pose = HEADS.indexOf((!asleep && who.head) || ahead);
     const column = pose + EXPRESSIONS.indexOf(face) * HEADS.length;
     const [dx, dy] = headOffset(who, body);
-    ctx.drawImage(images.heads, column * w, who.look * h, w, h, x + dx, y + dy, w, h);
+    ctx.drawImage(images.heads, column * w, who.look * h, w, h, x + dx, y + dy - BIZSIM.headroom, w, h);
   }
 
   /** Heads hang when someone is upset, drop when they doze and jerk when they sneeze. */
@@ -493,7 +499,7 @@
     ctx.fillRect(x + 1 + (drift % 2), y - 3 - drift, 1, 2);
   }
 
-  // Columns of assets/seated.png, by what is drawn and then which way they sit.
+  // Columns of the seated sheet, by what is drawn and then which way they sit.
   const COLUMNS = BIZSIM.seatColumns;
   const FRAME_RATE = { scratch: 6, phone: 1.5, read: 0.4, sip: 0.9, stretch: 1.5 };
   function drawSeatArt(look, column, x, y) {
@@ -905,9 +911,13 @@
     canvas.focus();
   });
 
-  const names = ["people", "heads", "seated", "carry", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
-  Promise.all(names.map(load)).then(
+  const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
+  Promise.all([
+    ...names.map((name) => load(name)),
+    ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
+  ]).then(
     () => {
+      Object.assign(images, dressEveryone(images, looks));
       addEventListener("resize", resize);
       resize();
       enter(roomId);

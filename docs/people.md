@@ -1,0 +1,174 @@
+# The people of BizSim
+
+Who works in the office, how they are made at the start of a game, and what they think of
+each other. The source is *NPC Personality Mechanics* in the BizSim Drive folder; this is
+that document as built. Where the numbers had to be chosen, they are marked *(chosen)*.
+
+**None of this is shown to the player.** They read it off faces, desks, clothes and who
+sits with whom. Nothing here uses an LLM yet, but the data is laid out for one.
+
+| Part | Code |
+| --- | --- |
+| Org chart, demographics, traits, politics | `src/people.js` |
+| Allies, enemies, knowledge, gossip, standing | `src/relations.js` |
+| Appearance | `src/looks.js` |
+| Behaviour | `src/staff.js`, `src/manners.js`, `src/desks.js` |
+| Checks | `tests/people.test.js`, `tests/staff.test.js` |
+
+## 1. Org chart: 46 people, and you
+
+| Department | Head | Teams |
+| --- | --- | --- |
+| Executive | CEO | |
+| Lobby | | Receptionist |
+| Finance (8) | CFO | **Accounting:** controller, 2 accountants, billing & payroll specialist, financial planning analyst. **Corporate Development:** lead, analyst |
+| Operations (16) | COO | **Engineering:** lead, 6 developers, DevOps engineer. **Product:** manager, associate manager, designer. **Customer Success:** lead, 3 support reps |
+| Sales & Marketing (11) | VP | **Sales:** manager, 3 account executives, 2 sales development reps. **Marketing:** lead, content writer, growth specialist, designer |
+| People & Legal (9) | VP | **Legal:** counsel, paralegal, compliance analyst. **People:** HR lead, recruiter. **Office:** office manager, IT support, coordinator |
+
+Ranks run 4 (CEO), 3 (chiefs and VPs), 2 (leads), 1 (everyone else). The CEO, both chiefs
+and both VPs count as "C-suite/VP" below. "Three chiefs" is read as the CEO, CFO and COO.
+
+Each game, 5 to 8 rank-1 people whose jobs allow it work from home, never more than half a
+team *(chosen)*. Their desks stay empty. They still have traits, allies and enemies.
+
+## 2. Demographics
+
+Quotas for the whole company, drawn afresh each game:
+
+- **Sex:** 50–70% men, the rest women.
+- **Age:** 20–30% young, 50–60% middle-aged, the rest old. C-suite and VPs are never young.
+- **Race:** 70–90% white, the rest black or brown.
+
+Within the quotas, jobs lean:
+
+| Mostly men | Mostly women | Younger | Middle-aged |
+| --- | --- | --- | --- |
+| CFO, Corporate Development, Engineering, Sales | Accountants, Customer Success, Marketing, People & Legal | Operations, Sales & Marketing | People & Legal |
+
+## 3. Traits
+
+Nine, each from 1 to 100. Each is rolled on a bell curve around 50 with a standard
+deviation of 18 *(chosen)*. Conscientiousness and competence are rolled together at
+r = 0.4. Then every row that applies is added, and the result is kept within 1–100.
+
+| | Bea | Com | Gos | Int | Ext | Agr | Neu | Ope | Con |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Woman | +4 | | +5 | | +2 | +4 | +4 | | +2 |
+| Man | | | | | −2 | −3 | −3 | | |
+| Young | +7 | −3 | | | | +3 | | | |
+| Old | −5 | +8 | | | | | −7 | | |
+| C-suite, VPs | +10 | +7 | | | | −3 | | | +3 |
+| Finance | | | | +5 | | | | | +10 |
+| Analysts (Finance) | | | | | −5 | | | +5 | |
+| Sales | | | | | +15 | −5 | −5 | | |
+| Sales development reps | | −5 | | | | | | | |
+| Marketing | | | | | | | | +15 | |
+| Engineering | | | | | −10 | | | +10 | |
+| DevOps | | | | | | | | | +10 |
+| Product | | | | | +5 | | | +10 | |
+| Customer Success | | | | | | +10 | −5 | | |
+| People | | | | | +5 | +10 | | | |
+| Legal | | | | | | −5 | | −5 | +10 |
+| Office and IT | | | | | | | | | +5 |
+
+Race is not in the table and changes no trait.
+
+### What each one does today
+
+| Trait | How it shows |
+| --- | --- |
+| Beauty | In the face. Heads turn; colleagues seek them out, forgive a bump, and rate them kindly |
+| Competence | Hardly at all. A boss looking over their shoulder is a little more often pleased |
+| Gossip | How readily they pass on what they know about others |
+| Integrity | Low: more and longer breaks, and papers gone from an enemy's desk. High: the first to ask why you are loitering |
+| Extraversion | Says hello, starts chats, does the talking in meetings |
+| Agreeableness | Low: argues, talks over people, complains to HR |
+| Neuroticism | Sour moods, short answers, slow to get over things |
+| Openness | Likelier to stop for you, or to hover with something to say; easier to know |
+| Conscientiousness | A tidy desk and tidy hair. Low: clutter, stubble, a shirt tail out, the phone |
+
+### Beauty
+
+It earns people better treatment than they deserve, from −1 to 1:
+
+- **Women:** in a straight line, from −1 at beauty 0 through 0 at 50 to 1 at 100.
+- **Men:** nothing below 80, 0.5 from 80, 1 from 90.
+
+## 4. Politics
+
+From 1 (progressive) to 100 (conservative), rolled last, so that it follows from the traits
+and never the reverse. It starts at 50 with a standard deviation of 12, then *(sizes chosen)*:
+
+| Toward conservative | Toward progressive |
+| --- | --- |
+| Old +10 | Young −4, and a young woman a further −7 |
+| Finance or Operations +8 | People & Legal −8 |
+| C-suite or VP +8 | Black or brown −16 |
+| Man +4 | Openness −0.35 a point above 50 |
+| Conscientiousness +0.1 a point | Neuroticism and gossip −0.15 a point, agreeableness −0.08 |
+
+## 5. Allies and enemies
+
+Everyone has at least one of each. An **alliance** is mutual. An **enemy** is how one person
+sees another, and the other may have no idea. Everyone else is neutral.
+
+**What makes allies:** the same team, then the same department; both being executives;
+similar politics; similar age; both being black or brown; both being women; beauty;
+agreeableness. Competence and conscientiousness win allies among those above you.
+Rank, beauty and extraversion widen a circle, and women's are larger. If two women share a
+woman ally, they often become allies too, so their networks knit together.
+
+**What makes an enemy, in the eye of the beholder:** opposite politics; working close by;
+both being executives. The disagreeable resent the incompetent and rivals of their own
+rank. The less integrity someone has, the more another's competence looks like a threat,
+most of all a subordinate's to a manager. High integrity and agreeableness mean fewer
+enemies on the list, though not on anyone else's.
+
+| Rank | Allies, about | Enemies, about |
+| --- | --- | --- |
+| Staff | 3 | 1 to 2 |
+| Leads | 4 | 2 |
+| Chiefs and VPs | 5 | 3 to 4 |
+| CEO | 5 to 6 | 4 to 5 |
+
+**What it does today:** allies visit, take coffee together and share gossip. Enemies walk
+past without a word, bristle, argue, and are watched more closely if the boss is the one with
+the grudge. Now and then a schemer takes a paper from an absent enemy's desk, or
+someone takes a complaint to People, where it helps a great deal to have a friend.
+
+## 6. Who knows what about whom
+
+For every pair, how well one knows the other, from 0 to 1 *(chosen)*:
+
+| Tie | Starts near |
+| --- | --- |
+| Same team | 0.80 |
+| Boss and direct reports, including the CEO and the executives | 0.65 |
+| Same department, or both executives | 0.50 |
+| Both team leads | 0.25 |
+| Nobody in particular | 0.08 |
+
+Allies know each other better (+0.2), and open people are easier to know. Gossip then
+spreads it: six rounds of it before the game starts, and live in every chat after that. News loses
+a fifth of its detail with each telling and takes on the teller's bias, less so from people
+of high integrity.
+
+`crew.opinion(a, b)` gives what *a* believes about *b*: a guess at every trait and at their
+politics, how sure *a* is, and who told them. Beauty is plain to all. Integrity is almost
+invisible until you know someone. Beauty and friendship flatter; enmity blackens. This is
+the call to feed an LLM when the player asks somebody for gossip.
+
+`staff.events` keeps the last 300 things done behind people's backs: gossip, arguments,
+complaints and sabotage, each with who, about whom, when and where.
+
+## 7. Standing
+
+`crew.standing(p)` says how someone's career is going, from 1 to 100. Competence counts,
+but the allies and enemies they have count for more, weighted by rank, with Legal, People
+and their VP counting above theirs. Beauty helps. An upheld complaint hurts.
+Nothing uses it yet. It is there for promotions and layoffs.
+
+## 8. Not built yet
+
+Written conversations, promotions, scandals, and anything the player can do about any of it.

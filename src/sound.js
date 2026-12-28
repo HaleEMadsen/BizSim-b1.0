@@ -27,7 +27,8 @@
     conference: { music: 0.35, bright: 1000, murmur: 0.012, keys: 0 },
     cfo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
     coo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
-    cao: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
+    sales: { music: 0.5, bright: 1700, murmur: 0.034, keys: 0.8 },
+    hr: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
     storage: { music: 0.2, bright: 700, murmur: 0.004, keys: 0 },
   };
 

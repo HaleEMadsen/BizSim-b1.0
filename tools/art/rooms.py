@@ -71,9 +71,10 @@ def on_wall(kind, cx, w=36, stand=None, info=None):
     use(kind, (cx - w // 2, 40, w, 16), None, [stand or cx, 63], info=info)
 
 
-def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff"):
+def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff", right_team=None):
     """Staff desks, one for each of `left` and `right` that is not None. `on_left` and
-    `on_right` dress each desk; see kit.pod_desk()."""
+    `on_right` dress each desk; see kit.pod_desk(). `right_team` is for a desk lent to
+    another team."""
     sides = []
     for who, face, side in ((left, "right", -1), (right, "left", 1)):
         if who is None:
@@ -86,7 +87,7 @@ def put_pod(cx, y, team, on_left, on_right=None, left="staff", right="staff"):
         visit = [cx + side * 14, y + 41, "up"]
         stand = [cx + side * 34, y + 10]
         area = [x, y + 4, 22, 14]
-        seat(who, face, x, y - 13, y + 18, stand, aisle, visit, area, behind, team=team)
+        seat(who, face, x, y - 13, y + 18, stand, aisle, visit, area, behind, team=side > 0 and right_team or team)
         if who == "spare":
             use("spare-desk", area, None, aisle, [face, x, y - 13, y + 18])
     clutter = {-1: on_left, 1: on_right}
@@ -217,10 +218,10 @@ def org_chart(cx):
     rect(cx - 22, 21, 44, 24, "oak3")
     box(cx - 5, 22, 10, 7, "cr2", "le0")
     rect(cx, 29, 1, 4, "le0")
-    rect(cx - 14, 32, 29, 1, "le0")
-    for x in (cx - 18, cx - 4, cx + 10):
-        rect(x + 4, 32, 1, 3, "le0")
-        box(x, 35, 9, 7, "cr2", "g1")
+    rect(cx - 16, 32, 33, 1, "le0")
+    for x in (cx - 20, cx - 9, cx + 2, cx + 13):
+        rect(x + 3, 32, 1, 3, "le0")
+        box(x, 35, 8, 7, "cr2", "g1")
 
 
 def grandfather_clock(x, y):
@@ -319,10 +320,9 @@ def lobby():
     back_door(288, "conference", "conf")
     side_exit("left", 96, "cfo", "cfo")
     side_exit("left", 266, "coo", "coo")
-    side_exit("right", 96, "cao", "cao")
+    side_exit("right", 96, "hr", "hr")
     side_exit("right", 266, "break", "brk", tile=True)
-    picture(352, 0, 2)
-    on_wall("picture", 352)
+    back_door(352, "sales", "sales")
     org_chart(200)
     on_wall("org-chart", 200, 50, info="org-chart")
     clock = 36, 50, 16, 13
@@ -363,8 +363,8 @@ ROWS = 94, 184, 274  # one per team: the lead's desk, then the staff desks
 
 
 def cfo():
-    begin(*DEPARTMENT)
-    shell([16, 80, 148, 216, 284, 352, 420, 480])
+    begin(432, 368)
+    shell([16, 80, 148, 216, 284, 352, 416])
     side_exit("right", 122, "lobby")
     put_shelf(28, 13, info="accounting")
     picture(114, 0, 1)
@@ -372,26 +372,23 @@ def cfo():
     on_wall("chart", 182, info="recurring")
     certs(250, 0)
     on_wall("certificates", 250, info="credentials")
-    picture(386, 0, 3)
-    vault = 437, 50, 26, 15
-    use("safe", vault, place(lambda: safe(437, 35), 65, vault))
     world_clocks(318, 0)
+    vault = 371, 50, 26, 15
+    use("safe", vault, place(lambda: safe(371, 35), 65, vault))
     head_office("cfo", 88, "g")
-    stand_on_floor(ticker, 446, 184, 23, 35)
-    stand_on_floor(trophies, 176, 316, 58, 32, 20)
-    put_snake(260, 347)
-    sales, control, corp = ROWS
-    lead_desk(200, sales, "Sales & Marketing", headset, stickies)
-    put_pod(306, sales, "Sales & Marketing", (headset, 2, desk_mug), (stickies, 12, None))
-    put_pod(412, sales, "Sales & Marketing", (headset, 11, cactus), right=None)
-    lead_desk(200, control, "Controller", calculator, ledger)
-    put_pod(306, control, "Controller", (calculator, 10, pens), (ledger, 3, None))
+    accounts, middle, corp = ROWS
+    lead_desk(200, accounts, "Accounting", calculator, ledger)
+    put_pod(306, accounts, "Accounting", (calculator, 10, pens), (ledger, 3, desk_mug))
+    for x, info in ((172, "income"), (200, "balance"), (228, "cash")):
+        put_cabinet(x, middle - 2, info)
+    put_pod(306, middle, "Accounting", (stamp, 11, cactus), (calculator, 2, None))
+    stand_on_floor(ticker, 384, 200, 23, 35)
     lead_desk(200, corp, "Corporate Development", folders, ledger)
-    put_pod(306, corp, "Corporate Development", (folders, 5, None), (ledger, 1, apple))
-    for x, info in ((30, "income"), (58, "balance"), (86, "cash")):
-        put_cabinet(x, 310, info)
-    nook("stool", meeting_table(84, 236), [66, 240, 36, 18])
-    put_ficus(456, 344)
+    put_pod(306, corp, "Corporate Development", (folders, 5, apple), None, right="spare")
+    nook("stool", meeting_table(84, 218), [66, 222, 36, 18])
+    stand_on_floor(trophies, 30, 312, 58, 32, 20)
+    put_snake(124, 347)
+    put_ficus(392, 344)
     return finish()
 
 
@@ -403,27 +400,29 @@ def coo():
     bookcase = place(lambda: shelf(28, 13, 2), 60)
     use("books", (28, 43, 38, 19), bookcase)
     hidden_door(47, "storage", bookcase)
-    for cx, info in ((114, "sprint"), (182, "supplies")):
+    for cx, info in ((114, "sprint"), (182, "onboarding")):
         kanban(cx, 0)
         on_wall("planning", cx, 44, info=info)
     picture(250, 0, 3)
+    window(318, 0)
+    on_wall("window", 318)
     chartboard(386, 0)
     on_wall("chart", 386, info="support")
     put_snake(456, 71)
-    route_map(318, 0)
     head_office("coo", 88, "r")
-    stand_on_floor(stock_rack, 176, 318, 64, 32, 14)
-    stand_on_floor(hand_truck, 100, 298, 19, 36)
-    stand_on_floor(water_cooler, 448, 188, 15, 36)
-    product, logistics, supply = ROWS
-    lead_desk(200, product, "Product Development", phone_mockup, stickies)
-    put_pod(306, product, "Product Development", (phone_mockup, 3, note), (stickies, 10, cactus))
-    put_pod(412, product, "Product Development", (stickies, 6, desk_mug), (phone_mockup, 12, None))
-    lead_desk(200, logistics, "Logistics", parcel, clipboard)
-    put_pod(306, logistics, "Logistics", (parcel, 11, None), (clipboard, 2, pens))
-    lead_desk(200, supply, "Supply Chain", truck, clipboard)
-    put_pod(306, supply, "Supply Chain", (truck, 2, apple), (parcel, 9, note))
-    put_pod(412, supply, "Supply Chain", None, left="spare", right=None)
+    stand_on_floor(server_rack, 176, 306, 62, 44, 14)
+    stand_on_floor(water_cooler, 104, 298, 15, 36)
+    engineering, product, success = ROWS
+    lead_desk(200, engineering, "Engineering", phone_mockup, stickies)
+    put_pod(306, engineering, "Engineering", (stickies, 3, desk_mug), (phone_mockup, 10, cactus))
+    put_pod(412, engineering, "Engineering", (phone_mockup, 6, None), (stickies, 12, desk_mug))
+    lead_desk(200, product, "Product", clipboard, stickies)
+    put_pod(306, product, "Product", (clipboard, 11, None), (phone_mockup, 2, pens))
+    put_pod(412, product, "Engineering", (stickies, 4, apple), (phone_mockup, 3, note))
+    lead_desk(200, success, "Customer Success", headset, photo_frame)
+    put_pod(306, success, "Customer Success", (headset, 2, apple), (headset, 9, note))
+    last = (headset, 10, cactus), (binders, 2, desk_mug)
+    put_pod(412, success, "Customer Success", *last, right_team="Engineering")
 
     def crates():
         crate(30, 312)
@@ -440,7 +439,43 @@ def coo():
     return finish()
 
 
-def cao():
+def sales():
+    begin(*DEPARTMENT)
+    shell([16, 80, 148, 216, 284, 352, 420, 480])
+    south_exit(234, "lobby")
+    picture(46, 0, 2)
+    chartboard(114, 0)
+    on_wall("chart", 114, info="pipeline")
+    kanban(182, 0)
+    on_wall("planning", 182, 44, info="campaigns")
+    route_map(250, 0)
+    on_wall("map", 250, info="territories")
+    picture(318, 0, 4)
+    window(386, 0)
+    on_wall("window", 386)
+    put_shelf(432, 13, 1, "market")
+    head_office("vp-sales", 408, "r")
+    selling, middle, marketing = ROWS
+    lead_desk(76, selling, "Sales", headset, folders)
+    put_pod(182, selling, "Sales", (headset, 2, desk_mug), (folders, 3, cactus))
+    put_pod(288, selling, "Sales", (headset, 11, None), (headset, 2, note))
+    at_gong = 60, middle + 26, 34, 12
+    use("gong", at_gong, place(lambda: gong(60, middle - 6), middle + 38, at_gong))
+    put_pod(182, middle, "Sales", (headset, 9, apple), None, right="spare")
+    stand_on_floor(trophies, 262, middle + 2, 58, 32, 20)
+    lead_desk(76, marketing, "Marketing", stickies, phone_mockup)
+    put_pod(182, marketing, "Marketing", (draft, 2, desk_mug), (stickies, 11, pens))
+    put_pod(288, marketing, "Marketing", (swatches, 4, cactus), right=None)
+    rug(356, 206, 104, 66, "c")
+    nook("stool", meeting_table(408, 226), [390, 230, 36, 18])
+    stand_on_floor(water_cooler, 352, 312, 15, 36)
+    put_cabinet(314, 310, "accounts")
+    put_snake(28, 347)
+    put_ficus(456, 344)
+    return finish()
+
+
+def hr():
     begin(*DEPARTMENT)
     shell([16, 76, 144, 212, 280, 348, 416, 480])
     side_exit("left", 122, "lobby")
@@ -450,19 +485,19 @@ def cao():
     for n, x in enumerate((160, 228, 296, 364, 432)):
         put_shelf(x, 13, n * 2 + 1, "law")
     put_snake(80, 71)
-    head_office("cao", 408, "c")
+    head_office("vp-hr", 408, "c")
     stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16)
     stand_on_floor(notice_board, 322, 309, 54, 42, 8)
     use("notices", (322, 343, 54, 8), None, [349, 336], info="calendar")
     stand_on_floor(water_cooler, 244, 312, 15, 36)
-    people, legal, compliance = ROWS
-    lead_desk(296, people, "Human Resources", photo_frame, candy_jar)
-    put_pod(190, people, "Human Resources", (photo_frame, 11, cactus), (candy_jar, 3, None))
+    people, legal, office = ROWS
+    lead_desk(296, people, "People", photo_frame, candy_jar)
+    put_pod(190, people, "People", None, (photo_frame, 3, cactus), left="spare")
     lead_desk(296, legal, "Legal", scales, law_books)
-    put_pod(190, legal, "Legal", (law_books, 1, desk_mug), (folders, 10, None))
-    lead_desk(296, compliance, "Compliance", binders, stamp)
-    put_pod(190, compliance, "Compliance", (stamp, 12, pens), (binders, 2, note))
-    put_pod(84, compliance, "Compliance", None, left=None, right="spare")
+    put_pod(190, legal, "Legal", (law_books, 1, desk_mug), (binders, 10, None))
+    lead_desk(296, office, "Office", clipboard, candy_jar)
+    put_pod(190, office, "Office", (parcel, 12, pens), (clipboard, 2, note))
+    stand_on_floor(stock_rack, 66, 306, 64, 32, 14)
     for x, info in ((382, "staffing"), (410, "contracts"), (438, "register")):
         put_cabinet(x, 310, info)
     # reading corner
@@ -663,7 +698,8 @@ ROOMS = {
     "conference": ("Conference Room", conference),
     "cfo": ("Finance · CFO", cfo),
     "coo": ("Operations · COO", coo),
-    "cao": ("Administration · CAO", cao),
+    "sales": ("Sales & Marketing · VP", sales),
+    "hr": ("People & Legal · VP", hr),
     "break": ("Break Room", break_room),
     "storage": ("Storage Closet", storage),
 }

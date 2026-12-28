@@ -6,44 +6,44 @@
   // For each team: how high the papers can pile, what else collects, how many of those
   // fit, and about how many seconds of work it takes to add something.
   const JOBS = {
-    Legal: { papers: 12, items: ["folder", "book", "folder", "note"], room: 5, pace: 90 },
-    Compliance: { papers: 9, items: ["folder", "note"], room: 4, pace: 130 },
-    Controller: { papers: 9, items: ["folder", "note", "cup"], room: 4, pace: 120 },
+    Accounting: { papers: 9, items: ["folder", "note", "cup"], room: 4, pace: 120 },
     "Corporate Development": { papers: 7, items: ["folder", "note", "cup"], room: 4, pace: 150 },
-    "Human Resources": { papers: 5, items: ["note", "folder", "wrapper"], room: 3, pace: 170 },
-    "Sales & Marketing": { papers: 4, items: ["note", "cup", "wrapper", "note"], room: 5, pace: 120 },
-    "Product Development": { papers: 3, items: ["note", "cup", "wrapper", "note"], room: 6, pace: 110 },
-    Logistics: { papers: 6, items: ["parcel", "note"], room: 4, pace: 140 },
-    "Supply Chain": { papers: 6, items: ["parcel", "folder"], room: 4, pace: 140 },
+    Engineering: { papers: 3, items: ["cup", "note", "wrapper", "cup"], room: 6, pace: 110 },
+    Product: { papers: 4, items: ["note", "note", "cup", "wrapper"], room: 6, pace: 110 },
+    "Customer Success": { papers: 4, items: ["note", "cup", "wrapper"], room: 5, pace: 130 },
+    Sales: { papers: 5, items: ["note", "cup", "wrapper", "folder"], room: 5, pace: 120 },
+    Marketing: { papers: 4, items: ["note", "book", "cup", "note"], room: 5, pace: 120 },
+    People: { papers: 5, items: ["note", "folder", "wrapper"], room: 3, pace: 170 },
+    Legal: { papers: 12, items: ["folder", "book", "folder", "note"], room: 5, pace: 90 },
+    Office: { papers: 6, items: ["parcel", "note", "parcel", "folder"], room: 4, pace: 140 },
     "Front desk": { papers: 0, items: ["note"], room: 1, pace: 440 },
   };
   const DIRECTOR = { papers: 8, items: ["folder", "note"], room: 3, pace: 190 };
   const CHIEF = { papers: 5, items: ["note"], room: 1, pace: 440 }; // somebody tidies up after the CEO
   const FULL = 3; // sips in a cup
 
-  function createDesks(rooms, random = Math.random) {
+  /** `owners` lists the desks in use: { room, seat, care }, care being conscientiousness. */
+  function createDesks(owners, random = Math.random) {
     const between = (a, b) => a + random() * (b - a);
     const pick = (list) => list[Math.floor(random() * list.length)];
     const desks = new Map();
     const sheet = () => ({ dx: Math.round(between(-1, 1)), dy: Math.round(between(-1, 1)) });
     const jobOf = ({ team, rank }) => JOBS[team] || (rank === 4 ? CHIEF : DIRECTOR);
 
-    for (const [room, { seats }] of Object.entries(rooms))
-      for (const seat of seats) {
-        if (seat.person === null) continue;
-        const job = jobOf(seat);
-        const desk = {
-          room, seat, job, papers: [], items: [], spill: 0,
-          cup: random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null,
-          mess: between(0.6, 1.6), // some people are tidier than others
-          next: 0,
-        };
-        desks.set(seat, desk);
-        const started = random() * 0.55 * desk.mess;
-        while (desk.papers.length < job.papers * started) desk.papers.push(sheet());
-        while (desk.items.length < Math.floor(job.room * started)) drop(desk);
-        desk.next = between(0.3, 1) * job.pace;
-      }
+    for (const { room, seat, care } of owners) {
+      const job = jobOf(seat);
+      const desk = {
+        room, seat, job, papers: [], items: [], spill: 0,
+        cup: random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null,
+        mess: 1.6 - care / 100, // you can tell a good deal about someone from this
+        next: 0,
+      };
+      desks.set(seat, desk);
+      const started = between(0.15, 0.4) * desk.mess ** 2;
+      while (desk.papers.length < job.papers * started) desk.papers.push(sheet());
+      while (desk.items.length < Math.floor(job.room * started)) drop(desk);
+      desk.next = between(0.3, 1) * job.pace;
+    }
 
     const at = (seat) => desks.get(seat);
 

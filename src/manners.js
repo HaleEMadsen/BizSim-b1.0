@@ -8,7 +8,7 @@
   const AT_A_LOSS = 100; // seconds in a room without doing anything there
 
   /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ people, random, between, pick, lookAt, feel, send, atDesk, near }) {
+  function createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, tier }
     let visit = null; // whoever has come to have a word: { who, tier, next }
@@ -46,7 +46,9 @@
       if (p.hurry) return random() < 0.6 ? "hurry" : "nothing";
       if (mood === "irritated") return pick(["irritated", "look", "nod"]);
       if (mood === "upset") return pick(["look", "nod", "nothing", "touched"]);
-      const roll = random();
+      if (random() < off(p, "neuroticism") * 0.12) return "irritated";
+      // The outgoing answer in kind, and stop if they are open as well. The shy just nod.
+      const roll = Math.min(0.999, random() ** (1 - off(p, "extraversion") * 0.6 - off(p, "openness") * 0.2));
       if (p.greetings === 2) return roll < 0.5 ? "nod" : "laugh";
       if (roll < 0.06) return "nothing"; // miles away
       if (roll < 0.13 && rank < 3) return "startled";
@@ -99,7 +101,9 @@
       const free = people.filter((p) => p.room === player.room && atDesk(p) && !p.talk && !p.nap);
       if (!free.length) return;
       // Usually whoever is closest, and seldom the director in person.
-      const cost = (p) => gap(p, player) + (p.home.seat.rank > 2 ? 90 : 0) + between(0, 50);
+      // Sticklers and the quarrelsome volunteer.
+      const zeal = (p) => (off(p, "integrity") - off(p, "agreeableness")) * 30;
+      const cost = (p) => gap(p, player) + (p.home.seat.rank > 2 ? 90 : 0) - zeal(p) + between(0, 50);
       const costs = new Map(free.map((p) => [p, cost(p)]));
       const [who] = free.sort((a, b) => costs.get(a) - costs.get(b));
       visit = { who, tier: 0, next: 0, calm: 0, x: player.x, y: player.y };

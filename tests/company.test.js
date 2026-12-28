@@ -3,6 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
 require("../src/world.js");
+require("../src/relations.js");
+require("../src/people.js");
 require("../src/desks.js");
 require("../src/manners.js");
 require("../src/staff.js");
@@ -11,7 +13,7 @@ require("../src/boards.js");
 
 const { rooms } = globalThis.BIZSIM;
 const { createCompany, createDesks, createStaff, PAGES } = globalThis;
-const STAFFING = { departments: [["Finance", 10]], total: 36 };
+const STAFFING = { departments: [["Finance", 10]], total: 47, remote: 6 };
 
 function seededRandom(seed) {
   return () => {
@@ -72,14 +74,17 @@ test("cards move across a planning board without going missing", () => {
 });
 
 test("desks fill up with work, some jobs faster than others", () => {
-  const desks = createDesks(rooms, seededRandom(3));
-  const all = Object.values(rooms).flatMap((r) => desks.inRoom(rooms.cfo === r ? "cfo" : r === rooms.cao ? "cao" : r === rooms.coo ? "coo" : "lobby"));
+  const owners = Object.entries(rooms).flatMap(([room, { seats }]) =>
+    seats.filter((s) => s.role !== "spare").map((seat) => ({ room, seat, care: 50 })),
+  );
+  const desks = createDesks(owners, seededRandom(3));
+  const all = owners.map(({ seat }) => desks.at(seat));
   const load = () => all.reduce((sum, d) => sum + desks.fullness(d.seat), 0);
   const before = load();
   for (let t = 0; t < 1800; t++) desks.update(1, () => true);
   assert.ok(load() > before * 1.4);
   const papers = (team) => Math.max(...all.filter((d) => d.seat.team === team).map((d) => d.papers.length));
-  assert.ok(papers("Legal") > papers("Product Development") * 2);
+  assert.ok(papers("Legal") > papers("Engineering") * 2);
   const still = load();
   for (let t = 0; t < 900; t++) desks.update(1, () => false);
   assert.equal(load(), still, "an empty chair makes no mess");
@@ -108,8 +113,18 @@ test("documents leave one desk and land on another, and full desks get cleared",
   }
   const usual = total / steps;
   console.log(`delivered ${delivered}, filed ${filed}, desks ${(usual * 100).toFixed()}% full`);
-  const atBoards = used.filter((info) => info === "sprint" || info === "supplies").length;
+  const atBoards = used.filter((info) => info === "sprint" || info === "onboarding" || info === "campaigns").length;
   assert.ok(atBoards > 3, `${atBoards} visits to the planning boards`);
   assert.ok(delivered > 40 && filed > 3);
   assert.ok(usual > 0.3 && usual < 0.75, "cluttered, not buried");
+});
+
+test("the tidy keep a tidier desk", () => {
+  const [seat] = rooms.cfo.seats.filter((s) => s.rank === 1);
+  const load = (care) => {
+    const desks = createDesks([{ room: "cfo", seat, care }], seededRandom(4));
+    for (let t = 0; t < 600; t++) desks.update(1, () => true);
+    return desks.fullness(seat);
+  };
+  assert.ok(load(95) < load(5));
 });
