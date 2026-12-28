@@ -25,6 +25,26 @@ footer {
 header {
   font-size: 24px;
 }
+footer p {
+  margin: 0;
+}
+#hint {
+  min-height: 1.4em;
+  color: #eccf7c;
+  font-size: 20px;
+}
+#message {
+  position: absolute;
+  bottom: 12px;
+  max-width: min(92%, 640px);
+  margin: 0;
+  padding: 12px 20px;
+  border: 3px solid #7a4d33;
+  outline: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  white-space: pre-line;
+}
 footer {
   color: #cdb78e;
   font-size: 16px;

@@ -1,5 +1,6 @@
 // Room geometry: what blocks walking, which doorway you are in, and how to get
-// from A to B. No drawing or input here, so the tests can run it without a browser.
+// from A to B on foot. No drawing or input here, so the tests can run it without a
+// browser.
 {
   const STEP = 4; // pathfinding grid, in pixels
   const FOOT = { left: 5, right: 5, up: 5, down: 0 }; // a person's feet around (x, y)
@@ -133,5 +134,58 @@
     }
   }
 
-  globalThis.World = { DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath };
+  /** Move in one direction by up to `distance`, sliding along anything met at an angle. */
+  function walk(who, face, distance, blocked) {
+    if (who.face !== face) {
+      // Start each new direction on a whole pixel, so diagonals don't jitter.
+      const x = Math.round(who.x);
+      const y = Math.round(who.y);
+      if (!blocked(x, y)) Object.assign(who, { x, y });
+      who.face = face;
+    }
+    const [dx, dy] = DIRS[face];
+    let moved = 0;
+    for (let left = distance; left > 0; left -= 1) {
+      const step = Math.min(1, left);
+      const x = who.x + dx * step;
+      const y = who.y + dy * step;
+      if (!blocked(x, y)) Object.assign(who, { x, y });
+      else if (dx && dy && !blocked(x, who.y)) who.x = x;
+      else if (dx && dy && !blocked(who.x, y)) who.y = y;
+      else break;
+      moved += step;
+    }
+    who.moving = moved > 0;
+    who.walked += moved;
+  }
+
+  const COMPASS = [
+    "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right",
+  ];
+
+  /** Walk along `points`, returning true on arrival. */
+  function follow(who, points, distance, blocked) {
+    while (points.length && distance > 0) {
+      const p = points[0];
+      const dx = p.x - who.x;
+      const dy = p.y - who.y;
+      const gap = Math.hypot(dx, dy);
+      if (gap < 0.01) {
+        points.shift();
+        continue;
+      }
+      // Ignore tiny corrections, which would make people twitch.
+      if (gap > 3) who.face = COMPASS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+      const step = Math.min(1, gap, distance);
+      const x = who.x + (dx / gap) * step;
+      const y = who.y + (dy / gap) * step;
+      if (blocked(x, y)) return false;
+      Object.assign(who, { x, y, moving: true });
+      who.walked += step;
+      distance -= step;
+    }
+    return !points.length;
+  }
+
+  globalThis.World = { DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow };
 }

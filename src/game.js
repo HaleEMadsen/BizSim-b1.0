@@ -1,29 +1,23 @@
-// The walkable office: draws the current room, moves the player, and keeps
-// colleagues coming and going. Room art and data come from assets/data.js.
+// The walkable office: draws the current room, moves the player and lets them use
+// the furniture. Room art and data come from assets/data.js; the staff look after
+// themselves in staff.js.
 {
-  const { DIRS, feet, overlap, inside, isFree, exitAt, arrival, findPath } = World;
-  const { rooms, cell: CELL, people: PEOPLE } = BIZSIM;
-  const VIEW = { w: 400, h: 352 }; // the lobby, the biggest room, fills the view
-  const WALK = 74; // pixels per second
-  const RUN = 130;
-  const STAFF_WALK = 42;
-  const FADE = 0.16; // seconds
-
-  // Visitors per room. A visitor comes in, goes to a spot, waits, then leaves.
-  // Rooms with several exits and no spots just get people passing through.
-  const TRAFFIC = {
-    lobby: { count: 4, spots: [] },
-    break: { count: 2, spots: [[76, 90, "up"], [125, 90, "up"], [122, 122, "down"]] },
-    cfo: { count: 1, spots: [[164, 212, "up"], [88, 172, "up"], [180, 118, "right"]] },
-    coo: { count: 1, spots: [[88, 172, "up"], [176, 72, "up"], [180, 118, "right"]] },
-    cao: { count: 1, spots: [[280, 172, "up"], [197, 72, "up"], [190, 118, "left"]] },
+  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow } = World;
+  const { rooms, cell: CELL, seatCell: SEAT_CELL } = BIZSIM;
+  const VIEW = {
+    w: Math.max(...Object.values(rooms).map((r) => r.w)),
+    h: Math.max(...Object.values(rooms).map((r) => r.h)),
   };
+  const WALK = 55; // pixels per second
+  const RUN = 98;
+  const FADE = 0.16; // seconds
 
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const title = document.getElementById("room");
   const start = document.getElementById("start");
-  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const message = document.getElementById("message");
+  const hint = document.getElementById("hint");
 
   const images = {};
   function load(name) {
@@ -35,147 +29,82 @@
     });
   }
 
-  // ---- people
+  // ---- the player
 
-  const player = { look: 0, x: 268, y: 160, face: "down", walked: 0, moving: false };
+  const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
   let roomId = "executive";
-  let staff = [];
   let route = null; // where a click or tap is taking the player
   let change = null; // the fade between two rooms
+  let clock = 0;
   const room = () => rooms[roomId];
 
-  /** Move in one direction by up to `distance`, sliding along anything met at an angle. */
-  function walk(who, face, distance, blocked) {
-    if (who.face !== face) {
-      // Start each new direction on a whole pixel, so diagonals don't jitter.
-      const x = Math.round(who.x);
-      const y = Math.round(who.y);
-      if (!blocked(x, y)) Object.assign(who, { x, y });
-      who.face = face;
-    }
-    const [dx, dy] = DIRS[face];
-    let moved = 0;
-    for (let left = distance; left > 0; left -= 1) {
-      const step = Math.min(1, left);
-      const x = who.x + dx * step;
-      const y = who.y + dy * step;
-      if (!blocked(x, y)) Object.assign(who, { x, y });
-      else if (dx && dy && !blocked(x, who.y)) who.x = x;
-      else if (dx && dy && !blocked(who.x, y)) who.y = y;
-      else break;
-      moved += step;
-    }
-    who.moving = moved > 0;
-    who.walked += moved;
-  }
-
-  const COMPASS = [
-    "right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right",
-  ];
-
-  /** Walk along `points`, returning true on arrival. */
-  function follow(who, points, distance, blocked) {
-    while (points.length && distance > 0) {
-      const p = points[0];
-      const dx = p.x - who.x;
-      const dy = p.y - who.y;
-      const gap = Math.hypot(dx, dy);
-      if (gap < 0.01) {
-        points.shift();
-        continue;
-      }
-      // Ignore tiny corrections, which would make people twitch.
-      if (gap > 3) who.face = COMPASS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
-      const step = Math.min(1, gap, distance);
-      const x = who.x + (dx / gap) * step;
-      const y = who.y + (dy / gap) * step;
-      if (blocked(x, y)) return false;
-      Object.assign(who, { x, y, moving: true });
-      who.walked += step;
-      distance -= step;
-    }
-    return !points.length;
-  }
+  const staff = createStaff(rooms);
+  for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
 
   function playerBlocked(x, y) {
     if (!isFree(room(), x, y)) return true;
     const now = feet(player.x, player.y);
     const next = feet(x, y);
     // Someone already standing on you never traps you: only new contact blocks.
-    return staff.some((s) => {
+    return staff.inRoom(roomId).some((s) => {
+      if (s.seated) return false; // the chair is in the way already
       const them = feet(s.x, s.y);
       return overlap(next, them) && !overlap(now, them);
     });
   }
 
-  // ---- colleagues
+  // ---- using furniture
 
-  function newVisitor(underway) {
-    const looks = [];
-    for (let i = 1; i < PEOPLE; i++) if (!staff.some((s) => s.look === i)) looks.push(i);
-    const from = pick(room().exits);
-    const at = arrival(room(), from.to);
-    const who = { look: pick(looks), ...at, walked: 0, moving: false, stuck: 0, wait: 0 };
-    sendOnTrip(who, from);
-    if (underway && who.path) {
-      // Already part-way there when the player walks in.
-      follow(who, who.path, 30 + Math.random() * 160, () => false);
+  let target = null; // what Enter would work on now
+  let wobble = null; // the furniture that just reacted
+
+  const gapTo = (x, y, [ax, ay, w, h]) =>
+    Math.hypot(Math.max(ax - x, 0, x - ax - w), Math.max(ay - y, 0, y - ay - h));
+
+  const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
+
+  /** The nearest thing in front of the player, within arm's reach. */
+  function findTarget() {
+    const [dx, dy] = World.DIRS[player.face];
+    const x = player.x + dx * 7;
+    const y = player.y - 2 + dy * 7;
+    let best = null;
+    let nearest = 8;
+    for (const use of room().uses) {
+      const gap = gapTo(x, y, use.area);
+      if (gap < nearest && !isTaken(use)) [best, nearest] = [use, gap];
     }
-    return who;
+    return best;
   }
 
-  function sendOnTrip(who, from) {
-    const { spots } = TRAFFIC[roomId];
-    if (spots.length) {
-      const taken = staff.map((s) => s.spot);
-      who.spot = pick(spots.filter((s) => !taken.includes(s)));
-      who.path = findPath(room(), who, { x: who.spot[0], y: who.spot[1] });
+  function say(text) {
+    message.textContent = text;
+    message.hidden = false;
+    message.until = clock + 4 + text.length / 25;
+  }
+
+  function interact(use) {
+    const { say: words, mug } = FURNITURE[use.kind];
+    say(words());
+    if (mug) player.mugUntil = clock + 60;
+    if (use.sit) {
+      player.sitting = use;
+      use.taken = true; // so no colleague heads for the same seat
     } else {
-      leaveBy(who, pick(room().exits.filter((e) => e !== from)));
+      wobble = { front: use.front, until: clock + 0.3 };
     }
   }
 
-  function leaveBy(who, exit) {
-    who.spot = null;
-    who.exit = exit;
-    who.path = findPath(room(), who, { x: exit.arrive[0], y: exit.arrive[1] });
+  function standUp() {
+    player.sitting.taken = false;
+    player.sitting = null;
+    message.hidden = true;
   }
 
-  function updateVisitor(who, dt) {
-    who.moving = false;
-    if (who.wait > 0) {
-      who.wait -= dt;
-      if (who.wait <= 0) leaveBy(who, pick(room().exits));
-      return;
-    }
-    const inTheWay = (x, y) => {
-      const me = feet(player.x, player.y);
-      return overlap(feet(x, y), me) && !overlap(feet(who.x, who.y), me);
-    };
-    const arrived = follow(who, who.path || [], STAFF_WALK * dt, inTheWay);
-    who.stuck = who.moving || arrived ? 0 : who.stuck + dt;
-    if (who.stuck > 1.5) {
-      // The player is standing in the way: give up politely and go elsewhere.
-      who.stuck = 0;
-      leaveBy(who, pick(room().exits.filter((e) => e !== who.exit).concat(room().exits)));
-    } else if (arrived && who.spot) {
-      who.face = who.spot[2];
-      who.wait = 4 + Math.random() * 8;
-    } else if (arrived) {
-      walk(who, who.exit.face, STAFF_WALK * dt, inTheWay);
-      if (exitAt(room(), who.x, who.y, who.face)) who.gone = true;
-    }
-  }
-
-  let nextVisitor = 0;
-  function updateStaff(dt) {
-    staff.forEach((who) => updateVisitor(who, dt));
-    staff = staff.filter((who) => !who.gone);
-    nextVisitor -= dt;
-    if (staff.length < (TRAFFIC[roomId]?.count ?? 0) && nextVisitor <= 0) {
-      staff.push(newVisitor(false));
-      nextVisitor = 1.5 + Math.random() * 3;
-    }
+  function pressEnter() {
+    if (change) return;
+    if (player.sitting) standUp();
+    else if (target) interact(target);
   }
 
   // ---- rooms
@@ -183,13 +112,8 @@
   function enter(id, from) {
     roomId = id;
     route = null;
-    staff = [];
+    message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
-    for (let n = 0; n < (TRAFFIC[id]?.count ?? 0); n++) {
-      const who = newVisitor(true);
-      if (!overlap(feet(who.x, who.y), feet(player.x, player.y))) staff.push(who);
-    }
-    nextVisitor = 2;
     title.textContent = room().title;
   }
 
@@ -210,6 +134,11 @@
 
   addEventListener("keydown", (e) => {
     running = e.shiftKey;
+    if (start.hidden && ["Enter", "NumpadEnter", "Space", "KeyE"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) pressEnter();
+      return;
+    }
     const face = KEYS[e.code];
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
@@ -232,14 +161,31 @@
     const x = ((e.clientX - box.left) / box.width) * VIEW.w - ox;
     const y = ((e.clientY - box.top) / box.height) * VIEW.h - oy;
     const exit = room().exits.find((r) => inside(x, y, r.hit));
-    const to = exit ? { x: exit.arrive[0], y: exit.arrive[1] } : { x, y };
-    const path = findPath(room(), player, to);
-    route = path && { path, exit, waited: 0 };
+    if (player.sitting) standUp();
+    const use = !exit && useAt(x, y);
+    const [tx, ty] = exit ? exit.arrive : use ? use.at : [x, y];
+    const path = findPath(room(), player, { x: tx, y: ty });
+    route = path && { path, exit, use, waited: 0 };
   });
+
+  /** The furniture drawn at a clicked point, frontmost first. */
+  function useAt(x, y) {
+    const hits = room().uses.filter((use) => {
+      const front = room().fronts[use.front];
+      if (inside(x, y, use.area)) return true;
+      if (use.sit) return false;
+      if (front) return inside(x, y, [front.x, front.y, front.w, front.h]);
+      return inside(x, y, [use.area[0], use.area[1] - 24, use.area[2], use.area[3] + 24]);
+    });
+    return hits.sort((a, b) => b.area[1] - a.area[1])[0];
+  }
 
   // ---- each frame
 
   function update(dt) {
+    clock += dt;
+    if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
+    staff.update(dt, { room: roomId, x: player.x, y: player.y });
     if (change) {
       change.t += dt;
       if (change.t >= FADE && !change.done) {
@@ -252,6 +198,7 @@
     player.moving = false;
     const face = heldDirection();
     const distance = (running ? RUN : WALK) * dt;
+    if (face && player.sitting) standUp();
     if (face) {
       walk(player, face, distance, playerBlocked);
     } else if (route) {
@@ -261,11 +208,25 @@
       const arrived = follow(player, route.path, distance, blocked);
       if (arrived && route.exit) walk(player, route.exit.face, distance, blocked);
       if (!player.moving) route.waited += dt;
-      if ((arrived && !route.exit) || route.waited > 1.5) route = null;
+      if (arrived && route.use) {
+        const [ax, ay, w, h] = route.use.area;
+        player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
+        if (isTaken(route.use)) say("Someone got there first.");
+        else interact(route.use);
+        route = null;
+      } else if ((arrived && !route.exit) || route.waited > 1.5) route = null;
     }
     const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
     if (exit) change = { to: exit.to, t: 0, done: false };
-    updateStaff(dt);
+    target = player.sitting || change ? null : findTarget();
+    const words = player.sitting ? "stand up" : target && FURNITURE[target.kind].verb;
+    hint.textContent = words ? `Enter to ${words}` : "";
+  }
+
+  /** Which way to turn to look at something `dx`, `dy` away and `h` tall. */
+  function facing(dx, dy, h) {
+    if (Math.abs(dy) > h / 2) return dy > 0 ? "down" : "up";
+    return dx > 0 ? "right" : "left";
   }
 
   const roomOffset = () => [
@@ -286,6 +247,108 @@
     ctx.fillRect(x + 3, y + 22, 12, 3);
     const col = POSES.indexOf(who.face) * 3 + phase;
     ctx.drawImage(images.people, col * w, who.look * h, w, h, x, y - (phase ? 1 : 0), w, h);
+    if (who.mugUntil > clock && !who.face.startsWith("up")) drawMug(x + 6, y + 15);
+  }
+
+  function drawMug(x, y) {
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x - 1, y - 1, 6, 6);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(x, y, 4, 4);
+    ctx.fillStyle = "#5b2b20";
+    ctx.fillRect(x, y, 4, 1);
+    ctx.fillStyle = "rgba(243, 233, 205, 0.7)";
+    const drift = Math.floor(clock * 3) % 3;
+    ctx.fillRect(x + 1 + (drift % 2), y - 3 - drift, 1, 2);
+  }
+
+  // Columns of assets/seated.png, as listed in tools/art/kit.py.
+  const SEAT_COLUMN = { left: 0, right: 2, down: 4, up: 6 };
+  const ARM_COLUMN = { left: 7, right: 9 };
+  const HAND_COLUMN = 11;
+  function drawSeatArt(look, column, x, y) {
+    const [w, h] = SEAT_CELL;
+    ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
+  }
+
+  /** Someone sitting down. At a desk they type, write and pause for thought. */
+  function drawSeated(look, pose, x, y) {
+    const blinking = pose !== "up" && (clock + look * 0.73) % 4.3 < 0.13;
+    drawSeatArt(look, SEAT_COLUMN[pose] + (blinking ? 1 : 0), x, y);
+  }
+
+  function drawWork(look, seat) {
+    // Two slow waves out of step give each person their own bursts and pauses.
+    const busy = Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3;
+    const tap = busy ? Math.floor(clock * 5 + look * 1.3) % 2 : 0;
+    if (ARM_COLUMN[seat.pose]) {
+      drawSeatArt(look, ARM_COLUMN[seat.pose] + tap, seat.x, seat.y);
+    } else if (seat.hand) {
+      const along = busy ? Math.floor(clock * 2.5 + look) % 4 : 0;
+      drawSeatArt(look, HAND_COLUMN, seat.hand[0] - along, seat.hand[1] + (along % 2));
+    }
+  }
+
+  function drawBubble(x, y) {
+    const left = Math.round(x) - 7;
+    const top = Math.round(y) - 11;
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(left + 1, top, 13, 10);
+    ctx.fillRect(left, top + 1, 15, 8);
+    ctx.fillRect(left + 5, top + 10, 4, 1);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(left + 1, top + 1, 13, 8);
+    ctx.fillRect(left + 6, top + 9, 2, 1);
+    ctx.fillStyle = "#38543c";
+    const dots = 1 + (Math.floor(clock * 4) % 3);
+    for (let n = 0; n < dots; n++) ctx.fillRect(left + 3 + n * 4, top + 4, 2, 2);
+  }
+
+  /** The little Enter key that floats over whatever you can use. */
+  function drawKey(use) {
+    const front = !use.sit && room().fronts[use.front];
+    const x = Math.round(use.area[0] + use.area[2] / 2) - 6;
+    const above = front ? front.y - 13 : use.area[1] - (use.sit ? 16 : 34);
+    const y = Math.max(2, Math.round(above)) + (Math.floor(clock * 2) % 2);
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x, y, 13, 12);
+    ctx.fillStyle = "#8c6424";
+    ctx.fillRect(x + 1, y + 1, 11, 10);
+    ctx.fillStyle = "#eccf7c";
+    ctx.fillRect(x + 1, y + 1, 11, 8);
+    ctx.fillStyle = "#2e1d17"; // the bent arrow
+    ctx.fillRect(x + 9, y + 2, 1, 4);
+    ctx.fillRect(x + 4, y + 5, 6, 1);
+    ctx.fillRect(x + 5, y + 4, 1, 3);
+  }
+
+  /** Everything to draw for one colleague, each part with its depth. */
+  function staffParts(who) {
+    const parts = [];
+    let head = [who.x, who.y - 24];
+    if (who.seated?.sofa) {
+      const [pose, x, y, z] = who.seated.sofa.sit;
+      parts.push({ y: z, draw: () => drawSeated(who.look, pose, x, y) });
+      head = [x + 11, y - 1];
+    } else if (who.seated) {
+      const { pose, x, y, z } = who.seated;
+      parts.push({ y: z, draw: () => drawSeated(who.look, pose, x, y) });
+      if (!who.chatting) parts.push({ y: z + 1.5, draw: () => drawWork(who.look, who.seated) });
+      head = [x + (pose === "down" ? 8 : 11), y - 1];
+    } else {
+      // While getting in or out of a chair they are behind the desk, not on top of it.
+      const { seat } = who.home;
+      const settling = who.room === who.home.room && gapTo(who.x, who.y, seat.area) < 1;
+      parts.push({ y: settling ? seat.z : who.y, draw: () => drawPerson(who) });
+    }
+    if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head) });
+    return parts;
+  }
+
+  function playerParts() {
+    if (!player.sitting) return [{ y: player.y, draw: () => drawPerson(player) }];
+    const [pose, x, y, z] = player.sitting.sit;
+    return [{ y: z, draw: () => drawSeated(player.look, pose, x, y) }];
   }
 
   function draw() {
@@ -301,13 +364,19 @@
     // Back to front: people, then any furniture standing in front of them.
     const front = images[`${roomId}-front`];
     const things = [
-      ...[player, ...staff].map((who) => ({ y: who.y, draw: () => drawPerson(who) })),
-      ...room().fronts.map((f) => ({
+      ...playerParts(),
+      ...staff.inRoom(roomId).flatMap(staffParts),
+      ...room().fronts.map((f, n) => ({
         y: f.base,
-        draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x, f.y, f.w, f.h),
+        draw: () => {
+          const shaking = wobble && wobble.front === n && clock < wobble.until;
+          const nudge = shaking ? (Math.floor(clock * 20) % 2) * 2 - 1 : 0;
+          ctx.drawImage(front, 0, f.sy, f.w, f.h, f.x + nudge, f.y, f.w, f.h);
+        },
       })),
     ];
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+    if (target && start.hidden) drawKey(target);
     ctx.restore();
     if (change) {
       // Fade in four flat steps, to keep the 16-bit look.
@@ -342,7 +411,7 @@
     canvas.focus();
   });
 
-  const names = ["people", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
+  const names = ["people", "seated", ...Object.keys(rooms).flatMap((id) => [id, `${id}-front`])];
   Promise.all(names.map(load)).then(
     () => {
       canvas.width = VIEW.w;

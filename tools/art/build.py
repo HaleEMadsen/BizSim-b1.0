@@ -4,6 +4,7 @@ Run from anywhere:  python3 tools/art/build.py   (needs Pillow)
 """
 
 import json
+import random
 from pathlib import Path
 
 from PIL import Image
@@ -13,20 +14,38 @@ from rooms import ROOMS
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
-# hair, skin, jacket, trousers, tie. The first row is the player.
-JACKETS = dict(
-    mustard=("br1", "br0"), green=("g1", "g0"), navy=("navy2", "navy"), russet=("le1", "le0")
-)
-NAVY, BROWN = ("navy", "navy2"), ("wal1", "wal2")
-PEOPLE = [
-    ("brown", 0, JACKETS["mustard"], NAVY, "g2"),
-    ("dark", 1, JACKETS["green"], BROWN, "br1"),
-    ("blond", 0, JACKETS["navy"], BROWN, "le1"),
-    ("red", 0, JACKETS["green"], NAVY, "g2"),
-    ("grey", 0, JACKETS["russet"], BROWN, "g2"),
-    ("dark", 2, JACKETS["navy"], BROWN, "br1"),
-    ("brown", 1, JACKETS["russet"], NAVY, "br1"),
-]
+# hair, skin, coat, trousers, tie, long hair
+NAMED = {
+    "player": ("brown", 0, "mustard", "navy", "g2", False),
+    "ceo": ("grey", 0, "green", "brown", "le1", False),
+    "receptionist": ("brown", 1, "green", "navy", "br1", True),
+    "cfo": ("blond", 0, "navy", "brown", "le1", False),
+    "coo": ("dark", 2, "mustard", "navy", "g1", False),
+    "cao": ("red", 0, "russet", "brown", "br1", True),
+}
+
+
+def hire(count):
+    """That many staff, no two alike."""
+    hair_for = {
+        0: ["brown", "blond", "red", "grey", "dark"],
+        1: ["dark", "brown", "grey"],
+        2: ["dark", "grey"],
+    }
+    looks = [
+        (hair, skin, coat, trousers, tie, long)
+        for skin, hairs in hair_for.items()
+        for hair in hairs
+        for coat, trousers, tie in (
+            ("green", "navy", "br1"),
+            ("navy", "brown", "le1"),
+            ("russet", "navy", "br1"),
+            ("brown", "navy", "g2"),
+        )
+        for long in (False, True)
+    ]
+    random.Random(7).shuffle(looks)
+    return looks[:count]
 
 
 def pack(fronts):
@@ -43,18 +62,37 @@ def pack(fronts):
     return sheet
 
 
+def seat_everyone(rooms):
+    """Give each desk an owner's number, or None if it is spare. Returns the people."""
+    people = list(NAMED.values())
+    seats = [s for room in rooms.values() for s in room["seats"]]
+    people += hire(sum(s["who"] == "staff" for s in seats))
+    next_hire = len(NAMED)
+    for s in seats:
+        who = s.pop("who")
+        if who == "staff":
+            s["person"], next_hire = next_hire, next_hire + 1
+        else:
+            s["person"] = None if who == "spare" else list(NAMED).index(who)
+            s["role"] = who
+    return people
+
+
 def main():
     ASSETS.mkdir(exist_ok=True)
-    data = {}
+    rooms = {}
     for name, (title, draw) in ROOMS.items():
         room = draw()
         kit.canvas.save(ASSETS / f"{name}.png")
         pack(room["fronts"]).save(ASSETS / f"{name}-front.png")
-        data[name] = {"title": title, **room}
-    kit.walk_sheet(PEOPLE).save(ASSETS / "people.png")
-    out = json.dumps({"cell": kit.CELL, "people": len(PEOPLE), "rooms": data}, ensure_ascii=False)
+        rooms[name] = {"title": title, **room}
+    people = seat_everyone(rooms)
+    kit.walk_sheet(people).save(ASSETS / "people.png")
+    kit.seat_sheet(people).save(ASSETS / "seated.png")
+    data = {"cell": kit.CELL, "seatCell": kit.SEAT_CELL, "people": len(people), "rooms": rooms}
     (ASSETS / "data.js").write_text(
-        "// Written by tools/art/build.py. Do not edit by hand.\n" f"globalThis.BIZSIM = {out};\n",
+        "// Written by tools/art/build.py. Do not edit by hand.\n"
+        f"globalThis.BIZSIM = {json.dumps(data, ensure_ascii=False)};\n",
         encoding="utf-8",
     )
 

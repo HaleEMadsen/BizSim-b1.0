@@ -6,7 +6,7 @@
     <title>BizSim</title>
     <meta
       name="claude:search"
-      content="BizSim, a 16-bit pixel-art business simulator in the style of a classic overworld RPG. Walk an apprentice around a rustic software company office, from the lobby to the executive office, conference room, break room and three departments, in eight directions with WASD, the arrow keys or by clicking. Warm oak, walnut and forest green."
+      content="BizSim, a 16-bit pixel-art business simulator in the style of a classic overworld RPG. Walk an apprentice around a rustic software company office, from the lobby to the executive office, conference room, break room and three departments, in eight directions with WASD, the arrow keys or by clicking, and press Enter to sit down, pour a coffee or read the org chart while colleagues work at their desks. Warm oak, walnut and forest green."
     />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap" />
     <link rel="stylesheet" href="src/style.css" />
@@ -20,10 +20,16 @@
         <p>Your first day as the CEO's apprentice. Have a look around.</p>
         <button type="button">Start</button>
       </div>
+      <p id="message" role="status" hidden></p>
     </main>
-    <footer>WASD or arrow keys to walk, two together for diagonals, Shift to hurry. Or click where you want to go.</footer>
+    <footer>
+      <p id="hint"></p>
+      <p>WASD or arrow keys to walk, Shift to hurry, Enter to use things. Or just click.</p>
+    </footer>
     <script src="assets/data.js"></script>
     <script src="src/world.js"></script>
+    <script src="src/staff.js"></script>
+    <script src="src/furniture.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

@@ -87,27 +87,58 @@ def begin(w, h):
     W, H = w, h
     canvas = Image.new("RGB", (w, h), PAL["wal0"])
     pen = ImageDraw.Draw(canvas)
-    room = {"w": w, "h": h, "solids": [], "exits": [], "fronts": []}
+    room = {"w": w, "h": h, "solids": [], "exits": [], "fronts": [], "uses": [], "seats": []}
+
+
+def cutout(w, h, draw):
+    """Run `draw` on an empty canvas and return just what it painted, with transparency."""
+    global canvas, pen
+    kept = canvas, pen
+    canvas = Image.new("RGB", (w, h), KEY)
+    pen = ImageDraw.Draw(canvas)
+    draw()
+    art = canvas.convert("RGBA")
+    art.putdata([(0, 0, 0, 0) if p[:3] == KEY else p for p in art.getdata()])
+    canvas, pen = kept
+    return art
 
 
 def place(draw, base, *solids):
-    """Draw a prop the player can walk behind.
+    """Draw a prop the player can walk behind, and return its number.
 
     `base` is the y where the prop meets the floor: anyone standing above it is
     hidden behind the prop. `solids` are the (x, y, w, h) areas that block walking.
     """
-    global canvas, pen
     draw()
-    painted = canvas
-    canvas = Image.new("RGB", (W, H), KEY)
-    pen = ImageDraw.Draw(canvas)
-    draw()
-    cut = canvas.convert("RGBA")
-    cut.putdata([(0, 0, 0, 0) if p[:3] == KEY else p for p in cut.getdata()])
-    canvas, pen = painted, ImageDraw.Draw(painted)
-    box_ = cut.getbbox()
-    room["fronts"].append({"base": base, "x": box_[0], "y": box_[1], "art": cut.crop(box_)})
+    art = cutout(W, H, draw)
+    box_ = art.getbbox()
+    room["fronts"].append({"base": base, "x": box_[0], "y": box_[1], "art": art.crop(box_)})
     room["solids"] += [list(s) for s in solids]
+    return len(room["fronts"]) - 1
+
+
+def use(kind, area, front=None, at=None, sit=None):
+    """Something Enter works on. `at` is where to stand; src/furniture.js has the words.
+
+    `sit` is (pose, x, y, z): how to draw someone sitting there, and their depth.
+    """
+    x, y, w, h = area
+    room["uses"].append(
+        {"kind": kind, "area": list(area), "at": at or [x + w // 2, y + h + 7]}
+        | ({"front": front} if front is not None else {})
+        | ({"sit": sit} if sit else {})
+    )
+
+
+def seat(who, pose, x, y, z, stand, aisle, visit, area, hand=None):
+    """A desk chair with an owner: "staff", "spare" or a name from build.py.
+
+    The owner gets up from `stand` to `aisle`; a visitor talks to them from `visit`.
+    """
+    room["seats"].append(
+        dict(who=who, pose=pose, x=x, y=y, z=z, stand=stand, aisle=aisle, visit=visit, area=area)
+        | ({"hand": hand} if hand else {})
+    )
 
 
 def rect(x, y, w, h, c):
@@ -412,8 +443,7 @@ def stool(cx, y):
 
 
 def table(cx, y):
-    """Round table with three stools and two mugs."""
-    stool(cx, y - 12)
+    """Round table with two mugs and a stool at each side."""
     shadow(cx - 12, y + 33, 30, 4)
     rect(cx - 3, y + 20, 7, 15, "ink")
     rect(cx - 2, y + 20, 5, 14, "wal2")
@@ -836,16 +866,25 @@ HAIR = dict(
 SKIN = [("sk1", "sk0"), ("sk0", "tc0"), ("wal3", "wal2")]
 
 
-G = ("g1", "g2")
+# main colour, shade, highlight
+COATS = dict(
+    mustard=("br1", "br0", "br2"),
+    green=("g1", "g0", "g2"),
+    navy=("navy2", "navy", "navy2"),
+    russet=("le1", "le0", "le2"),
+    brown=("wal2", "wal1", "wal3"),
+)
 
 
-N = ("navy", "navy2")
-
-
-M = ("br0", "br1")
-
-
-L = ("le1", "le2")
+def person_key(hair, skin, coat, trousers, tie, long):
+    """Letters used by the character art, mapped to one person's colours."""
+    key = dict(k="ink", w="cr2", l="le1", r=tie)
+    key["a"], key["A"] = HAIR[hair]
+    key["s"], key["S"] = SKIN[skin]
+    key["c"], key["C"], key["G"] = COATS[coat]
+    key["n"], key["N"] = ("wal1", "wal2") if trousers == "brown" else ("navy", "navy2")
+    # The desk portrait names hair and jacket differently.
+    return key | dict(h=key["a"], H=key["A"], g=key["c"])
 
 
 SEATED = """
@@ -893,18 +932,6 @@ SEATED_LONG = "\n".join(
         for i, r in enumerate(SEATED_LONG)
     ]
 )
-
-
-def seated(x, y, hair="brown", skin=0, jac=("g1", "g2"), tie="le1", long=False):
-    """Person facing the viewer from behind a desk."""
-    a, b = HAIR[hair]
-    c, e = SKIN[skin]
-    sprite(
-        x,
-        y,
-        SEATED_LONG if long else SEATED,
-        dict(k="ink", h=a, H=b, s=c, S=e, w="cr2", r=tie, g=jac[0], G=jac[1]),
-    )
 
 
 SIDE = """
@@ -1078,24 +1105,103 @@ POSES = [
 ]
 
 
+LONG_HAIR = {  # rows that change when hair reaches the shoulders
+    id(FRONT): {
+        9: ".kaasssssssaak.",
+        10: ".kaaSsssssSaak.",
+        11: ".kaakSSSSSkaak.",
+        12: ".kaakwwrwwkaak.",
+        13: "..kakwwrwwkak..",
+    },
+    id(BACK): {
+        10: "..kaaaaaaaaak..",
+        11: "..kaaaaaaaaak..",
+        12: "..kaaaaaaaaak..",
+        13: "..kkaaaaaaakck.",
+        14: "..kckaaaaakcck.",
+    },
+    id(SIDE): {
+        10: ".kSssssssaaak..",
+        11: "..kSssssSaaak..",
+        12: "...kkkSSkaaak..",
+        13: "...kwwkckaaak..",
+        14: "...krwkcckaakk.",
+    },
+    id(FRONT_LEFT): {
+        10: ".kSsssssssaaak.",
+        11: "..kkSSSSSSaaak.",
+        12: "...kwwrwckaaak.",
+        13: "..kcwwrwckaakk.",
+    },
+    id(BACK_LEFT): {
+        10: "..kkaaaaaaaaak.",
+        11: "...kaaaaaaaaak.",
+        12: "...kcaaaaaaaak.",
+        13: "..kcckaaaaaakk.",
+    },
+}
+
+
+def rows_of(art, long):
+    rows = art.strip("\n").split("\n")
+    for n, row in LONG_HAIR.get(id(art), {}).items() if long else ():
+        rows[n] = row
+    return rows
+
+
 def walk_sheet(people):
     """One row per person, a column of three frames for each of POSES."""
     w, h = CELL
-    sheet = Image.new("RGBA", (w * 3 * len(POSES), h * len(people)), (0, 0, 0, 0))
-    for n, (hair, skin, coat, trousers, tie) in enumerate(people):
-        key = dict(k="ink", w="cr2", l="le1", r=tie)
-        key["a"], key["A"] = HAIR[hair]
-        key["s"], key["S"] = SKIN[skin]
-        key["c"], key["C"] = coat
-        key["n"], key["N"] = trousers
-        for p, (art, facing, mirror) in enumerate(POSES):
-            for phase in range(3):
-                for j, row in enumerate(step_frame(art.strip("\n").split("\n"), facing, phase)):
-                    for i, c in enumerate(row[::-1] if mirror else row):
-                        if c in key:
-                            at = (p * 3 + phase) * w + i, n * h + j
-                            sheet.putpixel(at, PAL[key[c]] + (255,))
-    return sheet
+
+    def draw():
+        for n, person in enumerate(people):
+            for p, (art, facing, mirror) in enumerate(POSES):
+                for phase in range(3):
+                    rows = step_frame(rows_of(art, person[5]), facing, phase)
+                    rows = [r[::-1] if mirror else r for r in rows]
+                    x = (p * 3 + phase) * w
+                    sprite(x, n * h, "\n" + "\n".join(rows), person_key(*person))
+
+    return cutout(w * 3 * len(POSES), h * len(people), draw)
+
+
+SEAT_CELL = (30, 32)  # people sitting; their art starts 4px in, so arms can reach out
+
+
+def seat_sheet(people):
+    """One row per person: left, left blinking, right, right blinking, front, front
+    blinking, back, then two frames each of the left and right typing arm, then the
+    hand that writes at a desk."""
+    w, h = SEAT_CELL
+
+    def draw():
+        for n, person in enumerate(people):
+            key = person_key(*person)
+            y = n * h
+            for col, (face, blink) in enumerate(
+                [("left", 0), ("left", 1), ("right", 0), ("right", 1)]
+            ):
+                sit_side(col * w + 4, y, face, key, person[5], blink)
+            for blink in (0, 1):
+                rows = (SEATED_LONG if person[5] else SEATED).strip("\n").split("\n")
+                if blink:
+                    for r, lid in ((7, "s"), (8, "S")):
+                        rows[r] = rows[r][:5] + lid + rows[r][6:10] + lid + rows[r][11:]
+                sprite((4 + blink) * w + 4, y, "\n".join(rows), key)
+            sprite(6 * w + 4, y, "\n".join(rows_of(BACK, person[5])[:19]), key)
+            for col, (face, tap) in enumerate(
+                [("left", 0), ("left", 1), ("right", 0), ("right", 1)], start=7
+            ):
+                m = mx(col * w + 4, 22, face)
+                rect(m(14, 9), y + 16, 9, 4, "ink")
+                rect(m(14, 8), y + 16, 8, 3, key["c"])
+                rect(m(22, 3), y + 17 + tap, 3, 2, key["s"])
+            x = 11 * w + 4
+            rect(x, y, 4, 3, key["c"])
+            rect(x, y + 3, 4, 2, key["s"])
+            rect(x - 1, y + 3, 1, 3, "ink")
+
+    return cutout(w * 12, h * len(people), draw)
 
 
 # ---- furniture and staff seen side-on
@@ -1132,43 +1238,34 @@ def couch(x, y, w, h, face, pal="g", n=2):
     rect(m(1, w - 2), y + h - 3, w - 2, 2, o)
 
 
-def sit_side(x, y, face, hair, skin=0, coat=G, pants=N, tie="le1"):
-    """Person seated side-on in an office chair."""
+def office_chair(x, y, face):
+    """Desk chair seen side-on."""
     m = mx(x, 22, face)
-    a, b = HAIR[hair]
-    c, e = SKIN[skin]
     shadow(x + 2, y + 27, 19, 4)
     rect(m(4, 2), y + 23, 2, 7, "ink")
     rect(m(15, 2), y + 23, 2, 7, "ink")
     box(m(3, 16), y + 19, 16, 6, "le1")
     rect(m(4, 14), y + 20, 14, 1, "le2")
-    art = SIDE.strip("\n").split("\n")[:19]
-    if face == "right":
-        art = [r[::-1] for r in art]
     box(m(0, 6), y + 6, 6, 17, "le1")
     rect(m(1, 1), y + 7, 1, 14, "le2")
     rect(m(3, 1), y + 9, 1, 1, "br1")
     rect(m(3, 1), y + 15, 1, 1, "br1")
-    sprite(
-        m(4, 15),
-        y,
-        "\n".join(art),
-        dict(
-            k="ink",
-            a=a,
-            A=b,
-            s=c,
-            S=e,
-            w="cr2",
-            r=tie,
-            c=coat[0],
-            C=coat[1],
-            n=pants[0],
-            N=pants[1],
-            l="le1",
-        ),
-    )
-    box(m(9, 13), y + 17, 13, 5, pants[1])
+
+
+def sit_side(x, y, face, key, long, blink):
+    """Person sitting side-on; x and y match office_chair()."""
+    m = mx(x, 22, face)
+    rows = rows_of(SIDE, long)[:19]
+    if blink:
+        rows[7] = rows[7][:3] + "s" + rows[7][4:]
+        rows[8] = rows[8][:3] + "S" + rows[8][4:]
+    if face == "right":
+        rows = [r[::-1] for r in rows]
+    sprite(m(4, 15), y, "\n".join(rows), key)
+    box(m(16, 6), y + 18, 6, 11, key["n"])
+    box(m(9, 13), y + 17, 13, 5, key["n"])
+    rect(m(17, 5), y + 27, 5, 2, "le1")
+    rect(m(16, 6), y + 29, 6, 1, "ink")
 
 
 def lap_side(x, y, face):
@@ -1180,15 +1277,13 @@ def lap_side(x, y, face):
     rect(m(9, 1), y, 1, 8, "sky")
 
 
-def pod(cx, y, l, r):
-    """Two staff at facing desks; `l` and `r` are sit_side arguments."""
-    sit_side(cx - 46, y - 13, "right", *l)
-    sit_side(cx + 24, y - 13, "left", *r)
+def pod_desk(cx, y):
+    """Two desks pushed together, with a laptop for the person at each end."""
     desk(cx - 28, y, 56, 26, 9, "oak1", "oak0", "oak3", "wal1")
     rect(cx, y + 1, 1, 25, "oak0")
     rect(cx - 23, y + 27, 5, 7, "wal2")
     rect(cx + 18, y + 27, 5, 7, "wal2")
-    lap_side(cx - 20, y + 5, "right")
-    lap_side(cx + 9, y + 5, "left")
+    lap_side(cx - 20, y + 2, "right")
+    lap_side(cx + 9, y + 2, "left")
     paper(cx - 17, y + 17)
     paper(cx + 9, y + 17)
