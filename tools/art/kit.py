@@ -1739,18 +1739,29 @@ def stock_rack(x, y):
 
 
 def server_rack(x, y):
-    """Two cabinets of machines, a few of them blinking about it."""
-    shadow(x + 1, y + 42, 62, 3)
-    for dx in (0, 32):
-        box(x + dx, y, 30, 44, "st0")
-        rect(x + dx + 2, y + 2, 26, 1, "st1")
-        rect(x + dx + 3, y + 5, 24, 35, "ink")
-        for row in range(6):
-            top = y + 6 + row * 5 + row // 3 * 3
-            rect(x + dx + 4, top, 22, 4, "navy")
-            rect(x + dx + 5, top + 1, 9, 1, "navy2")
-            rect(x + dx + 19, top + 1, 2, 1, "g3" if (row + dx) % 3 else "br2")
-            rect(x + dx + 23, top + 1, 1, 1, "g3" if row % 2 else "le2")
+    """Two steel cabinets against the wall: machines, vents, small lights and cables."""
+    shadow(x + 1, y + 50, 51, 3)
+    for dx in (0, 25):
+        left = x + dx
+        box(left, y, 26, 52, "st1")
+        rect(left + 1, y + 1, 24, 2, "st2")
+        rect(left + 3, y + 5, 20, 41, "ink")
+        for row in range(7):
+            top = y + 6 + row * 5
+            if row == (3 if dx else 5):  # a gap, with the cables showing
+                for n, colour in enumerate(("g3", "br1", "le2")):
+                    rect(left + 7 + n * 4, top, 1, 5, colour)
+                continue
+            rect(left + 4, top, 18, 4, "st0")
+            rect(left + 4, top, 18, 1, "st1")
+            for vent in range(4):
+                rect(left + 6 + vent * 2, top + 2, 1, 1, "ink")
+            rect(left + 17, top + 2, 1, 1, "br2" if (row + dx) % 4 == 1 else "g4")
+            rect(left + 19, top + 2, 1, 1, "g4")
+        rect(left + 4, y + 41, 18, 4, "st0")
+        rect(left + 6, y + 43, 14, 1, "ink")
+        rect(left + 23, y + 23, 1, 6, "br1")  # handle
+        rect(left + 2, y + 48, 22, 2, "st0")
 
 
 def gong(x, y):

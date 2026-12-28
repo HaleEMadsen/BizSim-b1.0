@@ -408,9 +408,9 @@ def coo():
     on_wall("window", 318)
     chartboard(386, 0)
     on_wall("chart", 386, info="support")
-    put_snake(456, 71)
+    put_snake(206, 347)
     head_office("coo", 88, "r")
-    stand_on_floor(server_rack, 176, 306, 62, 44, 14)
+    stand_on_floor(server_rack, 425, 12, 51, 52, 14)
     stand_on_floor(water_cooler, 104, 298, 15, 36)
     engineering, product, success = ROWS
     lead_desk(200, engineering, "Engineering", phone_mockup, stickies)
