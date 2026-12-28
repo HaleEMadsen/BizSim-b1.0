@@ -1,0 +1,84 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: #2e1d17;
+  color: #f3e9cd;
+  font: 18px/1.4 "Pixelify Sans", "Courier New", monospace;
+}
+header,
+footer {
+  padding: 8px 16px;
+  text-align: center;
+}
+header {
+  font-size: 24px;
+}
+footer {
+  color: #cdb78e;
+  font-size: 16px;
+}
+main {
+  display: grid;
+  position: relative;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  cursor: pointer;
+  image-rendering: pixelated;
+  outline: none;
+  touch-action: none;
+}
+#start {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  gap: 16px;
+  place-content: center;
+  justify-items: center;
+  padding: 16px;
+  background: rgb(46 29 23 / 82%);
+  text-align: center;
+}
+#start h1 {
+  margin: 0;
+  color: #eccf7c;
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 1;
+}
+#start p {
+  max-width: 34ch;
+  margin: 0;
+}
+button {
+  min-height: 48px;
+  padding: 8px 32px;
+  border: 3px solid #eccf7c;
+  background: #38543c;
+  color: #f3e9cd;
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+button:hover {
+  background: #4f7150;
+}
+button:focus-visible {
+  outline: 3px solid #f3e9cd;
+  outline-offset: 3px;
+}

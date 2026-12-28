@@ -1,0 +1,1194 @@
+"""Pixel-art drawing kit for BizSim: palette, furniture, walls and people.
+
+Everything draws onto one module-level canvas, opened with begin(). Colours are
+palette names, and all sizes are native pixels (the game scales them up).
+"""
+
+import random
+from math import sin
+
+from PIL import Image, ImageDraw
+
+WALL = 16  # thickness of the side and bottom walls
+KEY = (255, 0, 255)  # stands for "transparent" while a prop is drawn on its own
+
+canvas = None
+pen = None
+W = H = 0
+room = None
+
+
+PAL = dict(
+    ink="2e1d17",
+    wal0="452a1f",
+    wal1="5e3a28",
+    wal2="7a4d33",
+    wal3="966343",
+    oak0="a8744a",
+    oak1="bd8857",
+    oak2="c89562",
+    oak3="d6a873",
+    cr0="cdb78e",
+    cr1="e6d6b0",
+    cr2="f3e9cd",
+    g0="26392c",
+    g1="38543c",
+    g2="4f7150",
+    g3="74946a",
+    g4="9db587",
+    br0="8c6424",
+    br1="c79a3e",
+    br2="eccf7c",
+    le0="5b2b20",
+    le1="84412c",
+    le2="a85c3c",
+    tc0="8f4a30",
+    tc1="b9683f",
+    tc2="d58a5c",
+    st0="6d5d52",
+    st1="8e7c6c",
+    st2="ab9a86",
+    fire1="d9662b",
+    fire2="f3b445",
+    sk0="c98d66",
+    sk1="edbf94",
+    navy="2f4050",
+    navy2="456075",
+    sky="a9c3c0",
+    hair="8d8478",
+    hair2="b8b0a0",
+)
+PAL = {k: tuple(bytes.fromhex(v)) for k, v in PAL.items()}
+
+
+SHADE = {
+    "oak0": "wal3",
+    "oak1": "oak0",
+    "oak2": "oak0",
+    "oak3": "oak1",
+    "g1": "g0",
+    "g2": "g1",
+    "g3": "g2",
+    "cr1": "cr0",
+    "br1": "br0",
+    "cr0": "oak0",
+    "wal1": "wal0",
+    "le1": "le0",
+    "le2": "le1",
+    "tc0": "le1",
+}
+SHADE = {PAL[a]: PAL[b] for a, b in SHADE.items()}
+
+
+def begin(w, h):
+    """Open a blank canvas and start collecting a room's collision data."""
+    global canvas, pen, W, H, room
+    random.seed(4)  # keeps the wood grain the same on every build
+    W, H = w, h
+    canvas = Image.new("RGB", (w, h), PAL["wal0"])
+    pen = ImageDraw.Draw(canvas)
+    room = {"w": w, "h": h, "solids": [], "exits": [], "fronts": []}
+
+
+def place(draw, base, *solids):
+    """Draw a prop the player can walk behind.
+
+    `base` is the y where the prop meets the floor: anyone standing above it is
+    hidden behind the prop. `solids` are the (x, y, w, h) areas that block walking.
+    """
+    global canvas, pen
+    draw()
+    painted = canvas
+    canvas = Image.new("RGB", (W, H), KEY)
+    pen = ImageDraw.Draw(canvas)
+    draw()
+    cut = canvas.convert("RGBA")
+    cut.putdata([(0, 0, 0, 0) if p[:3] == KEY else p for p in cut.getdata()])
+    canvas, pen = painted, ImageDraw.Draw(painted)
+    box_ = cut.getbbox()
+    room["fronts"].append({"base": base, "x": box_[0], "y": box_[1], "art": cut.crop(box_)})
+    room["solids"] += [list(s) for s in solids]
+
+
+def rect(x, y, w, h, c):
+    """Filled rectangle."""
+    if w > 0 and h > 0:
+        pen.rectangle([x, y, x + w - 1, y + h - 1], fill=PAL[c])
+
+
+def dot(x, y, c):
+    canvas.putpixel((x, y), PAL[c])
+
+
+def box(x, y, w, h, f, o="ink"):
+    """Outlined rectangle with its corner pixels knocked off."""
+    rect(x + 1, y, w - 2, h, o)
+    rect(x, y + 1, w, h - 2, o)
+    rect(x + 1, y + 1, w - 2, h - 2, f)
+
+
+def shadow(x, y, w, h):
+    """Darken the floor under a prop, one palette step."""
+    for j in range(y, y + h):
+        for i in range(x, x + w):
+            if (j in (y, y + h - 1)) and (i in (x, x + w - 1)):
+                continue
+            c = canvas.getpixel((i, j))
+            canvas.putpixel((i, j), SHADE.get(c, c))
+
+
+def sprite(x, y, s, key):
+    """Draw ASCII art; characters missing from `key` are transparent."""
+    for j, row in enumerate(s.strip("\n").split("\n")):
+        for i, c in enumerate(row):
+            if c in key:
+                dot(x + i, y + j, key[c])
+
+
+def stones(x, y, w, h):
+    """Staggered stonework."""
+    for r in range(0, h, 6):
+        i = -(r // 6 % 2) * 5
+        while i < w:
+            a = max(i, 0)
+            b = min(i + 9, w)
+            hh = min(5, h - r)
+            if b > a:
+                rect(x + a, y + r, b - a, hh, "st2" if (i + r) % 4 == 0 else "st1")
+                rect(x + b, y + r, 1, hh, "st0") if b < w else 0
+            i += 10
+        if r + 5 < h:
+            rect(x, y + r + 5, w, 1, "st0")
+
+
+def leather(x, y, w, h):
+    """Leather panel with a lit top edge."""
+    box(x, y, w, h, "le1")
+    rect(x + 2, y + 1, w - 4, 2, "le2")
+    rect(x + 1, y + 3, 1, h - 5, "le2")
+
+
+def desk(x, y, w, top, front, a, b, c, e):
+    """Desk or table seen from above: a top surface and a front face."""
+    shadow(x + 1, y + top + front - 1, w + 2, 4)
+    box(x, y, w, top + front, b)
+    rect(x + 1, y + 1, w - 2, top - 1, a)
+    rect(x + 2, y + 2, w - 4, top - 4, a)
+    rect(x + 1, y + 1, w - 2, 1, c)
+    rect(x + 1, y + top - 1, w - 2, 1, c)
+    rect(x + 1, y + top, w - 2, 1, e)
+
+
+def lamp(x, y):
+    """Brass banker's lamp."""
+    rect(x + 3, y + 5, 2, 6, "br1")
+    rect(x + 4, y + 5, 1, 6, "br0")
+    box(x, y + 10, 8, 3, "br1")
+    rect(x + 1, y + 10, 6, 1, "br2")
+    box(x - 2, y, 12, 6, "g2")
+    rect(x, y + 1, 7, 1, "g4")
+    rect(x - 1, y + 4, 10, 1, "br2")
+
+
+def chair_front(x, y):
+    """Chair facing the viewer."""
+    leather(x, y, 20, 24)
+    rect(x + 4, y + 4, 1, 1, "br1")
+    rect(x + 15, y + 4, 1, 1, "br1")
+    box(x + 1, y + 15, 18, 8, "le1")
+    rect(x + 2, y + 16, 16, 2, "le2")
+
+
+def chair_back(x, y):
+    """Chair seen from behind."""
+    shadow(x + 1, y + 20, 21, 4)
+    rect(x + 3, y + 18, 2, 5, "ink")
+    rect(x + 15, y + 18, 2, 5, "ink")
+    box(x, y, 20, 20, "le1")
+    rect(x + 2, y + 1, 16, 2, "le2")
+    rect(x + 1, y + 16, 18, 3, "le0")
+    for a in range(x + 3, x + 18, 4):
+        rect(a, y + 15, 1, 1, "br1")
+
+
+def globe(cx, y):
+    """Standing globe."""
+    shadow(cx - 7, y + 24, 18, 4)
+    rect(cx - 1, y + 18, 3, 7, "wal2")
+    box(cx - 7, y + 23, 15, 4, "wal2")
+    rect(cx - 6, y + 24, 13, 1, "wal3")
+    pen.ellipse([cx - 10, y - 1, cx + 10, y + 19], fill=PAL["ink"])
+    pen.ellipse([cx - 9, y, cx + 9, y + 18], fill=PAL["br1"])
+    pen.ellipse([cx - 7, y + 2, cx + 7, y + 16], fill=PAL["navy2"])
+    for a, b, w, h in ((-5, 5, 5, 3), (-4, 8, 3, 4), (1, 4, 4, 3), (2, 7, 4, 5), (-1, 13, 3, 2)):
+        rect(cx + a, y + b, w, h, "g4")
+    rect(cx - 10, y + 9, 21, 2, "wal3")
+    rect(cx - 10, y + 11, 21, 1, "ink")
+
+
+def pot(cx, y, w, h):
+    """Terracotta pot."""
+    x = cx - w // 2
+    shadow(x - 1, y + h - 3, w + 5, 5)
+    box(x + 1, y + 3, w - 2, h - 3, "tc1")
+    rect(x + 2, y + 5, 2, h - 7, "tc2")
+    rect(x + w - 5, y + 5, 3, h - 6, "tc0")
+    box(x - 1, y, w + 2, 5, "tc1")
+    rect(x, y + 1, w, 1, "tc2")
+    rect(x + 1, y + 2, w - 2, 1, "wal0")
+
+
+def snake(cx, T):
+    """Potted snake plant."""
+    pot(cx, T + 65, 16, 14)
+    for dx, t, l in (
+        (-5, T + 54, -3),
+        (5, T + 55, 3),
+        (-2, T + 49, -1),
+        (2, T + 51, 1),
+        (0, T + 57, 0),
+    ):
+        pts = []
+        for y in range(t, T + 67):
+            f = (T + 67 - y) / (T + 67 - t)
+            w = 1 if y < t + 2 else 2 if y < t + 4 else 4
+            pts.append((cx + dx + round(l * f * f * 1.6) - w // 2, y, w))
+        rect(pts[0][0], t - 1, 1, 1, "g0")
+        for x, y, w in pts:
+            rect(x - 1, y, w + 2, 1, "g0")
+        for x, y, w in pts:
+            rect(x, y, w, 1, "g3")
+            rect(x, y, 1, 1, "g4")
+            if w == 4:
+                rect(x + 3, y, 1, 1, "g2")
+                if (y + dx) % 5 == 0:
+                    rect(x + 1, y, 2, 1, "g2")
+
+
+def ficus(cx, T):
+    """Potted ficus tree."""
+    pot(cx, T + 203, 18, 15)
+    rect(cx - 2, T + 190, 4, 15, "ink")
+    rect(cx - 1, T + 190, 2, 15, "wal3")
+    bl = [
+        (0, T + 174, 9),
+        (-7, T + 181, 7),
+        (7, T + 181, 7),
+        (-3, T + 186, 6),
+        (5, T + 186, 6),
+        (0, T + 180, 10),
+    ]
+    for a, b, r in bl:
+        pen.ellipse([cx + a - r - 1, b - r - 1, cx + a + r + 1, b + r + 1], fill=PAL["g0"])
+    for a, b, r in bl:
+        pen.ellipse([cx + a - r, b - r, cx + a + r, b + r], fill=PAL["g1"])
+    for r, y in enumerate(range(T + 166, T + 192, 5)):
+        for x in range(cx - 15 + (r % 2) * 3, cx + 15, 6):
+            if all(
+                canvas.getpixel((x + i, y + j)) == PAL["g1"]
+                for i, j in ((0, 3), (3, 0), (3, 3), (0, 0))
+            ):
+                q = (x - cx) + (y - T - 179) * 1.3
+                a, b = ("g4", "g3") if q < -9 else ("g3", "g2") if q < 8 else ("g2", "g2")
+                rect(x + 1, y, 3, 1, a)
+                rect(x, y + 1, 4, 1, a)
+                rect(x, y + 2, 3, 1, b)
+                rect(x, y + 3, 1, 1, b)
+
+
+def shelf(x, y, k0=0):
+    """Bookcase against a back wall."""
+    shadow(x + 1, y + 48, 40, 3)
+    box(x, y, 38, 49, "wal1")
+    rect(x + 1, y + 1, 36, 5, "wal3")
+    rect(x + 1, y + 5, 36, 1, "wal0")
+    cols = ["le1", "g1", "br0", "g2", "le0", "cr0", "navy", "le1", "g1", "tc0"]
+    for s in range(3):
+        yy = y + 8 + s * 13
+        rect(x + 3, yy, 32, 11, "ink")
+        i = x + 4
+        k = s * 3 + k0
+        while i < x + 33:
+            w = [3, 2, 3, 4, 2, 3][k % 6]
+            h = [8, 9, 7, 9, 8][k % 5]
+            if (s, k % 7) in ((1, 5), (2, 1)):
+                i += 4
+                k += 1
+                continue
+            w = min(w, x + 34 - i)
+            rect(i, yy + 11 - h, w, h, cols[(k * 3 + s) % 10])
+            if w >= 3:
+                rect(i, yy + 13 - h, w, 1, "br1")
+            i += w
+            k += 1
+        rect(x + 3, yy + 11, 32, 1, "wal3")
+
+
+def fireplace(cx, y):
+    """Stone fireplace."""
+    x = cx - 21
+    shadow(x - 1, y + 65, 44, 3)
+    rect(x + 4, y + 8, 34, 20, "ink")
+    stones(x + 5, y + 8, 32, 19)
+    box(x + 1, y + 32, 40, 33, "st1")
+    stones(x + 2, y + 32, 38, 30)
+    box(x - 2, y + 26, 46, 7, "wal2")
+    rect(x - 1, y + 27, 44, 2, "wal3")
+    box(x + 9, y + 38, 24, 25, "ink")
+    rect(x + 12, y + 57, 18, 3, "wal1")
+    rect(x + 13, y + 57, 16, 1, "wal3")
+    sprite(
+        x + 14,
+        y + 42,
+        """
+......o.......
+......oo......
+...o..ooo.....
+...oo.oyo..o..
+..ooo.oyoo.o..
+..oyoooyyo.oo.
+.ooyoooyyoooo.
+.oyyooyyyyoyo.
+.oyyyoyyyyoyo.
+.ooyyyyyyyyyo.
+..oyyyyyyyyo..
+..ooyyccyyoo..
+...ooyccyoo...
+....oooooo....
+""",
+        dict(o="fire1", y="fire2", c="cr2"),
+    )
+
+    box(x - 2, y + 62, 46, 5, "st2")
+    rect(x - 1, y + 65, 44, 1, "st0")
+
+
+def cabinet(x, y):
+    """Two-drawer filing cabinet."""
+    shadow(x + 1, y + 34, 26, 4)
+    box(x, y, 26, 36, "oak0")
+    rect(x + 1, y + 1, 24, 8, "oak1")
+    rect(x + 1, y + 1, 24, 1, "oak3")
+    rect(x + 1, y + 9, 24, 1, "wal1")
+    for b in (11, 23):
+        box(x + 3, y + b, 20, 11, "oak1", "wal1")
+        rect(x + 11, y + b + 4, 4, 2, "br2")
+        rect(x + 11, y + b + 6, 4, 1, "br0")
+
+
+def laptop(x, y):
+    """Laptop seen from behind its lid."""
+    box(x, y, 16, 10, "st1")
+    rect(x + 1, y + 1, 14, 1, "st2")
+    rect(x + 7, y + 4, 2, 2, "cr2")
+    rect(x - 1, y + 10, 18, 2, "ink")
+    rect(x, y + 10, 16, 1, "st2")
+
+
+def paper(x, y):
+    """Sheet of paper."""
+    rect(x, y, 8, 7, "cr2")
+    rect(x, y + 6, 8, 1, "cr0")
+    rect(x + 2, y + 2, 4, 1, "cr0")
+
+
+def crate(x, y, w=26, h=22):
+    """Shipping crate."""
+    shadow(x + 1, y + h - 2, w, 4)
+    box(x, y, w, h, "oak1")
+    rect(x + 1, y + 1, w - 2, 6, "oak3")
+    rect(x + 1, y + 7, w - 2, 1, "oak0")
+    rect(x + w // 2 - 2, y + 1, 4, h - 2, "cr0")
+    rect(x + 1, y + h - 6, w - 2, 1, "oak0")
+
+
+def stool(cx, y):
+    """Low stool."""
+    shadow(cx - 7, y + 12, 17, 3)
+    rect(cx - 5, y + 5, 2, 9, "ink")
+    rect(cx + 4, y + 5, 2, 9, "ink")
+    box(cx - 8, y, 17, 8, "le1")
+    rect(cx - 6, y + 1, 13, 2, "le2")
+
+
+def table(cx, y):
+    """Round table with three stools and two mugs."""
+    stool(cx, y - 12)
+    shadow(cx - 12, y + 33, 30, 4)
+    rect(cx - 3, y + 20, 7, 15, "ink")
+    rect(cx - 2, y + 20, 5, 14, "wal2")
+    box(cx - 11, y + 32, 23, 4, "wal2")
+    pen.ellipse([cx - 27, y, cx + 27, y + 28], fill=PAL["ink"])
+    pen.ellipse([cx - 26, y + 1, cx + 26, y + 27], fill=PAL["oak0"])
+    pen.ellipse([cx - 26, y, cx + 26, y + 24], fill=PAL["oak1"])
+    rect(cx - 9, y + 4, 18, 1, "oak3")
+    rect(cx + 5, y + 17, 10, 1, "oak0")
+    box(cx - 14, y + 9, 7, 6, "cr2")
+    rect(cx - 12, y + 10, 3, 2, "le0")
+    box(cx + 9, y + 8, 7, 6, "cr2")
+    rect(cx + 11, y + 9, 3, 2, "le0")
+    stool(cx - 34, y + 14)
+    stool(cx + 34, y + 14)
+
+
+def ellipse(x0, y0, x1, y1, c):
+    pen.ellipse([x0, y0, x1, y1], fill=PAL[c])
+
+
+def polygon(points, c):
+    pen.polygon(points, fill=PAL[c])
+
+
+# ---- on the walls
+
+
+def window(cx, y):
+    """Paned window in a back wall."""
+    x = cx - 17
+    box(x, y + 20, 34, 25, "wal2")
+    rect(x + 1, y + 21, 32, 1, "wal3")
+    rect(x + 3, y + 23, 28, 19, "sky")
+    for i in range(28):
+        h = int(5 + 2 * sin(i / 4 + cx))
+        rect(x + 3 + i, y + 42 - h, 1, h, "g3")
+    rect(x + 3, y + 23, 28, 3, "cr1")
+    rect(x + 16, y + 23, 2, 19, "wal2")
+    rect(x + 3, y + 31, 28, 2, "wal2")
+    box(x - 2, y + 43, 38, 4, "wal3")
+
+
+def picture(cx, y, v=0, w=38):
+    """Framed landscape; `v` varies the hills, 0 adds the barn."""
+    x = cx - w // 2
+    box(x, y + 20, w, 23, "br1")
+    rect(x + 1, y + 21, w - 2, 1, "br2")
+    rect(x + 2, y + 22, w - 4, 19, "br0")
+    rect(x + 3, y + 23, w - 6, 17, "sky")
+    rect(x + 3, y + 23, w - 6, 3, "cr1")
+    for i in range(w - 6):
+        h = int(5 + 3 * sin(i / 5 + v))
+        rect(x + 3 + i, y + 35 - h, 1, h + 5, "g3")
+        h = int(3 + 2 * sin(i / 7 + 3 + v))
+        rect(x + 3 + i, y + 38 - h, 1, h + 2, "g2")
+    rect(x + 3, y + 38, w - 6, 2, "g1")
+    if v == 0:
+        box(x + 22, y + 30, 8, 8, "le2", "le1")
+        rect(x + 21, y + 30, 10, 2, "le0")
+        rect(x + 25, y + 34, 2, 4, "cr2")
+    rect(x + 8, y + 29, 5, 6, "g1")
+    rect(x + 9, y + 28, 3, 8, "g1")
+    rect(x + 10, y + 36, 1, 3, "wal1")
+
+
+def chartboard(cx, y):
+    """Whiteboard with a bar chart."""
+    box(cx - 20, y + 20, 40, 24, "wal2")
+    rect(cx - 18, y + 22, 36, 20, "cr2")
+    rect(cx - 15, y + 39, 30, 1, "wal0")
+    rect(cx - 15, y + 24, 1, 16, "wal0")
+    for i, h in enumerate((4, 6, 5, 9, 12)):
+        rect(cx - 12 + i * 5, y + 39 - h, 3, h, ("g2", "g2", "le1", "g2", "br1")[i])
+
+
+def kanban(cx, y):
+    """Cork planning board."""
+    box(cx - 22, y + 20, 44, 24, "wal2")
+    rect(cx - 20, y + 22, 40, 20, "oak3")
+    for i in (1, 2):
+        rect(cx - 20 + i * 13, y + 22, 1, 20, "oak0")
+    for a, b, c in (
+        (3, 2, "cr2"),
+        (3, 8, "g3"),
+        (3, 14, "cr2"),
+        (16, 2, "br2"),
+        (16, 8, "cr2"),
+        (29, 2, "g3"),
+    ):
+        rect(cx - 20 + a, y + 22 + b, 8, 4, c)
+
+
+def certs(cx, y):
+    """Three framed certificates."""
+    for a in (-22, -6, 10):
+        box(cx + a, y + 23, 13, 17, "br1")
+        rect(cx + a + 2, y + 25, 9, 13, "cr2")
+        rect(cx + a + 4, y + 28, 5, 1, "cr0")
+        rect(cx + a + 4, y + 30, 5, 1, "cr0")
+        rect(cx + a + 5, y + 33, 3, 3, "le1")
+
+
+def safe(x, y):
+    """Safe against a back wall."""
+    shadow(x + 1, y + 28, 26, 4)
+    box(x, y, 26, 30, "navy")
+    rect(x + 1, y + 1, 24, 5, "navy2")
+    box(x + 3, y + 8, 20, 18, "navy2")
+    pen.ellipse([x + 8, y + 12, x + 17, y + 21], fill=PAL["br1"])
+    rect(x + 12, y + 13, 2, 8, "br0")
+    rect(x + 9, y + 16, 8, 2, "br0")
+
+
+# ---- walls and doorways
+
+
+def floor(x0, y0, w, h):
+    """Oak boards."""
+    x1 = x0 + w
+
+    def F(x, y, w, h, c):
+        a = max(x, x0)
+        b = min(x + w, x1)
+        rect(a, y, b - a, h, c)
+
+    for r, y in enumerate(range(y0, y0 + h, 8)):
+        F(x0, y, w, 8, "oak2")
+        F(x0, y + 7, w, 1, "oak1")
+        x = x0 + [20, 52, 4, 36][r % 4] - 64
+        while x < x1:
+            t = random.random()
+            if t < 0.13:
+                F(x + 1, y, 63, 7, "oak3")
+            F(x, y, 1, 7, "oak1")
+            for _ in range(2):
+                F(
+                    x + random.randint(6, 44),
+                    y + random.randint(2, 5),
+                    random.randint(5, 11),
+                    1,
+                    "oak1" if t >= 0.13 else "oak2",
+                )
+            x += 64
+
+
+def backwall(x0, y, w, posts):
+    """Beams, plaster, wainscot and timber posts."""
+    x1 = x0 + w
+    rect(x0, y, w, 8, "wal0")
+    rect(x0, y + 7, w, 1, "ink")
+    rect(x0, y + 8, w, 8, "wal2")
+    rect(x0, y + 8, w, 1, "wal3")
+    rect(x0, y + 15, w, 1, "ink")
+    for _ in range(w // 11):
+        a = random.randint(x0 + 2, x1 - 18)
+        rect(a, y + random.randint(10, 13), random.randint(6, 16), 1, "wal1")
+    rect(x0, y + 16, w, 30, "cr2")
+    rect(x0, y + 16, w, 2, "cr0")
+    for _ in range(w // 13):
+        rect(
+            random.randint(x0 + 2, x1 - 7),
+            y + random.randint(20, 42),
+            random.randint(2, 4),
+            1,
+            "cr1",
+        )
+    rect(x0, y + 45, w, 1, "wal0")
+    rect(x0, y + 46, w, 2, "wal3")
+    rect(x0, y + 48, w, 8, "g2")
+    for x in range(x0, x1, 14):
+        ww = min(10, x1 - x - 2)
+        rect(x + 2, y + 49, ww, 5, "g1")
+        rect(x + 3, y + 50, ww - 1, 4, "g2")
+    rect(x0, y + 53, w, 2, "wal1")
+    rect(x0, y + 53, w, 1, "wal2")
+    rect(x0, y + 55, w, 1, "ink")
+    for p in posts:
+        x = min(max(p - 4, x0), x1 - 8)
+        rect(x, y + 8, 8, 48, "ink")
+        rect(x + 1, y + 8, 6, 47, "wal2")
+        rect(x + 1, y + 8, 1, 47, "wal3")
+        rect(x + 6, y + 8, 1, 47, "wal1")
+        for yy in (20, 34, 45):
+            rect(x + 3, y + yy, 1, 6, "wal1")
+        rect(x + 3, y + 12, 2, 2, "ink")
+    shadow(x0, y + 56, w, 4)
+
+
+ICON = dict(
+    cfo="""........oo.
+........oo.
+.....oo.oo.
+.....oo.oo.
+..oo.oo.oo.
+..oo.oo.oo.
+.oooooooooo""",
+    coo="""....ooo....
+..o.ooo.o..
+..ooooooo..
+.ooo...ooo.
+.ooo...ooo.
+..ooooooo..
+..o.ooo.o..
+....ooo....""",
+    cao="""..oooooo...
+..o....oo..
+..o.oo..o..
+..o.....o..
+..o.ooo.o..
+..o.....o..
+..ooooooo..""",
+    ceo=""".o...o...o.
+.o..ooo..o.
+.oo.ooo.oo.
+.ooooooooo.
+.ooooooooo.
+...........
+.ooooooooo.""",
+    conf=""".oooooo....
+.oooooo....
+.oooooo.oo.
+.oooooo.oo.
+..o...oooo.
+.....ooooo.
+........o..""",
+    brk="""...o..o....
+....o..o...
+...........
+.ooooooo...
+.oooooooooo
+.ooooooo..o
+.oooooooooo
+..ooooo....""",
+)
+
+
+def plaque(x, y, k):
+    """Brass plaque with a room symbol."""
+    box(x, y, 15, 13, "br1", "wal0")
+    rect(x + 1, y + 1, 13, 1, "br2")
+    ic = ICON[k]
+    sprite(x + 2, y + (3 if ic.count(chr(10)) < 7 else 3), ic, {"o": "wal0"})
+
+
+def door(cx, y, k):
+    """Door in a back wall."""
+    x = cx - 16
+    box(x, y + 14, 32, 42, "wal1")
+    rect(x + 1, y + 15, 30, 1, "wal3")
+    rect(x + 1, y + 15, 2, 40, "wal2")
+    rect(x + 4, y + 18, 24, 38, "ink")
+    rect(x + 5, y + 19, 22, 36, "oak0")
+    rect(x + 5, y + 19, 22, 1, "oak2")
+    rect(x + 5, y + 19, 1, 36, "oak1")
+    rect(x + 12, y + 20, 1, 35, "wal3")
+    rect(x + 19, y + 20, 1, 35, "wal3")
+    for yy in (21, 49):
+        rect(x + 5, y + yy, 22, 3, "wal2")
+        rect(x + 5, y + yy, 22, 1, "wal3")
+    plaque(x + 8, y + 28, k)
+    rect(x + 24, y + 43, 2, 3, "br2")
+    rect(x + 24, y + 46, 2, 1, "br0")
+    rect(x + 4, y + 55, 24, 3, "wal2")
+    rect(x + 4, y + 57, 24, 1, "wal0")
+
+
+def rug(x, y, w, h, pal="g"):
+    """Fringed rug: g green, r russet, c cream."""
+    shadow(x, y + 2, w + 1, h)
+    for i in range(y + 1, y + h - 1, 2):
+        rect(x - 2, i, 2, 1, "cr1")
+        rect(x + w, i, 2, 1, "cr1")
+    a, b, c, e = dict(
+        g=("g0", "g1", "g2", "g1"), r=("le0", "tc0", "le1", "tc0"), c=("g0", "g1", "cr0", "oak3")
+    )[pal]
+    rect(x, y, w, h, a)
+    rect(x + 1, y + 1, w - 2, h - 2, b)
+    rect(x + 4, y + 4, w - 8, h - 8, "br1" if pal == "g" else "cr0")
+    rect(x + 5, y + 5, w - 10, h - 10, c)
+    for r, j in enumerate(range(y + 10, y + h - 8, 5)):
+        for i in range(x + 10 + (r % 2) * 4, x + w - 10, 8):
+            rect(i, j, 2, 1, e)
+
+
+def shell(posts):
+    """Floor and outer walls of a room."""
+    floor(WALL, 56, W - 2 * WALL, H - 56 - WALL)
+    room_walls(posts)
+
+
+def tiled_shell(posts):
+    """Like shell(), with the break room's checked tiles."""
+    for j in range(56, H - WALL, 8):
+        for i in range(WALL, W - WALL, 8):
+            rect(i, j, 8, 8, "cr0" if (i + j) // 8 % 2 else "cr1")
+    room_walls(posts)
+
+
+def room_walls(posts):
+    shadow(WALL, 60, 3, H - 60 - WALL)
+    backwall(WALL, 0, W - 2 * WALL, posts)
+    for x in (0, W - WALL):
+        rect(x, 0, WALL, H, "wal1")
+        rect(x + (1 if x == 0 else 14), 1, 1, H - 2, "wal2")
+        rect(WALL - 1 if x == 0 else x, 8, 1, H - 8 - WALL, "ink")
+    rect(0, H - WALL, W, WALL, "wal1")
+    rect(WALL - 1, H - WALL, W - 2 * WALL + 2, 1, "ink")
+    rect(1, H - 3, W - 2, 1, "wal2")
+    rect(0, 0, W, 1, "ink")
+    room["solids"].append([0, 0, W, 56])
+
+
+def add_exit(to, face, zone, arrive, hit):
+    """`zone` triggers the exit, `arrive` is where people enter, `hit` is clickable."""
+    room["exits"].append({"to": to, "face": face, "zone": zone, "arrive": arrive, "hit": hit})
+
+
+def back_door(cx, to, symbol):
+    door(cx, 0, symbol)
+    add_exit(to, "up", [cx - 10, 56, 20, 8], [cx, 72], [cx - 16, 14, 32, 46])
+
+
+def south_exit(cx, to):
+    """Doorway in the bottom wall, with a mat."""
+    top = H - WALL
+    rect(cx - 16, top, 32, WALL, "oak2")
+    for j in (7, 15):
+        rect(cx - 16, top + j, 32, 1, "oak1")
+    rect(cx - 16, top, 32, 1, "wal1")
+    rect(cx - 16, top + 1, 32, 3, "wal3")
+    rect(cx - 16, top + 4, 32, 1, "wal1")
+    for x in (cx - 24, cx + 15):
+        box(x, top - 6, 9, WALL + 6, "wal2")
+        rect(x + 1, top - 5, 7, 1, "wal3")
+    box(cx - 15, top - 18, 30, 13, "g1", "g0")
+    rect(cx - 13, top - 16, 26, 9, "g2")
+    rect(cx - 12, top - 15, 24, 7, "g1")
+    add_exit(to, "down", [cx - 16, H - 7, 32, 7], [cx, top - 6], [cx - 20, top - 18, 40, 34])
+
+
+def side_exit(side, y, to, symbol=None, tile=False):
+    """Doorway 32px tall in a side wall, with an optional hanging sign."""
+    left = side == "left"
+    x = 0 if left else W - WALL
+    rect(x, y - 16, WALL, 16, "cr2")
+    rect(x, y - 16, WALL, 1, "ink")
+    rect(x, y - 9, WALL, 1, "wal3")
+    rect(x, y - 8, WALL, 6, "g2")
+    rect(x, y - 2, WALL, 1, "wal1")
+    rect(x, y - 1, WALL, 1, "ink")
+    for j in range(0, 32, 8):
+        rect(x, y + j, WALL, 8, "oak2")
+        rect(x, y + j + 7, WALL, 1, "oak1")
+        if tile:
+            for i in (0, 8):
+                rect(x + i, y + j, 8, 8, "cr0" if (i + j) // 8 % 2 else "cr1")
+    rect(x, y, WALL, 3, "cr0" if tile else "oak0")
+    step = x + WALL - 5 if left else x
+    rect(step, y, 5, 32, "wal3")
+    rect(step, y, 1, 32, "wal1")
+    rect(step + 4, y, 1, 32, "wal1")
+    rect(x, y + 32, WALL, 1, "ink")
+    post = WALL - 8 if left else x - 2
+    box(post, y - 21, 10, 6, "wal2")
+    rect(post + 1, y - 20, 8, 1, "wal3")
+    box(post, y + 31, 10, 8, "wal2")
+    rect(post + 1, y + 32, 8, 1, "wal3")
+    if symbol:
+        place(lambda: hanging_sign(left, x, y, symbol), 9999)
+    add_exit(
+        to,
+        side,
+        [0 if left else W - 7, y, 7, 32],
+        [28 if left else W - 28, y + 22],
+        [0 if left else W - 26, y - 18, 26, 54],
+    )
+
+
+def hanging_sign(left, x, y, symbol):
+    sx = WALL + 4 if left else x - 19
+    rect(WALL - 4 if left else sx + 1, y - 37, 22, 2, "ink")
+    rect(sx + 2, y - 35, 1, 3, "br0")
+    rect(sx + 13, y - 35, 1, 3, "br0")
+    box(sx - 1, y - 33, 18, 17, "wal2")
+    plaque(sx + 1, y - 31, symbol)
+
+
+def finish():
+    """Close the walls around the exits and return the room."""
+    gaps = {e["face"]: [] for e in room["exits"]}
+    for e in room["exits"]:
+        gaps[e["face"]].append(e["zone"])
+    for face, x in (("left", 0), ("right", W - WALL)):
+        y = 0
+        for zone in sorted(gaps.get(face, []), key=lambda z: z[1]):
+            room["solids"].append([x, y, WALL, zone[1] - y])
+            y = zone[1] + zone[3]
+        room["solids"].append([x, y, WALL, H - y])
+    x = 0
+    for zone in sorted(gaps.get("down", [])):
+        room["solids"].append([x, H - WALL, zone[0] - x, WALL])
+        x = zone[0] + zone[2]
+    room["solids"].append([x, H - WALL, W - x, WALL])
+    return room
+
+
+# ---- people
+
+
+HAIR = dict(
+    grey=("hair", "hair2"),
+    brown=("wal1", "wal3"),
+    dark=("ink", "wal1"),
+    blond=("br1", "br2"),
+    red=("le1", "le2"),
+)
+
+
+SKIN = [("sk1", "sk0"), ("sk0", "tc0"), ("wal3", "wal2")]
+
+
+G = ("g1", "g2")
+
+
+N = ("navy", "navy2")
+
+
+M = ("br0", "br1")
+
+
+L = ("le1", "le2")
+
+
+SEATED = """
+....kkkkkkkk....
+...khhhhhhhhk...
+..khHHHHhhhhhk..
+..khHHhhhhhhhk..
+.khhhhhhhhhhhhk.
+.khhsssssssshhk.
+.khssssssssssHk.
+.kSsskssssksSSk.
+.kSsskssssksSsk.
+..kssssssssssk..
+..kSssshhsssSk..
+...kSSssssSSk...
+..kkkwwrrwwkkk..
+.kggkwwrrwwkggk.
+kgGggkwrrwkggggk
+kgGgggkrrkgggggk
+kgGgggkrrkgggggk
+kgggkggkkggkgggk
+kgggkggggggkgggk
+kssgkggggggkgssk
+"""
+
+
+SEATED_LONG = SEATED.split("\n")
+SEATED_LONG = "\n".join(
+    [
+        (
+            r
+            if not 6 <= i <= 15
+            else {
+                6: "kkhssssssssssHkk",
+                7: "khhhssssssssshhk",
+                8: "khSsskssssksSShk",
+                9: "khSsskssssksSshk",
+                10: "khhssssssssssHhk",
+                11: "khhSsssrrsssShhk",
+                12: "khhhSSssssSShhhk",
+                13: "khhkkwwggwwkkhhk",
+                14: ".khgkkwwwwkkghk.",
+            }.get(i, r)
+        )
+        for i, r in enumerate(SEATED_LONG)
+    ]
+)
+
+
+def seated(x, y, hair="brown", skin=0, jac=("g1", "g2"), tie="le1", long=False):
+    """Person facing the viewer from behind a desk."""
+    a, b = HAIR[hair]
+    c, e = SKIN[skin]
+    sprite(
+        x,
+        y,
+        SEATED_LONG if long else SEATED,
+        dict(k="ink", h=a, H=b, s=c, S=e, w="cr2", r=tie, g=jac[0], G=jac[1]),
+    )
+
+
+SIDE = """
+....kkkkkkk....
+...kaaaaaaakk..
+..kaaAAAaaaaak.
+.kaaAAaaaaaaak.
+.kaaaaaaaaaaaak
+.kaasaaaaaaaaak
+.kassssaasaaaak
+.ksksssasSsaaak
+.ksksssssSsaak.
+.kssssssssaaak.
+.kSsssssssaak..
+..kSssssSSkk...
+...kkkSSSkk....
+...kwwkcccck...
+...krwkccccck..
+...krwkckCcck..
+...krwkckCcck..
+...kwwkckCcck..
+...kkkkkskkkk..
+....knnnknnk...
+....knnnknnk...
+....knNnknnk...
+...kllkkllkk...
+...kkkkkkkkk...
+"""
+
+
+BACK = """
+....kkkkkkk....
+...kaaaaaaak...
+..kaaAAAaaaak..
+.kaaAAaaaaaaak.
+.kaaaaaaaaaaak.
+.kaaaaaaaaaaak.
+.kaaaaaaaaaaak.
+.ksaaaaaaaaask.
+.kkaaaaaaaaakk.
+..kaaaaaaaaak..
+..kkaaaaaaakk..
+...kkaaaaakk...
+...kcckkkcck...
+..kcccccccccck.
+..kcccccccccck.
+..kckcccccckck.
+..kckcccccckck.
+..kckcccccckck.
+..kskCCCCCCksk.
+...kknnknnkk...
+....knnknnk....
+....knnknnk....
+...kllkkkllk...
+...kkkk.kkkk...
+"""
+
+
+FRONT = """
+....kkkkkkk....
+...kaaaaaaak...
+..kaaAAAaaaak..
+.kaaAAaaaaaaak.
+.kaaaaaaaaaaak.
+.kaasssssssaak.
+.kasssssssssak.
+.ksskssssskssk.
+.kSskssssskSsk.
+..ksssssssssk..
+..kSsssssssSk..
+...kkSSSSSkk...
+...kcwwrwwck...
+..kccwwrwwcck..
+..kcckwrwkcck..
+..kckcwrwckck..
+..kckccrcckck..
+..kskCCCCCksk..
+...kknnknnkk...
+....knnknnk....
+....knnknnk....
+....knnknnk....
+...kllkkkllk...
+...kkkk.kkkk...
+"""
+FRONT_LEFT = """
+....kkkkkkk....
+...kaaaaaaakk..
+..kaaAAAaaaaak.
+.kaaAAaaaaaaak.
+.kaaaaaaaaaaaak
+.kasssssaaaaaak
+.kssssssssaaaak
+.kskssssksaSaak
+.kskssssksSsaak
+.kssssssssssak.
+.kSsssssssSaak.
+..kkSSSSSSkkk..
+...kwwrwcccck..
+..kcwwrwccccck.
+..kcwrrwkcccck.
+..kckwrwckccck.
+..kckwrcckccck.
+..kskCCCCCksk..
+...kknnknnkk...
+....knnknnk....
+....knnknnk....
+....knnknnk....
+...kllkkllk....
+...kkkkkkkk....
+"""
+BACK_LEFT = """
+....kkkkkkk....
+...kaaaaaaakk..
+..kaaAAAaaaaak.
+.kaaAAaaaaaaak.
+.kaaaaaaaaaaaak
+.kaaaaaaaaaaaak
+.ksaaaaaaaaaaak
+.kssaaaaaaaaaak
+.kssSaaaaaaaaak
+..ksSaaaaaaaak.
+..kkaaaaaaaaak.
+...kkkaaaaakk..
+...kcccckkcck..
+..kcccccccccck.
+..kcckccccccck.
+..kcckccccckck.
+..kcckccccckck.
+..kskCCCCCCksk.
+...kknnknnkk...
+....knnknnk....
+....knnknnk....
+....knnknnk....
+...kllkkllk....
+...kkkkkkkk....
+"""
+CELL = (17, 24)  # one walking frame
+
+
+def step_frame(rows, facing, phase):
+    """Legs mid-stride: phase 0 stands, 1 and 2 lift opposite feet."""
+    rows = [" " + r.replace(".", " ") + " " for r in rows]
+    if phase == 0:
+        return rows
+    body, legs = rows[:19], rows[19:]
+    a, b = [r[:8] for r in legs], [r[8:] for r in legs]
+    blank = " " * 8, " " * 9
+    if facing == "side":
+        if phase == 1:
+            a = [r[1:] + " " for r in a]
+            b = [" " + r[:-1] for r in b[1:]] + [blank[1]]
+        else:
+            a = a[1:] + [blank[0]]
+    elif phase == 1:
+        a = a[2:] + [blank[0]] * 2
+    else:
+        b = b[2:] + [blank[1]] * 2
+    return body + [p + q for p, q in zip(a, b)]
+
+
+# art, how its legs move, mirrored: in the order the game's POSES list expects
+POSES = [
+    (FRONT, "front", False),
+    (BACK, "front", False),
+    (SIDE, "side", False),
+    (SIDE, "side", True),
+    (FRONT_LEFT, "front", False),
+    (FRONT_LEFT, "front", True),
+    (BACK_LEFT, "front", False),
+    (BACK_LEFT, "front", True),
+]
+
+
+def walk_sheet(people):
+    """One row per person, a column of three frames for each of POSES."""
+    w, h = CELL
+    sheet = Image.new("RGBA", (w * 3 * len(POSES), h * len(people)), (0, 0, 0, 0))
+    for n, (hair, skin, coat, trousers, tie) in enumerate(people):
+        key = dict(k="ink", w="cr2", l="le1", r=tie)
+        key["a"], key["A"] = HAIR[hair]
+        key["s"], key["S"] = SKIN[skin]
+        key["c"], key["C"] = coat
+        key["n"], key["N"] = trousers
+        for p, (art, facing, mirror) in enumerate(POSES):
+            for phase in range(3):
+                for j, row in enumerate(step_frame(art.strip("\n").split("\n"), facing, phase)):
+                    for i, c in enumerate(row[::-1] if mirror else row):
+                        if c in key:
+                            at = (p * 3 + phase) * w + i, n * h + j
+                            sheet.putpixel(at, PAL[key[c]] + (255,))
+    return sheet
+
+
+# ---- furniture and staff seen side-on
+
+
+def mx(x, w, face):
+    """Map prop-local x to canvas x, mirrored when facing left."""
+    return (lambda a, b: x + a) if face == "right" else (lambda a, b: x + w - a - b)
+
+
+def couch(x, y, w, h, face, pal="g", n=2):
+    """Side-on sofa or armchair whose seat opens toward `face`."""
+    a, b, c, o = dict(g=("g1", "g2", "g3", "g0"), l=("le1", "le2", "tc2", "le0"))[pal]
+    m = mx(x, w, face)
+    shadow(x + 1, y + h - 2, w + 2, 5)
+    box(m(0, w), y, w, h, a)
+    sy = y + 8
+    sh = h - 20
+    each = sh // n
+    for k in range(n):
+        yy = sy + k * each
+        box(m(8, w - 9), yy, w - 9, each + 1, b, o)
+        rect(m(10, w - 13), yy + 1, w - 13, 1, c)
+    rect(m(1, 7), y + 1, 7, h - 14, a)
+    rect(m(2, 4), y + 2, 4, h - 15, b)
+    rect(m(2, 1), y + 2, 1, h - 15, c)
+    rect(m(8, 1), y + 7, 1, h - 19, "ink")
+    box(m(0, w), y, w, 8, a)
+    rect(m(1, w - 2), y + 1, w - 2, 3, b)
+    rect(m(1, w - 2), y + 1, w - 2, 1, c)
+    box(m(0, w), y + h - 13, w, 13, a)
+    rect(m(1, w - 2), y + h - 12, w - 2, 4, b)
+    rect(m(1, w - 2), y + h - 12, w - 2, 1, c)
+    rect(m(1, w - 2), y + h - 3, w - 2, 2, o)
+
+
+def sit_side(x, y, face, hair, skin=0, coat=G, pants=N, tie="le1"):
+    """Person seated side-on in an office chair."""
+    m = mx(x, 22, face)
+    a, b = HAIR[hair]
+    c, e = SKIN[skin]
+    shadow(x + 2, y + 27, 19, 4)
+    rect(m(4, 2), y + 23, 2, 7, "ink")
+    rect(m(15, 2), y + 23, 2, 7, "ink")
+    box(m(3, 16), y + 19, 16, 6, "le1")
+    rect(m(4, 14), y + 20, 14, 1, "le2")
+    art = SIDE.strip("\n").split("\n")[:19]
+    if face == "right":
+        art = [r[::-1] for r in art]
+    box(m(0, 6), y + 6, 6, 17, "le1")
+    rect(m(1, 1), y + 7, 1, 14, "le2")
+    rect(m(3, 1), y + 9, 1, 1, "br1")
+    rect(m(3, 1), y + 15, 1, 1, "br1")
+    sprite(
+        m(4, 15),
+        y,
+        "\n".join(art),
+        dict(
+            k="ink",
+            a=a,
+            A=b,
+            s=c,
+            S=e,
+            w="cr2",
+            r=tie,
+            c=coat[0],
+            C=coat[1],
+            n=pants[0],
+            N=pants[1],
+            l="le1",
+        ),
+    )
+    box(m(9, 13), y + 17, 13, 5, pants[1])
+
+
+def lap_side(x, y, face):
+    """Laptop seen edge-on."""
+    m = mx(x, 12, face)
+    rect(m(0, 10), y + 8, 10, 2, "ink")
+    rect(m(0, 9), y + 7, 9, 1, "st2")
+    rect(m(9, 3), y - 1, 3, 11, "ink")
+    rect(m(9, 1), y, 1, 8, "sky")
+
+
+def pod(cx, y, l, r):
+    """Two staff at facing desks; `l` and `r` are sit_side arguments."""
+    sit_side(cx - 46, y - 13, "right", *l)
+    sit_side(cx + 24, y - 13, "left", *r)
+    desk(cx - 28, y, 56, 26, 9, "oak1", "oak0", "oak3", "wal1")
+    rect(cx, y + 1, 1, 25, "oak0")
+    rect(cx - 23, y + 27, 5, 7, "wal2")
+    rect(cx + 18, y + 27, 5, 7, "wal2")
+    lap_side(cx - 20, y + 5, "right")
+    lap_side(cx + 9, y + 5, "left")
+    paper(cx - 17, y + 17)
+    paper(cx + 9, y + 17)
