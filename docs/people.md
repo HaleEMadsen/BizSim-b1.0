@@ -84,7 +84,7 @@ Race is not in the table and changes no trait.
 | Integrity | Low: more and longer breaks, and papers gone from an enemy's desk. High: the first to ask why you are loitering |
 | Extraversion | Says hello, starts chats, does the talking in meetings |
 | Agreeableness | Low: argues, talks over people, complains to HR |
-| Neuroticism | Sour moods, short answers, slow to get over things |
+| Neuroticism | Sour moods, short answers, slow to get over things. First to confront you for standing about, and the least polite |
 | Openness | Likelier to stop for you, or to hover with something to say; easier to know |
 | Conscientiousness | A tidy desk and tidy hair. Low: clutter, stubble, a shirt tail out, the phone |
 
@@ -162,13 +162,33 @@ the call to feed an LLM when the player asks somebody for gossip.
 `staff.events` keeps the last 300 things done behind people's backs: gossip, arguments,
 complaints and sabotage, each with who, about whom, when and where.
 
-## 7. Standing
+## 7. What they think of you
+
+`who.regard` is each person's view of the player, from −100 to 100, starting at 0. So far one
+thing moves it: standing about or wandering with nothing to do. After a few seconds'
+grace, everyone who can see it thinks a little less of you for as long as it lasts. The most
+neurotic lose regard more than twice as fast as the average, the calmest a tenth as fast.
+Your own office is safe, and people mind less in the lobby and the break room.
+
+Neuroticism also sets how long someone waits before walking over: about 12 seconds for the
+most neurotic, 22 for the average and 32 for the calmest. The scale is
+graduated throughout: how soon they come, how fast they walk, how often they repeat
+themselves and how much regard they lose all follow neuroticism in a straight line, and the
+wording comes in four tempers, from kindly to furious. Nothing uses the regard yet.
+
+**Up the chain.** A colleague asks four times. Then they fetch their supervisor, who scolds
+you twice and fetches the next: team lead, head of department, CEO. Whoever is
+in a meeting or a conversation is skipped, and whoever is elsewhere in the building gets a
+telephone call. The receptionist always telephones the office manager instead of walking.
+Being fetched costs you regard too. It ends when you get on with something or leave.
+
+## 8. Standing
 
 `crew.standing(p)` says how someone's career is going, from 1 to 100. Competence counts,
 but the allies and enemies they have count for more, weighted by rank, with Legal, People
 and their VP counting above theirs. Beauty helps. An upheld complaint hurts.
 Nothing uses it yet. It is there for promotions and layoffs.
 
-## 8. Not built yet
+## 9. Not built yet
 
 Written conversations, promotions, scandals, and anything the player can do about any of it.

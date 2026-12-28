@@ -974,7 +974,8 @@
       if (list[0].deliver) desks.takePaper(seat);
       who.fidget = null;
       who.nap = 0;
-      who.plan = [{ getUp: true }];
+      // Someone already on their feet just changes course.
+      who.plan = who.seated ? [{ getUp: true }] : [];
       let room = who.room;
       for (const errand of list) {
         who.plan.push(...route(room, errand.room), errand);
@@ -1541,7 +1542,11 @@
 
     // Bad news slows people down, and a temper speeds them up.
     const GAIT = { upset: 0.8, irritated: 1.15 };
-    const pace = (who) => PACE * (who.hurry ? 1.7 : (GAIT[who.mood?.kind] ?? 1));
+    function pace(who) {
+      // On the way to tell somebody off, or tell on them: the more highly strung, the faster.
+      if (who.plan.some((step) => step.confront || step.fetched)) return PACE * (1.3 + off(who, "neuroticism") * 0.4);
+      return PACE * (who.hurry ? 1.7 : (GAIT[who.mood?.kind] ?? 1));
+    }
 
     /** Step between a chair and the floor beside it, where walking isn't allowed. */
     function shuffle(who, to, dt) {
@@ -1759,7 +1764,7 @@
         if (random() < unwelcome) feel(step.friend, pick(["upset", "irritated"]));
         else if (random() < 0.2) feel(step.friend, "happy");
       } else if (step.bringBack) who.carry = true; // something off the shelf
-      else if (step.friend && !step.oversee && !step.complaint && !step.invites) {
+      else if (step.friend && !step.oversee && !step.complaint && !step.invites && !step.fetched) {
         // Whatever they came about, they don't leave without the news.
         confide(who, step.friend);
         confide(step.friend, who);
@@ -1767,6 +1772,7 @@
       finishScheme(who, step);
       if (step.filing) who.carry = false;
       onDone(step.thing);
+      if (step.fetched) step.fetched();
       if (step.invites) join(step.friend, step.invites);
       if (step.oversee) verdict(who, step.friend);
       else if (step.honour && random() < 0.5) feel(step.friend, random() < 0.75 ? "happy" : "upset");

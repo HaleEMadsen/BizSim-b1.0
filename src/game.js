@@ -308,7 +308,7 @@
       if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
-    if (remark) say(LINES[remark.kind](remark.tier));
+    if (remark) say(LINES[remark.kind](remark));
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
     player.nod = you.greeting ? you.greeting / 1.5 : 0;
     if (!you.greeting) player.head = null;

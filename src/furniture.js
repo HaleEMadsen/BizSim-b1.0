@@ -20,6 +20,64 @@
     sink: { seconds: 4, say: () => "Clean hands. Useful before signing anything." },
   };
 
+  const q = (text) => `\u201c${text}\u201d`;
+  const lines = (...list) => list.map(q);
+  // Someone has noticed you hanging about. First by temper, from kindly to furious, then
+  // by how many times they have had to say it.
+  const LOITERING = [
+    [
+      lines("Hello! Are you finding everything all right?", "Can I point you somewhere, dear?", "Lost? It took me a month."),
+      lines("Still with us? Do shout if you need anything.", "No rush. Though you might try a chair."),
+      lines("I don\u2019t mean to fuss, but you are rather in the way.", "Perhaps there\u2019s something you ought to be doing?"),
+      lines("I\u2019m sorry, I really must ask you to move along.", "I do hate to be firm. Please."),
+    ],
+    [
+      lines("Can I help you with something?", "Are you lost? People get lost.", "Waiting for somebody?"),
+      lines("You\u2019re still here. Any particular reason?", "Some of us are paid to look busy. You could try it.", "You\u2019re making the interns nervous. We don\u2019t have interns."),
+      lines("Sit, work or leave. Pick one.", "I have a job. I\u2019d like to go back to it.", "You are not furniture. Move."),
+      lines("I can stand here all day too, you know.", "This will go further. Probably at length."),
+    ],
+    [
+      lines("Do you need something, or is this it?", "You\u2019re hovering. I dislike hovering.", "Is this your desk? No? Well, then."),
+      lines("I asked you a question. Twice, now.", "Honestly, have you nothing to do?", "You\u2019re putting me off my work."),
+      lines("I am losing my patience, and there wasn\u2019t much.", "Move. I shan\u2019t say please again.", "What part of this looks like a waiting room?"),
+      lines("Right. I know exactly who to tell about this.", "You are making this very unpleasant for both of us."),
+    ],
+    [
+      lines("What are you doing? No, really. What is it that you do?", "You\u2019re breathing on my deadline.", "Can you stand somewhere else? Anywhere else?"),
+      lines("Still here. Unbelievable.", "Do you have any idea how irritating this is?", "I can feel you looking at my screen. Stop it."),
+      lines("Go. Away.", "I have had four coffees and no sleep. Do not test me.", "They pay you for this? They pay YOU for THIS?"),
+      lines("That\u2019s it. I\u2019m writing this down. With the time.", "I will remember this at your review. Oh, I will remember it."),
+    ],
+  ];
+  // Supervisors who have been fetched to deal with you, by rank: once civilly, once not.
+  const SCOLDING = {
+    2: [
+      lines("My team tells me you\u2019ve taken root. Is there a reason?", "I was told there was a problem. You appear to be it.", "I\u2019d like my people working, not watching you stand there."),
+      lines("I was in the middle of something. Now I\u2019m in the middle of this.", "You\u2019ve been asked nicely by someone nicer than me.", "Get out of my team\u2019s way. Now."),
+    ],
+    3: [
+      lines("I run this department. I don\u2019t usually do this part.", "Two people have now stopped work over you. That is a cost.", "The CEO chose you. I am trying to see why."),
+      lines("Do you know what my time costs? You\u2019re spending it.", "I came out of my chair for this. I do not come out of my chair.", "Leave my department before I find you a form to fill in."),
+    ],
+    4: [
+      lines("I hired you to learn the business, not to block it.", "Three layers of management, and here I am. Impressive, in its way.", "Walk with purpose. If you have none, pretend. I did, for years."),
+      lines("I left my office for this. Think about that.", "My apprentice. Standing. In the way. Of my company.", "Find something to do, or I\u2019ll find someone who can."),
+    ],
+  };
+  const RUNNING = [
+    lines("Careful, dear. The floors are polished.", "Goodness. Everything all right?"),
+    lines("Walk, please. Nothing here is that urgent.", "Where\u2019s the fire? Other than the fireplace.", "This is an office, not a steeplechase."),
+    lines("Slow down. I won\u2019t ask again.", "Do you mind? Some of us are concentrating."),
+    lines("Stop RUNNING!", "Are you out of your mind? People are working!", "One more lap and I\u2019m calling HR."),
+  ];
+  const FETCHING = [
+    (boss) => `I\u2019m terribly sorry, but I shall have to mention this to the ${boss}.`,
+    (boss) => `Wait there. I\u2019m getting the ${boss}.`,
+    (boss) => `Fine. You can explain it to the ${boss}.`,
+    (boss) => `I am getting the ${boss}! Right now! Don\u2019t you move!`,
+  ];
+
   globalThis.LINES = {
     interrupting: () =>
       pick([
@@ -27,37 +85,10 @@
         "Silence. Somebody straightens their papers.",
         "This is not your meeting. Everyone here knows it.",
       ]),
-    // Someone has noticed you hanging about: polite at first, then less so.
-    loitering: (tier) =>
-      pick(
-        [
-          [
-            "\u201cCan I help you with something?\u201d",
-            "\u201cAre you lost? People get lost.\u201d",
-            "\u201cWaiting for somebody?\u201d",
-          ],
-          [
-            "\u201cYou\u2019re still here. Any particular reason?\u201d",
-            "\u201cSome of us are paid to look busy. You could try it.\u201d",
-            "\u201cYou\u2019re making the interns nervous. We don\u2019t have interns.\u201d",
-          ],
-          [
-            "\u201cSit, work or leave. Pick one.\u201d",
-            "\u201cI have a job. I\u2019d like to go back to it.\u201d",
-            "\u201cYou are not furniture. Move.\u201d",
-          ],
-          [
-            "\u201cI can stand here all day too, you know.\u201d",
-            "\u201cThe CEO will hear about this. Probably at length.\u201d",
-          ],
-        ][tier],
-      ),
-    running: () =>
-      pick([
-        "\u201cWalk, please. Nothing here is that urgent.\u201d",
-        "\u201cWhere\u2019s the fire? Other than the fireplace.\u201d",
-        "\u201cThis is an office, not a steeplechase.\u201d",
-      ]),
+    loitering: ({ tier, temper }) => pick(LOITERING[temper][tier]),
+    scolding: ({ rank, temper, title }) => `${title}: ${pick(SCOLDING[rank][temper > 1 ? 1 : 0])}`,
+    fetching: ({ temper, title }) => q(FETCHING[temper](title)),
+    running: ({ temper }) => pick(RUNNING[temper]),
     satisfied: () =>
       pick(["\u201cThere. Was that so hard?\u201d", "\u201cMuch better. Carry on.\u201d", "\u201cSplendid. Good day.\u201d"]),
     hovering: () =>

@@ -399,7 +399,7 @@ test("loiter in a department and someone comes, until you act normal", () => {
       const said = staff.takeRemark();
       if (said) tiers.push(said.kind === "satisfied" ? "satisfied" : said.tier);
     };
-    for (let t = 0; t < 120; t += 0.1) {
+    for (let t = 0; t < 150 && tiers.length < 4; t += 0.1) {
       staff.update(0.1, player);
       listen();
     }
@@ -511,4 +511,69 @@ test("engineers and IT look in on the server room", () => {
   }
   console.log(`server room in use: ${inside | 0}s`);
   assert.ok(inside > 40 && inside < 800);
+});
+
+test("the more neurotic, the sooner they come, the sharper they are and the less they think of you", () => {
+  const loiter = (neuroticism) => {
+    const seen = { wait: 0, temper: 0, remarks: 0, regard: 0 };
+    for (const seed of [1, 2, 3]) {
+      const staff = globalThis.createStaff(rooms, seededRandom(seed));
+      for (const p of staff.people) p.who.traits.neuroticism = neuroticism;
+      const [x, y] = rooms.hr.exits[0].arrive;
+      const player = { room: "hr", x: x + 30, y: y + 20, face: "down", moving: false };
+      let came = false;
+      for (let t = 0; t < 55; t += 0.1) {
+        staff.update(0.1, player);
+        if (!came && staff.visitor()) seen.wait += t;
+        came ||= Boolean(staff.visitor());
+        const said = staff.takeRemark();
+        if (said?.kind !== "loitering") continue;
+        assert.ok(globalThis.LINES.loitering(said));
+        seen.remarks++;
+        seen.temper += said.temper;
+      }
+      seen.regard += Math.min(...staff.people.map((p) => p.who.regard || 0));
+      assert.ok(staff.people.filter((p) => p.home.room === "cfo" && p.room === "cfo").every((p) => !p.who.regard));
+    }
+    return { ...seen, temper: seen.temper / seen.remarks };
+  };
+  const scale = [5, 35, 65, 95].map(loiter);
+  console.log(scale.map((s) => `waits ${s.wait | 0}s, temper ${s.temper.toFixed(1)}, regard ${s.regard | 0}`).join("; "));
+  for (let n = 1; n < scale.length; n++) {
+    assert.ok(scale[n].wait < scale[n - 1].wait, "sooner");
+    assert.ok(scale[n].temper > scale[n - 1].temper, "sharper");
+    assert.ok(scale[n].regard < scale[n - 1].regard, "worse");
+  }
+});
+
+test("keep loitering and it goes up the chain, as far as the CEO", () => {
+  for (const [room, seed] of [["coo", 1], ["lobby", 2], ["sales", 4], ["hr", 3]]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    let when = 0;
+    const player = { room, x: room === "coo" ? 440 : 270, y: room === "coo" ? 160 : 240, face: "down", moving: false };
+    const ranks = [];
+    let fetched = 0;
+    for (let t = 0; t < 700 && ranks.at(-1) !== 4; t += 0.1) {
+      staff.update(0.1, player);
+      when = Math.round(t);
+      const said = staff.takeRemark();
+      if (said) assert.ok(!/undefined/.test(globalThis.LINES[said.kind](said)));
+      if (said?.kind === "fetching") fetched++;
+      if (said?.kind === "scolding") ranks.push(said.rank);
+    }
+    console.log(room, `fetched ${fetched}, scolded by ranks ${ranks}, the CEO at ${when}s`);
+    assert.equal(ranks.at(-1), 4, "the CEO comes in the end");
+    assert.ok(ranks.length >= 3 && ranks.every((r, n) => !n || r >= ranks[n - 1]), "each outranks the last");
+    const ceo = staff.visitor();
+    assert.equal(ceo.home.seat.rank, 4);
+    assert.equal(ceo.room, room);
+    player.sitting = true;
+    let back = false;
+    for (let t = 0; t < 120 && !back; t += 0.1) {
+      staff.update(0.1, player);
+      back = ceo.seated === ceo.home.seat;
+    }
+    assert.ok(back, "and goes back to work");
+    assert.equal(staff.visitor(), null);
+  }
 });
