@@ -119,7 +119,7 @@ test("without Claude there is still small talk, and it comes to an end", async (
 test("a muddled answer is still an answer", () => {
   const { parse } = talkParts;
   assert.equal(parse('```json\n{"say":"Fine.","feel":99,"end":false}\n```').say, "Fine.");
-  assert.equal(parse('{"say":"Fine.","feel":99}').feel, 5);
+  assert.equal(parse('{"say":"Fine.","feel":99}').feel, 10);
   assert.equal(parse("Just words.").say, "Just words.");
   assert.equal(parse('{"say":"Cut off here').say, "Cut off here");
   assert.ok(parse(JSON.stringify({ say: "word ".repeat(200) })).say.length <= 262);

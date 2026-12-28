@@ -320,7 +320,42 @@
     ["Final warning. I'd sooner lose one apprentice than one good employee.", "You've one chance left. Keep your distance, and get out of my sight."],
     ["ONE more word about this and you're FIRED! OUT! With a REPUTATION!", "LAST warning! I'll have you out on the street, at a RESPECTFUL DISTANCE!"],
   ];
+  // Something terrible was said, and it is going upstairs.
+  const REPORTING_WORDS = [
+    ["I can't believe you said that. The {boss} is going to hear about it.", "That was a horrible thing to say. I'm going to the {boss}.", "No. You don't talk to people like that. I'm telling the {boss}."],
+    ["I'll be repeating that to the {boss}. Word for word.", "Good. The {boss} likes a direct quotation.", "You'll want to remember how you phrased that. The {boss} will ask."],
+    ["WHAT did you just say to me? {boss}! I'm getting the {boss}!", "Oh, you're FINISHED! Wait till the {boss} hears that!", "You don't get to say that to me! I'm telling the {boss} EVERYTHING!"],
+  ];
+  // A boss who likes you has made it go away.
+  const BURYING = [
+    ["There was a complaint about you. There isn't any more. Be kinder, would you?", "I've had a word, and it stops with me. Don't make me sorry I did it.", "Somebody's very upset with you. I've told them I'll handle it. This is me handling it."],
+    ["A complaint about you crossed my desk. It fell behind a cabinet. You owe me one.", "I didn't hear what you said. I didn't hear it very clearly. Don't say it again.", "It went in the shredder. The next one won't."],
+    ["Do you know what I just SAT on for you? Do you? Don't you EVER make me do it again!", "I LIKE you, you idiot, so it's gone! GONE! Now watch your MOUTH!", "I lied for you! ME! I'm sweating! Look at me!"],
+  ];
+  // The CEO, about it, when there is no Claude to speak for them.
+  const HEARING = [
+    ["I've been told what you said, and I've been sitting with it. Help me understand.", "I'd like you to tell me what happened. All of it, please. I've already heard one version.", "I vouched for you. Then somebody read me your words out loud."],
+    ["I've had your words repeated to me. I'd like to hear you defend them.", "You said something to one of my people. Explain it.", "I don't come downstairs for small things. What did you think you were doing?"],
+    ["You said WHAT? To one of MY people?", "I had to have it READ to me! TWICE! I thought I'd misheard!", "Explain yourself! NOW! And make it GOOD!"],
+  ];
+  const HEARING_REPLY = [
+    ["I hear you. I don't think you've heard them.", "That's an explanation. I was hoping for an apology.", "And how do you suppose it felt to be on the other end of it?"],
+    ["Go on. You're not helping yourself, but go on.", "That's not an answer.", "I've heard better excuses from the printer."],
+    ["Oh, is THAT your story?", "And you thought that was FINE?", "Don't you 'but' me!"],
+  ];
+  const HEARING_OVER = [
+    ["This is a formal warning. I hope it's the only one I ever give you. Go and make it right.", "I'm putting this on your record. I'd so much rather not have."],
+    ["Consider yourself warned. There's no second warning. That's what makes it a warning.", "It's on file. Next time, so is your desk."],
+    ["That's a WARNING! A FORMAL one! There isn't ANOTHER!", "One more word like that, to ANYBODY, and you're OUT!"],
+  ];
+  const ABUSED = [
+    ["That was a horrible thing to say.", "I don't deserve that. Nobody does."],
+    ["Right. I'll remember that exactly as you said it.", "Interesting choice. We're done."],
+    ["WHAT did you say to me?", "How DARE you!"],
+  ];
   const POOLS = {
+    "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
+    abused: ABUSED,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,
     opening: OPENING, busy: BUSY, elsewhere: ELSEWHERE, "cold-shoulder": COLD_SHOULDER, "not-a-chat": NOT_A_CHAT,
     "small-talk": SMALL_TALK, parting: PARTING,

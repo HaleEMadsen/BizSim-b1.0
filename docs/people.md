@@ -170,7 +170,7 @@ with a spread of about 5 *(chosen)*; the CEO starts 18 higher, because you are t
 apprentice. Three people in ten also have a **hunch**, a private superstition about you
 worth 9 to 16 points either way: you look like someone who once wronged them, say.
 
-What you say in conversation moves it by up to 15 points per talk. So does hearing about
+What you say in conversation moves it by up to 25 points per talk. So does hearing about
 you: whoever gossips passes on facts about you and pulls the listener's view a little
 towards their own (`src/repute.js`).
 
@@ -254,6 +254,26 @@ about. What they learned then travels by gossip.
 End it with Escape, the × or by clicking elsewhere. They may end it first. Claude is only
 there in the claude.ai version, on the player's own account; elsewhere, or if it fails,
 people fall back on small talk.
+
+### Saying something terrible
+
+Claude marks each thing you say for offence, from 0 to 3, through the character's own eyes.
+At 2 or 3 the talk is over and it becomes a **case** (`crew.cases`): who, your exact words,
+the gist, everyone it went through and how it ended. The victim thinks 25 to 45 points less
+of you, and anyone within earshot hears it too. Without Claude only plain abuse counts.
+
+It goes to their supervisor at once, then up one boss at a time. Each either passes it on
+or **buries** it. The chance rises with their opinion of you, and falls with their
+integrity, the gravity of it and friendship with the victim, so a neutral boss hardly ever
+does *(chosen)*. One who does will come and tell you.
+
+Otherwise the CEO finds you and holds a **hearing**, a conversation in which Claude has the
+file and ends with a verdict: let off, warning or fired. The first is nearly always a
+warning and the next can end the game; warnings for crowding people count too. Leaving in
+the middle counts against you.
+
+Nobody involved forgets a case. It is in their brief whenever you talk to them, and it is
+the first thing they pass on when they gossip, with a bigger pull on the listener's opinion.
 
 ## 10. Not built yet
 

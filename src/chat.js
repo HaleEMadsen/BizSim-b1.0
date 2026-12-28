@@ -10,8 +10,8 @@
     rate_limited: "Too much talk at once. Give it a minute.",
   };
 
-  /** `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. */
-  function createChat({ staff, launch, onEnd }) {
+  /** `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. */
+  function createChat({ staff, player, launch, onEnd }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
     const form = bubble.querySelector("form");
@@ -37,26 +37,45 @@
     /** `start` comes from manners.js: who answered, what they said and how long they'll stay. */
     function open(start) {
       if (talk) end();
-      const { who, line, patience, spare } = start;
+      const { who, line, patience, spare, hearing } = start;
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;
-      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, ask: () => ask }) };
+      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, ask: () => ask }), hearing, verdict: null };
       show(line, !talk.live);
       box.value = "";
       if (talk.live) box.focus();
+      if (hearing) summon();
+    }
+
+    function ponder() {
+      waiting = true;
+      words.textContent = "";
+      words.classList.add("thinking");
+    }
+
+    /** The CEO has the first word, and nobody gets to type until it is said. */
+    async function summon() {
+      const now = talk;
+      ponder();
+      const { say, failed } = await now.talk.begin();
+      if (talk !== now) return;
+      waiting = false;
+      warn(failed);
+      show(say, false);
     }
 
     function end() {
       if (!talk) return;
-      const { person, live, talk: held } = talk;
+      const { person, live, talk: held, hearing, verdict } = talk;
       talk = null;
       waiting = false;
       closing = 0;
       bubble.hidden = true;
       if (live) {
         held.finish();
-        staff.endChat(person);
+        if (hearing) staff.closeHearing(verdict, player());
+        else staff.endChat(person);
       }
       onEnd();
     }
@@ -74,15 +93,16 @@
       const text = box.value.trim();
       if (!text || waiting || !talk?.live) return;
       const now = talk;
-      waiting = true;
       box.value = "";
       notice.hidden = true;
-      words.textContent = "";
-      words.classList.add("thinking");
-      const { say, end: over, failed } = await now.talk.reply(text);
+      ponder();
+      const { say, end: over, failed, offence, verdict } = await now.talk.reply(text);
+      // Walking off before they answer doesn't unsay it.
+      if (offence && !now.hearing) staff.accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
       if (talk !== now) return; // the player has left them to it
       waiting = false;
+      now.verdict = verdict;
       warn(NO_USE.includes(failed) ? "not_granted" : failed);
       show(say, over);
       if (over) document.getElementById("game").focus();

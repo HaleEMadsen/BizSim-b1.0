@@ -1993,7 +1993,7 @@
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: manners.greet, excuseMe: manners.excuseMe, startChat: manners.startChat, endChat: manners.endChat, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
+      greet: manners.greet, excuseMe: manners.excuseMe, startChat: manners.startChat, endChat: manners.endChat, accuse: manners.accuse, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),

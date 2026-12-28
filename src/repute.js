@@ -34,12 +34,12 @@
 
     const think = (p, points) => (p.regard = clamp(p.regard + points));
 
-    /** Someone learns something about the player, at first hand or `from` a colleague. */
-    function learn(p, text, from = null, hops = 0) {
+    /** Someone learns something about the player, at first hand or `from` a colleague. Nobody forgets what is `grave`. */
+    function learn(p, text, from = null, hops = 0, grave = false) {
       const mine = known[p.id];
       if (mine.some((fact) => fact.text === text)) return false;
-      mine.push({ text, from, hops });
-      if (mine.length > REMEMBERED) mine.shift();
+      mine.push({ text, from, hops, grave });
+      if (mine.length > REMEMBERED) mine.splice(Math.max(0, mine.findIndex((fact) => !fact.grave)), 1);
       return true;
     }
 
@@ -50,15 +50,22 @@
       const news = known[teller.id].filter(
         (fact) => fact.hops < 4 && !known[listener.id].some((heard) => heard.text === fact.text),
       );
-      const fact = news.at(-1);
+      const fact = news.findLast((item) => item.grave) ?? news.at(-1);
       if (!fact) return null;
-      learn(listener, fact.text, teller, fact.hops + 1);
+      learn(listener, fact.text, teller, fact.hops + 1, fact.grave);
       // An opinion comes with it, though nobody takes on the whole of somebody else's.
-      think(listener, (teller.regard - listener.regard) * 0.15);
+      think(listener, (teller.regard - listener.regard) * (fact.grave ? 0.35 : 0.2));
       return fact;
     }
 
-    return { learn, passOn, think, known: (p) => known[p.id] };
+    /**
+     * Complaints about things the player has said, which are kept for good:
+     * { by, quote, gist, gravity, heard, status, buriedBy, outcome }. `heard` is everyone it
+     * went up through, and `status` is "open", "buried" or "heard" by the CEO.
+     */
+    const cases = [];
+
+    return { cases, learn, passOn, think, known: (p) => known[p.id] };
   }
 
   Object.assign(globalThis, { createRepute });

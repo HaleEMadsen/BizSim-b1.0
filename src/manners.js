@@ -227,7 +227,7 @@
       to.withPlayer = true;
       to.fidget = null;
       attendTo(to, player);
-      return { who: to, line: remarks.plain("opening", tone), patience: Math.round(3 + will / 7), spare: (last) => remarks.plain(last ? "parting" : "small-talk", tone) };
+      return { who: to, line: remarks.plain("opening", tone), patience: Math.round(3 + will / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     /** Stay put and look at them. */
@@ -305,7 +305,7 @@
       }
       // This matters more than a word about loitering.
       const waiting = !visit || (visit.phase === "talk" && !visit.climbed);
-      const next = waiting && people.find((p) => p.report && canCome(p));
+      const next = waiting && people.find((p) => p.report && !p.withPlayer && canCome(p));
       if (!next) return;
       if (visit) dismiss();
       report(next, player);
@@ -341,14 +341,102 @@
       const how = p.report;
       p.report = null;
       thinkWorse(p, 8);
-      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex: p.who.sex }, above: ++reports };
+      visit = { room: player.room, x: player.x, y: player.y, topic: { victim: p, sex: p.who.sex, file: p.file }, above: p.file ? 0 : ++reports };
+      p.file = null;
       begin(p);
       if (superiors(p).length) {
         goAbove(player, false, how);
         return;
       }
       visit.climbed = true; // the CEO deals with it in person
+      if (visit.topic.file) visit.topic.file.status = "heard";
       approach(p);
+    }
+
+    // ---- cases: something unforgivable was said
+
+    /** `p` has been told something terrible and will report it: see createTalk for `offence`. */
+    function accuse(p, { quote, gist, gravity }, player) {
+      const file = { by: p.who, quote, gist, gravity, time: clock, heard: [], status: "open", buriedBy: null, outcome: null };
+      crew.cases.push(file);
+      const news = `They said something ${gravity > 2 ? "unforgivable" : "terrible"} to ${p.who.name}${gist ? `: ${gist.replace(/\.$/, "")}` : ""}.`;
+      crew.think(p.who, gravity > 2 ? -45 : -25);
+      crew.learn(p.who, news, null, 0, true);
+      feel(p, off(p, "neuroticism") > 0 ? "upset" : "irritated", 12);
+      // And so did everybody at the next desk.
+      for (const q of near(player, 80)) {
+        if (q === p || q.nap) continue;
+        lookAt(q, player, 3);
+        crew.learn(q.who, news, null, 0, true);
+        crew.think(q.who, crew.isEnemy(q.who, p.who) ? -3 : crew.isAlly(q.who, p.who) ? -15 : -8);
+      }
+      p.report = "reporting-words";
+      p.file = file;
+    }
+
+    /** How likely a boss is to let a complaint about the player drop. Most like nobody that much. */
+    function buries(boss, { by, gravity }) {
+      const loyalty = crew.isAlly(boss.who, by) ? 0.35 : crew.isEnemy(boss.who, by) ? -0.25 : 0;
+      const chance = (boss.who.regard - 8) / 40 - (gravity - 2) * 0.3 - off(boss, "integrity") * 0.15 - loyalty;
+      return random() < Math.min(0.9, chance);
+    }
+
+    /** A complaint has reached this boss, who passes it up, buries it or, at the top, deals with it. */
+    function consider(boss) {
+      const { file } = visit.topic;
+      file.heard.push(boss.who);
+      const top = boss.home.seat.rank === 4;
+      const buried = !top && buries(boss, file);
+      crew.learn(boss.who, `They said something terrible to ${file.by.name}${file.gist ? `: ${file.gist.replace(/\.$/, "")}` : ""}.`, file.by, 1, true);
+      if (buried) {
+        Object.assign(file, { status: "buried", buriedBy: boss.who });
+        crew.think(file.by, -5);
+        crew.sway(file.by, boss.who, -8); // who will remember being fobbed off
+        visit.quiet = true;
+      } else crew.think(boss.who, file.gravity * -6);
+      if (top) file.status = "heard";
+      if (top || buried) approach(boss);
+      else goAbove(null, false, "silent");
+    }
+
+    /**
+     * The CEO is standing in front of the player. game.js takes it from here, as a
+     * conversation, and closeHearing() says how it went.
+     */
+    function hold() {
+      const { who, topic, tone } = visit;
+      visit.hearing = true;
+      who.withPlayer = true;
+      remark = {
+        kind: "hearing", who, line: remarks.plain("hearing", tone), patience: 4,
+        spare: (last) => remarks.plain(last ? "hearing-over" : "hearing-reply", tone),
+        hearing: { file: topic.file, warnings: toldByCeo },
+      };
+    }
+
+    /** `verdict` is the CEO's, or null if the player cut it short, which never helps. */
+    function closeHearing(verdict, player) {
+      if (!visit?.hearing) return;
+      const { who, topic: { file } } = visit;
+      who.withPlayer = false;
+      who.pause = 0;
+      if (!verdict) thinkWorse(who, 10);
+      let outcome = verdict || (toldByCeo ? "fired" : "warning");
+      // Nobody is fired without a warning, unless it was past all forgiving.
+      if (outcome === "fired" && !toldByCeo && !(file.gravity > 2 && who.who.regard < 0)) outcome = "warning";
+      file.outcome = outcome;
+      if (outcome === "let_off") {
+        dismiss();
+        return;
+      }
+      witness(who, `The CEO had to tell them off for what they said to ${file.by === who.who ? "the CEO in person" : file.by.name}.`);
+      if (outcome === "fired") {
+        fire(player, `said something unforgivable to ${file.by === who.who ? "the CEO" : file.by.name}`);
+        return;
+      }
+      toldByCeo++;
+      if (!verdict) tell(player, "warning", other("warning-close"));
+      dismiss();
     }
 
     // ---- acting normal
@@ -493,6 +581,10 @@
       }
       begin(boss);
       visit.climbed = true;
+      if (visit.topic?.file) {
+        consider(boss);
+        return;
+      }
       thinkWorse(boss, 6); // they were in the middle of something
       approach(boss);
     }
@@ -568,6 +660,7 @@
     function runBoss(dt, player) {
       const { who } = visit;
       visit.room = player.room;
+      if (visit.hearing) return; // until closeHearing()
       const here = who.room === player.room;
       if (visit.near && here && gap(who, player) < 75) hearOut(dt, player);
       else if (!visit.near) chase(dt, player);
@@ -576,6 +669,10 @@
     }
 
     function walkedOut(player) {
+      if (visit.quiet) {
+        dismiss(); // a favour, and it will keep
+        return;
+      }
       visit.walked++;
       witness(visit.who, `They walked off while ${visit.who.who.name} was telling them off.`);
       thinkWorse(visit.who, 10);
@@ -614,6 +711,16 @@
       }
       if (visit.next > 0) return;
       const top = who.home.seat.rank === 4;
+      if (visit.quiet) {
+        who.nod = 0.7;
+        tell(player, "burying", other("burying"));
+        dismiss();
+        return;
+      }
+      if (visit.topic?.file) {
+        if (!player.using) hold();
+        return;
+      }
       if (visit.released && visit.topic) {
         dismiss(); // it was never about standing still
         return;
@@ -781,7 +888,7 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null };
   }
 
   globalThis.createManners = createManners;

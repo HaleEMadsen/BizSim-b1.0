@@ -186,6 +186,7 @@
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
   const chat = createChat({
     staff,
+    player: () => you,
     launch: ({ person, ...rest }) =>
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, ...rest }),
     onEnd: () => canvas.focus(),
@@ -197,10 +198,13 @@
       say("Nobody is close enough to talk to.");
       return;
     }
+    sound.effect("hello");
+    talkTo(start);
+  }
+  function talkTo(start) {
     held = [];
     route = null;
     message.hidden = true;
-    sound.effect("hello");
     chat.open(start);
     player.head = null;
     if (!player.sitting) player.face = World.facingOf(you, start.who);
@@ -390,6 +394,7 @@
     // Somebody has cut in, or they have walked off without a word.
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
+    else if (remark?.kind === "hearing") talkTo(remark);
     else if (remark) say(remark.text || LINES[remark.kind](remark));
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
     player.nod = you.greeting ? you.greeting / 1.5 : 0;
