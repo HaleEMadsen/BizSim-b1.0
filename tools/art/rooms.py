@@ -212,6 +212,11 @@ def stand_on_floor(draw, x, y, w, h, deep=12):
 # ---- rooms
 
 
+def put_printer(x, y):
+    body = x, y + 24, 30, 14
+    use("printer", body, place(lambda: printer(x, y), y + 38, body))
+
+
 def org_chart(cx):
     box(cx - 25, 18, 50, 30, "wal2")
     rect(cx - 24, 19, 48, 1, "wal3")
@@ -388,6 +393,7 @@ def cfo():
     nook("stool", meeting_table(84, 218), [66, 222, 36, 18])
     stand_on_floor(trophies, 30, 312, 58, 32, 20)
     put_snake(124, 347)
+    put_printer(240, 300)
     put_ficus(392, 344)
     return finish()
 
@@ -489,7 +495,7 @@ def hr():
     stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16)
     stand_on_floor(notice_board, 322, 309, 54, 42, 8)
     use("notices", (322, 343, 54, 8), None, [349, 336], info="calendar")
-    stand_on_floor(water_cooler, 244, 312, 15, 36)
+    stand_on_floor(water_cooler, 142, 312, 15, 36)
     people, legal, office = ROWS
     lead_desk(296, people, "People", photo_frame, candy_jar)
     put_pod(190, people, "People", None, (photo_frame, 3, cactus), left="spare")
@@ -498,6 +504,7 @@ def hr():
     lead_desk(296, office, "Office", clipboard, candy_jar)
     put_pod(190, office, "Office", (parcel, 12, pens), (clipboard, 2, note))
     stand_on_floor(stock_rack, 66, 306, 64, 32, 14)
+    put_printer(234, 300)
     for x, info in ((382, "staffing"), (410, "contracts"), (438, "register")):
         put_cabinet(x, 310, info)
     # reading corner

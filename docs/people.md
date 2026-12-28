@@ -182,6 +182,13 @@ in a meeting or a conversation is skipped, and whoever is elsewhere in the build
 telephone call. The receptionist always telephones the office manager instead of walking.
 Being fetched costs you regard too. It ends when you get on with something or leave.
 
+**Excuse me.** E apologises to whoever you have just walked into, pleads with whoever has
+come to complain, and otherwise gets the nearest person's attention. The chance that a
+complainer lets you off falls in a straight line from 95% for the least neurotic to nothing
+at the middle of the scale; from there up they stay and push. Forgiveness for a bump falls
+the same way, and each further bump makes it less likely. `getAttention` in
+`src/manners.js` is where a conversation can start once there are any.
+
 ## 8. Standing
 
 `crew.standing(p)` says how someone's career is going, from 1 to 100. Competence counts,

@@ -79,7 +79,7 @@
 
   function finish(use) {
     const { say: words, mug } = FURNITURE[use.kind];
-    say(words());
+    say(words(use.kind === "printer" && staff.printer(roomId)));
     if (mug) player.mugUntil = clock + 60;
   }
 
@@ -183,10 +183,19 @@
     else if (target) interact(target);
   }
 
-  /** Say hello to whoever is nearest, with a nod in their direction. */
-  function greet() {
-    if (change || you.greeting) return;
-    const to = staff.greet(you);
+  /** "Excuse me": an apology, a plea, or a way to be noticed. See manners.js. */
+  function excuseMe() {
+    const colleague = staff.hoverer(you);
+    if (!colleague) return staff.excuseMe(you);
+    say(LINES.hovering());
+    staff.brushOff(colleague);
+    return colleague;
+  }
+
+  /** Say something to whoever is nearest, with a nod in their direction. */
+  function speak(words) {
+    if (change || reading || you.greeting) return;
+    const to = words(you);
     you.greeting = 1.1;
     sound.effect("hello");
     if (to) player.head = World.headTurn(player.sitting ? player.sitting.sit[0] : player.face, you, to);
@@ -238,13 +247,14 @@
   addEventListener("keydown", (e) => {
     running = e.shiftKey;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
-    if (start.hidden && ["Enter", "NumpadEnter", "Space", "KeyE"].includes(e.code)) {
+    if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
       e.preventDefault();
       if (!e.repeat) pressEnter();
       return;
     }
     if (e.code === "Escape" && reading) closePage();
-    if (e.code === "KeyG" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) greet();
+    const words = { KeyG: staff.greet, KeyE: excuseMe }[e.code];
+    if (words && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speak(words);
     const face = KEYS[e.code];
     if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
@@ -306,6 +316,8 @@
     staff.update(dt, you);
     for (const puff of staff.puffs)
       if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
+    const heard = staff.printer(roomId)?.takeSound();
+    if (heard) sound.effect(heard);
     if (staff.takeInterruption()) say(LINES.interrupting());
     const remark = staff.takeRemark();
     if (remark) say(LINES[remark.kind](remark));
@@ -547,15 +559,25 @@
     return COLUMNS[kind][pose] + frame;
   }
 
+  const MEMO = ["#eccf7c", "#c3d3ae", "#e8b79a"];
+  /** What is on a page, by kind: marks as [colour, x, y, w, h]. */
+  const PRINT = {
+    text: [["#8c6424", 2, 2, 3, 1], ["#8c6424", 2, 4, 3, 1]],
+    memo: [["#8c6424", 2, 2, 3, 1], ["#8c6424", 2, 4, 2, 1]],
+    table: [["#456075", 1, 1, 5, 1], ["#8d8478", 2, 3, 1, 3], ["#8d8478", 4, 3, 1, 3]],
+    chart: [["#4f7150", 2, 4, 1, 2], ["#c79a3e", 3, 3, 1, 3], ["#84412c", 4, 2, 1, 4]],
+    form: [["#8c6424", 2, 2, 3, 1], ["#a43f2c", 4, 4, 2, 2]],
+    sketch: [["#456075", 2, 2, 3, 1], ["#456075", 2, 2, 1, 3], ["#456075", 4, 3, 1, 3]],
+    receipt: [["#8d8478", 2, 2, 2, 1], ["#8d8478", 2, 4, 2, 1], ["#84412c", 2, 6, 2, 1]],
+  };
+
   /** A sheet of paper, in someone's hand or on a desk. */
-  function drawPaper(x, y) {
-    ctx.fillStyle = "#2e1d17";
-    ctx.fillRect(x, y, 7, 8);
-    ctx.fillStyle = "#f3e9cd";
-    ctx.fillRect(x + 1, y + 1, 5, 6);
-    ctx.fillStyle = "#8c6424";
-    ctx.fillRect(x + 2, y + 2, 3, 1);
-    ctx.fillRect(x + 2, y + 4, 3, 1);
+  function drawPaper(x, y, { kind = "text", shade = 0 } = {}) {
+    // Till receipts are long and thin.
+    const [w, h] = kind === "receipt" ? [6, 10] : [7, 8];
+    dot("#2e1d17", x, y, w, h);
+    dot(kind === "memo" ? MEMO[shade] : "#f3e9cd", x + 1, y + 1, w - 2, h - 2);
+    for (const [colour, dx, dy, wide, high] of PRINT[kind]) dot(colour, x + dx, y + dy, wide, high);
   }
 
   // Where things stand on a desk, measured from the owner's chair: the papers, the cup.
@@ -576,6 +598,24 @@
       ? [[-23, 23], [-22, 31], [24, 31]]
       : [[-5, 23], [28, 31], [-18, 31], [10, 31], [27, 22], [-11, 27]];
     return WIDE.map(([dx, dy]) => [x + dx, y + dy]);
+  }
+
+  /** Where post is put down: within the owner's reach, wherever the visitor could. */
+  function traySpots({ pose, x, y, rank }) {
+    const POD = [[25, 19], [34, 27], [44, 20]];
+    if (pose === "right") return POD.map(([dx, dy]) => [x + dx, y + dy]);
+    if (pose === "left") return POD.map(([dx, dy]) => [x + 15 - dx, y + dy]);
+    const WIDE = rank > 2 ? [[-7, 30], [19, 24], [16, 32]] : [[-7, 24], [24, 25], [-15, 25]];
+    return WIDE.map(([dx, dy]) => [x + dx, y + dy]);
+  }
+
+  /** The page in hand, in front of someone who works on paper. */
+  function drawPage({ pose, x, y }, page) {
+    if (pose !== "down") return;
+    const [left, top] = [x + 3, y + 24];
+    dot("#cdb78e", left, top, 10, 8);
+    dot(page.kind === "memo" ? MEMO[page.shade] : "#f3e9cd", left, top, 10, 7);
+    for (const [colour, dx, dy, w, h] of PRINT[page.kind]) dot(colour, left + dx + 1, top + Math.min(dy, 5), w + 1, Math.min(h, 7 - dy));
   }
 
   const NOTES = ["#eccf7c", "#9db587", "#d58a5c"];
@@ -611,7 +651,7 @@
     }
   }
 
-  function drawDesk({ seat, papers, items, cup, spill }, owner) {
+  function drawDesk({ seat, papers, tray, page, items, cup, spill }, owner) {
     const [[px, py], [cx, cy]] = deskSpots(seat);
     if (spill > 0) {
       ctx.fillStyle = `rgba(91, 43, 32, ${Math.min(0.75, spill / 8)})`;
@@ -619,7 +659,13 @@
       ctx.fillRect(cx - 2, cy + 3, 8, 5);
     }
     for (const item of items) drawItem(item, ...itemSpots(seat)[item.spot]);
-    papers.forEach(({ dx, dy }, n) => drawPaper(px + dx, py + dy - n));
+    if (seat.role !== "receptionist") drawPage(seat, page);
+    tray.forEach((sheet, n) => {
+      if (!sheet) return;
+      const [x, y] = traySpots(seat)[n];
+      drawPaper(x + sheet.dx, y + sheet.dy, sheet);
+    });
+    papers.forEach((sheet, n) => drawPaper(px + sheet.dx, py + sheet.dy - n, sheet));
     const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
     if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
   }
@@ -871,7 +917,7 @@
       ...inUseParts(),
       ...deskParts(),
       ...looseParts(),
-      ...sceneryParts(ctx, room(), clock),
+      ...sceneryParts(ctx, room(), clock, staff.printer(roomId)),
       ...boardParts(ctx, room(), company),
       ...room().fronts.map((f, n) => {
         const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);

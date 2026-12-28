@@ -1,6 +1,7 @@
 // What is lying about on each desk: coffee, a pile of papers, and whatever the job
 // sheds. Papers only arrive when somebody brings them or work produces them, and they
-// leave when somebody takes them away. Left alone, a desk slowly fills up.
+// leave when somebody takes them away. Left alone, a desk slowly fills up. Every sheet
+// keeps its looks as it goes from desk to desk, so a document can be followed about.
 // The fixed things that hint at someone's job are part of the room art instead.
 {
   // For each team: how high the papers can pile, what else collects, how many of those
@@ -21,27 +22,49 @@
   const DIRECTOR = { papers: 8, items: ["folder", "note"], room: 3, pace: 190 };
   const CHIEF = { papers: 5, items: ["note"], room: 1, pace: 440 }; // somebody tidies up after the CEO
   const FULL = 3; // sips in a cup
+  const TRAY = 3; // sheets lying loose, waiting to be read
+  // The kinds of page each team deals in. See drawPaper() in game.js for what they look like.
+  const PAGES = {
+    Accounting: ["table", "table", "receipt", "text"],
+    "Corporate Development": ["chart", "table", "text"],
+    Engineering: ["sketch", "text", "memo"],
+    Product: ["sketch", "chart", "memo"],
+    "Customer Success": ["form", "text", "memo"],
+    Sales: ["chart", "form", "text"],
+    Marketing: ["sketch", "chart", "memo"],
+    People: ["form", "form", "memo", "text"],
+    Legal: ["text", "text", "form"],
+    Office: ["receipt", "form", "text"],
+  };
 
   /** `owners` lists the desks in use: { room, seat, care }, care being conscientiousness. */
   function createDesks(owners, random = Math.random) {
     const between = (a, b) => a + random() * (b - a);
     const pick = (list) => list[Math.floor(random() * list.length)];
     const desks = new Map();
-    const sheet = () => ({ dx: Math.round(between(-1, 1)), dy: Math.round(between(-1, 1)) });
+    const askew = () => ({ dx: Math.round(between(-1, 1)), dy: Math.round(between(-1, 1)) });
+    /** A page of the sort this team works on. */
+    const sheet = ({ team } = {}) => ({
+      kind: pick(PAGES[team] || ["text", "chart", "table"]), shade: Math.floor(random() * 3), ...askew(),
+    });
     const jobOf = ({ team, rank }) => JOBS[team] || (rank === 4 ? CHIEF : DIRECTOR);
 
     for (const { room, seat, care } of owners) {
       const job = jobOf(seat);
       const desk = {
         room, seat, job, papers: [], items: [], spill: 0,
+        tray: Array(TRAY).fill(null), // what has just come in, by where it was put down
+        page: sheet(seat), // what they are working on now
         cup: random() < 0.5 ? { left: Math.floor(between(0, FULL + 1)), dx: 0 } : null,
         mess: 1.6 - care / 100, // you can tell a good deal about someone from this
         next: 0,
+        turn: between(20, 120), // seconds of work before they get to the next page
       };
       desks.set(seat, desk);
-      const started = between(0.15, 0.4) * desk.mess ** 2;
-      while (desk.papers.length < job.papers * started) desk.papers.push(sheet());
+      const started = between(0.2, 0.45) * desk.mess ** 2;
+      while (desk.papers.length < job.papers * started) desk.papers.push(sheet(seat));
       while (desk.items.length < Math.floor(job.room * started)) drop(desk);
+      if (job.papers) desk.tray = desk.tray.map(() => (random() < 0.4 ? sheet(seat) : null));
       desk.next = between(0.3, 1) * job.pace;
     }
 
@@ -54,7 +77,7 @@
         (n) => !items.some((item) => item.spot === n),
       );
       if (!free.length) return;
-      items.push({ kind: pick(job.items), spot: pick(free), shade: Math.floor(random() * 3), ...sheet() });
+      items.push({ kind: pick(job.items), spot: pick(free), shade: Math.floor(random() * 3), ...askew() });
     }
 
     /** How full a desk is, from 0 to 1. */
@@ -64,13 +87,59 @@
     }
     const congested = (seat) => fullness(seat) > 0.7;
 
-    function addPaper(seat) {
+    function addPaper(seat, page = sheet(seat)) {
       const { papers, job } = at(seat);
-      if (papers.length < job.papers) papers.push(sheet());
+      if (papers.length < job.papers) papers.push({ ...page, ...askew() });
     }
 
-    /** Take the top sheet to give to someone. */
-    const takePaper = (seat) => Boolean(at(seat).papers.pop());
+    /** Something has been brought to this desk. It lies about until somebody reads it. */
+    function receive(seat, page = sheet(seat)) {
+      const { tray } = at(seat);
+      const free = tray.indexOf(null);
+      if (free < 0) addPaper(seat, page);
+      else tray[free] = { ...page, ...askew() };
+    }
+
+    /** Read whatever came in first. It becomes the job in hand, and the last one is filed. */
+    function read(seat) {
+      const desk = at(seat);
+      const n = desk.tray.findIndex(Boolean);
+      if (n < 0) return;
+      addPaper(seat, desk.page);
+      desk.page = desk.tray[n];
+      desk.tray[n] = null;
+    }
+
+    /** Take the top sheet to give to someone. Returns it, if there was one. */
+    function takePaper(seat) {
+      const { papers, tray } = at(seat);
+      if (papers.length) return papers.pop();
+      const n = tray.findIndex(Boolean);
+      return n < 0 ? undefined : tray.splice(n, 1, null)[0];
+    }
+
+    /** Finished with one page and on to the next. Some are done with, others kept. */
+    function turnOver(desk) {
+      desk.turn = between(45, 150);
+      if (desk.tray.some(Boolean)) read(desk.seat);
+      else desk.page = sheet(desk.seat);
+    }
+
+    /**
+     * A new day or a new quarter: `share` of what lies about is dealt with and replaced.
+     * Nothing calls this yet. It is for when the game has periods.
+     */
+    function newPeriod(share = 0.5) {
+      for (const desk of desks.values()) {
+        const { seat, job } = desk;
+        const change = (page) => (random() < share ? sheet(seat) : page);
+        desk.papers = desk.papers.filter(() => random() > share * 0.5).map(change);
+        desk.tray = desk.tray.map((page) => (random() < share && job.papers ? (random() < 0.6 ? sheet(seat) : null) : page));
+        desk.items = desk.items.filter(() => random() > share * 0.6);
+        if (random() < share) drop(desk);
+        turnOver(desk);
+      }
+    }
 
     /** Clear most of the pile to be filed, and the worst of the rest with it. */
     function clearOut(seat) {
@@ -83,7 +152,7 @@
     function tidy(seat) {
       const desk = at(seat);
       if (desk.cup) desk.cup.dx = Math.round(between(-1, 1));
-      desk.papers = desk.papers.map(sheet);
+      desk.papers = desk.papers.map((page) => ({ ...page, ...askew() }));
       if (random() > 0.45 / desk.mess) return;
       if (random() < 0.5) desk.papers.pop();
       else desk.items.splice(Math.floor(random() * desk.items.length), 1);
@@ -118,7 +187,9 @@
     function update(dt, working) {
       for (const desk of desks.values()) {
         desk.spill = Math.max(0, desk.spill - dt);
-        if (!working(desk.seat) || (desk.next -= dt * desk.mess) > 0) continue;
+        if (!working(desk.seat)) continue;
+        if ((desk.turn -= dt) <= 0) turnOver(desk);
+        if ((desk.next -= dt * desk.mess) > 0) continue;
         desk.next = between(0.6, 1.4) * desk.job.pace;
         if (random() < 0.55) addPaper(desk.seat);
         else drop(desk);
@@ -126,7 +197,7 @@
     }
 
     return {
-      at, addPaper, takePaper, clearOut, fullness, congested, tidy, canSip, needsWashing, sip,
+      at, sheet, addPaper, receive, read, takePaper, newPeriod, clearOut, fullness, congested, tidy, canSip, needsWashing, sip,
       takeCup, putCup, spill, update,
       freshCup: () => ({ left: FULL }),
       inRoom: (id) => [...desks.values()].filter((d) => d.room === id),

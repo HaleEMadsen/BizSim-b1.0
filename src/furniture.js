@@ -17,6 +17,13 @@
     archive: { say: () => "Every box says URGENT. The newest is from years ago." },
     gong: { seconds: 1, say: () => "It hums. Nobody looks up. You have not closed a deal." },
     portrait: { say: () => "The previous CEO. Nobody mentions the previous CEO." },
+    printer: {
+      seconds: 5,
+      say: (printer) =>
+        printer?.trouble
+          ? pick(["PC LOAD LETTER. Nobody has ever known what it means.", "It has jammed. You step back and look innocent."])
+          : pick(["Forty copies of somebody else\u2019s expense report.", "A test page. It passed. You didn\u2019t need one."]),
+    },
     sink: { seconds: 4, say: () => "Clean hands. Useful before signing anything." },
   };
 
@@ -78,7 +85,33 @@
     (boss) => `I am getting the ${boss}! Right now! Don\u2019t you move!`,
   ];
 
+  // What "excuse me" gets you, by temper where it makes a difference.
+  const FORGIVEN = lines("No harm done.", "Quite all right. I have another foot.", "Think nothing of it.", "My fault for existing in a corridor.");
+  const UNFORGIVEN = [
+    lines("It\u2019s all right. I expect."),
+    lines("Mind where you\u2019re going.", "Hm. Do look up now and then."),
+    lines("You have eyes. Use them.", "\u2018Excuse me\u2019 goes before, not after."),
+    lines("Sorry doesn\u2019t un-spill my coffee!", "Do you walk into everyone, or am I special?"),
+  ];
+  const APPEASED = lines("Oh, well. Since you ask so nicely.", "Not at all, not at all. Take your time.", "Manners! I\u2019d forgotten what they sound like. Carry on.");
+  const UNMOVED = [
+    [],
+    lines("You\u2019re excused. Off you go, then.", "Polite. But you\u2019re still here."),
+    lines("I don\u2019t want manners, I want you elsewhere.", "Excuse you? From what, exactly?"),
+    lines("NO. You are not excused.", "Oh, now it has manners! Move!"),
+  ];
+  const ATTENTION = [
+    lines("Yes, dear? How can I help?", "Oh, hello. Do go on."),
+    lines("Yes? What can I do for you?", "Mm? Go on.", "I have a minute. One."),
+    lines("What is it? I\u2019m in the middle of something.", "Make it quick."),
+    lines("WHAT?", "Every time I sit down. Every single time."),
+  ];
+
   globalThis.LINES = {
+    apology: ({ forgiven, temper }) => pick(forgiven ? FORGIVEN : UNFORGIVEN[temper]),
+    appeased: () => pick(APPEASED),
+    unmoved: ({ temper }) => pick(UNMOVED[temper]),
+    attention: ({ temper }) => pick(ATTENTION[temper]),
     interrupting: () =>
       pick([
         "The talking stops. Every head turns to you.",

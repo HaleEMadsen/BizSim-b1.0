@@ -7,6 +7,7 @@ require("../src/relations.js");
 require("../src/people.js");
 require("../src/desks.js");
 require("../src/manners.js");
+require("../src/printing.js");
 require("../src/staff.js");
 require("../src/company.js");
 require("../src/boards.js");

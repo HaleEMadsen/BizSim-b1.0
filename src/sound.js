@@ -240,6 +240,14 @@
         band.tone(at, { type: "triangle", freq: 120, level: 0.05, attack: 0.1, length: 5.8, to: master });
         for (const wait of [0, 0.35]) band.tone(at + 5.9 + wait, { freq: 1760, level: 0.03, length: 0.25, to: master });
       },
+      print(at) {
+        band.hiss(at, { freq: 900, q: 2, level: 0.022, attack: 0.1, length: 0.9, to: master });
+        for (let n = 0; n < 4; n++) band.tone(at + n * 0.2, { type: "square", freq: n % 2 ? 150 : 170, level: 0.005, length: 0.12, to: master });
+      },
+      jam(at) {
+        band.hiss(at, { freq: 500, q: 1.5, level: 0.05, length: 0.3, to: master });
+        for (const wait of [0.35, 0.65]) band.tone(at + wait, { type: "square", freq: 740, level: 0.012, length: 0.16, to: master });
+      },
       paper(at) {
         band.hiss(at, { freq: 4200, q: 0.7, level: 0.03, attack: 0.03, length: 0.18, to: master });
       },

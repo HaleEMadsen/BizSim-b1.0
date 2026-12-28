@@ -39,14 +39,19 @@
       }
     }
 
+    /** The colleague the player most likely means: close by, and rather in front. */
+    function whoIsBy(player, reach) {
+      const [dx, dy] = World.DIRS[player.face];
+      const ahead = (p) => ((p.x - player.x) * dx + (p.y - player.y) * dy) / (gap(p, player) || 1);
+      const distance = (p) => gap(p, player) - ahead(p) * 25;
+      return near(player, reach).sort((a, b) => distance(a) - distance(b))[0] ?? null;
+    }
+
     // ---- greetings
 
     /** The player says hello. Returns who it was to, if anyone was near enough. */
     function greet(player) {
-      const close = near(player, 60).filter((p) => p.pause <= 0 || !p.wants);
-      const [dx, dy] = World.DIRS[player.face];
-      const ahead = (p) => ((p.x - player.x) * dx + (p.y - player.y) * dy) / (gap(p, player) || 1);
-      const [to] = close.sort((a, b) => gap(a, player) - ahead(a) * 25 - (gap(b, player) - ahead(b) * 25));
+      const to = whoIsBy(player, 60);
       if (!to) return null;
       const again = clock - (to.greetedAt ?? -999) < 45;
       to.greetings = again ? to.greetings + 1 : 1;
@@ -95,6 +100,75 @@
         p.pause = Math.max(p.pause, 3);
         p.facing = 3;
       }
+    }
+
+    // ---- excuse me
+
+    /**
+     * The player says "excuse me". To someone they have just walked into it is an apology,
+     * to someone who has come to complain a plea for patience, and to anyone else a way to
+     * get their attention. Returns who it was to, if anyone was near enough.
+     */
+    function excuseMe(player) {
+      const sore = near(player, 90)
+        .filter((p) => clock - (p.hurtAt ?? -999) < 12)
+        .sort((a, b) => b.hurtAt - a.hurtAt)[0];
+      if (sore) return apologise(sore, player);
+      if (visit?.phase === "talk" && visit.near && visit.room === player.room) return plead(player);
+      const to = whoIsBy(player, 70);
+      if (to) getAttention(to, player);
+      return to;
+    }
+
+    /** Sorry goes a long way with the placid, and nowhere at all with the highly strung. */
+    function apologise(p, player) {
+      p.hurtAt = null;
+      const forgiven = random() < 0.95 - (off(p, "neuroticism") + 1) * 0.35 - Math.min(0.5, (p.bumps - 1) * 0.15);
+      lookAt(p, player, 2.2);
+      if (forgiven) {
+        feel(p, "happy", between(3, 6));
+        p.nod = 0.7;
+        p.bumps = Math.max(0, p.bumps - 1);
+        p.who.regard = Math.min(100, (p.who.regard || 0) + 1);
+      } else feel(p, "irritated");
+      p.hello = 1.4;
+      remark = { kind: "apology", forgiven, temper: temperOf(p) };
+      return p;
+    }
+
+    /** Only the easygoing let you off, and each of them considers it once per complaint. */
+    function plead(player) {
+      const { who } = visit;
+      lookAt(who, player, 2);
+      if (visit.pleaded === visit.tier) return who; // saying it twice changes nothing
+      visit.pleaded = visit.tier;
+      const mercy = -off(who, "neuroticism") * (visit.climbed ? 0.6 : 0.95);
+      if (random() < mercy) {
+        dismiss({ kind: "appeased" });
+        conduct.oddness = 0;
+        return who;
+      }
+      remark = { kind: "unmoved", temper: Math.max(1, temperOf(who)) };
+      who.hello = 1.6;
+      visit.next = Math.max(visit.next, 4); // let that sink in
+      return who;
+    }
+
+    function getAttention(p, player) {
+      p.asked = clock - (p.askedAt ?? -999) < 40 ? p.asked + 1 : 1;
+      p.askedAt = clock;
+      const cross = p.asked > 2 || random() < off(p, "neuroticism") * 0.6;
+      if (p.nap) feel(p, "startled");
+      else if (cross) feel(p, "irritated");
+      p.nap = 0;
+      lookAt(p, player, cross ? 2 : 4);
+      if (p.plan[0]?.meeting) return; // a look is all you get
+      p.hello = 1.4;
+      if (!p.talk && !p.seated) {
+        p.pause = Math.max(p.pause, 3);
+        p.facing = 3;
+      }
+      remark = { kind: "attention", temper: cross ? Math.max(2, temperOf(p)) : Math.min(1, temperOf(p)) };
     }
 
     // ---- acting normal
@@ -202,7 +276,7 @@
         Object.assign(visit, { phase: "wait", next: 2 });
         return;
       }
-      Object.assign(visit, { who: boss, phase: "talk", tier: 0, next: 0, called: null });
+      Object.assign(visit, { who: boss, phase: "talk", tier: 0, next: 0, called: null, pleaded: null });
       thinkWorse(boss, 6); // they were in the middle of something
       approach(boss);
     }
@@ -247,9 +321,15 @@
       const movedOn = Math.hypot(player.x - visit.x, player.y - visit.y) > 45;
       visit.calm = conduct.normal && (movedOn || player.sitting || player.using) ? visit.calm + dt : 0;
       if (!gone && visit.calm < 1.2) return;
+      dismiss(talking && { kind: "satisfied" });
+    }
+
+    /** That will do. They go back to work, with a word if they are here to say it. */
+    function dismiss(word) {
+      const { who } = visit;
       visit.over = true;
-      if (talking) {
-        remark = { kind: "satisfied" };
+      if (word) {
+        remark = word;
         who.hello = 1.2;
         who.nod = 0.7;
       }
@@ -334,6 +414,9 @@
       else if (conduct.oddness > GRACE) haveAWord(player);
     }
 
+    /** The player has walked into someone, who may be owed an apology. */
+    const hurt = (p) => (p.hurtAt = clock);
+
     /** What was just said to the player, once. */
     function takeRemark() {
       const was = remark;
@@ -341,7 +424,7 @@
       return was;
     }
 
-    return { update, greet, confront, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, takeRemark, conduct, visitor: () => visit?.who ?? null };
   }
 
   globalThis.createManners = createManners;

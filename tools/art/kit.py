@@ -1799,6 +1799,23 @@ def air_conditioner(x, y):
     rect(x + 3, y + 43, 18, 1, "cr0")
 
 
+def printer(x, y):
+    """The office printer. scenery.js adds the light and the paper."""
+    shadow(x + 1, y + 36, 30, 3)
+    rect(x + 6, y, 18, 6, "ink")  # paper standing in the feeder
+    rect(x + 7, y + 1, 16, 5, "cr2")
+    rect(x + 7, y + 3, 16, 1, "cr1")
+    box(x, y + 4, 30, 18, "cr1")
+    rect(x + 1, y + 5, 28, 1, "cr2")
+    rect(x + 20, y + 6, 7, 4, "st0")  # buttons
+    rect(x + 6, y + 12, 18, 7, "ink")  # where the pages come out
+    rect(x + 7, y + 19, 16, 1, "st1")
+    box(x, y + 21, 30, 17, "cr0")
+    for drawer in (23, 30):
+        box(x + 3, y + drawer, 24, 6, "cr1", "le1")
+        rect(x + 12, y + drawer + 2, 6, 1, "ink")
+
+
 def console(x, y):
     """Where somebody finds out what has gone wrong this time."""
     desk(x, y, 44, 16, 13, "oak1", "oak0", "oak3", "wal1")

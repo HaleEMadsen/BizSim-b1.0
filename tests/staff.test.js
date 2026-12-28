@@ -7,6 +7,7 @@ require("../src/relations.js");
 require("../src/people.js");
 require("../src/desks.js");
 require("../src/manners.js");
+require("../src/printing.js");
 require("../src/staff.js");
 require("../src/furniture.js");
 require("../src/company.js");
@@ -576,4 +577,91 @@ test("keep loitering and it goes up the chain, as far as the CEO", () => {
     assert.ok(back, "and goes back to work");
     assert.equal(staff.visitor(), null);
   }
+});
+
+test("printing is regular, sometimes across departments, and now and then it backs up", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(6));
+  const printers = ["cfo", "hr"].map((id) => staff.printer(id));
+  const seen = { jobs: 0, abroad: 0, jams: 0, longest: 0, slowest: 0 };
+  const jobs = new Map();
+  for (let t = 0; t < 2700; t += 0.1) {
+    staff.update(0.1, null);
+    for (const p of staff.people) {
+      const step = p.plan.find((s) => s.print);
+      if (step && !jobs.has(step)) {
+        jobs.set(step, t);
+        seen.jobs++;
+        if (step.room !== p.home.room) seen.abroad++;
+      }
+      if (step) seen.slowest = Math.max(seen.slowest, t - jobs.get(step));
+    }
+    for (const printer of printers) {
+      seen.longest = Math.max(seen.longest, printer.queue.length);
+      if (printer.takeSound() === "jam") seen.jams++;
+    }
+  }
+  console.log(seen);
+  assert.ok(seen.jobs > 60 && seen.jobs < 200, "regular");
+  assert.ok(seen.abroad > 15 && seen.abroad < seen.jobs * 0.75, "some have to walk");
+  assert.ok(seen.jams >= 3 && seen.longest >= 3, "and it backs up");
+  assert.ok(seen.slowest < 420, "but nobody waits for ever");
+});
+
+test("a document keeps its looks as it changes desks", () => {
+  const staff = globalThis.createStaff(rooms, seededRandom(8));
+  let followed = 0;
+  for (let t = 0; t < 600; t += 0.1) {
+    const couriers = staff.people.filter((p) => p.plan[0]?.deliver && !p.plan[0].handed && p.pages[0]).map((p) => [p, p.plan[0], p.pages[0]]);
+    staff.update(0.1, null);
+    for (const [, step, page] of couriers) {
+      if (!step.handed) continue;
+      const { tray, papers } = staff.desks.at(step.friend.home.seat);
+      if ([...tray, ...papers].some((s) => s && s.kind === page.kind && s.shade === page.shade)) followed++;
+    }
+  }
+  assert.ok(followed > 5, `${followed} documents arrived as they left`);
+});
+
+test("excuse me: the placid relent and forgive, the highly strung do neither", () => {
+  const calm = (neuroticism) => {
+    const got = { appeased: 0, unmoved: 0, forgiven: 0, not: 0, attention: 0 };
+    for (let seed = 1; seed <= 8; seed++) {
+      const staff = globalThis.createStaff(rooms, seededRandom(seed));
+      for (const p of staff.people) p.who.traits.neuroticism = neuroticism;
+      const player = { room: "hr", x: 60, y: 160, face: "right", moving: false };
+      // Bump into someone and say sorry.
+      const near = staff.people.find((p) => p.room === "hr" && p.seated);
+      Object.assign(player, { x: near.x + 20, y: near.y });
+      staff.bump(near, player);
+      assert.equal(staff.excuseMe(player), near);
+      const sorry = staff.takeRemark();
+      assert.equal(sorry.kind, "apology");
+      got[sorry.forgiven ? "forgiven" : "not"]++;
+      // Nobody is sore any more, so this only gets their attention.
+      assert.ok(staff.excuseMe(player));
+      const word = staff.takeRemark();
+      assert.equal(word.kind, "attention");
+      assert.ok(globalThis.LINES.attention(word) && globalThis.LINES.apology(sorry));
+      got.attention++;
+      // Then hang about until someone comes, and plead.
+      Object.assign(player, { x: 60, y: 160 });
+      for (let t = 0; t < 90; t += 0.1) {
+        staff.update(0.1, player);
+        if (staff.takeRemark()?.kind !== "loitering") continue;
+        staff.excuseMe(player);
+        const answer = staff.takeRemark();
+        assert.ok(globalThis.LINES[answer.kind](answer));
+        got[answer.kind]++;
+        if (answer.kind === "appeased") assert.equal(staff.visitor(), null);
+        else assert.ok(staff.visitor(), "still here");
+        break;
+      }
+    }
+    return got;
+  };
+  const [placid, normal, tense] = [5, 50, 95].map(calm);
+  console.log(placid, normal, tense);
+  assert.ok(placid.appeased >= 5 && normal.appeased === 0 && tense.appeased === 0);
+  assert.ok(normal.unmoved >= 7 && tense.unmoved >= 7);
+  assert.ok(placid.forgiven > normal.forgiven && normal.forgiven > tense.forgiven);
 });

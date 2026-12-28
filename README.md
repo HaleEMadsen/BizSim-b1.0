@@ -16,7 +16,8 @@ politics, allies and enemies of their own. [How they work](docs/people.md) (spoi
 Walk with **WASD** or the **arrow keys** (hold two for diagonals), hold **Shift** to
 hurry, or click where you want to go. Walk into a doorway to change rooms. When a
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
-Press **G** to greet whoever is nearest. Run or hang about, and people notice.
+Press **G** to greet whoever is nearest, and **E** to say "excuse me": an apology after
+a bump, or a way to get somebody's attention. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
@@ -30,8 +31,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/looks.js` | What each of them looks like |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
+| `src/printing.js` | The office printers: queues, jams and rushes |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
-| `src/scenery.js` | The fire, the lobby clock and the sky outside |
+| `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
 | `src/sound.js` | The music, room noise and effects, all generated; no audio files |
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |
 | `src/boards.js` | The pages you can read on boards, cabinets and shelves |

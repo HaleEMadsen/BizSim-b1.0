@@ -140,6 +140,7 @@
         wants: false, // hovering near the player with something on their mind
         glanced: new Map(),
         carry: false, // holding a document
+        pages: [], // and which: sheets from desks.js, or undefined for one nobody has seen yet
         cup: null, // holding a cup, full or empty
         stared: 0, // seconds the player has been staring at them
         noted: 0, // and how often they have let on that they noticed
@@ -234,7 +235,7 @@
       const free = people.filter(
         (p) => p.home.room === "coo" && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3,
       );
-      if (!free.length || calling === "coo" || awayFrom("coo") > 1) return false;
+      if (!free.length || calling === "coo" || awayFrom("coo") >= MOST_WITH_COURIERS) return false;
       const one = pick(free);
       const shelves = rooms.storage.uses.filter((u) => u.kind === "stores");
       const go = (who, thing, seconds) => {
@@ -832,6 +833,7 @@
       if (clock < p.nextBump) return false;
       p.bumps = clock - (p.lastBump ?? -999) < 30 ? p.bumps + 1 : 1;
       p.lastBump = clock;
+      manners.hurt(p);
       p.nextBump = clock + 2.5;
       const aware = p.eyes > 0.5 || p.gaze?.at === player || (p.moving && facing(p, player, p.face));
       react(p, player, aware && p.bumps < 3); // the joke wears thin
@@ -971,7 +973,9 @@
         if (sink || list[0].thing.kind === "sink") who.cup = desks.takeCup(seat);
       }
       who.carry = Boolean(list[0].deliver || list[0].carry);
-      if (list[0].deliver) desks.takePaper(seat);
+      if (list[0].deliver) who.pages = list[0].fresh ? who.pages : [desks.takePaper(seat)];
+      else if (who.carry) who.pages = [undefined];
+      else who.pages = [];
       who.fidget = null;
       who.nap = 0;
       // Someone already on their feet just changes course.
@@ -1176,8 +1180,10 @@
     function finishScheme(who, step) {
       if (step.sabotage) {
         const { seat } = step.sabotage.home;
-        if (step.sabotage.seated === seat || !desks.takePaper(seat)) return; // caught in time
+        const page = step.sabotage.seated !== seat && desks.takePaper(seat);
+        if (!page) return; // caught in time
         who.carry = true;
+        who.pages = [page];
         step.sabotage.robbed = true;
         record("sabotage", who.who, step.sabotage.who, { room: who.room });
       }
@@ -1314,7 +1320,7 @@
     /** What they will really do: no sipping from an empty cup, or reading thin air. */
     function sensible(kind, seat) {
       if (kind === "sip" && !desks.canSip(seat)) return "tidy";
-      if (kind === "read" && !desks.at(seat).papers.length) return "think";
+      if (kind === "read" && !desks.at(seat).papers.length && !desks.at(seat).tray.some(Boolean)) return "think";
       return kind;
     }
 
@@ -1659,6 +1665,7 @@
         who.seated = null;
         return shuffle(who, who.home.seat.aisle, dt);
       }
+      if (step.print) return printing.collect(who, step, dt, player);
       if (step.confront)
         return manners.confront(who, step, dt, player, { floor: rooms[who.room], walkTo });
       if (step.exit) {
@@ -1688,7 +1695,8 @@
         who.seated = seat;
         who.rested = 0;
         who.hurry = false;
-        if (who.carry) desks.addPaper(seat);
+        if (who.carry) for (const page of who.pages) desks.receive(seat, page);
+        who.pages = [];
         if (who.robbed) {
           // Something is missing. They could have sworn it was here.
           who.robbed = false;
@@ -1753,17 +1761,21 @@
       if (step.deliver && !step.over && !step.handed) {
         step.handed = true;
         who.carry = false;
-        desks.addPaper(step.friend.home.seat);
+        for (const page of who.pages) desks.receive(step.friend.home.seat, page);
+        who.pages = [];
       }
       if (!finished(step, dt)) return false;
       if (step.deliver) {
         Object.assign(step.friend, { nextHabit: "read", nextFidget: between(1, 5) });
         who.carry = step.bringBack;
-        if (step.bringBack) desks.takePaper(step.friend.home.seat);
+        if (step.bringBack) who.pages = [desks.takePaper(step.friend.home.seat)];
         const unwelcome = hates(step.friend, who) ? 0.5 : 0.12 + off(step.friend, "neuroticism") * 0.08;
         if (random() < unwelcome) feel(step.friend, pick(["upset", "irritated"]));
         else if (random() < 0.2) feel(step.friend, "happy");
-      } else if (step.bringBack) who.carry = true; // something off the shelf
+      } else if (step.bringBack) {
+        who.carry = true; // something off the shelf
+        who.pages = [undefined];
+      }
       else if (step.friend && !step.oversee && !step.complaint && !step.invites && !step.fetched) {
         // Whatever they came about, they don't leave without the news.
         confide(who, step.friend);
@@ -1868,12 +1880,18 @@
 
     const manners = createManners({ people, random, between, pick, off, lookAt, feel, send, atDesk, near });
 
+    const printing = createPrinting({
+      rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,
+      excused: (p) => STAY_PUT.includes(p.home.seat.role) || p.home.room === calling || rankOf(p) > 3,
+      most: MOST_WITH_COURIERS,
+    });
+
     function update(dt, player) {
       clock += dt;
       nextTrip -= dt;
       if (nextTrip <= 0) {
         if (!meeting && nextMeeting <= 0) callMeeting();
-        else if (people.filter((p) => p.plan.length && !inMeeting(p) && !p.plan.some((s) => s.party || s.deliver)).length < MOST_AWAY) startTrip();
+        else if (people.filter((p) => p.plan.length && !inMeeting(p) && !p.plan.some((s) => s.party || s.deliver || s.print)).length < MOST_AWAY) startTrip();
         nextTrip = between(3, 7);
       }
       if ((nextCourier -= dt) <= 0) {
@@ -1941,6 +1959,7 @@
       runTosses(dt);
       runOddities(dt, player);
       desks.update(dt, isWorking);
+      printing.update(dt);
       converse(clock);
       attend(dt);
     }
@@ -1963,7 +1982,7 @@
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: manners.greet, takeRemark: manners.takeRemark, visitor: manners.visitor,
+      greet: manners.greet, excuseMe: manners.excuseMe, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),

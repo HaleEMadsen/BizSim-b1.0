@@ -136,14 +136,36 @@
       }
   }
 
-  const MOVING = { fireplace: fire, clock: clockFace, window: sky, rack: lights };
+  /** Paper creeping out, a green light, and a red one when it has thought better of it. */
+  function printer(ctx, [x, y, , h], clock, state) {
+    if (!state) return;
+    const top = y + h - 38;
+    const { printing, trouble, sheets } = state;
+    const blink = Math.floor(clock * 4) % 2;
+    ctx.fillStyle = trouble ? (blink ? "#d9662b" : "#5b2b20") : printing ? (blink ? "#9db587" : "#38543c") : "#9db587";
+    ctx.fillRect(x + 23, top + 7, 2, 2);
+    // What has come out so far, and the page on its way.
+    for (let n = 0; n < Math.min(4, sheets); n++) {
+      ctx.fillStyle = n % 2 ? "#cdb78e" : COLOURS.cream;
+      ctx.fillRect(x + 8, top + 19 - n, 14, 1);
+    }
+    if (printing || trouble === "jam") {
+      const out = trouble ? 3 : Math.floor(state.progress * 5);
+      ctx.fillStyle = COLOURS.cream;
+      ctx.fillRect(x + 8 + (trouble ? blink : 0), top + 14, 14, out);
+      ctx.fillStyle = "#8d8478";
+      if (out > 2) ctx.fillRect(x + 10, top + 15, 9, 1);
+    }
+  }
+
+  const MOVING = { fireplace: fire, clock: clockFace, window: sky, rack: lights, printer };
 
   /** One part to draw, with its depth, for each moving thing in a room. */
-  globalThis.sceneryParts = (ctx, room, clock) =>
+  globalThis.sceneryParts = (ctx, room, clock, printerState) =>
     room.uses
       .filter((use) => MOVING[use.kind])
       .map((use) => ({
         y: (room.fronts[use.front]?.base ?? 0) + 0.1,
-        draw: () => MOVING[use.kind](ctx, use.area, clock),
+        draw: () => MOVING[use.kind](ctx, use.area, clock, printerState),
       }));
 }
