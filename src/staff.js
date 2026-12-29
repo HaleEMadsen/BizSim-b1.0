@@ -2126,7 +2126,7 @@
         speakUp(player, chat?.who);
         return chat;
       },
-       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
+       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),

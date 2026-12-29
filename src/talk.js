@@ -76,6 +76,9 @@
   /** What one person honestly believes about another, in a line. */
   function impression(crew, p, q) {
     const { believed, depth, from } = crew.opinion(p, q);
+    // Nobody has a verdict on somebody they have only passed in a corridor.
+    if (depth < 0.25 && !from && !crew.isAlly(p, q) && !crew.isEnemy(p, q))
+      return `${naming(q)}: you know the name and the face, and nothing more. You have never worked together, so you have no view of how good they are. If asked, say so, and suggest somebody who works with them`;
     const says = [];
     if (believed.competence > 64) says.push("capable");
     if (believed.competence < 38) says.push("not up to the job");

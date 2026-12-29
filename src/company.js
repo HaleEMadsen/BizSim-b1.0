@@ -1,18 +1,18 @@
 // The company's own figures: the one place every board, cabinet and shelf reads from.
-// Nothing here advances by itself yet. When an event in the game changes something,
-// call update(), closeMonth() or moveCard() and everything on display follows.
+// Once a game is open, showMonth() puts each month of the chosen history (ledger.js) on
+// display. moveCard() shuffles the planning boards.
 //
-// The figures are placeholders for a small software company, in thousands of dollars.
+// START is only what is shown before a game begins, in thousands of dollars.
 {
   const START = {
-    month: 1, // of the 24 rounds in a playthrough
-    months: 24,
+    month: 1,
+    months: 60,
     mrr: [612, 628, 641, 655, 664, 681, 694, 702, 719, 741, 758, 780], // monthly recurring revenue
     targets: [1850, 2000, 2150, 2300], // quarterly revenue
     bridge: { won: 31, expanded: 8, lost: 17 }, // what moved it since last month
     customers: { total: 396, won: 14, lost: 6 },
-    costs: { service: 187, selling: 262, research: 191, admin: 109 },
-    balance: { cash: 4180, receivables: 910, equipment: 365, payables: 340, deferred: 1860 },
+    costs: { service: 187, selling: 262, research: 191, admin: 109, other: 0 },
+    balance: { cash: 4180, receivables: 910, equipment: 365, otherAssets: 0, payables: 340, deferred: 1860, debt: 0, otherDebts: 0 },
     cashFlow: { operating: 74, investing: -22, financing: 0 },
     pipeline: { leads: 240, meetings: 58, proposals: 21, signed: 14 }, // this month
     service: { uptime: 99.93, tickets: [61, 55, 58, 50, 47], reply: 3.2 },
@@ -26,33 +26,8 @@
     },
   };
 
-  // How the company stands on the first day, by the outlook chosen on the title screen. Each
-  // opens like the first round of the history in data/histories that it will follow: revenue
-  // for the last four quarters, then this month's costs and cash from operations. The balance
-  // sheet isn't in those histories, so cash is made up.
-  const OPENINGS = {
-    bear: {
-      history: "cautionary-tale", quarters: [2522, 2626, 2734, 2762], costs: { service: 259, selling: 458, research: 252, admin: 207 },
-      cash: 3100, operating: -356, lossRate: 0.024, targets: [2700, 2850, 3000, 3150], openRoles: 4, turnover: 19,
-    },
-    base: {
-      history: "plodder", quarters: [2399, 2613, 2853, 3027], costs: { service: 312, selling: 666, research: 301, admin: 162 },
-      cash: 4900, operating: -47, lossRate: 0.012, targets: [2400, 2600, 2850, 3050], openRoles: 2, turnover: 12,
-    },
-    bull: {
-      history: "winner", quarters: [1589, 1784, 2001, 2236], costs: { service: 204, selling: 467, research: 147, admin: 151 },
-      cash: 6200, operating: -16, lossRate: 0.008, targets: [1500, 1700, 1900, 2150], openRoles: 5, turnover: 9,
-    },
-  };
-
-  /** Twelve months that add up to four quarters, each a little above or below the last. */
-  function monthly(quarters) {
-    return quarters.flatMap((total, n) => {
-      const step = Math.round(((quarters[n + 1] ?? total * 2 - quarters[n - 1]) - (quarters[n - 1] ?? total * 2 - quarters[n + 1])) / 18);
-      const middle = Math.round(total / 3);
-      return [middle - step, total - middle * 2, middle + step];
-    });
-  }
+  // Which history each outlook on the title screen follows. The figures are in ledger.js.
+  const HISTORIES = { bear: "cautionary-tale", base: "plodder", bull: "winner" };
 
   function createCompany(start = START) {
     const state = structuredClone(start);
@@ -67,27 +42,46 @@
       }
     }
 
+    let ledger = null;
+
     /**
      * The first day of a game, with the choices made on the title screen. A "surprise" is
      * settled here, one of the three at random. `state.run` knows which; never show it.
      */
     function open({ mode, role, outlook: asked }, random = Math.random) {
-      const cases = Object.keys(OPENINGS);
+      const cases = Object.keys(HISTORIES);
       const surprise = asked === "surprise";
       const outlook = surprise ? cases[Math.floor(random() * cases.length)] : asked;
-      const { history, quarters, costs, cash, operating, lossRate, targets, openRoles, turnover } = OPENINGS[outlook];
-      const mrr = monthly(quarters);
-      const [before, now] = mrr.slice(-2);
-      const lost = Math.round(now * lossRate);
-      const expanded = Math.round(now * 0.01);
-      const total = Math.round(now * 0.56);
-      Object.assign(state, { mrr, targets, run: { mode, role, outlook, history, surprise } });
+      const history = HISTORIES[outlook];
+      state.run = { mode, role, outlook, history, surprise };
+      ledger = createLedger(history);
+      showMonth(1);
+    }
+
+    /** Put month `m` of the company's history on every board. */
+    function showMonth(m) {
+      const now = ledger.month(m);
+      const before = m > 1 ? ledger.month(m - 1).cash : ledger.opening.cash;
+      const { operations, financing } = now;
+      Object.assign(state, {
+        month: m, months: ledger.months, date: now.name, headcount: now.headcount, mrr: ledger.lastYear(m), targets: ledger.budgets(now.place === 3 ? now.n : now.n - 1),
+        closed: now.place === 3 ? now.n : now.n - 1, results: closedQuarters(now.place === 3 ? now.n : now.n - 1),
+      });
       update({
-        bridge: { won: now - before + lost - expanded, expanded, lost },
-        customers: { total, won: Math.round(total * 0.034), lost: Math.round(total * lossRate) },
-        costs, balance: { cash }, cashFlow: { operating }, people: { openRoles, turnover },
+        bridge: { won: now.won, expanded: now.expanded, lost: now.lost },
+        customers: { total: now.customers.total, won: now.customers.won, lost: now.customers.lost },
+        costs: { ...now.costs, other: now.other },
+        balance: { cash: now.cash, receivables: now.receivables, equipment: now.equipment, otherAssets: now.otherAssets, payables: now.payables, deferred: now.deferred, debt: now.debt, otherDebts: now.otherDebts },
+        cashFlow: { operating: operations, financing, investing: now.cash - before - operations - financing },
+        pipeline: { leads: now.pipeline.leads, meetings: now.pipeline.meetings, proposals: now.pipeline.proposals, signed: now.pipeline.signed },
+        service: { uptime: now.uptime, tickets: [4, 3, 2, 1, 0].map((k) => Math.round(now.tickets * (1 + 0.14 * Math.sin((m * 3 - k) * 2.1)) / 4)), reply: Math.round((2.4 + (now.turnover / 12)) * 10) / 10 },
+        people: { openRoles: Math.max(0, Math.round((ledger.quarter(Math.min(20, now.n + 1)).headcount - now.headcount) * 0.7)), turnover: now.turnover },
+        legal: { reviewing: 2 + (m * 7) % 5, disputes: m % 11 === 0 ? 1 : 0, renewals: `Cloud hosting, ${ledger.nameOf(m + 12 - (m % 12))}` },
+        compliance: { audit: `SOC 2, due ${ledger.nameOf(Math.ceil(m / 12) * 12)}`, training: 74 + (m * 5) % 25, findings: (m * 3) % 4 },
       });
     }
+    /** Revenue of the last four quarters whose books are closed, oldest first. */
+    const closedQuarters = (n) => [3, 2, 1, 0].map((k) => ledger.revenueOf(n - k));
 
     /** End the month: this month's recurring revenue follows from what was won and lost. */
     function closeMonth({ won, expanded, lost, ...changes }) {
@@ -117,21 +111,22 @@
     const revenue = () => state.mrr.at(-1);
 
     function income() {
-      const { service, selling, research, admin } = state.costs;
+      const { service, selling, research, admin, other } = state.costs;
       const gross = revenue() - service;
-      return { revenue: revenue(), gross, operating: gross - selling - research - admin };
+      return { revenue: revenue(), gross, operating: gross - selling - research - admin - other };
     }
 
     function position() {
-      const { cash, receivables, equipment, payables, deferred } = state.balance;
-      const assets = cash + receivables + equipment;
-      return { assets, liabilities: payables + deferred, equity: assets - payables - deferred };
+      const { cash, receivables, equipment, otherAssets, payables, deferred, debt, otherDebts } = state.balance;
+      const assets = cash + receivables + equipment + otherAssets;
+      const liabilities = payables + deferred + debt + otherDebts;
+      return { assets, liabilities, equity: assets - liabilities };
     }
 
     /** Revenue of the last four quarters, oldest first. */
-    const quarters = () => [0, 3, 6, 9].map((n) => sum(state.mrr.slice(n, n + 3)));
+    const quarters = () => state.results ?? [0, 3, 6, 9].map((n) => sum(state.mrr.slice(n, n + 3)));
 
-    return { state, open, update, closeMonth, moveCard, income, position, quarters };
+    return { state, open, showMonth, ledger: () => ledger, update, closeMonth, moveCard, income, position, quarters };
   }
 
   globalThis.createCompany = createCompany;

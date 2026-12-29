@@ -63,7 +63,7 @@
       return {
         title: "Company at a glance",
         rows: [
-          ["Month", `${state.month} of ${state.months}`],
+          ["Month", state.date ? `${state.date}, ${state.month} of ${state.months}` : `${state.month} of ${state.months}`],
           ["Annual recurring revenue", money(now.revenue * 12)],
           ["Customers", state.customers.total],
           ["Operating margin", percent(now.operating, now.revenue)],
@@ -100,7 +100,7 @@
       };
     },
     income({ state, income }) {
-      const { service, selling, research, admin } = state.costs;
+      const { service, selling, research, admin, other } = state.costs;
       const now = income();
       return {
         title: "Income statement, this month",
@@ -111,13 +111,14 @@
           ["Sales and marketing", money(-selling)],
           ["Research and development", money(-research)],
           ["General and administrative", money(-admin)],
+          ...(other ? [["One-off costs", money(-other)]] : []),
           ["Operating income", money(now.operating)],
         ],
         term: ["Gross margin", `What is left of each dollar after serving the customer: ${percent(now.gross, now.revenue)}.`],
       };
     },
     balance({ state, position }) {
-      const { cash, receivables, equipment, payables, deferred } = state.balance;
+      const { cash, receivables, equipment, otherAssets, payables, deferred, debt, otherDebts } = state.balance;
       const now = position();
       return {
         title: "Balance sheet",
@@ -125,9 +126,12 @@
           ["Cash", money(cash)],
           ["Accounts receivable", money(receivables)],
           ["Equipment", money(equipment)],
+          ...(otherAssets ? [["Goodwill and other assets", money(otherAssets)]] : []),
           ["Total assets", money(now.assets)],
           ["Accounts payable", money(payables)],
           ["Deferred revenue", money(deferred)],
+          ...(debt ? [["Debt", money(debt)]] : []),
+          ...(otherDebts ? [["Other liabilities", money(otherDebts)]] : []),
           ["Shareholders' equity", money(now.equity)],
         ],
         term: ["Accounting equation", "Assets = liabilities + equity. Always. If not, somebody is staying late."],
@@ -269,7 +273,7 @@
       return {
         title: "Notices",
         rows: [
-          ["Now", `Month ${month} of ${months}`],
+          ["Now", `${state.date ? `${state.date}, m` : "M"}onth ${month} of ${months}`],
           ["Next quarterly meeting", next(3)],
           ["Next annual review", next(12)],
         ],

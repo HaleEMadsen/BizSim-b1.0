@@ -64,6 +64,16 @@
       };
     }
 
+    /** What the balance sheet holds besides the lines we name, at the last quarter's end or this one's. */
+    function rest(n, place) {
+      const k = place === 3 ? n : n - 1;
+      const of = (name) => last(name, k);
+      return {
+        otherAssets: Math.max(0, of("assets") - liquid(k) - of("receivables") - of("equipment")),
+        otherDebts: Math.max(0, of("liabilities") - of("payables") - of("deferred") - of("debt")),
+      };
+    }
+
     /** Everything about one month, in thousands of dollars. */
     function month(m) {
       const [n, place] = [quarterOf(m), placeOf(m)];
@@ -90,7 +100,7 @@
         costs: { service: third(q.service), selling: third(q.selling), research: third(q.research), admin: third(q.admin) },
         other: third(q.other), operating: third(q.operating), net: third(q.net), operations: third(q.operations),
         investing: third(q.investing), financing: place === 3 ? q.financing ?? 0 : 0,
-        receivables: between("receivables"), equipment: between("equipment"), payables: between("payables"), deferred: between("deferred"),
+        receivables: between("receivables"), equipment: between("equipment"), payables: between("payables"), deferred: between("deferred"), ...rest(n, place),
         debt: place === 3 ? last("debt", n) : last("debt", n - 1),
         headcount: Math.round(mix(n > 1 ? quarters[n - 2].headcount : 46, q.headcount, place / 3)),
         customers: { total, won: signed, lost: Math.max(1, Math.round((lost * 1000) / pays)), pays: Math.round(pays) },

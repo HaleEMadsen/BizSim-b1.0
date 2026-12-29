@@ -138,7 +138,9 @@
   }
 
   /** Hire a company. The result is a list of people and what they make of each other. */
-  function createPeople(random = Math.random) {
+  function createPeople(chance = Math.random) {
+    let stream = chance;
+    const random = () => stream();
     const between = (a, b) => a + random() * (b - a);
     const whole = (a, b) => Math.floor(between(Math.ceil(a), Math.floor(b) + 1));
     const pick = (list) => list[Math.floor(random() * list.length)];
@@ -166,6 +168,10 @@
       p.sex = men.includes(p) ? "man" : "woman";
       p.age = young.includes(p) ? "young" : middle.includes(p) ? "middle-aged" : "old";
       p.race = white.includes(p) ? "white" : pick(["black", "brown"]);
+      christen(p);
+    }
+
+    function christen(p) {
       const unused = (list) => pick(list.filter((name) => !taken.has(name)));
       const firsts = NAMES[p.sex];
       const heritage = p.race === "brown" && random() < 0.8;
@@ -177,7 +183,9 @@
 
     // ---- traits, then politics
 
-    for (const p of people) {
+    people.forEach(temper);
+
+    function temper(p) {
       const rolls = Object.fromEntries(TRAITS.map((trait) => [trait, normal()]));
       rolls.competence = TOGETHER * rolls.conscientiousness + Math.sqrt(1 - TOGETHER ** 2) * rolls.competence;
       p.traits = {};
@@ -211,7 +219,30 @@
     }
     const relations = createRelations(people, random);
     newRound();
-    return { people, newRound, ...relations, ...createRepute(people, random, relations.indiscretion) };
+    const repute = createRepute(people, random, relations.indiscretion);
+
+    /**
+     * Somebody has left, and a stranger has their desk and their job. The object stays the
+     * same, so whoever is simulating them needn't know. `chance` makes it repeatable.
+     */
+    function replace(p, chance = random) {
+      const before = stream;
+      stream = chance;
+      p.sex = random() < p.job.men * 0.7 + 0.18 ? "man" : "woman";
+      const roll = random();
+      p.age = p.job.senior ? (roll < 0.6 ? "middle-aged" : "old") : roll < 0.3 * p.job.young ? "young" : roll < 0.8 ? "middle-aged" : "old";
+      p.race = random() < 0.78 ? "white" : pick(["black", "brown"]);
+      const was = [p.first, p.last];
+      christen(p);
+      for (const name of was) taken.delete(name);
+      temper(p);
+      relations.renew(p);
+      repute.renew(p);
+      Object.assign(p, { lastTalk: null, busyness: 40 });
+      stream = before;
+      return p;
+    }
+    return { people, newRound, ...relations, ...repute, replace };
   }
 
   Object.assign(globalThis, { createPeople, charm, TRAITS, JOBS });

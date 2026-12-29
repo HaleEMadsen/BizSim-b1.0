@@ -996,7 +996,7 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null, warnings: (n) => (n === undefined ? toldByCeo : (toldByCeo = n)) };
   }
 
   globalThis.createManners = createManners;
