@@ -22,7 +22,7 @@ the CEO's trust, and what people think of them. The page says so at the end.
 1. A card with the date, the news and who has come and gone.
 2. Work arrives by post. Do it at the computer, in any order. Heads of department have views on
    it, and asking them adds up to 4 points and shows both sides.
-3. Perhaps a surprise: three to six minutes to find out what's going on and report back.
+3. Perhaps a surprise: four to six minutes to find out what's going on and report back.
 4. "Call it a month" on the calendar. Whatever was due and isn't done counts as not handed in.
 
 Every third month ends in a meeting, and every twelfth in a bigger one with three directors.
