@@ -77,6 +77,7 @@
     [(p) => p.job.devops, { conscientiousness: 10 }],
     [(p) => p.job.team === "Product", { openness: 10, extraversion: 5 }],
     [(p) => p.job.team === "Customer Success", { agreeableness: 10, neuroticism: -5 }],
+    [(p) => p.job.dept === "hr", { neuroticism: 5 }],
     [(p) => p.job.team === "People", { agreeableness: 10, extraversion: 5 }],
     [(p) => p.job.team === "Legal", { conscientiousness: 10, openness: -5, agreeableness: -5 }],
     [(p) => p.job.team === "Office", { conscientiousness: 5 }],
@@ -91,7 +92,7 @@
     [(p) => p.sex === "man", 4],
     [(p) => p.race !== "white", -16],
     [(p) => ["cfo", "coo"].includes(p.job.dept), 8],
-    [(p) => p.job.dept === "hr", -8],
+    [(p) => p.job.dept === "hr", -13],
     [(p) => p.job.senior, 8],
   ];
   const LEANS_ON = { openness: -0.35, neuroticism: -0.15, gossip: -0.15, agreeableness: -0.08, conscientiousness: 0.1 };

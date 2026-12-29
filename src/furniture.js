@@ -60,6 +60,28 @@
     lines("WHAT?", "Every time I sit down. Every single time."),
   ];
 
+  // What the player notices when they hold up a meeting.
+  const INTERRUPTING = {
+    entered: [
+      "The talking stops. Every head turns to you.",
+      "Silence. Somebody straightens their papers.",
+      "This is not your meeting. Everyone here knows it.",
+      "A sentence dies halfway through. You killed it.",
+    ],
+    stayed: [
+      "You are still here. So is the silence.",
+      "Somebody coughs, and looks at the door, and then at you.",
+      "They have started spelling words out so that you won\u2019t follow.",
+      "Nobody has offered you a chair. This is on purpose.",
+    ],
+    spoke: [
+      "The whole room waits for you to finish.",
+      "Whoever was speaking has lost their place.",
+      "A dozen people now know the sound of your voice, and wish they didn\u2019t.",
+      "Someone writes something down. It is probably your name.",
+    ],
+  };
+
   // What is said about standing around is in remarks.js.
   globalThis.LINES = {
     apology: ({ forgiven, temper, crowding }) =>
@@ -67,12 +89,7 @@
     appeased: () => pick(APPEASED),
     unmoved: ({ temper }) => pick(UNMOVED[temper]),
     attention: ({ temper }) => pick(ATTENTION[temper]),
-    interrupting: () =>
-      pick([
-        "The talking stops. Every head turns to you.",
-        "Silence. Somebody straightens their papers.",
-        "This is not your meeting. Everyone here knows it.",
-      ]),
+    interrupting: (how) => pick(INTERRUPTING[how]),
     running: ({ temper }) => pick(RUNNING[temper]),
     hovering: () =>
       pick([

@@ -90,6 +90,7 @@ r = 0.4. Then every row that applies is added, and the result is kept within 1�
 | DevOps | | | | | | | | | +10 |
 | Product | | | | | +5 | | | +10 | |
 | Customer Success | | | | | | +10 | −5 | | |
+| People & Legal | | | | | | | +5 | | |
 | People | | | | | +5 | +10 | | | |
 | Legal | | | | | | −5 | | −5 | +10 |
 | Office and IT | | | | | | | | | +5 |
@@ -125,7 +126,7 @@ and never the reverse. It starts at 50 with a standard deviation of 12, then *(s
 | Toward conservative | Toward progressive |
 | --- | --- |
 | Old +10 | Young −4, and a young woman a further −7 |
-| Finance or Operations +8 | People & Legal −8 |
+| Finance or Operations +8 | People & Legal −13 |
 | C-suite or VP +8 | Black or brown −16 |
 | Man +4 | Openness −0.35 a point above 50 |
 | Conscientiousness +0.1 a point | Neuroticism and gossip −0.15 a point, agreeableness −0.08 |
@@ -252,6 +253,22 @@ come to complain, and otherwise gets the nearest person's attention. The chance 
 complainer lets you off falls in a straight line from 95% for the least neurotic to nothing
 at the middle of the scale; from there up they stay and push. Forgiveness for a bump falls
 the same way, and each further bump makes it less likely. 
+
+### Meetings
+
+The conference room keeps a diary of its next three meetings. Four in five are a whole
+department, with two to four guests from elsewhere; the rest are the CEO with the directors
+*(chosen)*. Everyone in the office comes. Seniors sit, some of the others stand along the
+walls, and anyone who was away from their desk hurries in late.
+
+Disturb one and everybody in it thinks less of the player, the highly strung and disagreeable
+most: about 3 points for walking in, 2 for speaking to someone, and 1.5 for each stretch of
+staying put. Each time in the same meeting costs more than the last, up to two and a half
+times. They all remember it and pass it on. If the player is already in the room when it
+starts, they get 15 seconds to leave.
+
+`staff.schedule()` lists the diary, `{ title, dept, starts, length, on }` in seconds from now,
+for a later screen to show. The game does not show it yet.
 
 ## 8. Standing
 

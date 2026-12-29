@@ -394,7 +394,8 @@
       if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
     const heard = staff.printer(roomId)?.takeSound();
     if (heard) sound.effect(heard);
-    if (staff.takeInterruption()) say(LINES.interrupting());
+    const disturbed = staff.takeInterruption();
+    if (disturbed) say(LINES.interrupting(disturbed));
     const remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
     if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {

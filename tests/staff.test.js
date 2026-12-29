@@ -201,14 +201,53 @@ test("walking in on a meeting stops the talk and turns every head", () => {
   const { members } = staff.meeting();
   assert.ok(members.length >= 3);
   for (let t = 0; t < 4; t += 0.1) staff.update(0.1, null);
-  assert.equal(staff.takeInterruption(), false);
+  assert.equal(staff.takeInterruption(), null);
+  const before = new Map(staff.people.map((p) => [p, p.who.regard]));
   staff.update(0.1, { room: "conference", x: 80, y: 200, moving: true });
-  assert.equal(staff.takeInterruption(), true);
+  assert.equal(staff.takeInterruption(), "entered");
   staff.update(0.1, { room: "conference", x: 80, y: 200, moving: true });
   const present = members.filter((p) => p.room === "conference");
   for (const p of present.filter((q) => q.seated)) assert.equal(p.gaze?.at.room, "conference");
   assert.ok(present.every((p) => !p.bubble), "nobody speaks");
-  assert.equal(staff.takeInterruption(), false, "only the once");
+  assert.equal(staff.takeInterruption(), null, "only the once");
+  const there = present.filter((p) => p.gaze?.at.room === "conference" && !p.moving);
+  for (const p of there) {
+    assert.ok(p.who.regard < before.get(p), "everyone there thinks less of you");
+    assert.ok(staff.crew.known(p.who).some((fact) => /interrupted the/.test(fact.text)));
+  }
+  const once = there[0].who.regard;
+  for (let t = 0; t < 16; t += 0.1) staff.update(0.1, { room: "conference", x: 80, y: 200, moving: false });
+  assert.equal(staff.takeInterruption(), "stayed");
+  assert.ok(there[0].who.regard < once, "and less again if you stay");
+});
+
+test("nearly a whole department meets, some of them on their feet, and the diary knows", () => {
+  let [met, stood, most] = [0, 0, 0];
+  for (const seed of [2, 3]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    staff.update(0.1, null);
+    let known = staff.schedule();
+    assert.equal(known.length, 3);
+    for (let t = 0, last = null; t < 2400; t += 0.1) {
+      staff.update(0.1, null);
+      const now = staff.meeting();
+      if (now && now !== last) assert.equal(now.title, known[0].title, "as announced");
+      known = now ? known : staff.schedule();
+      last = now;
+      if (now?.phase === "on" && now.dept && !now.counted && now.clock > now.length * 0.5) {
+        now.counted = true;
+        const here = staff.people.filter((p) => p.room === "conference");
+        const own = here.filter((p) => p.home.room === now.dept).length;
+        const all = staff.people.filter((p) => p.home.room === now.dept).length;
+        met++;
+        most = Math.max(most, here.length);
+        stood += here.filter((p) => !p.seated).length;
+        console.log(`${now.title}: ${own} of ${all}, ${here.length} in the room, ${here.filter((p) => !p.seated).length} standing`);
+        assert.ok(own >= all * 0.6, `${own} of ${all} came`);
+      }
+    }
+  }
+  assert.ok(met >= 3 && stood > met && most >= 9);
 });
 
 test("staff usually ignore the player, and rarely hover", () => {

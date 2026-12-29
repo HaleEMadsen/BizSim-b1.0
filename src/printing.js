@@ -183,7 +183,7 @@
         printer.queue = printer.queue.filter((p) => p.plan[0]?.print === printer);
         if (!printer.queue.length) printer.printing = false;
       }
-      if ((next -= dt) <= 0) next = somebody() ? between(9, 22) : 3;
+      if ((next -= dt) <= 0) next = somebody() ? between(7, 17) : 3;
       if ((nextRush -= dt) <= 0) nextRush = rush() ? between(420, 800) : 10;
     }
 

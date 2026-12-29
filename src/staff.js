@@ -91,8 +91,8 @@
     let nextChess = between(60, 300);
     const greeted = new Map(); // when each pair last spoke in passing
     let meeting = null; // the one in the conference room, if any
-    let nextMeeting = between(150, 400);
-    let interrupted = false; // the player has just walked in on it
+    const bookings = []; // the conference room's next few meetings, soonest first
+    let interrupted = null; // how the player has just disturbed it, if they have
     const chess = { turn: 0, next: 8 };
     let party = null; // cake in the break room
     let nextParty = between(400, 900);
@@ -236,7 +236,7 @@
       const free = people.filter(
         (p) => p.home.room === "coo" && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3,
       );
-      if (!free.length || calling === "coo" || awayFrom("coo") >= MOST_WITH_COURIERS) return false;
+      if (!free.length || keptIn("coo") || awayFrom("coo") >= MOST_WITH_COURIERS) return false;
       const one = pick(free);
       const shelves = rooms.storage.uses.filter((u) => u.kind === "stores");
       const go = (who, thing, seconds) => {
@@ -261,7 +261,7 @@
         (p) =>
           (p.home.seat.team === "Engineering" || p.who.job.title === "IT Support") &&
           atDesk(p) && !p.talk && !p.nap &&
-          calling !== p.home.room && awayFrom(p.home.room) < MOST_WITH_COURIERS,
+          !keptIn(p.home.room) && awayFrom(p.home.room) < MOST_WITH_COURIERS,
       );
       const errand = free.length && useSomething("servers", ["rack", "console"], linger("servers"));
       if (!errand) return false;
@@ -276,7 +276,7 @@
     function toTheBoard() {
       const room = random() < 0.7 ? "coo" : "sales";
       const free = people.filter((p) => p.home.room === room && atDesk(p) && !p.talk && !p.nap && rankOf(p) < 3);
-      if (!free.length || calling === room || awayFrom(room) >= MOST_WITH_COURIERS) return false;
+      if (!free.length || keptIn(room) || awayFrom(room) >= MOST_WITH_COURIERS) return false;
       const errand = useSomething(room, ["planning"], between(8, 20));
       if (errand) send(favour(free, (p) => 1 + off(p, "conscientiousness") * 0.6), errand);
       return Boolean(errand);
@@ -354,68 +354,126 @@
 
     const inMeeting = (p) => p.plan.some((step) => step.meeting);
 
-    /** The directors with the CEO, a director with their team leads, or one whole team. */
-    function whoMeets() {
-      const seated = people.filter((p) => atDesk(p) && p.home.seat.role !== "receptionist");
-      const rank = (p) => p.home.seat.rank;
-      if (random() < 0.35) {
-        const top = seated.filter((p) => rank(p) >= 3);
-        return top.some((p) => rank(p) === 4) ? top : [];
+    const TITLES = { cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal" };
+
+    /**
+     * Keep three meetings in the diary. Mostly it is a whole department, and otherwise the
+     * CEO with the directors. No department has two in a row.
+     */
+    function fillDiary() {
+      while (bookings.length < 3) {
+        const last = bookings.at(-1);
+        const after = last ? last.at + last.length : clock;
+        const dept = random() < 0.2 && last?.dept !== null ? null : pick(DEPARTMENTS.filter((id) => id !== last?.dept));
+        bookings.push({
+          at: after + (last || clock > 1 ? between(420, 840) : between(150, 400)),
+          length: linger("meeting"),
+          dept, // null for the leadership
+          title: dept ? `${TITLES[dept]} department meeting` : "Leadership meeting",
+        });
       }
-      const dept = pick(DEPARTMENTS);
-      const here = seated.filter((p) => p.home.room === dept);
-      if (random() < 0.5) return here.filter((p) => rank(p) >= 2);
-      const leads = here.filter((p) => rank(p) === 2);
-      if (!leads.length) return [];
-      const { team } = pick(leads).home.seat;
-      return here.filter((p) => rank(p) === 3 || p.home.seat.team === team);
     }
 
+    /** Nobody wanders off just before their own department meets, or while it gathers. */
+    const keptIn = (room) =>
+      room === calling || (meeting ? meeting.phase === "gather" && meeting.dept === room : bookings[0]?.dept === room && bookings[0].at - clock < 45);
+
+    const invited = (p) => {
+      if (p.home.seat.role === "receptionist") return false;
+      return meeting.dept ? p.home.room === meeting.dept || meeting.guests.includes(p) : rankOf(p) >= 3;
+    };
+
+    /** Where people stand once the chairs are gone, round the walls. Nobody is in the way of a chair. */
+    const WALLS = [
+      [70, 68, "down"], [98, 68, "down"], [208, 68, "down"], [236, 68, "down"],
+      [32, 100, "right"], [32, 130, "right"], [272, 100, "left"], [272, 130, "left"],
+      [124, 194, "up"], [156, 194, "up"], [188, 194, "up"], [220, 194, "up"],
+    ].map(([x, y, face]) => ({ kind: "wall", area: [x - 4, y - 4, 8, 8], at: [x, y], face }));
+
     function callMeeting() {
-      const members = whoMeets().sort((a, b) => b.home.seat.rank - a.home.seat.rank);
+      const { dept, title, length } = bookings[0];
+      const ready = people.filter((p) => atDesk(p) && !p.talk);
+      const members = ready.filter((p) => (dept ? p.home.room === dept : rankOf(p) >= 3 && p.home.seat.role !== "receptionist"));
+      members.sort((a, b) => rankOf(b) - rankOf(a));
       const [leader] = members;
-      if (!leader) return;
-      // Without the boss, or with hardly anyone, it can wait.
-      if (members.length < 3 || leader.home.seat.rank < 3) return;
-      const { uses } = rooms.conference;
-      const chairs = uses.filter((u) => u.sit && !u.taken);
-      const head = chairs.find((u) => u.kind === "sofa") || chairs[0];
-      const distance = (u) => Math.hypot(u.at[0] - head.at[0], u.at[1] - head.at[1]);
-      // People fill in from the leader's end, though not strictly.
-      const order = new Map(chairs.map((u) => [u, u === head ? -99 : distance(u) + between(0, 70)]));
-      chairs.sort((a, b) => order.get(a) - order.get(b));
+      // Without the boss, or with hardly anyone, it can wait. But not for long.
+      if (!leader || members.length < 3 || rankOf(leader) < (dept ? 3 : 4)) {
+        if (clock - bookings[0].at > 90) bookings.shift();
+        return;
+      }
+      bookings.shift();
+      // A few from elsewhere are asked along to a department's meeting, and sometimes the CEO.
+      const guests = [];
+      if (dept) {
+        const others = ready.filter((p) => p.home.room !== dept && p.home.seat.role !== "receptionist" && awayFrom(p.home.room) < MOST_WITH_COURIERS);
+        const wanted = Math.floor(between(2, 5));
+        while (guests.length < wanted && others.length) {
+          const guest = favour(others, (p) => (rankOf(p) === 4 ? 1.5 : rankOf(p) === 3 ? 0.5 : 1));
+          others.splice(others.indexOf(guest), 1);
+          guests.push(guest);
+        }
+      }
+      meeting = { dept, title, length, guests, members: [], leader, phase: "gather", clock: 0, quiet: 0, next: 0, speaker: null, claimed: new Set(), disturbed: 0 };
       const presents = random() < 0.5;
-      const board = uses.find((u) => u.kind === "chart");
-      meeting = { members, leader, phase: "gather", clock: 0, quiet: 0, next: 0, speaker: null };
-      members.forEach((who, n) => {
-        const standing = who === leader && presents;
-        const thing = standing ? board : chairs[n];
-        const late = n > 1 && n === members.length - 1 && random() < 0.4;
-        send(who, {
-          room: "conference", thing, stop: thing.at, sit: thing.sit && thing, meeting,
-          face: standing && "down", leave: between(0, 9), carry: random() < 0.4,
-        });
-        who.hurry = late;
-        who.plan.unshift({ wait: n === 0 ? between(0, 3) : late ? between(26, 40) : between(1, 16) });
+      [...members, ...guests].forEach((who, n) => {
+        const late = n > 1 && random() < 0.12;
+        summon(who, who === leader && presents, n === 0 ? between(0, 3) : late ? between(26, 40) : between(1, 16), late);
       });
+    }
+
+    /** Send someone to the meeting. The seniors sit; the rest take a chair or stand by the wall. */
+    function summon(who, presents, wait, late = false) {
+      const { uses } = rooms.conference;
+      const spare = (u) => !u.taken && !meeting.claimed.has(u);
+      const chairs = uses.filter((u) => u.sit && spare(u));
+      const walls = WALLS.filter(spare);
+      const senior = rankOf(who) >= 3;
+      const stands = !presents && (!chairs.length || (!senior && walls.length && random() < (late ? 0.6 : 0.25)));
+      let thing;
+      if (presents) thing = uses.find((u) => u.kind === "chart");
+      else if (stands) thing = walls.length && pick(walls);
+      else {
+        // People fill in from the leader's end, though not strictly.
+        const head = uses.find((u) => u.kind === "sofa");
+        const order = new Map(chairs.map((u) => [u, senior && u === head ? -99 : Math.hypot(u.at[0] - head.at[0], u.at[1] - head.at[1]) + between(0, 70)]));
+        thing = chairs.sort((a, b) => order.get(a) - order.get(b))[0];
+      }
+      if (!thing) return; // it is full, and they are not sorry
+      if (!presents) meeting.claimed.add(thing);
+      meeting.members.push(who);
+      send(who, {
+        room: "conference", thing, stop: thing.at, sit: thing.sit && thing, meeting,
+        face: presents ? "down" : thing.face, leave: between(0, 9), carry: random() < 0.4,
+      });
+      who.hurry = late;
+      who.plan.unshift({ wait });
+    }
+
+    /** Whoever was away from their desk when it was called hurries over once they are back. */
+    function fetchTheRest() {
+      if (meeting.phase === "on" && meeting.clock > meeting.length * 0.5) return;
+      for (const p of people) {
+        if (!meeting.members.includes(p) && invited(p) && atDesk(p) && !p.talk && !p.nap && p.rested > 2) summon(p, false, between(0, 3), true);
+      }
     }
 
     const inPlace = (step) => (step.sit ? step.settled : step.there);
     const attending = (p) => p.plan[0]?.meeting === meeting && inPlace(p.plan[0]);
 
     function runMeeting(dt, player) {
-      if (!meeting) {
-        nextMeeting -= dt;
-        return;
-      }
+      fillDiary();
+      if (!meeting) return;
       meeting.clock += dt;
+      fetchTheRest();
       const here = meeting.members.filter(attending);
       if (meeting.phase === "gather") {
         const all = here.length === meeting.members.length;
         if (!all && meeting.clock < 110) return;
         meeting.phase = "on";
         meeting.clock = 0;
-        meeting.length = linger("meeting");
+        // Whoever is already in there is given a moment to take the hint.
+        meeting.watched = player?.room === "conference";
+        meeting.patience = PATIENCE;
         for (const p of here) if (p.talk) p.talk = p.talk.with.talk = null;
       }
       if (meeting.clock > meeting.length || !here.length) {
@@ -427,7 +485,6 @@
           else if (roll < 0.5) feel(p, "irritated");
         }
         meeting = null;
-        nextMeeting = between(420, 840);
         return;
       }
       watchTheDoor(here, player, dt);
@@ -460,19 +517,58 @@
       }
     }
 
+    const PATIENCE = 15; // seconds before staying becomes an offence of its own
+
     /** Walk in on a meeting and the talk stops while everyone looks at you. */
     function watchTheDoor(here, player, dt) {
       const inside = player?.room === "conference";
       if (inside && !meeting.watched) {
-        interrupted = true;
-        meeting.quiet = between(3.5, 5);
-        meeting.stare = between(8, 14);
-        for (const p of here) lookAt(p, player, meeting.quiet - between(0, 1.2));
-      } else if (inside && (meeting.stare -= dt) <= 0) {
+        meeting.patience = PATIENCE;
+        disturb(player, "entered", here);
+      } else if (inside && (meeting.patience -= dt) <= 0) {
+        meeting.patience = PATIENCE * 1.6;
+        disturb(player, "stayed", here);
+      } else if (inside && (meeting.stare = (meeting.stare ?? 0) - dt) <= 0) {
         meeting.stare = between(5, 11); // and they don't quite forget you are there
         lookAt(pick(here), player, 1.5);
       }
       meeting.watched = inside;
+    }
+
+    // What a disturbance costs with each person present, before temperament.
+    const RUDENESS = { entered: 3, stayed: 1.5, spoke: 2 };
+
+    /**
+     * The player has held up a meeting, and everyone in it thinks a little less of them:
+     * the highly strung and disagreeable most, the kindly hardly at all. Each time in the
+     * same meeting is worse than the last. They remember it, and it gets about.
+     */
+    function disturb(player, how, here = meeting.members.filter(attending)) {
+      interrupted = how;
+      meeting.quiet = how === "stayed" ? between(1.5, 2.5) : between(3.5, 5);
+      meeting.stare = between(8, 14);
+      const worse = Math.min(2.5, 1 + meeting.disturbed * 0.4);
+      meeting.disturbed++;
+      for (const p of here) {
+        lookAt(p, player, meeting.quiet - between(0, 1.2));
+        const temper = Math.max(0.3, 1 + (off(p, "neuroticism") - off(p, "agreeableness")) * 0.5);
+        crew.think(p.who, -RUDENESS[how] * worse * temper);
+        crew.learn(p.who, `They interrupted the ${meeting.title}${meeting.dept ? "" : ", of all things"}.`, null, 0, false, -2);
+        if (random() < 0.12 * temper * worse) feel(p, "irritated", between(4, 8));
+      }
+    }
+
+    /** Talking to someone who is in the meeting holds it up as well. */
+    function speakUp(player, to) {
+      if (to && meeting?.phase === "on" && attending(to)) disturb(player, "spoke");
+      return to;
+    }
+
+    /** What is on in the conference room, and what is coming: seconds from now, soonest first. */
+    function schedule() {
+      const entry = ({ title, dept, length }, starts, on) => ({ title, dept, starts, length, on });
+      const now = meeting ? [entry(meeting, meeting.phase === "on" ? -meeting.clock : 0, true)] : [];
+      return [...now, ...bookings.map((b) => entry(b, Math.max(0, b.at - clock), false))];
     }
 
     // ---- mini-meetings, at a department's own little table
@@ -548,7 +644,7 @@
       const chairs = rooms[room].uses.filter((u) => u.kind === "chair" && !u.taken && !inUse(u));
       const free = people.filter((p) => {
         if (p === host || !atDesk(p) || p.talk || p.nap || STAY_PUT.includes(p.home.seat.role)) return false;
-        if (p.home.room === calling || awayFrom(p.home.room) >= MOST_WITH_COURIERS) return false;
+        if (keptIn(p.home.room) || awayFrom(p.home.room) >= MOST_WITH_COURIERS) return false;
         // Directors see the CEO. Team leads see any director; others see their own.
         if (rankOf(host) === 4) return rankOf(p) === 3;
         return rankOf(p) === 2 || (rankOf(p) === 1 && p.home.room === room);
@@ -941,7 +1037,7 @@
           !p.chatting &&
           p.rested > 45 &&
           !hosting(p) &&
-          p.home.room !== calling &&
+          !keptIn(p.home.room) &&
           awayFrom(p.home.room) < MOST_AWAY_PER_ROOM &&
           !inUse(p) &&
           rankOf(p) < 4 && // the CEO keeps a diary of their own: see ceoOut()
@@ -1003,7 +1099,7 @@
           p.rested > 20 &&
           rankOf(p) < 4 &&
           !STAY_PUT.includes(p.home.seat.role) &&
-          p.home.room !== calling &&
+          !keptIn(p.home.room) &&
           awayFrom(p.home.room) < MOST_WITH_COURIERS,
       );
       if (!ready.length) return;
@@ -1154,7 +1250,7 @@
           (p) => hates(who, p) && p.room !== p.home.room && p.home.seat.role !== "receptionist" &&
             desks.at(p.home.seat).papers.length && awayFrom(who.home.room) < MOST_WITH_COURIERS,
         );
-        if (!target || who.home.room === calling) continue;
+        if (!target || keptIn(who.home.room)) continue;
         const { seat, room } = target.home;
         const [x, y, face] = seat.visit;
         who.hurry = true;
@@ -1170,7 +1266,7 @@
       if (!desk) return false;
       const sore = people.filter(
         (p) => p !== desk && atDesk(p) && !p.talk && rankOf(p) < 4 && !STAY_PUT.includes(p.home.seat.role) &&
-          p.home.room !== calling && awayFrom(p.home.room) < MOST_WITH_COURIERS &&
+          !keptIn(p.home.room) && awayFrom(p.home.room) < MOST_WITH_COURIERS &&
           crew.enemies(p.who).some((q) => q !== desk.who),
       );
       if (!sore.length) return false;
@@ -1888,7 +1984,7 @@
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,
-      excused: (p) => STAY_PUT.includes(p.home.seat.role) || p.home.room === calling || rankOf(p) > 3,
+      excused: (p) => STAY_PUT.includes(p.home.seat.role) || keptIn(p.home.room) || rankOf(p) > 3,
       most: MOST_WITH_COURIERS,
     });
 
@@ -1896,7 +1992,7 @@
       clock += dt;
       nextTrip -= dt;
       if (nextTrip <= 0) {
-        if (!meeting && nextMeeting <= 0) callMeeting();
+        if (!meeting && bookings[0]?.at <= clock) callMeeting();
         else if (people.filter((p) => p.plan.length && !inMeeting(p) && !p.plan.some((s) => s.party || s.deliver || s.print)).length < MOST_AWAY) startTrip();
         nextTrip = between(3, 7);
       }
@@ -1986,16 +2082,21 @@
     const busy = (roomId) => people.map((p) => using(p, roomId)?.thing).filter(Boolean);
     const playing = (roomId) => people.some((p) => using(p, roomId)?.chess && p.seated?.sofa);
 
-    /** True once each time the player walks in on a meeting. */
+    /** Once each time the player disturbs a meeting: "entered", "stayed" or "spoke". Else null. */
     function takeInterruption() {
       const was = interrupted;
-      interrupted = false;
+      interrupted = null;
       return was;
     }
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: manners.greet, excuseMe: manners.excuseMe, startChat: manners.startChat, endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
+      greet: (player) => speakUp(player, manners.greet(player)), excuseMe: (player) => speakUp(player, manners.excuseMe(player)), schedule, startChat(player) {
+        const chat = manners.startChat(player);
+        speakUp(player, chat?.who);
+        return chat;
+      },
+       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),
