@@ -1,0 +1,77 @@
+// The world outside, by month, and what it does to a small software company. Every event is
+// real and falls on its real date. None names our company or a rival. `hits` says where
+// it lands on our books, because the news only matters once it reaches a line of the accounts.
+{
+  const e = (date, title, text, hits, terms = [], size = 1) => ({ date, title, text, hits, terms, size });
+
+  globalThis.WORLD_EVENTS = [
+    e("2015-01", "Oil at half its summer price", "A barrel costs about half what it did last June. Drivers cheer. Texas does not.", { demand: "Customers in energy freeze budgets; everyone who drives a van has a little more to spend." }, ["Supply and demand"]),
+    e("2015-03", "The dollar at a twelve-year high", "The euro has sunk close to one dollar as Europe prints money and America prepares to raise rates.", { revenue: "What we bill in euros and pounds shrinks when it is turned into dollars, though not one customer left." }, ["Exchange rate risk"]),
+    e("2015-06", "Greece misses a payment to the IMF", "Greek banks close and cash machines ration sixty euros a day. Europe argues about who pays.", { demand: "European buyers wait to see what happens. Waiting costs nothing, except to us." }, ["Sovereign debt"]),
+    e("2015-08", "Chinese shares fall; American ones follow", "On 24 August the Dow drops a thousand points before most people have found their coffee.", { capital: "Raising money gets harder for a while. Shares in young software firms fall furthest." }, ["Volatility"]),
+    e("2015-10", "Safe Harbor struck down", "Europe's highest court throws out the agreement that let companies move Europeans' data to America.", { law: "Every European contract we have rests on a legal ground that has just been removed." }, ["Data transfer agreement"], 2),
+    e("2015-12", "The first rate rise in nine years", "The Federal Reserve lifts its rate by a quarter of a point, from almost nothing to slightly more than almost nothing.", { capital: "A dollar of profit promised for 2025 is worth a little less today. That is most of what a software share is." }, ["Interest rates", "Discount rate"], 2),
+    e("2016-02", "Software shares have their worst week in years", "Two well-known software firms forecast slightly slower growth. One loses nearly half its value in a day.", { capital: "Investors have stopped asking how fast and started asking when you will make money." }, ["Valuation multiple", "Rule of 40"], 2),
+    e("2016-05", "New overtime rules announced", "Washington plans to double the salary below which staff must be paid overtime. A court later blocks it days before it starts.", { people: "HR spent the summer preparing for a law that never arrived. This was still the right thing to do." }, ["Regulatory risk", "Exempt employee"]),
+    e("2016-06", "Britain votes to leave the European Union", "The pound falls about 8% against the dollar in a day, its worst in modern times.", { revenue: "British customers' bills buy fewer dollars. British buyers form a committee.", demand: "Long contracts there get longer to sign." }, ["Exchange rate risk", "Uncertainty"], 2),
+    e("2016-09", "A bank's sales targets make the news", "A big bank is fined $185M: staff opened as many as two million accounts nobody had asked for, to hit their targets.", { people: "Every board in the country asks its CEO what our targets are teaching people to do." }, ["Perverse incentive", "Internal controls"]),
+    e("2016-10", "Half the internet disappears for a day", "An army of hacked cameras floods one internet address company, and famous websites vanish across America.", { operations: "We were down too, and we had done nothing wrong. Customers did not care for the distinction." }, ["Single point of failure", "Business continuity"]),
+    e("2016-11", "A surprise in the American election", "Markets fall overnight and rise by lunch. Businesses expect lower taxes and guess at the rest.", { demand: "Some buyers wait; others hurry. Sales blames the election for both." }, ["Uncertainty"]),
+    e("2017-02", "One typing error takes down the cloud", "An engineer at the largest hosting company mistypes a command. Thousands of websites fall over for four hours.", { operations: "Our provider's bad day became our bad day. Our contract entitles us to a small credit." }, ["Single point of failure", "Service level agreement"]),
+    e("2017-05", "WannaCry", "Ransomware spreads through 150 countries in a weekend, shutting hospitals. The cure had been available for two months.", { operations: "Everyone who postponed an update wishes they hadn't.", demand: "Security questions in sales calls double." }, ["Ransomware", "Technical debt"], 2),
+    e("2017-09", "143 million people's records stolen from a credit bureau", "The hole had been known and unrepaired for months. The chief executive retires within weeks.", { demand: "Customers' security teams now read our answers, instead of merely collecting them." }, ["Data breach", "Duty of care"], 2),
+    e("2017-10", "Me Too", "Accusations against a film producer open a flood. Within weeks powerful people are leaving media, politics and business.", { people: "Old complaints are being reopened everywhere. Ours were filed. That is not the same as resolved." }, ["Hostile work environment", "Whistleblower"], 2),
+    e("2017-12", "The corporate tax rate falls from 35% to 21%", "The largest rewrite of American tax law in thirty years passes just before Christmas.", { cash: "We have no profits to tax, so we save nothing. Our customers do have profits, and may spend some." }, ["Effective tax rate", "Net operating loss"], 2),
+    e("2018-02", "A sudden fall after a quiet year", "Shares drop 10% in two weeks because wages are rising, which might mean inflation, which might mean higher rates.", { capital: "Good news for workers is bad news for borrowers. This is not a contradiction, it is a chain." }, ["Inflation", "Volatility"]),
+    e("2018-03", "Fifty million profiles", "A political consultancy turns out to have harvested social media data. Its supplier's founder is summoned to Congress.", { demand: "Customers ask what we do with their data. Marketing discovers it doesn't quite know." }, ["Data privacy"]),
+    e("2018-05", "GDPR takes effect", "Europe's privacy law arrives, with fines of up to 4% of worldwide revenue. Every company on earth emails to say it values your privacy.", { law: "We must be able to find, hand over or delete one person's data on request.", costs: "Legal has not slept." }, ["GDPR", "Compliance"], 2),
+    e("2018-07", "Tariffs", "America taxes $34B of Chinese goods. China does the same back.", { demand: "We sell software, so nothing. Our customers make things, so something." }, ["Tariff"]),
+    e("2018-12", "The worst December since 1931", "Shares fall 9% in the month. The Federal Reserve raises rates for the ninth time and is not thanked.", { capital: "The year's plan assumed cheap money. Somebody should check the plan." }, ["Interest rates", "Cost of capital"], 2),
+    e("2019-03", "The yield curve turns upside down", "Lending to the government for three months now pays more than lending for ten years. This has come before most recessions.", { capital: "Nobody knows whether it means anything. Everybody mentions it." }, ["Yield curve", "Recession"]),
+    e("2019-07", "The first rate cut since 2008", "The Federal Reserve lowers its rate, calling it insurance.", { capital: "Money gets slightly cheaper. Convertible notes come back into fashion." }, ["Interest rates"]),
+    e("2019-09", "An office-sharing company cancels its share sale", "Valued at $47B in January, it can't find buyers at a quarter of that. The founder leaves.", { capital: "The word of the season is 'profitability'. Boards look up from their phones.", }, ["Valuation multiple", "Corporate governance"], 2),
+    e("2020-01", "A new virus in Wuhan", "A Chinese city of eleven million is closed. The first American case is found in Washington state.", { operations: "One of our suppliers mentions a delay. Nobody writes it down." }, ["Contingency planning"]),
+    e("2020-03", "The world goes home", "A pandemic is declared. Offices, schools and borders close within days. Shares fall a third in five weeks and the Federal Reserve cuts its rate to nearly zero.", { demand: "Travel and shop customers stop paying. Everyone else discovers they need software.", operations: "Who can work from home, and on what, is suddenly the only question.", cash: "Cash first. Then everything else." }, ["Business continuity", "Force majeure", "Liquidity"], 3),
+    e("2020-04", "Twenty million jobs in a month", "American unemployment passes 14%, the highest since records of this kind began.", { people: "Resignations stop overnight. Nobody leaves a job in a storm.", demand: "Small customers ask to pause their contracts." }, ["Unemployment", "Fiscal policy"], 2),
+    e("2020-07", "Privacy Shield struck down", "The replacement for the last data agreement between Europe and America goes the way of the last one.", { law: "Legal takes the old contracts back out of the drawer and says nothing, loudly." }, ["Data transfer agreement"]),
+    e("2020-11", "A vaccine works", "The first large trial reports better than 90% effective. The shares that rose in lockdown fall; those that fell, rise.", { capital: "Investors ask how much of our growth was us and how much was the lockdown." }, ["Tailwind"], 2),
+    e("2020-12", "SolarWinds", "Hackers hid inside a software update sent to 18,000 organizations, including much of the government.", { operations: "We trust our suppliers' updates. So did they. Customers want a list of every supplier we use." }, ["Supply chain attack", "Vendor risk"]),
+    e("2021-03", "One ship, sideways", "A container ship blocks the Suez Canal for six days, and with it about a tenth of world trade.", { demand: "Customers who sell physical things learn what 'just in time' means when it isn't." }, ["Just-in-time", "Supply chain"]),
+    e("2021-04", "A privacy switch on every iPhone", "Apps must now ask before following you about. Most people say no.", { selling: "Online advertising gets dearer and vaguer. So does winning each customer." }, ["Customer acquisition cost"]),
+    e("2021-06", "Inflation at 5%", "Prices are rising at their fastest since 2008. Officials call it transitory.", { costs: "Salary offers from last autumn no longer get accepted.", capital: "If rates rise to stop this, our shares pay for it." }, ["Inflation", "Real wages"], 2),
+    e("2021-08", "The Great Resignation", "More than four million Americans a month are leaving their jobs, a record.", { people: "Engineers get offers they haven't applied for. Replacing one costs months.", costs: "We can raise pay, or pay recruiters. We will do both." }, ["Turnover", "Labour market"], 2),
+    e("2021-11", "Software shares peak", "The index of technology companies closes above 16,000 for the first time. It won't see it again for over two years.", { capital: "Nobody rings a bell at the top. If they did, it would be this month." }, ["Valuation multiple", "Market cycle"]),
+    e("2021-12", "Log4Shell", "A flaw is found in a small free tool used in nearly everything. Engineers cancel Christmas.", { operations: "We don't know everywhere we use it. That is the real problem." }, ["Open source risk", "Technical debt"]),
+    e("2022-02", "Russia invades Ukraine", "The largest war in Europe since 1945. Sanctions follow within days; energy and grain prices leap.", { demand: "Any customer or contractor in the region has worse problems than us.", costs: "Everything that needs fuel costs more." }, ["Sanctions", "Geopolitical risk"], 2),
+    e("2022-06", "Inflation at 9.1%", "The highest in forty years. The Federal Reserve raises its rate by three quarters of a point, its largest step since 1994.", { capital: "Shares in unprofitable software firms have lost more than half their value. Money is no longer free.", demand: "Customers' finance departments now sign everything." }, ["Inflation", "Monetary policy", "Discount rate"], 3),
+    e("2022-11", "The layoffs begin", "A social network cuts 11,000 people, another half its staff. A cryptocurrency exchange worth $32B in January is bankrupt by Friday.", { people: "Good engineers are looking for work for the first time in a decade.", demand: "Our customers have fewer staff, so they need fewer licences." }, ["Seat-based pricing", "Reduction in force"], 2),
+    e("2022-12", "A chatbot anyone can talk to", "Released on the last day of November, it has a million users in five days. Homework will never be the same.", { product: "Every customer asks what our answer is. So does the board. We had better have one." }, ["Disruptive innovation"], 3),
+    e("2023-03", "A bank fails in 48 hours", "Half of America's young technology companies kept their money there. The government guarantees every deposit by Sunday night.", { cash: "For one weekend the question was not our runway but whether we could make payroll." }, ["Bank run", "Counterparty risk", "Concentration risk"], 3),
+    e("2023-05", "The fastest rate rises in forty years", "From nearly zero to above 5% in fourteen months.", { capital: "Refinancing old, cheap debt now means new, dear debt. Look at the maturity dates.", cash: "On the bright side, money in the bank earns something at last." }, ["Maturity wall", "Cost of capital"], 2),
+    e("2023-08", "Buyers count heads", "Business software firms report the same thing: renewals arrive, but smaller.", { revenue: "A customer who stays and pays less is churn wearing a hat." }, ["Contraction", "Net revenue retention"]),
+    e("2023-11", "A founder fired and rehired in five days", "The best-known company in artificial intelligence removes its chief on Friday and has him back by Wednesday.", { people: "Every board asks its lawyer what it is allowed to do, and every CEO asks who is on the board." }, ["Corporate governance", "Fiduciary duty"]),
+  ];
+
+  // Three numbers a CEO glances at, for the last month of each calendar quarter: the Federal
+  // Reserve's rate (top of the range), unemployment and inflation over a year, in percent.
+  globalThis.WORLD_RATES = Object.fromEntries(`
+2014-12 0.25 5.6 0.8|2015-03 0.25 5.4 -0.1|2015-06 0.25 5.3 0.1|2015-09 0.25 5.0 0.0|2015-12 0.5 5.0 0.7
+2016-03 0.5 5.0 0.9|2016-06 0.5 4.9 1.0|2016-09 0.5 5.0 1.5|2016-12 0.75 4.7 2.1
+2017-03 1.0 4.4 2.4|2017-06 1.25 4.3 1.6|2017-09 1.25 4.3 2.2|2017-12 1.5 4.1 2.1
+2018-03 1.75 4.0 2.4|2018-06 2.0 4.0 2.9|2018-09 2.25 3.7 2.3|2018-12 2.5 3.9 1.9
+2019-03 2.5 3.8 1.9|2019-06 2.5 3.6 1.6|2019-09 2.0 3.5 1.7|2019-12 1.75 3.6 2.3
+2020-03 0.25 4.4 1.5|2020-06 0.25 11.0 0.6|2020-09 0.25 7.8 1.4|2020-12 0.25 6.7 1.4
+2021-03 0.25 6.1 2.6|2021-06 0.25 5.9 5.4|2021-09 0.25 4.7 5.4|2021-12 0.25 3.9 7.0
+2022-03 0.5 3.6 8.5|2022-06 1.75 3.6 9.1|2022-09 3.25 3.5 8.2|2022-12 4.5 3.5 6.5
+2023-03 5.0 3.5 5.0|2023-06 5.25 3.6 3.0|2023-09 5.5 3.8 3.7|2023-12 5.5 3.7 3.4
+`.trim().split(/[|\n]/).map((line) => {
+    const [key, rate, jobless, inflation] = line.trim().split(" ");
+    return [key, { rate: Number(rate), jobless: Number(jobless), inflation: Number(inflation) }];
+  }));
+
+  /** The latest of those figures already published in month "2019-05". */
+  globalThis.ratesAt = (key) => {
+    const past = Object.keys(WORLD_RATES).filter((k) => k < key);
+    return past.length ? { ...WORLD_RATES[past.at(-1)], as: past.at(-1), before: WORLD_RATES[past.at(-2)] ?? null } : null;
+  };
+}
