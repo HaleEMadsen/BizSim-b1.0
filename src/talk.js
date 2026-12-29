@@ -168,7 +168,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
     const { state } = company;
     const money = p.job.dept === "cfo" || p.job.rank >= 3;
     const facts = [
-      `The firm makes business software. It is month ${state.month} of ${state.months}.`,
+      `The firm makes business software. It has ${people.length} people, ${people.filter((q) => q.remote).length} of whom work from home. It is month ${state.month} of ${state.months}.`,
       p.job.team === "Engineering" || p.job.team === "Product" ? `Sprint ${state.boards.sprint.round}: ${state.boards.sprint.todo} cards to do, ${state.boards.sprint.doing} in progress.` : "",
       p.job.team === "Customer Success" ? `About ${state.service.tickets.at(-1)} support tickets came in this week.` : "",
       p.job.dept === "sales" ? `This month: ${state.pipeline.meetings} sales meetings, ${state.pipeline.signed} deals signed.` : "",
@@ -180,7 +180,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
     return `You are writing the spoken lines of one character in an office comedy game. Stay inside this person's head. Everything they say must sound like a real colleague talking out loud at work, not like an assistant.
 
 WHO YOU ARE
-${p.name}, ${p.age} ${p.sex}, ${p.job.title}${p.job.team ? ` in the ${p.job.team} team` : ""}. ${boss ? `Your boss is ${naming(boss)}.` : "You run the company. Nobody is above you."}${mates.length ? ` On your team: ${list(mates.map((q) => q.name))}.` : ""}
+${p.name}, ${p.age} ${p.sex}, ${p.job.title}${p.job.team ? ` in the ${p.job.team} team` : ""}. ${boss ? `Your boss is ${naming(boss)}.` : "You run the company. Nobody is above you."}${mates.length ? ` On your team: ${list(mates.map((q) => q.name + (q.remote ? " (works from home)" : "")))}.` : ""}
 Your nature: ${character(p)}.
 ${p.politics > 72 ? "You lean conservative, though you rarely say so at work." : p.politics < 28 ? "You lean progressive, though you rarely say so at work." : ""}
 

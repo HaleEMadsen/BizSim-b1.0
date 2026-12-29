@@ -63,7 +63,7 @@ test("the highly strung say nothing and go straight to their supervisor", () => 
 test("then the supervisor comes about it, wherever you have got to", () => {
   for (const sex of ["woman", "man"]) {
     let came = 0;
-    for (const seed of SEEDS.slice(0, 4)) {
+    for (const seed of sex === "woman" ? SEEDS.slice(0, 4) : SEEDS) {
       const { log, p, staff } = crowd({ seed, sex, neuroticism: 60, until: 260, leave: sex === "woman" ? 25 : 80 });
       if (log.some((r) => (r.kind === "scolding" && r.about === sex) || (r.kind === "hearing" && r.hearing.file.by.sex === sex))) came++;
       assert.ok(log.every((r) => !/undefined|{boss}/.test(r.text ?? r.line)));

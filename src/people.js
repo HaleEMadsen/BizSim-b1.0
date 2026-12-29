@@ -16,6 +16,7 @@
   const job = (title, dept, team, rank, rest = {}) =>
     ({ title, dept, team, rank, men: 0.5, young: 1, remote: false, ...rest });
   const many = (count, ...args) => Array.from({ length: count }, () => job(...args));
+  const AT_HOME = 12; // which leaves 34 in the office
   const HEAD = { senior: true };
   const JOBS = [
     job("Chief Executive Officer", "executive", null, 4, { ...HEAD, men: 0.7 }),
@@ -189,12 +190,11 @@
       p.politics = Math.round(clamp(lean));
     }
 
-    // ---- who works from home: a handful, and never more than half a team
+    // ---- who works from home: a dozen, and never more than half a team
 
-    const atHome = whole(5, 8);
     for (const p of draw(people.filter((q) => q.job.remote), count, () => 1)) {
       const team = people.filter((q) => q.job.team === p.job.team && q.job.dept === p.job.dept);
-      if (people.filter((q) => q.remote).length >= atHome) break;
+      if (people.filter((q) => q.remote).length >= AT_HOME) break;
       if (team.filter((q) => q.remote).length < Math.floor(team.length / 2)) p.remote = true;
     }
 

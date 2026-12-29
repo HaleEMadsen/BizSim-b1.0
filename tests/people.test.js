@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 require("../src/relations.js");
 require("../src/repute.js");
 require("../src/people.js");
+require("../src/orgplan.js");
 require("../src/orgchart.js");
 
 const { createPeople, charm, TRAITS } = globalThis;
@@ -38,7 +39,7 @@ test("every game keeps to the quotas", () => {
     assert.ok(people.filter((p) => p.job.senior).every((p) => p.age !== "young"));
     assert.equal(new Set(people.map((p) => p.name)).size, 46);
     const remote = people.filter((p) => p.remote);
-    assert.ok(remote.length >= 5 && remote.length <= 8 && remote.every((p) => p.job.rank === 1));
+    assert.ok(remote.length === 12 && remote.every((p) => p.job.rank === 1));
   }
 });
 
@@ -174,6 +175,29 @@ test("friends in People protect you from complaints", () => {
     return mean(outcomes);
   };
   assert.ok(rate(true) < rate(false) / 2);
+});
+
+test("the org plan starts from today's jobs and stays sensible from 30 people to 200", () => {
+  const { orgAt, movesBetween, changes, SIZES } = globalThis.orgPlan;
+  assert.equal(changes.length, SIZES.at(-1) - SIZES[0]); // one move a head
+  const tally = (list) => list.reduce((to, [title, n]) => to.set(title, (to.get(title) || 0) + n), new Map());
+  const jobsAt = (size) => {
+    const { top, departments } = orgAt(size);
+    const teams = departments.flatMap((d) => d.teams);
+    const groups = teams.flatMap((t) => t.groups);
+    return tally([...top, ...departments.map((d) => [d.head, 1]), ...teams.flatMap((t) => [[t.lead, 1], ...t.roles]), ...groups.flatMap((g) => [[g.manager, g.managers], ...g.roles])]);
+  };
+  assert.deepEqual([...jobsAt(46)].sort(), [...tally(crews[0].people.map((p) => [p.job.title, 1]))].sort());
+  for (let size = SIZES[0]; size <= SIZES.at(-1); size++) {
+    assert.equal([...jobsAt(size).values()].reduce((a, b) => a + b), size);
+    for (const t of orgAt(size).departments.flatMap((d) => d.teams)) {
+      const direct = [...t.roles, ...t.groups.map((g) => [g.manager, g.managers])].reduce((sum, [, n]) => sum + n, 0);
+      assert.ok(Math.max(direct, ...t.groups.flatMap((g) => g.spans)) <= 13, `${t.name} at ${size}`);
+    }
+  }
+  const up = movesBetween(46, 80).join;
+  assert.equal(up.length, 34);
+  assert.deepEqual(movesBetween(80, 46).leave, [...up].reverse());
 });
 
 test("the org chart shows everyone once, each under the right boss", () => {

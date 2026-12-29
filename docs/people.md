@@ -12,6 +12,7 @@ would know, when you talk to them (section 9).
 | --- | --- |
 | Org chart, demographics, traits, politics | `src/people.js` |
 | Allies, enemies, knowledge, gossip, standing | `src/relations.js` |
+| The org chart at other headcounts | `src/orgplan.js` |
 | Appearance | `src/looks.js` |
 | Behaviour | `src/staff.js`, `src/manners.js`, `src/desks.js` |
 | Checks | `tests/people.test.js`, `tests/staff.test.js` |
@@ -30,8 +31,28 @@ would know, when you talk to them (section 9).
 Ranks run 4 (CEO), 3 (chiefs and VPs), 2 (leads), 1 (everyone else). The CEO, both chiefs
 and both VPs count as "C-suite/VP" below. "Three chiefs" is read as the CEO, CFO and COO.
 
-Each game, 5 to 8 rank-1 people whose jobs allow it work from home, never more than half a
+Each game, 12 rank-1 people whose jobs allow it work from home, never more than half a
 team *(chosen)*. Their desks stay empty. They still have traits, allies and enemies.
+
+### As the company grows or shrinks
+
+`src/orgplan.js` holds the whole chart at any headcount from 30 to 200, and the order people
+join or leave. The lobby's org chart shows it at 30, 46, 60, 80, 100, 125, 160 and 200. Nobody
+is hired yet: the quarterly turns should walk `movesBetween(from, to)`. The sizes cover the
+three company histories, which run from 46 to 198 people.
+
+| Rule | Where it comes from |
+| --- | --- |
+| A new layer of managers at about 60 people | [Tomasz Tunguz](https://www.tomtunguz.com/breaking-points-of-management/index.md) |
+| A manager for every 5 to 10 people, a sales development rep to every 2 account executives | [David Sacks, The SaaS Org Chart](https://sacks.substack.com/p/the-saas-org-chart) |
+| The first in-house lawyer is usual at about 125 people, so ours becomes General Counsel there | [Index Ventures](https://www.indexventures.com/scaling-through-chaos/legal) |
+| About one HR person to 50 people, without recruiters | [Index Ventures](https://www.indexventures.com/scaling-through-chaos/step-up-your-people-leadership) |
+
+Counts between those rules are *(chosen)*. Teams outgrow a boss before a second is hired, so
+some have up to 13 people for a while. Liberties taken on purpose: a real company of 46 would
+send its legal work out, have about one HR person and no corporate development team, and put
+a chief technology officer over engineering. Here the five executives never change, so
+engineering stays under the COO, and Legal and Corporate Development stay small.
 
 ## 2. Demographics
 

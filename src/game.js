@@ -312,6 +312,7 @@
     running = e.shiftKey;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
     if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
+      if (e.target.closest?.("#page button")) return; // let the button have it
       e.preventDefault();
       if (!e.repeat) pressEnter();
       return;
@@ -342,6 +343,10 @@
     running = false;
   });
 
+  // A button on a page is for clicking; the keys go on belonging to the game.
+  page.addEventListener("click", (e) => {
+    if (e.detail && e.target.closest("button")) canvas.focus();
+  });
   canvas.addEventListener("pointerdown", (e) => {
     if (change || !fired.hidden) return;
     if (reading) {
