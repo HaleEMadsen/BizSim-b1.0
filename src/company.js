@@ -26,6 +26,34 @@
     },
   };
 
+  // How the company stands on the first day, by the outlook chosen on the title screen. Each
+  // opens like the first round of the history in data/histories that it will follow: revenue
+  // for the last four quarters, then this month's costs and cash from operations. The balance
+  // sheet isn't in those histories, so cash is made up.
+  const OPENINGS = {
+    bear: {
+      history: "cautionary-tale", quarters: [2522, 2626, 2734, 2762], costs: { service: 259, selling: 458, research: 252, admin: 207 },
+      cash: 3100, operating: -356, lossRate: 0.024, targets: [2700, 2850, 3000, 3150], openRoles: 4, turnover: 19,
+    },
+    base: {
+      history: "plodder", quarters: [2399, 2613, 2853, 3027], costs: { service: 312, selling: 666, research: 301, admin: 162 },
+      cash: 4900, operating: -47, lossRate: 0.012, targets: [2400, 2600, 2850, 3050], openRoles: 2, turnover: 12,
+    },
+    bull: {
+      history: "winner", quarters: [1589, 1784, 2001, 2236], costs: { service: 204, selling: 467, research: 147, admin: 151 },
+      cash: 6200, operating: -16, lossRate: 0.008, targets: [1500, 1700, 1900, 2150], openRoles: 5, turnover: 9,
+    },
+  };
+
+  /** Twelve months that add up to four quarters, each a little above or below the last. */
+  function monthly(quarters) {
+    return quarters.flatMap((total, n) => {
+      const step = Math.round(((quarters[n + 1] ?? total * 2 - quarters[n - 1]) - (quarters[n - 1] ?? total * 2 - quarters[n + 1])) / 18);
+      const middle = Math.round(total / 3);
+      return [middle - step, total - middle * 2, middle + step];
+    });
+  }
+
   function createCompany(start = START) {
     const state = structuredClone(start);
     const isGroup = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -37,6 +65,22 @@
         if (isGroup(value)) update(value, into[key]);
         else into[key] = value;
       }
+    }
+
+    /** The first day of a game, with the choices made on the title screen. */
+    function open({ mode, role, outlook }) {
+      const { history, quarters, costs, cash, operating, lossRate, targets, openRoles, turnover } = OPENINGS[outlook];
+      const mrr = monthly(quarters);
+      const [before, now] = mrr.slice(-2);
+      const lost = Math.round(now * lossRate);
+      const expanded = Math.round(now * 0.01);
+      const total = Math.round(now * 0.56);
+      Object.assign(state, { mrr, targets, run: { mode, role, outlook, history } });
+      update({
+        bridge: { won: now - before + lost - expanded, expanded, lost },
+        customers: { total, won: Math.round(total * 0.034), lost: Math.round(total * lossRate) },
+        costs, balance: { cash }, cashFlow: { operating }, people: { openRoles, turnover },
+      });
     }
 
     /** End the month: this month's recurring revenue follows from what was won and lost. */
@@ -81,7 +125,7 @@
     /** Revenue of the last four quarters, oldest first. */
     const quarters = () => [0, 3, 6, 9].map((n) => sum(state.mrr.slice(n, n + 3)));
 
-    return { state, update, closeMonth, moveCard, income, position, quarters };
+    return { state, open, update, closeMonth, moveCard, income, position, quarters };
   }
 
   globalThis.createCompany = createCompany;

@@ -1021,7 +1021,12 @@
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (start.hidden && fired.hidden) update(dt);
+    if (!start.hidden) {
+      titleScreen.update(dt);
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (fired.hidden) update(dt);
     draw();
     const [x, y] = headOfPartner;
     chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
@@ -1034,11 +1039,17 @@
     canvas.height = Math.round(canvas.clientHeight * view.dpr);
   }
 
-  start.querySelector("button").addEventListener("click", () => {
-    start.hidden = true;
-    sound.start();
-    canvas.focus();
+  // The game was started by a click, which is when a browser lets the music begin.
+  const titleScreen = createTitle({
+    screen: start,
+    onLeave: () => sound.start(),
+    onStart: (choices) => {
+      company.open(choices);
+      start.hidden = true;
+      canvas.focus();
+    },
   });
+  addEventListener("resize", titleScreen.resize);
 
   const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
   Promise.all([

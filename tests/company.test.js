@@ -42,8 +42,13 @@ test("pages have something on every line", () => {
     }
 });
 
-test("the statements agree with each other", () => {
+for (const outlook of [null, "bear", "base", "bull"]) test(`the statements agree with each other: ${outlook ?? "as written"}`, () => {
   const company = createCompany();
+  if (outlook) company.open({ mode: "apprentice", role: "ceo", outlook });
+  const { bridge, cashFlow } = company.state;
+  assert.ok([...Object.values(bridge), ...company.state.mrr].every((n) => n > 0) && Number.isInteger(cashFlow.operating));
+  assert.equal(company.state.run?.outlook ?? null, outlook);
+  for (const [name, page] of Object.entries(PAGES)) assert.ok(!/undefined|NaN/.test(JSON.stringify(page(company, 0, STAFFING))), name);
   const { state } = company;
   const { won, expanded, lost } = state.bridge;
   const [before, now] = state.mrr.slice(-2);

@@ -15,10 +15,9 @@
     <main>
       <canvas id="game" tabindex="0" aria-label="The office, seen from above"></canvas>
       <div id="start">
+        <canvas aria-hidden="true"></canvas>
         <h1>BizSim</h1>
-        <p>Your first day as the CEO's apprentice. Have a look around.</p>
-        <p class="keys">Walk with WASD or the arrows, or click. Shift hurries. Enter uses and reads things. G says hello, E excuse me, and C starts a chat.</p>
-        <button type="button">Start</button>
+        <div class="menu"></div>
       </div>
       <header id="room" aria-live="polite">Loading…</header>
       <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
@@ -62,6 +61,7 @@
     <script src="src/scenery.js"></script>
     <script src="src/sound.js"></script>
     <script src="src/chat.js"></script>
+    <script src="src/title.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

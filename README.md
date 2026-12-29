@@ -35,6 +35,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
 | `src/repute.js` | What people think and hear about you |
 | `src/talk.js` | Conversations: what Claude is told about a character, and what comes of the answer |
+| `src/title.js` | The title screen and the choices that start a game |
 | `src/chat.js` | The bubble you talk in |
 | `src/remarks.js` | Several hundred things they say about it, by temperament |
 | `src/printing.js` | The office printers: queues, jams and rushes |
