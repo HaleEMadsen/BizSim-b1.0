@@ -55,8 +55,8 @@
     "org-chart": (company, turn, staffing) => ({
       title: "Who reports to whom",
       chart: true,
-      note: `${staffing.total} people work here, ${staffing.remote} of them from home (*), or so they say. The other sizes are what companies like this one look like as they grow or shrink.`,
-      term: ["Chain of command", "Each person answers to one boss, in an unbroken line up to the CEO. Past seven or eight people a boss is stretched, so a growing team splits and gets managers of its own."],
+      note: `${staffing.total} people work here, ${staffing.remote} of them from home (*), or so they say.`,
+      term: ["Chain of command", "Each person answers to one boss, in an unbroken line up to the CEO."],
     }),
     glance({ state, income }) {
       const now = income();

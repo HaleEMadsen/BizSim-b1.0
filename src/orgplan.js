@@ -3,7 +3,8 @@
 // the sizes real software companies do it; docs/people.md says where that comes from. At 46
 // it is exactly the company the game starts with (JOBS in people.js).
 //
-// Nothing hires or fires yet: that comes with the quarterly turns, which should walk
+// The player must never see ahead: the lobby shows only the company as it stands, so the page
+// does not load this file yet. Nothing hires or fires yet: that comes with the quarterly turns, which should walk
 // `changes` up or down to the new headcount.
 {
   const SIZES = [30, 46, 60, 80, 100, 125, 160, 200];

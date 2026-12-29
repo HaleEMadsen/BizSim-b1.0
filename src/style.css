@@ -386,61 +386,6 @@ header {
   color: #7a4d33;
   text-overflow: ellipsis;
 }
-/* The same company at another headcount. */
-.sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  margin: 6px 0;
-  font-size: 18px;
-}
-.sizes button {
-  padding: 2px 10px;
-  border: 2px solid #7a4d33;
-  background: #fff8e2;
-  color: #2e1d17;
-  font: inherit;
-  cursor: pointer;
-}
-.sizes button[aria-pressed="true"] {
-  background: #2e1d17;
-  color: #eccf7c;
-}
-.plan .group {
-  margin-left: 16px;
-  padding-top: 4px;
-  border-left: 2px solid #cdb78e;
-}
-.plan .manager {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  padding-left: 5px;
-  font-size: 17px;
-}
-.plan .title {
-  flex: none;
-}
-.plan .manager strong {
-  font-weight: 600;
-}
-.plan .manager span {
-  color: #7a4d33;
-  white-space: nowrap;
-}
-.plan .team:last-child::before,
-.plan .team::before {
-  bottom: 0;
-}
-.plan .team:last-child::before {
-  bottom: auto;
-  height: 21px;
-}
-.plan .team::after {
-  top: 20px;
-}
 /* On a short screen the tree matters more than the lesson. */
 @media (max-height: 820px) {
   #page.wide .term {

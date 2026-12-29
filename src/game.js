@@ -105,14 +105,15 @@
     executive: "Executive", lobby: "Reception", cfo: "Finance", coo: "Operations",
     sales: "Sales & Marketing", hr: "People & Legal",
   };
-  const staffing = {
+  // Counted when a page is opened, so it is always the company as it stands.
+  const staffing = () => ({
     // One more in the executive office: you.
     departments: Object.entries(NAMES).map(([id, name]) => [
       name, crew.people.filter((p) => p.job.dept === id).length + (id === "executive" ? 1 : 0),
     ]),
     total: crew.people.length + 1,
     remote: crew.people.filter((p) => p.remote).length,
-  };
+  });
   const page = document.getElementById("page");
   const opened = new Map(); // how often each thing has been read, so shelves have more to say
   let reading = null;
@@ -135,7 +136,7 @@
   function openPage(use) {
     const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
     opened.set(use, turn + 1);
-    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing);
+    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing());
     const add = (parent, tag, text = "") => {
       const node = parent.appendChild(document.createElement(tag));
       node.textContent = text;
@@ -312,7 +313,6 @@
     running = e.shiftKey;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
     if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
-      if (e.target.closest?.("#page button")) return; // let the button have it
       e.preventDefault();
       if (!e.repeat) pressEnter();
       return;
@@ -343,10 +343,6 @@
     running = false;
   });
 
-  // A button on a page is for clicking; the keys go on belonging to the game.
-  page.addEventListener("click", (e) => {
-    if (e.detail && e.target.closest("button")) canvas.focus();
-  });
   canvas.addEventListener("pointerdown", (e) => {
     if (change || !fired.hidden) return;
     if (reading) {

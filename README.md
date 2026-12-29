@@ -45,7 +45,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |
 | `src/boards.js` | The pages you can read on boards, cabinets and shelves |
 | `src/orgchart.js` | The org chart in the lobby |
-| `src/orgplan.js` | How the org chart changes with headcount, from 30 people to 200 |
+| `src/orgplan.js` | How the org chart changes with headcount, from 30 people to 200. For the rounds to use, never shown to the player |
 | `src/furniture.js` | Seats, appliances and curiosities, and what they say |
 | `src/world.js` | Obstacles, doorways, walking and route-finding |
 | `assets/` | The room and character art, made by the scripts below |

@@ -37,7 +37,8 @@ team *(chosen)*. Their desks stay empty. They still have traits, allies and enem
 ### As the company grows or shrinks
 
 `src/orgplan.js` holds the whole chart at any headcount from 30 to 200, and the order people
-join or leave. The lobby's org chart shows it at 30, 46, 60, 80, 100, 125, 160 and 200. Nobody
+join or leave. None of it is shown to the player: the lobby's
+org chart only ever shows the company as it stands, and should change with each round. Nobody
 is hired yet: the quarterly turns should walk `movesBetween(from, to)`. The sizes cover the
 three company histories, which run from 46 to 198 people.
 
