@@ -7,6 +7,8 @@
     a.job.rank > b.job.rank &&
     (a.job.rank === 4 ? b.job.rank === 3 : sameDept(a, b) && (a.job.rank === 3 || sameTeam(a, b)));
   const manages = (p) => p.job.rank > 1;
+  /** Politics from -1, conservative, to 1, progressive. */
+  const leaning = (p) => (50 - p.politics) / 50;
 
   // How well people know each other before anyone gossips, closest tie first.
   const TIES = [
@@ -45,6 +47,8 @@
       if (a.sex === "woman" && b.sex === "woman") score += 7;
       score += (charm(a) + charm(b)) * 8;
       score += (off(a, "agreeableness") + off(b, "agreeableness")) * 4;
+      // Progressives mix across ranks; conservatives keep more to their own.
+      score += (leaning(a) + leaning(b)) * 2 * Math.abs(a.job.rank - b.job.rank);
       // Management notices the capable and the reliable.
       const [senior, junior] = a.job.rank > b.job.rank ? [a, b] : [b, a];
       if (manages(senior) && senior.job.rank > junior.job.rank)
@@ -57,11 +61,11 @@
       allies[b.id].add(a.id);
     }
 
-    /** Rank, looks and an open manner widen a circle; women's circles run larger. */
+    /** Rank, looks, gossip and an open manner widen a circle; women's circles run larger. */
     const circle = people.map((p) => {
       const base = [0, between(1, 3), between(2, 4), between(3, 6), between(4, 7)][p.job.rank];
       return Math.max(1, Math.round(
-        base + charm(p) * 1.5 + off(p, "extraversion") + (p.sex === "woman" ? 0.7 : 0),
+        base + charm(p) * 1.5 + off(p, "extraversion") + Math.max(0, off(p, "gossip")) * 1.5 + (p.sex === "woman" ? 0.7 : 0),
       ));
     });
 
@@ -102,6 +106,8 @@
       if (a.job.rank >= 3 && b.job.rank >= 3) score += 14;
       // The unscrupulous see ability as a threat, a subordinate's most of all.
       score += crooked * better * (isBossOf(a, b) ? 70 : sameDept(a, b) ? 30 : 10);
+      // Those who talk about everybody are resented for it.
+      score += Math.max(0, off(b, "gossip")) * 14;
       score += off(a, "neuroticism") * 4 - charm(b) * 6;
       return score;
     }
@@ -210,6 +216,13 @@
     const clout = (p) => p.job.rank + (["Legal", "People"].includes(p.job.team) ? 1.5 : 0) + (p.job.dept === "hr" && p.job.rank === 3 ? 1 : 0);
 
     /**
+     * How much good work somebody gets done, from 1 to 100. Ability first, then being
+     * organised, less whatever nerves cost them.
+     */
+    const output = (p) =>
+      Math.round(Math.min(100, Math.max(1, 50 + off(p, "competence") * 38 + off(p, "conscientiousness") * 12 - off(p, "neuroticism") * 10)));
+
+    /**
      * How someone's career is going, from 1 to 100. Ability counts for less than who is
      * for you, who is against you, and how you look while it is decided.
      */
@@ -217,16 +230,16 @@
       const weigh = (list) => list.reduce((sum, q) => sum + clout(q), 0);
       const backers = weigh([...allies[p.id]].map((id) => people[id]));
       const foes = weigh(people.filter((q) => isEnemy(q, p)));
-      const score = 40 + off(p, "competence") * 15 + off(p, "conscientiousness") * 6 + charm(p) * 9 + backers * 1.6 - foes * 2.2 - strikes[p.id] * 6;
+      const score = 40 + ((output(p) - 50) / 50) * 20 + charm(p) * 9 + backers * 1.6 - foes * 2.2 - strikes[p.id] * 6;
       return Math.round(Math.min(100, Math.max(1, score)));
     }
 
     return {
       allies: (p) => [...allies[p.id]].map((id) => people[id]),
       enemies: (p) => [...enemies[p.id]].map((id) => people[id]),
-      isAlly, isEnemy, gossip, indiscretion, opinion, sway, complain, standing,
+      isAlly, isEnemy, gossip, indiscretion, opinion, sway, complain, standing, output,
     };
   }
 
-  globalThis.createRelations = createRelations;
+  Object.assign(globalThis, { createRelations, leaning });
 }

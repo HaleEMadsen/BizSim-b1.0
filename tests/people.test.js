@@ -81,6 +81,8 @@ test("politics leans the way it should", () => {
   assert.ok(correlation("politics", "gossip") < -0.1);
   assert.ok(correlation("politics", "agreeableness") < -0.03);
   assert.ok(correlation("politics", "conscientiousness") > 0.05);
+  const tidier = gap("conscientiousness", (p) => p.politics > 50, (p) => p.politics <= 50);
+  assert.ok(tidier > 1.5 && tidier < 4.5, `conservatives are about 3 points more conscientious: ${tidier.toFixed(1)}`);
   assert.ok(gap("politics", (p) => p.age === "old", (p) => p.age === "young") > 8);
   assert.ok(gap("politics", (p) => p.job.dept === "hr", (p) => p.job.dept === "cfo") < -8);
 });

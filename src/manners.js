@@ -194,7 +194,7 @@
       const moods = { happy: 12, laugh: 12, irritated: -22, upset: -14, startled: -6 };
       return (
         52 - p.who.busyness * 0.85 + off(p, "extraversion") * 14 + off(p, "agreeableness") * 12 +
-        p.who.regard * 0.35 + (moods[p.mood?.kind] || 0) - (p.hurry ? 25 : 0) - (p.home.seat.rank - 1) * 2 + between(-8, 8)
+        p.who.regard * 0.35 + (moods[p.mood?.kind] || 0) - (p.hurry ? 25 : 0) - (p.home.seat.rank - 1) * 2 * (1 - leaning(p.who)) + between(-8, 8)
       );
     }
 
@@ -258,7 +258,7 @@
     function wariness(p) {
       const { age, sex, regard } = p.who;
       const young = sex === "woman" ? AGE_WARY[age] || 0 : 0;
-      const wary = 1 + off(p, "neuroticism") * 0.5 - off(p, "agreeableness") * 0.3 + young - regard / 80;
+      const wary = 1 + off(p, "neuroticism") * 0.5 - off(p, "agreeableness") * 0.3 + young - regard / 80 + leaning(p.who) * 0.25;
       return Math.max(0.35, Math.min(2.4, wary));
     }
     const isWoman = (p) => p.who.sex === "woman";
@@ -388,10 +388,16 @@
 
     // ---- cases: something unforgivable was said
 
-    /** `p` has been told something terrible and will report it: see createTalk for `offence`. */
+    /**
+     * `p` has been told something terrible: see createTalk for `offence`. They report it,
+     * except that a conservative may sooner despise the player in private, unless it was
+     * unforgivable.
+     */
     function accuse(p, { quote, gist, gravity }, player) {
+      const shrug = -leaning(p.who) - 0.1;
+      const keeps = gravity < 3 && shrug > 0 && random() < shrug * 0.6;
       const file = { kind: "words", by: p.who, quote, gist, gravity, time: clock, heard: [], status: "open", buriedBy: null, outcome: null };
-      crew.cases.push(file);
+      if (!keeps) crew.cases.push(file);
       const news = `They said something ${gravity > 2 ? "unforgivable" : "terrible"} to ${p.who.name}${gist ? `: ${gist.replace(/\.$/, "")}` : ""}.`;
       crew.think(p.who, gravity > 2 ? -45 : -25);
       crew.learn(p.who, news, null, 0, true);
@@ -403,15 +409,22 @@
         crew.learn(q.who, news, null, 0, true);
         crew.think(q.who, crew.isEnemy(q.who, p.who) ? -3 : crew.isAlly(q.who, p.who) ? -15 : -8);
       }
+      if (keeps) return;
       p.report = "reporting-words";
       p.file = file;
     }
 
     /**
      * Something short of an offence, but not nothing: `manner` is "creepy", "weird" or "rude".
-     * Nobody reports it. They tell people instead.
+     * Most people don't report it but tell others instead. The progressive may well report
+     * it all the same, above all if it was creepy.
      */
-    function slip(p, { manner, gist }, player) {
+    function slip(p, { manner, gist, quote }, player) {
+      const zeal = leaning(p.who) - 0.1;
+      if (manner !== "weird" && zeal > 0 && random() < zeal * (manner === "creepy" ? 0.7 : 0.3)) {
+        accuse(p, { quote, gist, gravity: 2 }, player);
+        return;
+      }
       const sting = { creepy: -7, weird: -3, rude: -4 }[manner];
       const news = `They said something ${manner} to ${p.who.name}${gist ? `: ${gist.replace(/\.$/, "")}` : ""}.`;
       crew.think(p.who, sting);
@@ -427,7 +440,7 @@
     /** How likely a boss is to let a complaint about the player drop. Most like nobody that much. */
     function buries(boss, { by, gravity }) {
       const loyalty = crew.isAlly(boss.who, by) ? 0.35 : crew.isEnemy(boss.who, by) ? -0.25 : 0;
-      const chance = (boss.who.regard - 8) / 40 - (gravity - 2) * 0.3 - off(boss, "integrity") * 0.15 - loyalty;
+      const chance = (boss.who.regard - 8) / 40 - (gravity - 2) * 0.3 - off(boss, "integrity") * 0.15 - loyalty - leaning(boss.who) * 0.2;
       return random() < Math.min(0.9, chance);
     }
 
@@ -592,11 +605,13 @@
     const canBeDraggedOut = (p) => p.seated === p.home.seat && !p.plan.length && !p.nap && !hosting(p);
     /**
      * Whether someone goes over their boss's head. Only those who can't stand the player,
-     * the very highly strung and the very disagreeable ever do.
+     * the very highly strung, the very disagreeable and the progressive ever do. The
+     * conservative and the scrupulous believe in going through the proper channels.
      */
     const leapfrogs = (p) => {
       const over = (by, limit) => Math.max(0, by - limit);
-      const chance = over(-p.who.regard, 45) / 60 + over(off(p, "neuroticism"), 0.4) * 0.7 + over(-off(p, "agreeableness"), 0.4) * 0.7;
+      const chance = over(-p.who.regard, 45) / 60 + over(off(p, "neuroticism"), 0.4) * 0.7 + over(-off(p, "agreeableness"), 0.4) * 0.7 +
+        over(leaning(p.who), 0.2) * 0.5 - over(-leaning(p.who), 0) * 0.4 - over(off(p, "integrity"), 0) * 0.3;
       return random() < Math.min(0.7, chance);
     };
     /** Who this visitor reports to, nearest first. */

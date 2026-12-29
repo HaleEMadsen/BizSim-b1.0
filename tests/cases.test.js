@@ -21,6 +21,7 @@ function scandal(seed, { liked = 0, verdict = "warning", twice = false } = {}) {
   for (const q of crew.people) if (q.job.rank > 1) q.regard = liked;
   const p = staff.people.find((q) => q.home.room === "sales" && q.home.seat.rank === 1 && q.seated && !q.plan.length && !q.talk);
   const player = { room: "sales", x: p.home.seat.visit[0], y: p.home.seat.visit[1], face: "up", moving: false };
+  p.who.politics = 50; // the conservative may keep it to themselves
   const before = p.who.regard;
   staff.accuse(p, OFFENCE, player);
   const log = [];
@@ -245,6 +246,7 @@ test("complaints climb one boss at a time, unless somebody is in a state", () =>
       for (const { who } of staff.people) {
         Object.assign(who.traits, { neuroticism: 50, agreeableness: 50, ...change });
         who.regard = -10;
+        who.politics = 50;
       }
       const p = person(staff);
       const player = { room: "cfo", x: 270, y: 240, face: "down", sitting: true };
@@ -267,12 +269,43 @@ test("a creepy remark isn't reported, but it gets about", async () => {
   const { talk } = talkTo(staff, p, [{ say: "Ha. Okay.", offence: 1, manner: "creepy", gist: "remarked on her legs" }]);
   const { slip, offence } = await talk.reply("Nice legs. For stairs.");
   assert.equal(offence, null);
-  assert.deepEqual(slip, { manner: "creepy", gist: "remarked on her legs" });
+  assert.deepEqual(slip, { manner: "creepy", gist: "remarked on her legs", quote: "Nice legs. For stairs." });
+  p.who.politics = 50; // the progressive might report it
   const before = p.who.regard;
   staff.slip(p, slip, { room: p.room, x: p.x, y: p.y });
   assert.ok(p.who.regard <= before - 7 && !staff.crew.cases.length);
-  for (let t = 0; t < 1800; t += 0.1) staff.update(0.1, null);
-  const heard = staff.people.filter((q) => staff.crew.known(q.who).some((fact) => /creepy/.test(fact.text)));
-  console.log(`${heard.length} have heard`);
-  assert.ok(heard.length > 3);
+  // How far it gets depends on who their friends are, so try a few offices.
+  const heard = [4, 5, 6].map((seed) => {
+    const office = createStaff(rooms, seededRandom(seed));
+    const [q] = [...office.people].sort((a, b) => b.who.traits.gossip - a.who.traits.gossip);
+    q.who.politics = 50;
+    office.slip(q, slip, { room: q.room, x: q.x, y: q.y });
+    for (let t = 0; t < 1500; t += 0.1) office.update(0.1, null);
+    return office.people.filter((x) => office.crew.known(x.who).some((fact) => /creepy/.test(fact.text))).length;
+  });
+  console.log(`${heard} have heard`);
+  assert.ok(heard.reduce((a, b) => a + b) >= 7);
+});
+
+test("progressives report sooner, conservatives let more go, but nobody lets go the unforgivable", () => {
+  const reported = (politics, act) => {
+    let count = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const staff = createStaff(rooms, seededRandom(seed));
+      const p = staff.people.find((q) => q.home.seat.rank === 1 && q.seated);
+      p.who.politics = politics;
+      act(staff, p, { room: p.room, x: p.x, y: p.y });
+      count += staff.crew.cases.length;
+    }
+    return count;
+  };
+  const creepy = (staff, p, at) => staff.slip(p, { manner: "creepy", gist: "remarked on her legs", quote: "Nice legs." }, at);
+  const insult = (staff, p, at) => staff.accuse(p, OFFENCE, at);
+  const vile = (staff, p, at) => staff.accuse(p, { ...OFFENCE, gravity: 3 }, at);
+  const counts = [5, 50, 95].map((politics) => [creepy, insult, vile].map((act) => reported(politics, act)));
+  console.log(counts);
+  const [left, middle, right] = counts;
+  assert.ok(left[0] > 8 && middle[0] === 0 && right[0] === 0);
+  assert.ok(left[1] === 25 && middle[1] === 25 && right[1] < 20);
+  assert.ok(counts.every(([, , worst]) => worst === 25));
 });

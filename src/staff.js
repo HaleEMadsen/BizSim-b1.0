@@ -203,7 +203,8 @@
       const roomId = friend.home.room;
       const [x, y, face] = friend.home.seat.visit;
       // The CEO or a director at your desk usually gets you on your feet.
-      const honour = rankOf(who) >= 3 && rankOf(friend) < rankOf(who) && random() < 0.7;
+      const honour = rankOf(who) >= 3 && rankOf(friend) < rankOf(who) &&
+        random() < 0.7 - leaning(friend.who) * 0.3 + off(friend, "integrity") * 0.15;
       return {
         room: roomId, thing: friend, stop: [x, y], face, friend, honour, seconds: linger("visit"),
       };
@@ -500,6 +501,10 @@
       else if (random() < 0.45 && here.includes(meeting.leader)) meeting.speaker = meeting.leader;
       else meeting.speaker = favour(here, talkative);
       if (meeting.speaker) hear(meeting.speaker, here);
+      if (meeting.speaker && !meeting.political && random() < outspoken(meeting.speaker) * 0.08) {
+        meeting.political = true; // once is plenty
+        airViews(meeting.speaker, here.filter((p) => p !== meeting.speaker), meeting.title);
+      }
     }
 
     /** Outgoing people do the talking, whether or not they have the most to say. */
@@ -1217,6 +1222,13 @@
         if (sour && random() < combative) return argue(a, b, seconds + 3);
         confide(a, b);
         confide(b, a);
+        const loud = [a, b].find((p) => random() < outspoken(p) * 0.4);
+        if (loud) {
+          const other = loud === a ? b : a;
+          airViews(loud, [other]);
+          // And some people will not let that pass.
+          if (divided(a, b) && random() < combative) return argue(a, b, seconds + 3);
+        }
       }
       a.talk = { with: b, seconds, total: seconds, leads: true, kind };
       b.talk = { with: a, seconds, total: seconds, kind };
@@ -1224,6 +1236,24 @@
       lookAt(b, a, Math.min(seconds, between(1.5, 3)));
       if (sour && random() < 0.4) feel(hates(a, b) ? a : b, "irritated");
       else if (random() < (warm ? 0.5 : 0.25)) feel(pick([a, b]), "happy");
+    }
+
+    /** The disorganised let their politics out at work. Moderates have little to let out. */
+    const outspoken = (p) => (Math.abs(leaning(p.who)) < 0.2 ? 0 : Math.max(0.02, -off(p, "conscientiousness")));
+    const divided = (a, b) => Math.abs(a.who.politics - b.who.politics) > 35;
+
+    /** Someone says what they think of the state of the country. It pleases those who agree. */
+    function airViews(speaker, listeners, title = null) {
+      for (const p of listeners) {
+        if (divided(p, speaker)) {
+          crew.sway(p.who, speaker.who, -6);
+          if (random() < 0.6 - off(p, "agreeableness") * 0.2) feel(p, "irritated");
+        } else if (Math.abs(p.who.politics - speaker.who.politics) < 20) {
+          crew.sway(p.who, speaker.who, 4);
+          p.nod = 0.7;
+        }
+      }
+      record("politics", speaker.who, null, { room: speaker.room, meeting: title, present: listeners.map((p) => p.who) });
     }
 
     /** Voices are not raised. Nobody nearby is fooled. */
@@ -1270,7 +1300,7 @@
           crew.enemies(p.who).some((q) => q !== desk.who),
       );
       if (!sore.length) return false;
-      const who = favour(sore, (p) => 1.1 + off(p, "neuroticism") * 0.6 - off(p, "agreeableness") * 0.5);
+      const who = favour(sore, (p) => 1.1 + off(p, "neuroticism") * 0.6 - off(p, "agreeableness") * 0.5 + leaning(p.who) * 0.6);
       const about = pick(crew.enemies(who.who).filter((q) => q !== desk.who));
       send(who, { ...chatWith(who, [desk]), honour: false, complaint: about });
       return true;

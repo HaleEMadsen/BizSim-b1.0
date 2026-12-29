@@ -95,7 +95,7 @@
     [(p) => p.job.dept === "hr", -13],
     [(p) => p.job.senior, 8],
   ];
-  const LEANS_ON = { openness: -0.35, neuroticism: -0.15, gossip: -0.15, agreeableness: -0.08, conscientiousness: 0.1 };
+  const LEANS_ON = { openness: -0.35, neuroticism: -0.15, gossip: -0.15, agreeableness: -0.08, conscientiousness: 0.12 };
 
   const SPREAD = 18; // standard deviation of a trait before the nudges
   const TOGETHER = 0.4; // how far conscientiousness and competence go hand in hand

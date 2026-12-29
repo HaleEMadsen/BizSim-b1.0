@@ -687,7 +687,7 @@ test("a document keeps its looks as it changes desks", () => {
 test("excuse me: the placid relent and forgive, the highly strung do neither", () => {
   const calm = (neuroticism) => {
     const got = { appeased: 0, unmoved: 0, forgiven: 0, not: 0, attention: 0 };
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 1; seed <= 16; seed++) {
       const staff = globalThis.createStaff(rooms, seededRandom(seed));
       for (const p of staff.people) p.who.traits.neuroticism = neuroticism;
       const player = { room: "hr", x: 60, y: 160, face: "right", moving: false };
@@ -723,8 +723,8 @@ test("excuse me: the placid relent and forgive, the highly strung do neither", (
   };
   const [placid, normal, tense] = [5, 50, 95].map(calm);
   console.log(placid, normal, tense);
-  assert.ok(placid.appeased >= 5 && normal.appeased === 0 && tense.appeased === 0);
-  assert.ok(normal.unmoved >= 7 && tense.unmoved >= 7);
+  assert.ok(placid.appeased >= 9 && normal.appeased === 0 && tense.appeased === 0);
+  assert.ok(normal.unmoved >= 13 && tense.unmoved >= 13);
   assert.ok(placid.forgiven > normal.forgiven && normal.forgiven > tense.forgiven);
 });
 

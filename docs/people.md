@@ -102,13 +102,13 @@ Race is not in the table and changes no trait.
 | Trait | How it shows |
 | --- | --- |
 | Beauty | In the face. Heads turn; colleagues seek them out, forgive a bump, and rate them kindly |
-| Competence | Hardly at all. A boss looking over their shoulder is a little more often pleased |
-| Gossip | How readily they pass on what they know about others |
-| Integrity | Low: more and longer breaks, and papers gone from an enemy's desk. High: the first to ask why you are loitering |
+| Competence | Hardly at all. It is most of `output`, how much good work someone gets done, which rounds will use |
+| Gossip | How readily they pass on what they know about others. A wider circle of allies, and more people who resent them |
+| Integrity | Low: more and longer breaks, and papers gone from an enemy's desk. High: the first to ask why you are loitering, and sticks to the chain of command |
 | Extraversion | Says hello, starts chats, does the talking in meetings |
 | Agreeableness | Low: argues, talks over people, complains to HR |
-| Neuroticism | Sour moods, short answers, slow to get over things. First to confront you for standing about, and the least polite |
-| Openness | Likelier to stop for you, or to hover with something to say; easier to know |
+| Neuroticism | Sour moods, short answers, slow to get over things. A little less work done. First to confront you for standing about, and the least polite |
+| Openness | Likelier to stop for you, or to hover with something to say; easier to know. In a chat, asks questions and shares |
 | Conscientiousness | A tidy desk and tidy hair. Low: clutter, stubble, a shirt tail out, the phone |
 
 ### Beauty
@@ -129,7 +129,23 @@ and never the reverse. It starts at 50 with a standard deviation of 12, then *(s
 | Finance or Operations +8 | People & Legal −13 |
 | C-suite or VP +8 | Black or brown −16 |
 | Man +4 | Openness −0.35 a point above 50 |
-| Conscientiousness +0.1 a point | Neuroticism and gossip −0.15 a point, agreeableness −0.08 |
+| Conscientiousness +0.12 a point, so conservatives average 3 points more of it | Neuroticism and gossip −0.15 a point, agreeableness −0.08 |
+
+What it does, beyond allies and enemies *(sizes chosen)*:
+
+| | Progressive | Conservative |
+| --- | --- | --- |
+| A creepy or rude remark | May report it anyway, up to 6 in 10 for creepy | Never reports it |
+| A real insult | Always reports it | Up to 5 in 10 keep it to themselves and despise you. The unforgivable is always reported |
+| Standing too close | Minds sooner | Minds later |
+| The chain of command | Likelier to go over a boss's head | Sticks to it |
+| A complaint, as a boss | Passes it on | Likelier to bury it, if they like you |
+| Rank | Makes friends across ranks, and may not stand up for a director | Keeps to their own rank, and stands up |
+| Complaints about colleagues | Goes to HR more | Goes to HR less |
+
+People low in conscientiousness bring politics up at work, unless they are moderates: in a
+chat with you, with each other, or at most once in a meeting. Those who agree think better
+of them, those far apart think worse, and two quarrelsome people may argue.
 
 ## 5. Allies and enemies
 

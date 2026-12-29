@@ -15,7 +15,7 @@
     extraversion: ["is very shy and says as little as possible", "is reserved", "is outgoing", "never stops talking"],
     agreeableness: ["is rude and argues with everything", "is blunt and rather cold", "is warm", "is endlessly kind and hates to say no"],
     neuroticism: ["is unshakeably calm", "is relaxed", "worries and snaps easily", "is a bundle of nerves, close to the edge"],
-    openness: ["distrusts anything new", "likes things as they are", "is curious", "is full of odd ideas and tangents"],
+    openness: ["distrusts anything new, keeps things to themselves and never asks questions", "likes things as they are and volunteers little", "is curious, asks questions and shares readily", "is open to anything, full of odd ideas, shares far too much and asks about everything"],
     conscientiousness: ["is careless and always behind", "is a bit disorganised", "is careful and organised", "is obsessively tidy and precise"],
   };
   const PLACES = {
@@ -42,8 +42,22 @@
     const { neuroticism, agreeableness } = p.traits;
     const stains = heard.filter((fact) => fact.grave || /pervert|leering|creepy/.test(fact.text)).length;
     return (p.sex === "man" ? 0.6 : 0) + p.regard / 40 + (agreeableness - neuroticism) / 80 -
-      Math.max(0, p.busyness - 55) / 50 - Math.min(1, stains * 0.4) - 0.35;
+      leaning(p) * 0.4 - Math.max(0, p.busyness - 55) / 50 - Math.min(1, stains * 0.4) - 0.35;
   }
+  /** What someone's politics make of rank and of remarks, and whether they air them. */
+  function outlook(p, airing) {
+    const lean = leaning(p);
+    if (Math.abs(lean) < 0.2) return "";
+    const [side, view] = lean > 0
+      ? ["progressive", "You see everyone at work as equals, and titles don't impress you. You are quick to notice anything sexist, snobbish or unfair, and you would sooner report it than let it go."]
+      : ["conservative", "You respect rank and seniority, and expect juniors to. You have a thick skin: short of something truly vile, you would sooner answer back, or drop it, than go to HR."];
+    return `You ${Math.abs(lean) > 0.45 ? "are firmly" : "lean"} ${side}. ${view} ${airing
+      ? "You are careless about bringing it up at work. If this chat lasts, let one political opinion or grumble slip, unprompted, about an issue such as taxes, unions, regulation, diversity schemes or working from home. Never name real politicians or parties, and never insult a group of people."
+      : "You rarely bring politics up at work."}`;
+  }
+  /** How likely someone is to let their politics out in one talk: the careless, mostly. */
+  const airs = (p) => (Math.abs(leaning(p)) < 0.2 ? 0 : Math.max(0.03, (55 - p.traits.conscientiousness) / 90));
+
   function whenUnclear(p, heard) {
     const good = goodwill(p, heard);
     if (good > 0.5) return `Nothing about it strikes you as sinister${p.sex === "man" ? ", and innuendo tends to go over your head" : ""}. You are puzzled, and ask plainly what they mean, or take it the innocent way.`;
@@ -159,7 +173,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
   }
 
   /** Everything the model needs to be this person at this moment. */
-  function brief({ who: p, room, mood, doing, events, close, crew, company, heard, past, topics, cases = [], hearing = null }) {
+  function brief({ who: p, room, mood, doing, events, close, crew, company, heard, past, topics, cases = [], hearing = null, airing = false }) {
     const { people } = crew;
     const boss = superior(people, p);
     const mates = people.filter((q) => q !== p && q.job.dept === p.job.dept && q.job.team === p.job.team);
@@ -182,7 +196,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
 WHO YOU ARE
 ${p.name}, ${p.age} ${p.sex}, ${p.job.title}${p.job.team ? ` in the ${p.job.team} team` : ""}. ${boss ? `Your boss is ${naming(boss)}.` : "You run the company. Nobody is above you."}${mates.length ? ` On your team: ${list(mates.map((q) => q.name + (q.remote ? " (works from home)" : "")))}.` : ""}
 Your nature: ${character(p)}.
-${p.politics > 72 ? "You lean conservative, though you rarely say so at work." : p.politics < 28 ? "You lean progressive, though you rarely say so at work." : ""}
+${outlook(p, airing)}
 
 RIGHT NOW
 You are in ${PLACES[room]}, ${doing}. ${load(p.busyness)}${mood ? ` You are feeling ${mood}.` : ""}
@@ -269,6 +283,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     const topics = new Set();
     const past = (who.lastTalk || []).slice();
     const said = hearing ? [] : [`You: ${opener}`];
+    const airing = !hearing && random() < airs(who); // politics may come up
     let moved = 0; // how far this talk has shifted their opinion
     let answers = 0;
     let doubt = null; // something said that they have asked the player to explain, and may report
@@ -291,7 +306,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       if (!claude) return { failed: "absent" };
       turns.push({ role: "user", content });
       while (turns.length > TURNS_KEPT) turns.shift();
-      const rules = brief({ who, crew, company, ...scene(), heard: crew.known(who), past, topics, cases: crew.cases, hearing });
+      const rules = brief({ who, crew, company, ...scene(), heard: crew.known(who), past, topics, cases: crew.cases, hearing, airing });
       try {
         const { text } = await claude(conversation(rules, turns), MODEL);
         const answer = parse(text);
@@ -366,7 +381,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       return {
         say: answer.say, end, failed: answer.failed,
         offence: forgivable ? null : offence,
-        slip: !terrible && answer.manner ? { manner: answer.manner, gist: answer.gist } : null,
+        slip: !terrible && answer.manner ? { manner: answer.manner, gist: answer.gist, quote: text.slice(0, 160) } : null,
         verdict: hearing && end ? answer.verdict || (insults ? "fired" : "warning") : null,
       };
     }
@@ -400,11 +415,12 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
           : (step?.there || p.seated) && DOING[going?.thing?.kind] || "on your way across the room";
     const by = (who) => (who === p.who ? "You" : who.name);
     const events = staff.events
-      .filter((e) => clock - e.time < RECENT && [e.by, e.to, ...(e.kind === "argument" ? [e.about] : [])].includes(p.who))
+      .filter((e) => clock - e.time < RECENT && [e.by, e.to, ...(e.present || []), ...(e.kind === "argument" ? [e.about] : [])].includes(p.who))
       .slice(-4)
       .map((e) => {
         if (e.kind === "gossip") return `${by(e.by)} talked to ${e.to === p.who ? "you" : e.to.name} about ${e.about.name}.`;
         if (e.kind === "argument") return `${by(e.by)} had an argument with ${e.about === p.who ? "you" : e.about.name}.`;
+        if (e.kind === "politics") return `${by(e.by)} brought up politics${e.meeting ? ` in the ${e.meeting}` : ""}. Not everyone cared to hear it.`;
         if (e.kind === "complaint") return `${by(e.by)} went to HR about ${e.about.name}${e.upheld ? ", and it stuck" : ""}.`;
         return `You took a paper off ${e.about.name}'s desk. Nobody knows, and nobody must.`;
       });

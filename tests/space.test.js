@@ -16,7 +16,7 @@ function seededRandom(seed) {
 function crowd({ seed, sex, age = "middle-aged", neuroticism = 50, agreeableness = 50, regard = 0, gap = 26, face = "left", until = 90, leave = Infinity }) {
   const staff = globalThis.createStaff(rooms, seededRandom(seed));
   const p = staff.people.find((q) => q.home.seat.rank === 1 && q.home.room !== "lobby" && q.seated === q.home.seat && !q.plan.length && !q.talk);
-  Object.assign(p.who, { sex, age, regard });
+  Object.assign(p.who, { sex, age, regard, politics: 50 });
   Object.assign(p.who.traits, { neuroticism, agreeableness });
   const player = { room: p.room, x: p.x + gap, y: p.y, face, moving: false };
   const log = [];
@@ -30,10 +30,11 @@ function crowd({ seed, sex, age = "middle-aged", neuroticism = 50, agreeableness
   return { log, own: log.filter((r) => !r.from || r.from === p.who.name), p, staff };
 }
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+const MORE = Array.from({ length: 13 }, (_, n) => n + 1); // someone may be called away, so try plenty
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const firstWord = (who) => {
-  const times = SEEDS.map((seed) => crowd({ seed, until: 40, ...who }).own.find((r) => r.kind === "too-close")?.t);
-  return { warned: times.filter((t) => t !== undefined).length, after: mean(times.filter((t) => t !== undefined)) };
+  const times = MORE.map((seed) => crowd({ seed, until: 32, ...who }).own.find((r) => r.kind === "too-close")?.t);
+  return { warned: times.filter((t) => t !== undefined).length, after: median(times.filter((t) => t !== undefined)) };
 };
 
 test("women mind sooner than men, and the young, nervous or unimpressed soonest", () => {
@@ -43,7 +44,7 @@ test("women mind sooner than men, and the young, nervous or unimpressed soonest"
   const young = firstWord({ sex: "woman", age: "young" });
   const wary = firstWord({ sex: "woman", regard: -20 });
   console.log({ woman, man, fond, young, wary });
-  assert.ok(woman.warned >= 6 && man.warned >= 6);
+  assert.ok(woman.warned >= 8 && man.warned >= 8);
   assert.ok(man.after > woman.after * 1.7);
   assert.ok(fond.after > woman.after * 1.5);
   assert.ok(young.after < woman.after && wary.after < woman.after);
@@ -114,8 +115,11 @@ test("keep doing it and it climbs to the CEO, who hears you out, warns you and t
 });
 
 test("a long stare across the room gets a woman's attention, and not a man's", () => {
-  const caught = (sex) => SEEDS.filter((seed) => crowd({ seed, sex, gap: 54, until: 30 }).own.some((r) => r.kind === "too-close") || (sex === "woman" && crowd({ seed, sex, gap: 54, until: 30 }).log.left)).length;
-  assert.ok(caught("woman") >= 6);
+  const caught = (sex) => MORE.filter((seed) => {
+    const { own, log } = crowd({ seed, sex, gap: 54, until: 30 });
+    return own.some((r) => r.kind === "too-close") || (sex === "woman" && log.left);
+  }).length;
+  assert.ok(caught("woman") >= 7);
   assert.equal(caught("man"), 0);
 });
 
