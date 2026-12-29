@@ -43,7 +43,7 @@
 
   const sound = createSound();
   // The player as colleagues see them: the same object throughout, so they can watch it.
-  const you = { room: roomId, x: player.x, y: player.y, moving: false };
+  const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
   const company = createCompany();
   const crew = createPeople();
   const looks = [PLAYER_LOOK, ...crew.people.map((who) => lookOf(who))]; // one row of art each
