@@ -2,7 +2,12 @@
 
 Immersive RPG-style business simulator to learn business skills and strategic thinking in context.
 
-So far: a walkable office. You are the CEO's apprentice, and you can explore the
+You are the CEO's apprentice for five years: 60 months in 20 quarters, at your own pace. The
+CEO sends you what is really on their mind. You work it out, ask around, decide, and say why.
+There are meetings, surprises, reviews, perhaps a promotion, and a verdict that tells you
+which real company you were in. [How the five years work](docs/rounds.md) (spoilers).
+
+It all happens in a walkable office. You can explore the
 lobby, executive office, conference room, break room and four departments. One of them
 has a server room, and hides a storage closet. Every new game hires a different 46 colleagues, with characters,
 politics, allies and enemies of their own. [How they work](docs/people.md) (spoilers).
@@ -19,7 +24,9 @@ small key floats over something (a seat, a chart, the coffee machine), press **E
 Press **G** to greet whoever is nearest, and **E** to say "excuse me": an apology after
 a bump, or a way to get somebody's attention. Press **C** to talk to them: type in the
 bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the version on
-claude.ai; a downloaded copy only makes small talk. Run or hang about, and people notice.
+claude.ai; a downloaded copy only makes small talk, and marks your writing by rule.
+Press **Enter** at your own desk to use the computer, and **J** for your notebook. The game
+saves itself. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
@@ -35,6 +42,14 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/manners.js` | How they take to you: greetings, and patience with loiterers |
 | `src/repute.js` | What people think and hear about you |
 | `src/talk.js` | Conversations: what Claude is told about a character, and what comes of the answer |
+| `src/run.js` | One playthrough: what lands on your desk and when, what becomes of it, saving |
+| `src/library/` | The assignments, surprises, stories, world events, office dramas and glossary |
+| `src/ledger.js`, `assets/ledger.js` | The three companies' figures, month by month. Made by `tools/build_ledger.py` |
+| `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
+| `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
+| `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
+| `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
+| `src/store.js`, `src/dom.js`, `src/rng.js` | Saving, page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |
 | `src/chat.js` | The bubble you talk in |
 | `src/remarks.js` | Several hundred things they say about it, by temperament |

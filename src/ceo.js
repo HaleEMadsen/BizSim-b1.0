@@ -19,7 +19,7 @@
       great: ["Yes! That. More of that.", "Terrific. What made you see it? Remember whatever it was.", "I read this out to someone. That's how good it was."],
       good: ["Good work. One notch tighter next time.", "Solid. You're getting quicker at this.", "Nice. You left one point on the table, see below."],
       fair: ["You're close. Closer than it looks.", "Right idea, loose grip.", "Halfway. What stopped you?"],
-      poor: ["Missed. Shake it off and read this.", "Not your best. I know, because I've seen your best.", "Nope. Next one. But read this first."],
+      poor: ["Missed. Shake it off and read this.", "Not your best. At any rate, I hope it isn't.", "Nope. Next one. But read this first."],
     },
     professor: {
       weight: 18, regard: 3, slack: 0.45, trust: 0.95, strict: 4, traits: { openness: 14, conscientiousness: 10, extraversion: -8 },

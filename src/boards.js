@@ -55,7 +55,7 @@
     "org-chart": (company, turn, staffing) => ({
       title: "Who reports to whom",
       chart: true,
-      note: `${staffing.total} people work here, ${staffing.remote} of them from home (*), or so they say.`,
+      note: `${staffing.total} people work here, ${staffing.remote} of them from home (*), or so they say.${staffing.upstairs ? ` ${staffing.upstairs} more sit on the floors above, and answer to these.` : ""}`,
       term: ["Chain of command", "Each person answers to one boss, in an unbroken line up to the CEO."],
     }),
     glance({ state, income }) {
@@ -242,6 +242,7 @@
       title: "Headcount",
       rows: [
         ...staffing.departments,
+        ...(staffing.upstairs ? [["On the floors above", staffing.upstairs]] : []),
         ["Total", staffing.total],
         ["Working from home", staffing.remote],
         ["Open roles", state.people.openRoles],

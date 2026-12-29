@@ -74,3 +74,10 @@ test("someone in the building always knows the answer to a surprise", () => {
 test("news terms are explained too", () => {
   for (const event of WORLD_EVENTS) for (const term of event.terms) assert.ok(GLOSSARY[term], term);
 });
+
+test("the best choice can't be told by its length", () => {
+  const all = [...LIBRARY, ...SURPRISES, ...Object.values(STORIES).flat()].filter((t) => t.pick);
+  const longest = all.filter((t) => t.pick.reduce((a, b) => (b[0].length > a[0].length ? b : a))[1] === 3).length;
+  const share = longest / all.length;
+  assert.ok(share > 0.15 && share < 0.45, `the longest choice is the best one in ${Math.round(share * 100)}% of ${all.length}`);
+});

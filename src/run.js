@@ -389,7 +389,9 @@ Reply with the words of your email and nothing else.`;
         const mine = dept && views?.[dept];
         // Their own people have an inkling. Nobody else has heard of it.
         const second = !dept && p.job.rank === 2 && Object.keys(views ?? {}).includes(p.job.dept) ? p.job.dept : null;
-        if (mine || second) list.push({ key: work.key, title: work.title, text: mine || null, defer: second ? headOf(second).name : null, heard: work.notes.some((note) => note.who === p.id) });
+        // Someone who can't bear you is suddenly very busy.
+        const cold = Boolean(mine) && p.regard < -25;
+        if (mine || second) list.push({ key: work.key, title: work.title, text: (!cold && mine) || null, cold, defer: second ? headOf(second).name : null, heard: work.notes.some((note) => note.who === p.id) });
       }
       return list;
     }
@@ -524,7 +526,7 @@ Reply with the words of your email and nothing else.`;
       const score = silent ? 22 : marked.score;
       const reaction = marked.written.remark || (silent ? live.pick(["No? Then think about it, and tell me later.", "Silence is an answer. Not the best one.", "Very well. Someone else?"]) : score > 75 ? live.pick(["That's a good answer.", "Hm. Yes. Write that down, somebody.", "I wish that others round this table were as brief."]) : score > 48 ? live.pick(["That's fair, as far as it goes.", "All right. There's more in it than that, though.", "I follow. I'm not sure that I agree."]) : live.pick(["I don't think that quite answers it.", "Hm.", "Let's come back to that."]));
       career.record({ key: `meeting-${n}`, title: plan.title, area: question.area, score, critical: plan.annual ? 2 : 1, n, size: 1 });
-      const lift = (score - 55) / 14;
+      const lift = (score - 55) / (score < 55 ? 40 : 14); // a poor answer is forgotten sooner than a good one
       for (const id of plan.present) if (id < people.length) {
         crew.think(people[id], lift);
         if (score >= 80 || score < 30) crew.learn(people[id], score >= 80 ? "They spoke up in the big meeting, and it was good." : "They were asked something in the big meeting and had little to say.", null, 0, false, score >= 80 ? 3 : -2);
@@ -620,6 +622,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       const met = Boolean(p.lastTalk) || crew.known(p).length > 1;
       const blunt = p.traits.agreeableness < 45;
       if (!met && Math.abs(p.regard) < 12) return d.pick(["We've hardly spoken, so I'd rather not judge. They might have come by.", "I know the face. I couldn't tell you more, and that tells you something.", "Polite enough in the corridor. I've never been asked anything by them."]);
+      if (!p.lastTalk && p.regard < -12) return d.pick(["I only know them from meetings. They've never once come to ask me anything.", "All I've had is what I've heard, and it wasn't much good. They could have come and changed my mind."]);
       if (p.regard > 40) return d.pick(["I'd have them on my team tomorrow. They ask before they need something.", "They listen. Do you know how rare that is up here?", "I told them things I hadn't told the CEO. They handled it properly."]);
       if (p.regard > 14) return d.pick(["Good company, and they do the reading.", "I like them. They could speak up sooner.", "They came and asked when they could have guessed. I respect that."]);
       if (p.regard > -12) return blunt ? d.pick(["Fine. Not much to say either way.", "They're all right. Everyone's all right."]) : d.pick(["Perfectly pleasant. I'd like to know them better.", "They're finding their feet."]);
@@ -727,7 +730,7 @@ Answer with one line of JSON and nothing else:
       const id = (p) => p?.id ?? null;
       return structuredClone({
         ...state,
-        minds: people.map((p) => ({ regard: Math.round(p.regard * 10) / 10, hunch: p.hunch ?? null, lastTalk: p.lastTalk ?? null, known: crew.known(p).map((f) => ({ text: f.text, from: id(f.from), hops: f.hops, grave: f.grave, sting: f.sting })) })),
+        minds: people.map((p) => ({ regard: p.regard, hunch: p.hunch ?? null, lastTalk: p.lastTalk ?? null, known: crew.known(p).map((f) => ({ text: f.text, from: id(f.from), hops: f.hops, grave: f.grave, sting: f.sting })) })),
         cases: crew.cases.map((c) => ({ ...c, by: id(c.by), buriedBy: id(c.buriedBy), heard: c.heard.map(id) })),
       });
     }
@@ -746,7 +749,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      state, seed, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
+      state, seed, ask, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),

@@ -129,5 +129,5 @@
     return { state, open, showMonth, ledger: () => ledger, update, closeMonth, moveCard, income, position, quarters };
   }
 
-  globalThis.createCompany = createCompany;
+  Object.assign(globalThis, { createCompany, HISTORIES });
 }

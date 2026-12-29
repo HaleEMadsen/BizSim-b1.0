@@ -42,7 +42,7 @@
   }
 
   /** Fill `parent` with the chart. `portrait` draws the face of someone, or of the player. */
-  function drawOrgChart(parent, people, portrait) {
+  function drawOrgChart(parent, people, portrait, standing = "Apprentice to the CEO") {
     const add = (to, tag, name, text = "") => {
       const node = to.appendChild(document.createElement(tag));
       node.className = name;
@@ -61,7 +61,7 @@
     const chart = add(parent, "div", "chart");
     const top = add(chart, "div", "top");
     card(top, ceo, ceo.job.title, ceo.name, "ceo");
-    card(top, null, "Apprentice to the CEO", "You", "you");
+    card(top, null, standing, "You", "you");
     const columns = add(chart, "div", "columns");
     for (const { id, name, head, size, teams } of departments) {
       const column = add(columns, "section", `department ${id}`);
