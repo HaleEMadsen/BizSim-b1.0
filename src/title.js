@@ -40,6 +40,8 @@
     {
       key: "outlook", title: "Company performance",
       options: [
+        // First, so it is what Enter picks. Nothing ever tells the player which one they got.
+        { id: "surprise", name: "Surprise me", text: "Nobody tells you how this one ends." },
         { id: "bear", name: "Bear case", text: "Slow growth, thin cash and nervous investors." },
         { id: "base", name: "Base case", text: "Steady, respectable and a little dull." },
         { id: "bull", name: "Bull case", text: "Growing fast, and spending faster." },

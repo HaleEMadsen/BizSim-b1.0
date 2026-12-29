@@ -67,15 +67,21 @@
       }
     }
 
-    /** The first day of a game, with the choices made on the title screen. */
-    function open({ mode, role, outlook }) {
+    /**
+     * The first day of a game, with the choices made on the title screen. A "surprise" is
+     * settled here, one of the three at random. `state.run` knows which; never show it.
+     */
+    function open({ mode, role, outlook: asked }, random = Math.random) {
+      const cases = Object.keys(OPENINGS);
+      const surprise = asked === "surprise";
+      const outlook = surprise ? cases[Math.floor(random() * cases.length)] : asked;
       const { history, quarters, costs, cash, operating, lossRate, targets, openRoles, turnover } = OPENINGS[outlook];
       const mrr = monthly(quarters);
       const [before, now] = mrr.slice(-2);
       const lost = Math.round(now * lossRate);
       const expanded = Math.round(now * 0.01);
       const total = Math.round(now * 0.56);
-      Object.assign(state, { mrr, targets, run: { mode, role, outlook, history } });
+      Object.assign(state, { mrr, targets, run: { mode, role, outlook, history, surprise } });
       update({
         bridge: { won: now - before + lost - expanded, expanded, lost },
         customers: { total, won: Math.round(total * 0.034), lost: Math.round(total * lossRate) },

@@ -42,6 +42,21 @@ test("pages have something on every line", () => {
     }
 });
 
+test("a surprise is any of the three, equally often, and no page says which", () => {
+  const seen = { bear: 0, base: 0, bull: 0 };
+  for (let n = 0; n < 300; n++) {
+    const company = createCompany();
+    company.open({ mode: "apprentice", role: "ceo", outlook: "surprise" }, () => n / 300);
+    const { outlook, history, surprise } = company.state.run;
+    seen[outlook]++;
+    assert.ok(surprise);
+    if (n % 100) continue;
+    for (const [name, page] of Object.entries(PAGES))
+      for (let turn = 0; turn < 6; turn++) assert.ok(!new RegExp(`\\b(${outlook}|${history}|surprise) ?(case)?\\b`, "i").test(JSON.stringify(page(company, turn, STAFFING))), name);
+  }
+  assert.deepEqual(seen, { bear: 100, base: 100, bull: 100 });
+});
+
 for (const outlook of [null, "bear", "base", "bull"]) test(`the statements agree with each other: ${outlook ?? "as written"}`, () => {
   const company = createCompany();
   if (outlook) company.open({ mode: "apprentice", role: "ceo", outlook });
