@@ -265,11 +265,36 @@ line is empty, so you can step back. E can win back a warning.
 **The sack.** The CEO warns you once: for staying put after being let go, or for walking
 off twice. Ignore that and you are fired, which ends the game.
 
-**Excuse me.** E apologises to whoever you have just walked into, pleads with whoever has
-come to complain, and otherwise gets the nearest person's attention. The chance that a
-complainer lets you off falls in a straight line from 95% for the least neurotic to nothing
-at the middle of the scale; from there up they stay and push. Forgiveness for a bump falls
-the same way, and each further bump makes it less likely. 
+**Excuse me.** E is for saving face, and only G is for getting attention. Bump into somebody,
+crowd them, break in on them, hold up a meeting or keep them waiting, and it costs a little
+regard at once. For the next 25 seconds they are owed an apology, and a small E floats over
+them. An apology that is accepted wins back 80% of what was lost, and one that isn't 20%.
+Within 5 seconds, standing still and facing them, works best *(chosen)*. The highly strung
+forgive less, someone who already likes the player forgives more, and each further apology in
+five minutes counts for less. A roomful that was held up hears one apology between them.
+
+With nothing to forgive, E is "pardon me", and the polite way to break in on somebody busy:
+for 15 seconds they are more willing to talk. A third time within a minute is merely odd. With
+somebody who has come to complain it is a plea. The chance that they let it go falls in a
+straight line from 95% for the least neurotic to nothing at the middle of the scale.
+
+**Waiting their turn.** Nobody joins in when the player is talking to the person they came to
+see. They stand off a little and wait. How long depends on their temperament: the calm and
+agreeable wait several times as long as the highly strung. Halfway through they look over, at
+80% they look cross, and then they leave and think less of the player, the neurotic most.
+Whoever has waited a while is owed an apology. Somebody senior to the person the player is
+talking to cuts in three times in ten, and so does anyone with a complaint for a supervisor.
+
+**Speaking first.** Now and then somebody near the player says something first, and waits 11
+seconds for an answer (C). It is about twelve times as likely if one of the player's open
+assignments touches their work. The outgoing do it more, as do those who like the player, and
+the busy less. Nobody does it twice in seven minutes. Walking on without a word is noticed.
+
+**The Oracle.** It keeps a record of what a bystander would have seen and heard: words, faces,
+who was kept waiting, who walked off. It is told nothing about traits, regard or private
+opinions, and says so if asked. It also looks at finished work: whom the player asked first,
+what they asked Quill, and what they handed in. It never speaks first. Its button gets an
+exclamation mark when something has gone badly.
 
 ### Meetings
 

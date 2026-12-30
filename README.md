@@ -23,11 +23,13 @@ politics, allies and enemies of their own. [How they work](docs/people.md) (spoi
 Walk with **WASD** or the **arrow keys** (hold two for diagonals), hold **Shift** to
 hurry, or click where you want to go. Walk into a doorway to change rooms. When a
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
-Press **G** to greet whoever is nearest, and **E** to say "excuse me": an apology after
-a bump, or a way to get somebody's attention. Press **C** to talk to them: type in the
+Press **G** to greet whoever is nearest, and **E** to beg their pardon: after a bump, after
+keeping somebody waiting, or before you break in on someone busy. Mean it, and don't wear it
+out. Press **C** to talk to them, or to answer someone who has spoken to you: type in the
 bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the version on
 claude.ai; a downloaded copy only makes small talk, and marks your writing by rule.
-Press **Enter** at your own desk to use the computer, and **J** for your notebook. The game
+Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
+ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
@@ -41,7 +43,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/relations.js` | Allies, enemies, gossip and who knows what about whom |
 | `src/looks.js` | What each of them looks like |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
-| `src/manners.js` | How they take to you: greetings, and patience with loiterers |
+| `src/manners.js` | How they take to you: greetings, apologies, speaking first, and patience with loiterers and queues |
 | `src/repute.js` | What people think and hear about you |
 | `src/talk.js` | Conversations: what Claude is told about a character, and what comes of the answer |
 | `src/run.js` | One playthrough: what lands on your desk and when, what becomes of it, saving |
@@ -53,6 +55,7 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
+| `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
 | `src/store.js`, `src/dom.js`, `src/rng.js` | Saving, page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |

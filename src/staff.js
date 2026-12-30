@@ -1912,7 +1912,18 @@
 
     function runErrand(who, step, dt, player) {
       if (step.friend?.withPlayer && player && !step.over) return waitTurn(who, step, dt, player);
+      if (step.turn && !step.turn.served) {
+        // Their turn at last. If it took a while, an apology wouldn't come amiss.
+        step.turn.served = true;
+        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting");
+      }
       if (!step.there) {
+        // With the player still planted there, they have their word from where they stood.
+        if (step.turn?.there && player?.room === who.room && Math.hypot(player.x - step.stop[0], player.y - step.stop[1]) < 34) {
+          step.path = null;
+          step.there = true;
+          return false;
+        }
         step.there = walkTo(who, step, step.stop, dt, player);
         return false;
       }

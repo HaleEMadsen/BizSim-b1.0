@@ -69,9 +69,12 @@ test("when the player is done, whoever waited gets their turn", () => {
     if (!q?.caller.waiting) continue;
     q.staff.endChat(q.friend);
     q.player.using = false;
-    q.player.x = q.player.y = -500;
+    if (seed % 2) q.player.x = q.player.y = -500; // and otherwise they stay planted there
+    q.caller.waited = q.step.turn?.waited > q.step.turn?.limit * 0.25;
     for (let t = 0; t < 40 && !q.step.there; t += 0.1) q.staff.update(0.1, q.player);
     assert.ok(q.step.there, "got to them in the end");
+    if (!(seed % 2)) assert.ok(gap(q.caller, q.player) > 30, "and not by standing on the player's toes");
+    if (q.caller.waited) assert.equal(q.caller.hurtBy, "waiting", "and is owed a word");
     served++;
   }
   assert.ok(served > 3, `${served} served`);
