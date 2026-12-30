@@ -223,6 +223,7 @@
     launch: ({ person, ...rest }) =>
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
     topics: (who) => run.topics(who),
+    onSaid: (who, text) => run.trail.heard(who, text),
     onTold(who, { told, tip, line }) {
       const topic = told && run.topics(who).find(({ key }) => key === told);
       if (topic) {
@@ -300,10 +301,11 @@
   }
   addEventListener("pagehide", () => keep());
 
+  const google = createGoogle();
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google: createGoogle(), keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -326,7 +328,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onWord: () => privateWord(), onReport: () => keep(), onClose: () => canvas.focus(),
+    onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const shrine = createShrine({
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
@@ -387,6 +389,19 @@
     await scenes.word(run, keep);
     canvas.focus();
   }
+  async function seeCounsel(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.counsel(run, item, keep, google);
+    canvas.focus();
+  }
+
+  /** Somebody stops you before you've sat down. */
+  async function stopped() {
+    const item = run.trouble.pending();
+    if (item) await scenes.moment(run, item, keep, google);
+    canvas.focus();
+  }
 
   async function endMonth() {
     chat.end();
@@ -420,7 +435,7 @@
   async function openMonth(now) {
     keep();
     await scenes.month(run, now);
-    canvas.focus();
+    await stopped();
     if (now.month === 1) say("Your computer is on your desk. Press Enter beside it. J is your notebook.");
   }
 
@@ -470,7 +485,10 @@
       await nextMonth();
     }
     else if (phase !== "work") await theEnd();
-    else say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    else {
+      await stopped();
+      say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    }
   }
 
   /** Chairs are entered from the side, so from the back it takes a few steps. */

@@ -331,6 +331,7 @@ Patent infringement|Using an invention that someone else holds the rights to.
 Path dependence|Where we are depends on the order in which we got here.
 Pay equity|Equal pay for work of equal value.
 Payback period|How long until an investment has earned back its cost.
+Paper trail|Dated records, made at the time, that show who said and did what.
 Payroll|Paying staff, with the taxes and records that go with it.
 Payroll tax|Taxes on wages, partly paid by the employer.
 Penny wise, pound foolish|Saving a little at the price of losing a lot.

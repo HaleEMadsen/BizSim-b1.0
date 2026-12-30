@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onHard, onChair, onMonth, onClose, keep, effect, google, onTalks, onOracle }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onChair, onCounsel, onMonth, onClose, keep, effect, google, onTalks, onOracle }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -40,8 +40,9 @@
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
     const bargain = createBargain({ run: () => run, portrait, put: (...nodes) => put(...nodes), show, keep, badge, onTalks, onOracle });
     const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
+    const paper = createTrailPage({ run: () => run, google, keep, show: (name) => show(name) });
     const APPS = [
-      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
+      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["trail", "In writing", () => paper.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
       ["news", "World news", () => news()], ["people", "People", () => staff()], ["terms", "Glossary", () => terms()], ["record", "My record", () => record()], ["quill", "Quill, the helper", () => quill()],
     ];
 
@@ -78,6 +79,7 @@
         );
         if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
         if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
+        if (open.trouble !== null && open.trouble !== undefined) put(run.trouble.list[open.trouble].status === "called" ? summoned(run.trouble.list[open.trouble]) : make("p", { className: "note" }, "That's over now."));
         if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
         if (open.chair !== null && open.chair !== undefined) put(chair(run.chairing.list[open.chair]));
         if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
@@ -109,6 +111,9 @@
     /** The way into a hard conversation, wherever it's offered. */
     const sitting = (item) => make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onHard(item); } }, item.role === "lead" ? "I'm ready. Ask them in" : "Go in and sit down"));
 
+    /** The way to the lawyer's office. */
+    const summoned = (item) => make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onCounsel(item); } }, "Go and see the lawyer"), make("button", { type: "button", onclick: () => show("trail") }, "Look at what I've got in writing"));
+
     function due(item) {
       if (item.due <= run.state.month) return "Due this month";
       return `Due ${run.ledger.nameOf(item.due)}`;
@@ -118,6 +123,7 @@
       if (viewing) return assignment(viewing);
       const open = run.open();
       put(...heading("Work", open.length ? "Do them in any order. Ask around first, if you like: heads of department usually have a view." : "Nothing waiting. You could talk to people, read the news, or call it a month from the calendar."));
+      for (const item of run.trouble.called()) put(make("section", { className: "brief" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month."), summoned(item)));
       for (const item of run.chairing.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "A meeting for you to run, this month."), chair(item)));
       for (const item of run.hard.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "Yours to do, face to face, this month." : "They want you in the room, this month."), sitting(item)));
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
@@ -326,7 +332,7 @@
       put(make("section", {}, w.strong && make("p", {}, make("b", {}, "Best in it: "), w.strong), w.better && make("p", {}, make("b", {}, "To improve: "), w.better)));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
       put(make("section", {}, make("h3", {}, "Good answers tend to mention"), make("ul", { className: "ticks" }, w.found.map((f) => make("li", { className: f.ok ? "ok" : "" }, f.label)))));
-      if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, "Who knew how the figures were made"), t.clues.map(([title, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, title)))));
+      if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, t.dispute ? "Who knew how the figures were made" : "What people had to say"), t.clues.map(([who, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, typeof who === "number" ? run.person(who).name : who)))));
       if (t.views) put(make("section", { className: "heard" }, make("h3", {}, "Where the others stood"), Object.entries(t.views).map(([dept, view]) => make("blockquote", {}, make("p", {}, view), make("footer", {}, `${run.headOf(dept).name}, ${run.headOf(dept).job.title}`)))));
       put(termList(result.terms));
       if (result.legwork) put(make("p", { className: "note" }, `Asking around added ${result.legwork} ${result.legwork === 1 ? "point" : "points"}.`));

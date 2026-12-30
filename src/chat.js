@@ -14,7 +14,7 @@
    * `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. `topics(who)` is what they could be asked about, and `onTold`
    * hears it when they have been. `journal()` keeps what passed, for the Oracle, and `setting(p)` says
    * where they are and what they were doing. `staff()` is everyone in the office, who change with each game. */
-  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, journal = () => null, setting = () => ({}) }) {
+  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, onSaid = () => {}, journal = () => null, setting = () => ({}) }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
     const form = bubble.querySelector("form");
@@ -138,6 +138,7 @@
       journal()?.said(text);
       ponder();
       const { say: line, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
+      if (!offence && !slip && !now.hearing && !topic) onSaid(now.person.who, text);
       if (told || tip) onTold(now.person.who, { told, tip, line });
       // Walking off before they answer doesn't unsay it.
       if (offence && !now.hearing) staff().accuse(now.person, offence, player());

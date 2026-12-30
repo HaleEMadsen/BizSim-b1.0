@@ -68,6 +68,28 @@ disagreeable and careless may say wild things. The highly strung and careful ask
 Others bargain, cry, go cold, ask why, threaten to talk, or are gracious. No slurs, violence or threats of harm.
 Whoever is let go leaves at the end of the month, and a talk that went badly becomes the talk of the office.
 
+## Trouble, and what's in writing
+
+`src/trouble.js` runs it, `src/library/trouble.js` holds the cases, and `src/trail.js` keeps the notes and promises.
+All of it comes in the months that `src/pacing.js` deals out.
+
+- **Moments.** Something odd happens at the start of a month: an accusation in the corridor, or a senior who says that there's
+  no need to write this down. The player answers, and may put it in writing. About two in three come back one to three
+  months later as a complaint or a scandal, and the lawyer asks four questions. A dated note with facts in it nearly always
+  settles it. An insult in a note is read aloud. With no note it's word against word. An innocent player is found at fault only
+  with nothing or worse on paper, a poor interview, and bad luck. `tests/trouble.test.js` holds this to those odds.
+- **Two sides.** Two people, two stories, one bystander, and somebody who knows and won't say. The CEO wants advice. What had
+  happened comes out three to nine months later, if whoever knows likes the player or is honest, or on leaving. Otherwise the
+  verdict tells.
+- **Pressure.** A head of department wants a number tidied before the board sees it. Comply, refuse, stall or report. Each has a
+  price, and a line in writing changes most of them.
+- **Afterwards.** When somebody is let go, the player writes the message to the staff. A bad one costs a second resignation
+  and a poor review of the company.
+
+A note is kept, sent to the person as an email, or written as a real Google Doc, which is read when the lawyer asks for it.
+Notes can't be changed afterwards. Promises are noticed in conversation ("I'll find out about..."), and so is making good on
+them. One that's forgotten costs regard, and that person stops helping until it's put right.
+
 ## The analyst
 
 Only the Chief of Staff has one. The player briefs them on an assignment, waits a minute or two, and gets a draft with
@@ -101,6 +123,36 @@ and costs trust. A star who isn't kept leaves the next month. The company's resu
 
 Afterwards the envelope is opened. It's the one time that the Oracle is told what somebody kept back. It gets the plan, the whole talk,
 the envelope, what the player says they were thinking, and how earlier negotiations went. Any negotiation can be had again for practice, with new figures.
+
+## Meetings you run
+
+Never as Apprentice, once as Associate, and about every second quarter as Chief of Staff, in a month with no drama in
+it. There are eight occasions in `src/library/agendas.js`. The player picks the agenda and who comes, then has 45 minutes, spent
+line by line. Who rambles, clashes, nods along, wanders off or sulks follows from their traits and feuds, and one person knows something
+they won't say unless asked. An item counts as settled when there's a decision, a named owner and a date.
+
+A month or two later it comes back. The able and careful have done it. Others forgot, or never understood that it
+was theirs, above all if they weren't told by name or no note went round. Some of them blame the player to the CEO. The player can
+send the note as evidence, own the mistake, or deny it, and is believed according to what's in writing.
+
+## The CEO's blind spot
+
+Each CEO has one real weakness out of eight (`src/library/flaws.js`), and temperament makes some likelier: dodging conflict, falling
+for charm, favourites, chasing the new, pride, meddling, shooting the bearer of bad news, promising too much. Up to five
+signs of it turn up over the run, in the CEO's emails and in what others say. The notebook doesn't say what they add up to.
+
+At any time the player can ask for a private word. How it goes depends on the CEO's temperament, the trust between them, proof, tact and
+timing: a mentor can be told almost anything, a hawk wants evidence, a showman wants it gently. It may mend the fault, sink
+in slowly, or cost trust and a cold month or two. Saying it in front of others is far worse. It never costs the job. The verdict says what it was.
+
+## Your review, and your own rules
+
+At the end of each year the CEO has the player sit down at the desk. They ask how the player thinks it went, give their
+view, and hear an answer. Then the player writes three rules for the year to come.
+
+A year later each rule is checked against what happened (asking first, handing in on time, keeping promises, candour, and so on). The CEO quotes one back,
+for the player or against, and trust moves by up to 3. A rule that nobody could ever break counts for nothing, and the CEO
+says so. At the verdict the rules move the final standing by up to 4 of 100.
 
 ## Papers, and Google
 
@@ -161,6 +213,10 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | The other side in a negotiation | Haiku | Each line |
 | Hard conversations: the scene, when sitting in | Sonnet | Once each |
 | Hard conversations: what the person says back | Haiku | Each line |
+| Answers to the lawyer, marked | Sonnet | Once each |
+| A meeting the player runs: what the room says | Haiku | Each line |
+| A private word with the CEO, and the yearly review across the desk | Haiku | Each line |
+| The player's own rules, checked | Sonnet | Once a year |
 | The analyst's draft, in words | Haiku | Once per draft |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
