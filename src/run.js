@@ -43,6 +43,7 @@
     state.career = career.state;
     const journal = createJournal((state.journal ??= {}), () => state.month);
     const buzz = createBuzz((state.buzz ??= {}), () => state.month);
+    const pacing = createPacing((state.pacing ??= {}), roll);
     state.helped ??= [];
     /** What the player asked Quill, which says something about how they work. */
     function askedQuill(text) {
@@ -145,6 +146,7 @@
       const first = (n - 1) * 3 + 1;
       const story = stories[n - 1];
       give({ kind: "story", id: n - 1 }, first + story.place - 1);
+      pacing.deal(n);
       const recent = state.order.map((key) => state.work[key]).filter((w) => ledger.quarterOf(w.given) >= n - 2);
       const areas = {};
       for (const { area } of recent) areas[area] = (areas[area] || 0) + 1;
@@ -173,7 +175,8 @@
       }
       const roughly = d.random();
       const count = roughly < 0.12 ? 0 : roughly < 0.82 ? 1 : 2;
-      const months = d.shuffle([0, 1, 2]).slice(0, count).filter((place) => n > 1 || place > 0);
+      // Never in a month that has a drama of its own: see pacing.js.
+      const months = d.shuffle([0, 1, 2]).slice(0, count).filter((place) => (n > 1 || place > 0) && !pacing.busy(first + place));
       for (const place of months) {
         const c = ledger.facts(first + place);
         const free = SURPRISES.filter((s) => !state.usedSurprises.includes(s.id) && n >= (s.q?.[0] ?? 1) && n <= (s.q?.[1] ?? 20));
@@ -801,7 +804,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      state, seed, ask, journal, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
+      state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),
