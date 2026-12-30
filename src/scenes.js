@@ -46,6 +46,13 @@
       hide();
     }
 
+    /** A negotiation, from sitting down to somebody getting up. `table` comes from run.parley. */
+    async function haggle(run, table, { keep, practice }) {
+      effect("door");
+      await playHaggle({ stage: stage(run, `${table.kase.title}${practice ? ", for practice" : ""}`, [table.them.id]), table, keep, effect, practice });
+      hide();
+    }
+
     // ---- the meeting
 
     async function meeting(run, keep) {
@@ -148,7 +155,7 @@
       if (s.ways) {
         const way = await new Promise((resolve) => {
           put(make("div", { className: "ways" }, s.ways.map(([id, label]) => make("button", { type: "button", onclick: () => resolve(id) }, label))));
-          root.querySelector(".ways button").focus();
+          root.focus(); // on nothing, so that nobody says yes by leaning on Enter
         });
         ended = run.trouble.answer(item, { way });
       } else ended = run.trouble.answer(item, { text: (await ask({ most: 400, other: "Say nothing" })) ?? "" });
@@ -264,7 +271,7 @@
       await done;
     }
 
-    return { hard, moment, counsel, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { hard, haggle, moment, counsel, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

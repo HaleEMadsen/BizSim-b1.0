@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onHard, onCounsel, onMonth, onClose, keep, effect, google }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onCounsel, onMonth, onClose, keep, effect, google, onTalks, onOracle }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -38,6 +38,7 @@
     root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
 
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
+    const bargain = createBargain({ run: () => run, portrait, put: (...nodes) => put(...nodes), show, keep, badge, onTalks, onOracle });
     const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
     const paper = createTrailPage({ run: () => run, google, keep, show: (name) => show(name) });
     const APPS = [
@@ -116,7 +117,7 @@
       put(make("ul", { className: "list" }, open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
         make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
       const past = run.finished().slice().reverse();
-      if (past.length) put(make("h3", {}, "Finished"), make("ul", { className: "list past" }, past.map((item) => make("li", {}, make("button", { type: "button", disabled: item.status === "skipped", onclick: () => show("work", item.key) },
+      if (past.length) put(make("h3", {}, "Finished"), make("ul", { className: "list past" }, past.map((item) => make("li", {}, make("button", { type: "button", disabled: item.status === "skipped" && item.kind !== "parley", onclick: () => show("work", item.key) },
         make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, run.ledger.nameOf(item.done ?? item.due)), make("i", { className: item.status === "skipped" ? "urgent" : "done" }, item.status === "skipped" ? (item.excused ? "Let off" : "Not done") : String(item.result.score)))))));
     }
 
@@ -124,6 +125,7 @@
     function assignment(key) {
       const item = run.state.work[key];
       if (item.kind === "surprise") return surprised(item);
+      if (item.kind === "parley") return bargain.page(item);
       const t = run.task(key);
       if (item.status !== "open") return marked(item, t);
       const draft = (item.draft ??= { calc: [], pick: null, rank: t.pile?.slice() ?? null, split: [], spot: [], text: "" });

@@ -52,6 +52,7 @@
       if (!me() || !work || work.status !== "open" || jobFor(key)) return { ok: false, why: "" };
       const t = task(key);
       if (busy()) return { ok: false, why: `${me().first} is busy with something else.` };
+      if (work.kind === "parley") return { ok: false, why: "Nobody else can sit in that chair for you." };
       if (work.kind === "board" || t.make || t.check) return { ok: false, why: "This one has to be made by whoever will be asked about it." };
       return { ok: true, why: t.lvl ? "The CEO sent this to you in confidence." : work.critical > 2 ? "The CEO said that this one matters." : "" };
     }

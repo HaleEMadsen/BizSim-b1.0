@@ -109,7 +109,7 @@
         return;
       }
       // One reckoning at a time.
-      if (list.some((x) => x.status === "called") || pacing.busy(state.month)) {
+      if (list.some((x) => x.status === "called") || pacing.busy(state.month) || pacing.inQuarter(quarter()).length > 2) {
         item.due = state.month + 1;
         return;
       }
@@ -371,7 +371,7 @@
     /** People were let go. Somebody has to say something to those who weren't. */
     function after(m, gone) {
       const x = gone.find((y) => ["let go", "managed out"].includes(y.why));
-      if (!x || m > 58 || list.filter((y) => y.kind === "after").length > 3) return;
+      if (!x || m > 58 || pacing.inQuarter(quarter()).length > 2 || list.filter((y) => y.kind === "after").length > 3) return;
       const d = roll(`after-${m}`);
       const desk = people[x.id];
       const mates = about().filter((p) => p.id !== x.id && p.job.dept === desk.job.dept);

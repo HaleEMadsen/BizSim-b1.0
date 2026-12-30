@@ -43,7 +43,7 @@
 
   /** One note, as it's shown anywhere. */
   function noteCard(run, note) {
-    return make("article", { className: "written" }, make("small", {}, [run.ledger.nameOf(note.m), note.name && (note.kind === "sent" ? `sent to ${note.name}` : `about ${note.name}`)].filter(Boolean).join(", ")), note.doc ? make("p", {}, make("a", { className: "out", href: note.doc.url, target: "_blank", rel: "noopener" }, note.doc.title)) : paragraphs(note.text));
+    return make("div", { className: "written" }, make("small", {}, [run.ledger.nameOf(note.m), note.name && (note.kind === "sent" ? `sent to ${note.name}` : `about ${note.name}`)].filter(Boolean).join(", ")), note.doc ? make("p", {}, make("a", { className: "out", href: note.doc.url, target: "_blank", rel: "noopener" }, note.doc.title)) : paragraphs(note.text));
   }
 
   /** Every Google file that notes point to, read now: { note id: its words }. */

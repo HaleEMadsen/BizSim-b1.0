@@ -23,7 +23,7 @@
     const { ledger, state: books } = { ledger: company.ledger(), state: company.state };
     const roll = (word) => createDice(createRandom(seedFrom(seed, word)));
     const { people } = crew;
-    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null);
+    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null) ?? parley.find(id);
     const headOf = (dept) => people.find((p) => p.job.title === HEADS[dept]);
     const ceo = createCeo(roll("ceo"));
     const boss = people.find((p) => p.job.rank === 4);
@@ -103,6 +103,7 @@
 
     /** What an assignment is made of, by where it came from. */
     function source({ kind, id }) {
+      if (kind === "parley") return caseOf(id);
       if (kind === "story") return stories[id];
       if (kind === "twist") return state.twists[id];
       if (kind === "board") return boardTask(id);
@@ -128,6 +129,10 @@
       if (resolved.has(key)) return resolved.get(key);
       const work = state.work[key];
       if (!work) return null;
+      if (work.kind === "parley") {
+        resolved.set(key, parley.task(work));
+        return resolved.get(key);
+      }
       const from = source(work);
       const c = ledger.facts(work.given);
       const x = {
@@ -177,7 +182,10 @@
       const load = [0, 0, 0];
       let disputed = false;
       load[story.place - 1] += 2;
-      for (let k = 0; k < wanted; k++) {
+      // A negotiation takes the place of something else.
+      const talks = parley.plan(n, load);
+      if (talks !== null) load[talks] += 2;
+      for (let k = talks === null ? 0 : 1; k < wanted; k++) {
         // The first month is for finding your feet.
         const place = load.indexOf(Math.min(...load));
         const c = ledger.facts(first + place);
@@ -269,6 +277,7 @@
         if (event.mail) post({ ...event.mail, kind: "news" });
         if (event.leaves !== undefined) departures.push(depart(event.leaves, "plot"));
       }
+      departures.push(...parley.newMonth(m, depart));
       // Ordinary comings and goings, at the rate the company loses people.
       const leaving = (ledger.month(m).turnover / 100 / 12) * people.length * 0.55;
       const ordinary = people.filter((p) => p.job.rank < 3 && p.job.dept !== "lobby");
@@ -343,6 +352,13 @@ ${l.first} ${l.last}` });
       return { from: p.id, subject, text, kind: "chatter" };
     }
 
+    // ---- negotiations: see parley.js
+
+    const parley = createParley({
+      state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, learnTerms, buzz, pacing, ask,
+      situation: () => situation(), firstId: ANALYST + 1,
+    });
+
     // ---- doing the work
 
     const situation = () => {
@@ -354,6 +370,13 @@ ${l.first} ${l.last}` });
     async function submit(key, answer) {
       const work = state.work[key];
       if (!work || work.status !== "open" || work.marking) return work?.result ?? null;
+      if (work.kind === "parley") {
+        // Handing in an account of talks that weren't finished means that you walked away.
+        const table = parley.sit(key);
+        table.begin();
+        table.leave();
+        return parley.account(key, String(answer.text ?? ""));
+      }
       const whole = task(key);
       work.marking = true;
       const marked = await judge({ task: whole, x: whole.x, answer: { ...answer, level: whole.hunch?.kind === "sure" ? Number(answer.sure) || null : null, assume: whole.hunch?.kind === "assume" ? answer.assume : null }, ask: ask(), ceo, name: boss.name, situation: situation() });
@@ -504,6 +527,11 @@ Reply with the words of your email and nothing else.`;
       }
       const dept = Object.keys(HEADS).find((id) => HEADS[id] === p.job.title);
       for (const work of open()) {
+        if (work.kind === "parley") {
+          const text = parley.clue(work, p, holder);
+          if (text) list.push({ key: work.key, title: work.title, text, heard: work.notes.some((note) => note.who === p.id) });
+          continue;
+        }
         const { views, clues } = task(work.key);
         const mine = clues?.find(([title]) => knower(title) === p)?.[1] ?? (dept && views?.[dept]);
         // Their own people have an inkling. Nobody else has heard of it.
@@ -536,7 +564,7 @@ Reply with the words of your email and nothing else.`;
         const { views, looks } = task(work.key);
         const dept = p.job.dept === "lobby" ? "hr" : p.job.dept;
         if (views?.[dept]) options.push(`About "${work.title}", which the apprentice is working on: ${HEADS[dept]} thinks this: "${views[dept]}"`);
-        if (looks?.length && p.job.rank > 1) options.push(`About "${work.title}": the CEO will look for whether they thought of this: ${live.pick(looks).split("|")[0]}.`);
+        if (looks?.length && p.job.rank > 1 && work.kind !== "parley") options.push(`About "${work.title}": the CEO will look for whether they thought of this: ${live.pick(looks).split("|")[0]}.`);
       }
       const next = stories[quarter()];
       if (next && p.job.rank >= 2 && ledger.placeOf(state.month) === 3) options.push(`Next quarter there'll be something big on the CEO's mind: "${next.title}". They might read up on ${next.teach[0].toLowerCase()} now.`);
@@ -611,13 +639,13 @@ Reply with the words of your email and nothing else.`;
     // ---- the end of a month and of a quarter
 
     /** What would be left undone if the month ended now. */
-    const unfinished = () => [...open().filter((w) => w.due <= state.month), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 }))];
+    const unfinished = () => [...open().filter((w) => w.due <= state.month && !w.id?.startsWith?.("own-pay")), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 }))];
 
     /** Call it a month. Returns { meeting: true } if there's one to go to first. */
     function endMonth() {
       if (state.phase !== "work") return { meeting: state.phase === "meeting" };
       if (state.surprise) report(-1);
-      for (const work of open()) if (work.due <= state.month) drop(work, false);
+      for (const work of open()) if (work.due <= state.month && !(work.kind === "parley" && parley.lapse(work))) drop(work, false);
       for (const item of hard.waiting()) hard.miss(item);
       trouble.missed();
       state.waiting = null;
@@ -744,6 +772,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
           crew.think(p, Math.max(-5, Math.min(4, p.regard / 14 - Math.max(0, envy))));
         }
         lore.add({ m: state.month, text: `The apprentice has been made ${title}.`, knowers: people });
+        parley.promoted(n);
         buzz.stir({ key: `promoted-${n}`, text: `The apprentice has been made ${title}. Some think that it's deserved, and some think that it's early.`, heat: 3, you: true });
       }
       if (outcome.warning) buzz.stir({ key: `warned-${n}`, text: "The apprentice has had a formal warning from the CEO, for leaving most of the quarter's work undone.", heat: 2, you: true });
@@ -917,10 +946,10 @@ Answer with one line of JSON and nothing else:
 
     return {
       hard, analyst, trail, trouble, knower, surely, sureness,
-      /** Those who aren't in the office but have faces: customers, a supplier, and the analyst. */
-      outsiders: () => [...hard.outsiders, ...(analyst.me() ? [analyst.me()] : [])],
+      /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
+      outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
-      papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
+      parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),
       unread: () => state.mail.filter((item) => !item.read).length,

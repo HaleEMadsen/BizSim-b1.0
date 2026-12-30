@@ -36,13 +36,15 @@
       panel.hidden = true;
       onClose();
     }
-    function open() {
+    /** Open it, at one thing if one is named: { kind, item }. */
+    function open(about = null) {
       run = current();
       if (!run?.state.month) return;
       onOpen();
       subject = null;
       panel.hidden = false;
-      fill();
+      if (about) choose(about);
+      else fill();
       panel.focus();
     }
 
@@ -62,17 +64,17 @@
     /** Everything there is to ask about, the latest first. */
     function subjects() {
       const entries = run.journal.entries.map((item) => ({ kind: "entry", item, m: item.m, at: item.id }));
-      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: "work", item, m: item.done, at: 0 }));
+      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
       const meetings = run.state.meetings.slice(-3).map((item) => ({ kind: "meeting", item, m: item.n * 3, at: 1e6 }));
       return [...work, ...entries, ...meetings].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
     }
     const titleOf = ({ kind, item }) => {
-      if (kind === "work" || kind === "meeting") return item.title;
+      if (["work", "meeting", "parley"].includes(kind)) return item.title;
       if (kind === "pattern") return "How you've been doing";
       if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
-    const kindOf = ({ kind, item }) => (kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
+    const kindOf = ({ kind, item }) => (kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
     const readingOf = ({ item }) => item.reading ?? null;
 
     function fill() {
@@ -128,7 +130,7 @@
       if (reading.lesson) nodes.push(make("h4", {}, "To carry away"), make("p", {}, reading.lesson));
       if (reading.note) nodes.push(make("p", { className: "note" }, reading.note), make("button", { type: "button", onclick: () => { item.reading = null; consult(); } }, "Ask again"));
       const log = make("div", { "aria-live": "polite" });
-      const line = make("input", { type: "text", maxLength: 500, placeholder: "Ask it more", "aria-label": "Ask the Oracle more" });
+      const line = make("input", { type: "text", maxLength: kind === "parley" ? 1500 : 500, placeholder: kind === "parley" ? "Tell it what you were thinking, or argue" : "Ask it more", "aria-label": "Ask the Oracle more" });
       nodes.push(log, make("form", { className: "row", async onsubmit(e) {
         e.preventDefault();
         const text = line.value.trim();
