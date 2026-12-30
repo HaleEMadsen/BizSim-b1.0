@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
 for (const name of ["rng", "ledger", "people", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "glossary"])
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "surprises", "glossary"])
   require(`../src/library/${name}.js`);
 const { LIBRARY, SURPRISES, STORIES, GLOSSARY, WORLD_EVENTS, JOBS, createLedger, createDice, createRandom, dollars, percent, createPapers } = globalThis;
 

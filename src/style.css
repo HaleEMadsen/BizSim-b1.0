@@ -1839,3 +1839,59 @@ legend {
   left: 0;
   background: #f3e9cd;
 }
+
+/* ---- how sure you are, the board's questions, hard conversations and the analyst */
+.sureness {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.sureness label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 2px solid #cdb78e;
+  background: #fff8e2;
+  cursor: pointer;
+}
+.sureness label:has(:checked) {
+  border-color: #31543f;
+  background: #eef0d8;
+}
+.sureness input {
+  min-height: 0;
+}
+.sureness small {
+  grid-column: 2;
+}
+.board > div {
+  margin-top: 12px;
+}
+.board textarea:disabled {
+  opacity: 0.45;
+}
+.delegated,
+.sitting,
+.hunch {
+  margin: 16px 0;
+  padding: 10px 16px 14px;
+  border: 2px solid #cdb78e;
+  background: #fff8e2;
+}
+.delegated textarea {
+  margin-top: 8px;
+}
+:is(#notebook, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
+  margin-top: 0;
+}
+.replay textarea {
+  margin-top: 10px;
+}
+#scene details > select {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 10px;
+}

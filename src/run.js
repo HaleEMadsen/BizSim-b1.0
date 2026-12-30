@@ -23,12 +23,14 @@
     const { ledger, state: books } = { ledger: company.ledger(), state: company.state };
     const roll = (word) => createDice(createRandom(seedFrom(seed, word)));
     const { people } = crew;
-    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? null;
+    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null);
     const headOf = (dept) => people.find((p) => p.job.title === HEADS[dept]);
     const ceo = createCeo(roll("ceo"));
     const boss = people.find((p) => p.job.rank === 4);
     ceo.settle(boss, !saved);
     const directors = createBoard(roll("board"), people.length, new Set(people.flatMap((p) => [p.first, p.last])));
+
+    const ANALYST = people.length + directors.length + 3; // after the directors, two customers and a supplier
 
     const state = saved ?? {
       version: 1, seed, history: ledger.history, month: 0, phase: "work", work: {}, order: [], used: [], asked: [], mail: [], nextMail: 1,
@@ -53,12 +55,14 @@
 
     const quarter = () => ledger.quarterOf(Math.max(1, state.month));
     const last = () => state.month >= ledger.months;
+    const hard = createHard({ state, crew, boss, firstId: people.length + directors.length, roll, live, ask, ceo, career, lore, journal, buzz, pacing, holder: (title) => holder(title), ledger, post: (item) => post(item), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), seen });
+    const analyst = createAnalyst({ state, id: ANALYST, boss, career, crew, roll, live, ask, post: (item) => post(item), quarter, task: (key) => task(key) });
     const stories = STORIES[ledger.history];
 
     // ---- post
 
-    function post({ from = null, subject, text, kind = "note", task = null, paper = null }) {
-      const item = { id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
+    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null }) {
+      const item = { hard: sitting, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
       if (state.mail.length > 160) state.mail.splice(0, state.mail.length - 160);
       return item;
@@ -99,8 +103,20 @@
     function source({ kind, id }) {
       if (kind === "story") return stories[id];
       if (kind === "twist") return state.twists[id];
+      if (kind === "board") return boardTask(id);
       if (kind === "surprise") return SURPRISES.find((s) => s.id === id);
       return LIBRARY.find((t) => t.id === id);
+    }
+
+    /** Getting the CEO ready for the board, a month before it meets. `year` is which time. */
+    function boardTask(year) {
+      return {
+        title: "What will they ask me?", area: "communication", size: 2, critical: 2, teach: ["Board of directors", "Corporate governance", "Audience analysis"], looks: BOARD_LOOKS, board: state.board[year],
+        brief: "The board meets at the end of next month. Three directors, one long table, and each of them comes with a question designed to ruin my lunch. Below are six that they might ask. They'll ask three.\n\nPick the three that you'd put your money on, and write what I should say. In my voice, please: I'll be saying it aloud. If you guess right, I'll use your words. If you guess wrong, I'll have to use mine.",
+        write: "Three answers for the CEO to say aloud to a hostile board. Judge them as speech: is each one straight, specific, short enough to say, and does it admit what's weak before a director does? Fewer than three answers is an unfinished job.",
+        ceo: "A nasty question is nearly always a fair question asked rudely. Answer it in the first sentence, give one figure, admit what's weak, and say what we're doing about it. Then stop. Every extra sentence sounds like fear. As for guessing which ones they'll ask: look for our ugliest number, and assume that they've found it too.",
+        views: { cfo: "They always go for the number we'd rather not mention. So start there.", hr: "One of them asks about people every year. It's the one who used to run something." },
+      };
     }
 
     /** The assignment as the player sees it, with this run's figures filled in. */
@@ -120,6 +136,8 @@
       const d = roll(`order-${key}`);
       const whole = {
         ...from, key, x, brief: settle(from.brief, x), table: settle(from.table, x) ?? null, ceo: settle(from.ceo, x), papers: settle(from.papers, x) ?? null,
+        clues: from.clues?.map(([title, text]) => [title, settle(text, x)]) ?? null, hunch: hunchFor(work, ledger.history),
+        board: from.board?.map((id) => ({ id, text: settle(BOARD.find((q) => q.id === id).ask, c) })) ?? null,
         // Shuffled, so the best answer isn't always the first one.
         choices: from.pick ? d.shuffle(from.pick.map((_, n) => n)) : null,
         pile: from.rank ? d.shuffle(from.rank.items) : null,
@@ -150,8 +168,11 @@
       const recent = state.order.map((key) => state.work[key]).filter((w) => ledger.quarterOf(w.given) >= n - 2);
       const areas = {};
       for (const { area } of recent) areas[area] = (areas[area] || 0) + 1;
-      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0);
+      hard.plan(n);
+      // A quarter with something heavy in it has one ordinary thing less.
+      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - (hard.list.at(-1)?.n === n ? 1 : 0);
       const load = [0, 0, 0];
+      let disputed = false;
       load[story.place - 1] += 2;
       for (let k = 0; k < wanted; k++) {
         // The first month is for finding your feet.
@@ -163,15 +184,21 @@
         });
         const choice = d.weighted(open, (t) => {
           const fit = t.fit ? t.fit(c) : 1;
+          if (t.dispute && disputed) return 0; // one quarrel over figures a quarter
           return fit <= 0 ? 0 : fit * (seen.includes(t.id) ? 0.06 : 1) * (t.lvl ? 2.2 : 1) * 0.55 ** (areas[t.area] || 0);
         });
         if (!choice) break;
+        disputed ||= Boolean(choice.dispute);
         areas[choice.area] = (areas[choice.area] || 0) + 1;
         const size = choice.size ?? 2;
         load[place] += size;
         // Bigger things may run into the next month, though never past the quarter's end.
         const work = give({ kind: "lib", id: choice.id }, first + place);
         if (size > 1 && place < 2 && (choice.critical ?? 1) < 3 && d.chance(0.4)) work.due++;
+      }
+      if (n % 4 === 0) {
+        (state.board ??= {})[n / 4] = boardQuestions(ledger.facts(n * 3 - 1), roll(`board-${n}`));
+        give({ kind: "board", id: n / 4 }, n * 3 - 1, { due: n * 3 });
       }
       const roughly = d.random();
       const count = roughly < 0.12 ? 0 : roughly < 0.82 ? 1 : 2;
@@ -231,7 +258,7 @@
       if (starts || ledger.placeOf(m) === story.place) lore.forget(m);
       lore.routine(ledger, m, ledger.placeOf(m) === story.place ? story.title : null);
       for (let k = 0; k < 2; k++) lore.spread();
-      const departures = [];
+      const departures = hard.departures().map((id) => depart(id, "let go"));
       for (const event of lore.plots(m, n)) {
         if (event.open) buzz.stir({ ...event.open, heat: 2 });
         if (event.mail) post({ ...event.mail, kind: "news" });
@@ -254,9 +281,11 @@
       if (m === 1) welcome();
       for (const work of all()) if (work.status === "later" && work.given <= m) deliver(work, d);
       if (d.chance(0.2) && m > 2) post(smallTalk(d));
+      hard.open(m);
+      const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
-      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts };
+      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: hard.waiting().map(hard.titleOf) };
     }
 
     function welcome() {
@@ -306,7 +335,7 @@
       if (!work || work.status !== "open" || work.marking) return work?.result ?? null;
       const whole = task(key);
       work.marking = true;
-      const marked = await judge({ task: whole, x: whole.x, answer, ask: ask(), ceo, name: boss.name, situation: situation() });
+      const marked = await judge({ task: whole, x: whole.x, answer: { ...answer, level: whole.hunch?.kind === "sure" ? Number(answer.sure) || null : null, assume: whole.hunch?.kind === "assume" ? answer.assume : null }, ask: ask(), ceo, name: boss.name, situation: situation() });
       delete work.marking;
       const n = quarter();
       const d = roll(`react-${key}`);
@@ -314,6 +343,15 @@
       // Asking the people who know is worth a little, as it would be.
       const legwork = Math.min(4, work.notes.length * 2);
       score = Math.min(100, score + (score > 25 ? legwork : 0));
+      // How sure they were, or what they took for granted, where the CEO asked.
+      let hunch = null;
+      if (whole.hunch?.kind === "sure") {
+        const hit = hitOf(marked.parts);
+        const level = Number(answer.sure) || null;
+        hunch = { kind: "sure", level, hit, ...weighHunch({ level, hit, murk: whole.hunch.murk }) };
+      } else if (whole.hunch) hunch = { kind: "assume", text: String(answer.assume ?? "").slice(0, 400), ...weighAssumption(answer.assume, marked.written.by === "claude" ? marked.written.assumption : null) };
+      // Nonsense isn't rescued by modesty.
+      if (hunch) score = Math.max(0, Math.min(100, score + (score < 25 ? Math.min(0, hunch.points) : hunch.points)));
       const worth = career.record({ key, title: work.title, area: work.area, score, critical: work.critical, n, size: work.size, late: work.overdue ? 1 : 0 });
       work.answer = { ...answer, text: String(answer.text ?? "").slice(0, 2500) };
       delete work.answer.pasted;
@@ -321,9 +359,10 @@
       if (answer.paper) work.answer.paper = { title: answer.paper.title, kind: answer.paper.kind, url: answer.paper.url ?? null, start: String(answer.paper.text ?? "").slice(0, 400) };
       work.status = "done";
       work.done = state.month;
-      work.result = { ...marked, score: Math.round(worth), raw: score, legwork: score > 25 ? legwork : 0, reaction: ceo.react(worth, d), terms: learnTerms(whole.teach) };
+      work.result = { ...marked, score: Math.round(worth), raw: score, hunch, legwork: score > 25 ? legwork : 0, reaction: ceo.react(worth, d), terms: learnTerms(whole.teach) };
       crew.think(boss, Math.max(-4, Math.min(4, (worth - 55) / 11)));
       echo(work, worth);
+      analyst.handedIn(key, answer, work.result.score);
       return work.result;
     }
 
@@ -436,8 +475,8 @@ Reply with the words of your email and nothing else.`;
       }
       const dept = Object.keys(HEADS).find((id) => HEADS[id] === p.job.title);
       for (const work of open()) {
-        const { views } = task(work.key);
-        const mine = dept && views?.[dept];
+        const { views, clues } = task(work.key);
+        const mine = clues?.find(([title]) => holder(title) === p)?.[1] ?? (dept && views?.[dept]);
         // Their own people have an inkling. Nobody else has heard of it.
         const second = !dept && p.job.rank === 2 && Object.keys(views ?? {}).includes(p.job.dept) ? p.job.dept : null;
         // Someone who can't bear you is suddenly very busy.
@@ -543,13 +582,14 @@ Reply with the words of your email and nothing else.`;
     // ---- the end of a month and of a quarter
 
     /** What would be left undone if the month ended now. */
-    const unfinished = () => [...open().filter((w) => w.due <= state.month), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : [])];
+    const unfinished = () => [...open().filter((w) => w.due <= state.month), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 }))];
 
     /** Call it a month. Returns { meeting: true } if there's one to go to first. */
     function endMonth() {
       if (state.phase !== "work") return { meeting: state.phase === "meeting" };
       if (state.surprise) report(-1);
       for (const work of open()) if (work.due <= state.month) drop(work, false);
+      for (const item of hard.waiting()) hard.miss(item);
       state.waiting = null;
       if (ledger.placeOf(state.month) === 3) {
         state.phase = "meeting";
@@ -561,7 +601,33 @@ Reply with the words of your email and nothing else.`;
     function meeting() {
       const n = quarter();
       const events = [2, 1, 0].flatMap((k) => eventsIn(n * 3 - k));
-      return planMeeting({ ledger, n, dice: roll(`meeting-${n}`), crew, story: stories[n - 1], stories, directors, ceoStyle: ceo.style, used: state.asked, events });
+      const plan = planMeeting({ ledger, n, dice: roll(`meeting-${n}`), crew, story: stories[n - 1], stories, directors, ceoStyle: ceo.style, used: state.asked, events });
+      const ids = state.board?.[n / 4];
+      if (ids) grill(plan, ids, state.work[`board-${n / 4}`]);
+      return plan;
+    }
+
+    /** The directors ask their three, and the CEO uses what the player wrote, if it's fit to say. */
+    function grill(plan, ids, work) {
+      const c = ledger.facts(plan.n * 3 - 1);
+      const d = roll(`grill-${plan.n}`);
+      const asks = boardAsks(ids, c, d);
+      const ready = work?.status === "done" ? work.answer.board ?? {} : {};
+      const has = (id) => Boolean(String(ready[id] ?? "").trim());
+      const fit = (work?.result?.written.score ?? 0) >= 45;
+      const lines = [{ who: boss.id, text: "I'm told that the board has some questions. I'm sure they're friendly." }];
+      asks.forEach((id, k) => {
+        const q = BOARD.find((item) => item.id === id);
+        const [asker, other] = [directors[k % directors.length].id, directors[(k + 1) % directors.length].id];
+        lines.push({ who: asker, text: q.ask(c) });
+        const spoken = (String(ready[id] ?? "").match(/[^.!?]+[.!?]*\s*/g) ?? []).slice(0, 4).join("").trim().slice(0, 420);
+        lines.push({ who: boss.id, text: has(id) ? (fit ? spoken : `I've a note on this from my office. I'm going to put it to one side. ${q.dodge}`) : q.dodge });
+        if (!has(id)) lines.push({ who: asker, text: d.pick(["I'll take that as a no.", "I'll ask again next year, then.", "I see. I'll write down that you smiled."]) });
+        else if (fit && d.chance(0.6)) lines.push({ who: other, text: d.pick(["That's a straight answer. Thank you.", "Hm. I'd expected more fog.", "Good. Next."]) });
+      });
+      plan.lines.push(...lines);
+      const hits = asks.filter(has).length;
+      plan.board = { asked: asks.map((id) => ({ text: BOARD.find((q) => q.id === id).ask(c), ready: has(id) })), hits, used: hits > 0 && fit, tried: work?.status === "done" };
     }
 
     /** Your answer in the meeting. Everybody hears it. */
@@ -577,6 +643,13 @@ Reply with the words of your email and nothing else.`;
       const score = silent ? 22 : marked.score;
       const reaction = marked.written.remark || (silent ? live.pick(["No? Then think about it, and tell me later.", "Silence is an answer. Not the best one.", "Very well. Someone else?"]) : score > 75 ? live.pick(["That's a good answer.", "Hm. Yes. Write that down, somebody.", "I wish that others round this table were as brief."]) : score > 48 ? live.pick(["That's fair, as far as it goes.", "All right. There's more in it than that, though.", "I follow. I'm not sure that I agree."]) : live.pick(["I don't think that quite answers it.", "Hm.", "Let's come back to that."]));
       career.record({ key: `meeting-${n}`, title: plan.title, area: question.area, score, critical: plan.annual ? 2 : 1, n, size: 1 });
+      if (plan.board?.tried) {
+        const { hits, used } = plan.board;
+        const guessed = [30, 58, 80, 100][hits];
+        career.record({ key: `asked-${n}`, title: `Guessing what the board would ask: ${hits} of 3`, area: "strategy", score: used || !hits ? guessed : guessed * 0.7, critical: 1, n, size: 1 });
+        if (hits === 3 && used) career.moment(n, "good", "The board asked its three worst questions, and the CEO answered all three in your words.");
+        crew.think(boss, used ? hits : -1);
+      }
       const lift = (score - 55) / (score < 55 ? 40 : 14); // a poor answer is forgotten sooner than a good one
       for (const id of plan.present) if (id < people.length) {
         crew.think(people[id], lift);
@@ -622,6 +695,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
     /** After the meeting: the quarter's reckoning. Returns what the CEO decided. */
     async function closeQuarter() {
       const n = quarter();
+      analyst.settleAll();
       const outcome = career.closeQuarter(n);
       const annual = n % 4 === 0;
       const trail = career.state.trail.at(-1);
@@ -685,6 +759,13 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       return blunt ? "I don't care to work with them. You can write that down." : "I'd rather that they dealt with someone else. I've tried.";
     }
 
+    /** How their "90% sure" has turned out, for whoever writes about them. */
+    const surely = () => calibration(finished());
+    function sureness() {
+      const { count, said, right } = surely();
+      return count > 3 ? `Asked how sure they were ${count} times, they said ${said}% on average and were right ${right}% of the time.\n` : "";
+    }
+
     /** The yearly review. Claude writes it from the record; without Claude the record speaks. */
     async function review(n) {
       const year = career.state.results.filter((r) => r.n > n - 4);
@@ -698,6 +779,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
         improve: best.slice(-2).reverse().map((s) => `${s.name}: ${s.average} on average. This is where the next step is.`),
         people: heard[0].say, goal: `Next year, bring ${best.at(-1)?.name.toLowerCase() ?? "one weak spot"} above ${Math.min(90, (best.at(-1)?.average ?? 50) + 12)}.`, by: "record",
       };
+      if (surely().count > 3 && Math.abs(surely().gap) > 12) plain.improve.push(surely().say);
       const claude = ask();
       if (claude) {
         try {
@@ -710,7 +792,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
 THEIR YEAR, marked out of 100
 ${lines}
 Average by subject so far: ${skills.map((s) => `${s.name} ${s.average}`).join(", ")}.
-Your trust in them: ${career.state.trust > 75 ? "high" : career.state.trust > 55 ? "growing" : career.state.trust > 38 ? "cautious" : "low"}.
+${sureness()}Your trust in them: ${career.state.trust > 75 ? "high" : career.state.trust > 55 ? "growing" : career.state.trust > 38 ? "cautious" : "low"}.
 
 WHAT COLLEAGUES SAY
 ${heard.map((v) => `- ${v.name}, ${v.title}: "${v.say}"${v.known.length ? ` (knows: ${v.known.join(" ")})` : ""}`).join("\n")}
@@ -804,6 +886,9 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
+      hard, analyst, surely, sureness,
+      /** Those who aren't in the office but have faces: customers, a supplier, and the analyst. */
+      outsiders: () => [...hard.outsiders, ...(analyst.me() ? [analyst.me()] : [])],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
