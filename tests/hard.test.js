@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "run", "oracle", "replay"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "run", "oracle", "replay"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "surprises", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, HARD, TEMPERS, LIBRARY, BOARD, boardQuestions, boardAsks, createDice, createOracle, replayParts, weighHunch, temperOf } = globalThis;
 
 const bad = /undefined|NaN|null|\[object|Infinity/;
@@ -186,7 +186,7 @@ test("two departments never quarrel over figures twice in a quarter", async () =
   const quarrels = {};
   for (const w of run.finished()) {
     const t = run.task(w.key);
-    if (t.clues) quarrels[Math.ceil(w.given / 3)] = (quarrels[Math.ceil(w.given / 3)] ?? 0) + 1;
+    if (t.dispute) quarrels[Math.ceil(w.given / 3)] = (quarrels[Math.ceil(w.given / 3)] ?? 0) + 1;
   }
   assert.ok(Object.keys(quarrels).length > 2);
   assert.ok(Object.values(quarrels).every((n) => n === 1));

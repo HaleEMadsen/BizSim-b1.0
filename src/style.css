@@ -1887,6 +1887,20 @@ legend {
 :is(#notebook, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
   margin-top: 0;
 }
+.written {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border: 2px solid #cdb78e;
+  background: #fffdf4;
+}
+.note-box textarea {
+  margin-top: 8px;
+}
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
 .replay textarea {
   margin-top: 10px;
 }

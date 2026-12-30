@@ -135,6 +135,64 @@
       hide();
     }
 
+    // ---- trouble
+
+    /** Something happens before the month has properly begun, and it may matter later, or never. */
+    async function moment(run, item, keep, google) {
+      const s = run.trouble.scene(item);
+      const p = run.person(s.who);
+      const { line, ask, put } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
+      for (const text of s.lines.slice(0, -1)) await line(s.who, text);
+      await line(s.who, s.lines.at(-1), { wait: false });
+      let ended;
+      if (s.ways) {
+        const way = await new Promise((resolve) => {
+          put(make("div", { className: "ways" }, s.ways.map(([id, label]) => make("button", { type: "button", onclick: () => resolve(id) }, label))));
+          root.querySelector(".ways button").focus();
+        });
+        ended = run.trouble.answer(item, { way });
+      } else ended = run.trouble.answer(item, { text: (await ask({ most: 400, other: "Say nothing" })) ?? "" });
+      keep();
+      await new Promise((resolve) => {
+        const box = noteBox({ run, google, who: s.who, event: run.trouble.list.indexOf(item), place: s.place, keep, leave: "Leave it", then: resolve });
+        show("card", make("article", {}, make("p", { className: "over" }, run.ledger.nameOf(run.state.month)), make("h2", {}, s.title), faceBadge(run, portrait, s.who), make("p", {}, s.seen), s.lines.map((text) => make("blockquote", {}, make("p", {}, text), make("footer", {}, p.name))), item.said ? make("blockquote", {}, make("p", {}, item.said), make("footer", {}, "You")) : null, make("p", {}, ended), make("h3", {}, "Put it in writing?"), box));
+        root.scrollTop = 0;
+      });
+      hide();
+    }
+
+    /** The lawyer, a box of tissues, and whatever the player has on paper. */
+    async function counsel(run, item, keep, google) {
+      const file = run.trouble.file(item);
+      const lawyer = run.trouble.interview(item);
+      const [row, chosen] = pressed("Go in", "Not yet");
+      show("card", make("article", {}, make("p", { className: "over" }, "Your side of it"), make("h2", {}, lawyer.title), faceBadge(run, portrait, lawyer.who), make("p", {}, lawyer.charge), make("h3", {}, "What you're bringing"),
+        file.length ? file.map((note) => noteCard(run, note)) : make("p", {}, "Nothing. You've got no note about it, and no email."), make("p", { className: "note" }, "Four questions. Answer what's asked."), row));
+      root.querySelector(".row button").focus();
+      if ((await chosen) === 1) return hide();
+      effect("door");
+      const { line, ponder, ask } = stage(run, lawyer.title, lawyer.present);
+      ponder(lawyer.who);
+      const docs = file.some((note) => note.doc) ? await readNotes(google, file) : {};
+      const { questions } = run.trouble.interview(item, docs);
+      const answers = [];
+      for (const text of questions) {
+        await line(lawyer.who, text, { wait: false });
+        answers.push((await ask({ placeholder: "Your answer. Enter says it", most: 700 })) ?? "");
+      }
+      ponder(lawyer.who);
+      const out = await run.trouble.rule(item, answers, docs);
+      keep();
+      const [end, done] = pressed("Back to work");
+      show("card", make("article", {}, make("p", { className: "over" }, lawyer.title), make("h2", {}, { cleared: "There's nothing in it", open: "Not proved, either way", against: "Found against you" }[out.outcome]),
+        make("section", { className: "brief" }, faceBadge(run, portrait, lawyer.who), make("p", {}, out.text), out.remark ? make("p", {}, out.remark) : null), out.witness ? make("p", {}, out.witness) : null,
+        out.better ? make("p", {}, make("b", {}, "To improve: "), out.better) : null, out.lessons.length ? make("section", {}, make("h3", {}, "For next time"), make("ul", {}, out.lessons.map((x) => make("li", {}, x)))) : null, end));
+      root.querySelector(".row button").focus({ preventScroll: true });
+      root.scrollTop = 0;
+      await done;
+      hide();
+    }
+
     /** While the CEO writes. */
     function writing(run, text) {
       show("card", make("article", { className: "waiting" }, make("div", { className: "speaker" }, Object.assign(portrait(run.boss), {})), make("p", { className: "thinking" }, text)));
@@ -176,7 +234,7 @@
       const tiles = [
         ["Average mark", `${d.average}`], ["Handed in", String(d.done)], ["Never handed in", String(d.skipped)],
         d.sums && ["Sums right", `${d.sums.right}%`], d.choices && ["Choices", `${d.choices.right}%`], d.writing !== null && ["Reasoning", String(d.writing)],
-        d.surely?.count && ["Sure, and right", `${d.surely.said}% / ${d.surely.right}%`], d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)],
+        d.surely?.count && ["Sure, and right", `${d.surely.said}% / ${d.surely.right}%`], d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)], run.trail.promises.length && ["Promises kept", `${run.trail.tally().kept} of ${run.trail.tally().kept + run.trail.tally().broken}`],
       ].filter(Boolean);
       show("verdict", make("article", {},
         make("p", { className: "over" }, d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
@@ -198,6 +256,7 @@
           quarters.length > 1 ? make("div", { className: "charts" }, dataChart(quarters.map((q) => [label(q.n), q.revenue]), { title: "Revenue each quarter", kind: "bar", format: moneyShort }), dataChart(quarters.map((q) => [label(q.n), q.net]), { title: "Net result", kind: "bar", format: moneyShort })) : null,
           stories.length ? make("details", {}, make("summary", {}, "The big decisions, and which of them were real"), stories.map((w) => { const s = run.stories[w.id]; return make("div", { className: "part" }, make("b", {}, `${quarterName(w.id + 1)}: ${w.title}`), make("p", {}, `${LABEL[s.basis] ?? ""}${s.later ? ` ${s.later[1]}` : ""}`)); })) : null,
           make("p", { className: "note" }, `${epilogue.sources} The people, the conversations and most of the assignments are invented. The company went the way it did whatever you answered: only your own story was yours to change.`)),
+        run.trouble.untold().length ? make("section", {}, make("h2", {}, "What you never found out"), run.trouble.untold().map((x) => make("div", { className: "part" }, make("b", {}, x.title), make("p", {}, x.keeper ? `${x.keeper} knew. \u201c${x.text}\u201d` : x.text)))) : null,
         replay && stories.length ? replay.section(run) : null,
         earlier.length ? make("section", {}, make("h2", {}, "Earlier careers"), dataTable([["Company", "Ended as", "Months", "Average"], ...earlier.slice(-6).reverse().map((r) => [EPILOGUE[r.history]?.name ?? "", r.rank, String(r.months), String(r.average)])])) : null,
         row));
@@ -205,7 +264,7 @@
       await done;
     }
 
-    return { hard, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { hard, moment, counsel, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;
