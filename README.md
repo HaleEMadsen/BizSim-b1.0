@@ -4,7 +4,9 @@ Immersive RPG-style business simulator to learn business skills and strategic th
 
 You are the CEO's apprentice for five years: 60 months in 20 quarters, at your own pace. The
 CEO sends you what is really on their mind. You work it out, ask around, decide, and say why.
-There are meetings, surprises, reviews, perhaps a promotion, and a verdict that tells you
+Some of it needs a spreadsheet: the company's workbooks and reports go back to the year before
+you came, and in the version on claude.ai you can copy them to your own Google Drive, work on
+them there, and hand the real file in. There are meetings, surprises, reviews, perhaps a promotion, and a verdict that tells you
 which real company you were in. [How the five years work](docs/rounds.md) (spoilers).
 
 It all happens in a walkable office. You can explore the
@@ -45,6 +47,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/run.js` | One playthrough: what lands on your desk and when, what becomes of it, saving |
 | `src/library/` | The assignments, surprises, stories, world events, office dramas and glossary |
 | `src/ledger.js`, `assets/ledger.js` | The three companies' figures, month by month. Made by `tools/build_ledger.py` |
+| `src/papers.js`, `assets/detail.js` | Every closed quarter down to single accounts and customers. The real lines are made by `tools/build_detail.py` |
+| `src/workbooks.js`, `src/reports.js`, `src/zip.js` | The spreadsheets, the heads' reports, and turning a workbook into an Excel file |
+| `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |

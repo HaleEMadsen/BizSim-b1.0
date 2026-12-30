@@ -48,11 +48,40 @@
 
     // ---- post
 
-    function post({ from = null, subject, text, kind = "note", task = null }) {
-      const item = { id: state.nextMail++, m: state.month, from, subject, text, kind, task, read: false };
+    function post({ from = null, subject, text, kind = "note", task = null, paper = null }) {
+      const item = { id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
       if (state.mail.length > 160) state.mail.splice(0, state.mail.length - 160);
       return item;
+    }
+
+    // ---- papers
+
+    const named = (title) => people.find((p) => p.job.title === title)?.name;
+    /** Everybody whose name turns up in a workbook or a report, as things stand. */
+    const who = () => ({
+      ...Object.fromEntries(Object.entries({ analyst: "Financial Planning Analyst", controller: "Controller", hr: "HR Lead", counsel: "Legal Counsel", engineering: "Engineering Lead", product: "Product Manager", success: "Customer Success Lead", manager: "Sales Manager", marketing: "Marketing Lead" }).map(([key, title]) => [key, named(title)])),
+      cfo: headOf("cfo").name, coo: headOf("coo").name, sales: headOf("sales").name, hrHead: headOf("hr").name,
+      reps: people.filter((p) => p.job.title === "Account Executive").map((p) => p.name),
+    });
+    const drawers = new Map();
+    /** The company's papers as of a month: by default, now, with whatever the books now show. */
+    function papers(month = Math.max(1, state.month), closed = company.state.closed) {
+      const key = `${closed}/${month}`;
+      if (!drawers.has(key)) drawers.set(key, createPapers({ ledger, seed, closed, month }));
+      return drawers.get(key);
+    }
+    /** What a head of department wrote once quarter `n` had closed, by whoever was here then. */
+    function reportOf(n, dept) {
+      return writeReport(dept, { papers: papers(n * 3 + 1, n), who: state.scribes?.[n] ?? who(), story: stories[n - 1], left: state.left });
+    }
+    /** A quarter has closed, and people write about it. */
+    function sendReports(n) {
+      (state.scribes ??= {})[n] = who();
+      for (const dept of reportWriters(n)) {
+        const page = reportOf(n, dept);
+        post({ from: headOf(dept).id, subject: page.title, kind: "report", paper: `report:${n}:${dept}`, text: `${page.subject.charAt(0).toUpperCase()}${page.subject.slice(1)}, attached. It's also under Files.` });
+      }
     }
 
     // ---- assignments
@@ -77,14 +106,17 @@
         c, q: (n) => ledger.quarter(n), $: dollars, pct: percent,
         n: { ceo: boss.name, ...Object.fromEntries(Object.keys(HEADS).map((dept) => [dept, headOf(dept).name])) },
         v: from.roll ? from.roll(roll(`roll-${key}`), c) : {},
+        get papers() { return papers(work.given, c.n - 1); },
       };
       const d = roll(`order-${key}`);
       const whole = {
-        ...from, key, x, brief: settle(from.brief, x), table: settle(from.table, x) ?? null,
+        ...from, key, x, brief: settle(from.brief, x), table: settle(from.table, x) ?? null, ceo: settle(from.ceo, x), papers: settle(from.papers, x) ?? null,
         // Shuffled, so the best answer isn't always the first one.
         choices: from.pick ? d.shuffle(from.pick.map((_, n) => n)) : null,
         pile: from.rank ? d.shuffle(from.rank.items) : null,
       };
+      // Whoever marks a summary has to have read what it sums up.
+      if (from.reads) whole.source = whole.papers.map((name) => name.split(":")).map(([, n, dept]) => documentText(reportOf(Number(n), dept))).join("\n\n");
       resolved.set(key, whole);
       return whole;
     }
@@ -181,6 +213,7 @@
       company.showMonth(m);
       const starts = ledger.placeOf(m) === 1;
       if (starts) plan(n);
+      if (starts && n > 1) sendReports(n - 1);
       const d = roll(`month-${m}`);
       const story = stories[n - 1];
       if (starts || ledger.placeOf(m) === story.place) lore.forget(m);
@@ -268,6 +301,9 @@
       score = Math.min(100, score + (score > 25 ? legwork : 0));
       const worth = career.record({ key, title: work.title, area: work.area, score, critical: work.critical, n, size: work.size, late: work.overdue ? 1 : 0 });
       work.answer = { ...answer, text: String(answer.text ?? "").slice(0, 2500) };
+      delete work.answer.pasted;
+      // The file stays where it is. The record keeps only its name and address, and how it began.
+      if (answer.paper) work.answer.paper = { title: answer.paper.title, kind: answer.paper.kind, url: answer.paper.url ?? null, start: String(answer.paper.text ?? "").slice(0, 400) };
       work.status = "done";
       work.done = state.month;
       work.result = { ...marked, score: Math.round(worth), raw: score, legwork: score > 25 ? legwork : 0, reaction: ceo.react(worth, d), terms: learnTerms(whole.teach) };
@@ -750,7 +786,7 @@ Answer with one line of JSON and nothing else:
 
     return {
       state, seed, ask, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
-      task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
+      papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),
       unread: () => state.mail.filter((item) => !item.read).length,

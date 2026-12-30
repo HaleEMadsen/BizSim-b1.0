@@ -1,0 +1,5 @@
+{
+  "winner": { "headcount": { "2011-12-31": 304, "2014-06-30": 719 }, "source": "https://www.sec.gov/Archives/edgar/data/1404655/000119312514320044/d697256ds1.htm" },
+  "plodder": { "headcount": { "2015-01-31": 1158 }, "source": "https://www.sec.gov/Archives/edgar/data/1372612/000119312515112029/d893446d10k.htm" },
+  "cautionary-tale": { "headcount": { "2017-12-31": 981 }, "source": "https://www.sec.gov/Archives/edgar/data/1102993/000110299318000030/a201710-kliveperson.htm" }
+}

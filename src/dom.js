@@ -68,7 +68,7 @@
       svg.append(draw("text", { x: left - 8, y: y(tick) + 5, class: "end" }, format(tick)));
     }
     const every = Math.ceil((points.length * 52) / (w - left));
-    points.forEach(([label], n) => (n % every === 0 ? svg.append(draw("text", { x: x(n), y: h - 7, class: "mid" }, label)) : null));
+    points.forEach(([label], n) => (n % every === 0 ? svg.append(draw("text", x(n) > w - 32 ? { x: w - 2, y: h - 7, class: "end" } : { x: x(n), y: h - 7, class: "mid" }, label)) : null));
     if (kind === "bar") {
       const width = Math.min(26, wide - 3);
       points.forEach(([, value], n) => {
