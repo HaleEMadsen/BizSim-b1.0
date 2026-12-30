@@ -81,8 +81,9 @@
       nodes.push(make(news ? "details" : "section", { className: "brief" }, news ? make("summary", {}, `What ${run.boss.first} said`) : faceBadge(run, portrait, run.boss.id), ...paragraphs(page.brief)));
       if (page.step === "say") nodes.push(...saying(page));
       else {
-        nodes.push(deciding(page));
-        if (early) nodes.push(make("h3", {}, "What we've been told"), ...page.facts.map((f) => fact(f, page)));
+        const told = early ? [make("h3", {}, "What we've been told"), ...page.facts.map((f) => fact(f, page))] : [];
+        // At the start, reading comes before deciding. Later on, something new has just come up.
+        nodes.push(...(page.step === "move" ? [...told, deciding(page)] : [deciding(page), ...told]));
       }
       panel.replaceChildren(...nodes.filter(Boolean));
       panel.scrollTop = 0;
@@ -104,7 +105,7 @@
           keep();
           fill();
           panel.scrollTop = top;
-        } }, `Ring ${asker.first} (${page.cost.ring} min)`), make("small", {}, at ? `${asker.name} would know for certain. In person it takes ${page.cost.ask}: ${places[at]}.` : `${asker.name} would know for certain, and isn't in the office.`)) : null);
+        } }, `Ring ${asker.first} (${page.cost.ring} min)`), make("small", {}, at ? `${asker.name} would know for certain. Walk over to ${places[at]}, and it takes ${page.cost.ask}.` : `${asker.name} would know for certain, and isn't in the office.`)) : null);
     }
 
     function deciding(page) {

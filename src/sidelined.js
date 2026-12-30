@@ -281,7 +281,7 @@
           { who: vp.id, text: "We'd call it a mutual parting. Eight weeks' pay, and a reference. You'd sign that you won't speak ill of us, and we won't of you. We'd need to know today, ideally." },
           { who: boss.id, text: "(Looks at the paper, and not at you.) I'm sorry." },
         ],
-        choices: [["sign", "Sign it: eight weeks' pay, and out by Friday"], ["bargain", "Say that you'll think overnight, and ask for four months' pay, the wording of the reference and no Friday"], ["contest", self.notes ? `Put your dates on the table (${self.notes} of them), and ask for the reasons in writing` : "Refuse, and ask for the reasons in writing"]],
+        choices: [["sign", "Sign it: eight weeks' pay, and out by Friday"], ["bargain", "Say that you'll think overnight, and ask for four months' pay, the wording of the reference and no Friday"], ["contest", self.notes ? `Put ${self.notes === 1 ? "the date you wrote down" : `the ${self.notes} dates you wrote down`} on the table, and ask for the reasons in writing` : "Refuse, and ask for the reasons in writing"]],
       };
     }
     function decide(id) {
@@ -300,7 +300,7 @@
         state.self = null;
         return { over: false, lines: [{ who: head("hr").id, text: "(Reads. Turns the page. Reads the first one again.) May we have a moment?" }, { who: boss.id, text: self.cause === "rival" ? "I've been told a story, and I've been told it by one person. That's my fault. Go back to your desk. We'll start again, you and I." : "Every one of these is true. I ought to have told you to your face, months ago. Go back to your desk. You've got two quarters, and this time you'll hear from me every week." }] };
       }
-      const terms = id === "bargain" ? { weeks: 14, text: "They came back at fourteen weeks, with a reference that you'd written half of. Nobody ever turns down an offer in the first hour and gets a worse one." } : id === "sign" ? { weeks: 8, text: "You signed. It was the first offer, and first offers have room in them." } : { weeks: 8, text: self.notes ? "The dates helped, and they weren't enough. They paid what they'd offered, with much better manners." : "You'd nothing in writing, and they had a folder. They paid what they'd offered." };
+      const terms = id === "bargain" ? { weeks: 14, text: "They came back at fourteen weeks, with a reference that you'd written half of. Asking for a night to think hardly ever makes an offer worse." } : id === "sign" ? { weeks: 8, text: "You signed. It was the first offer, and first offers have room in them." } : { weeks: 8, text: self.notes ? "The dates helped, and they weren't enough. They paid what they'd offered, with much better manners." : "You'd nothing in writing, and they had a folder. They paid what they'd offered." };
       state.ends.push({ how: "out", m: run.month(), cause: self.cause, name: self.name, signs: list(), ...terms });
       state.self = null;
       const reason = self.cause === "rival" ? `${self.name} had been working on it for months.` : "The work hadn't been good enough for a while, and nobody had told you plainly.";

@@ -71,7 +71,7 @@
       const [end, done] = pressed(out.over ? "Clear your desk" : "Back to your desk");
       show("card", make("article", {}, make("p", { className: "over" }, out.over ? "By mutual consent" : "You're staying"), make("h2", {}, out.over ? "Out by Friday" : "For now"),
         out.over ? make("p", {}, `${out.terms.text} ${out.reason}`) : make("p", {}, "It's rare. It worked because there were dates, or friends, or work that spoke for you, and because you stayed calm. Now it has to go on working."),
-        make("h3", {}, "What the signs had been"), signsOf(out.signs), make("p", { className: "note" }, "One of these means nothing. It happens to everybody, and it has happened to you by accident too. It's when they come one after another, and always from the same direction, that somebody has made up their mind."), end));
+        make("h3", {}, "What the signs had been"), signsOf(out.signs), make("p", { className: "note" }, "One of these means nothing. It happens to everybody. It's when they come one after another, and always from the same direction, that somebody has made up their mind."), end));
       root.querySelector("button").focus({ preventScroll: true });
       root.scrollTop = 0;
       await done;
