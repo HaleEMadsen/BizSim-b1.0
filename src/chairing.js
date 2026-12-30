@@ -36,7 +36,7 @@
       const { level, promotions } = career.state;
       if (!level || list.some((item) => item.n === n)) return;
       const d = roll(`chair-${n}`);
-      const since = n - promotions.at(-1).n;
+      const since = n - (promotions.at(-1)?.n ?? 0);
       const last = list.at(-1);
       const due = level === 1 ? !list.length && since >= 1 && (since >= 3 || n >= 19 || d.chance(0.45)) : !last || n - last.n >= 3 || (n - last.n === 2 && d.chance(0.8));
       if (!due) return;

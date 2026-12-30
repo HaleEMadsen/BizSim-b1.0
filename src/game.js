@@ -302,6 +302,7 @@
 
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
+    onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
     google: createGoogle(), keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
@@ -352,6 +353,17 @@
   }
 
   const scenes = createScenes({ root: document.getElementById("scene"), portrait, effect: (kind) => sound.effect(kind) });
+
+  /** Into the room for a negotiation, and back to its page on the computer. */
+  async function intoTalks(key, practice) {
+    desk.close();
+    const mine = run;
+    const table = practice ? run.parley.practise(key) : run.parley.sit(key);
+    await scenes.haggle(run, table, { keep, practice });
+    if (mine !== run) return;
+    keep();
+    sitDown("work", key);
+  }
 
   /** Into the small meeting room, for something that nobody looks forward to. */
   async function sitIn(item) {

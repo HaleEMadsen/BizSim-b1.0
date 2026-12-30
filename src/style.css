@@ -1840,6 +1840,102 @@ legend {
   background: #f3e9cd;
 }
 
+/* Negotiations: the plan, the table and the envelope */
+#desk .plan label,
+#desk .debrief label {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+#desk .envelope {
+  border: 3px double #8c6424;
+  background: #f3e3b8;
+  color: #2e1d17;
+  padding: 14px 16px;
+}
+#desk .envelope details,
+#desk .said {
+  margin: 10px 0;
+}
+#desk .said p {
+  margin: 0 0 8px;
+}
+#desk .said .you {
+  padding-left: 18px;
+}
+#scene .haggle {
+  display: grid;
+  gap: 8px;
+}
+#scene .haggle textarea {
+  width: 100%;
+}
+#scene .terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+#scene .terms div {
+  display: grid;
+  max-width: 46ch;
+}
+#scene .offer {
+  margin: 0;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+}
+#scene .offer[hidden] {
+  display: none;
+}
+#scene .offer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#scene .offer .figure-in input {
+  flex: none;
+  width: 7em;
+}
+#scene button.plain {
+  border-color: #8c6424;
+  background: transparent;
+  color: #2e1d17;
+}
+#scene.meeting:has(.haggle) {
+  grid-template-rows: minmax(150px, 1fr) auto max-content;
+}
+#scene:has(.haggle) .words {
+  min-height: 0;
+  font-size: 24px;
+}
+.seats:empty {
+  height: 12px;
+}
+#scene .offer .extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 4px 16px;
+  margin: 6px 0;
+}
+#scene .offer input[type="checkbox"] {
+  width: auto;
+  flex: none;
+}
+#scene .offer .price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+#scene .offer .sum {
+  flex: 1 1 320px;
+  max-width: none;
+  margin: 4px 0;
+}
+#scene .offer .sum.over {
+  color: #84412c;
+  font-weight: bold;
+}
 /* ---- how sure you are, the board's questions, hard conversations and the analyst */
 .sureness {
   display: grid;

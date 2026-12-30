@@ -48,6 +48,13 @@
       hide();
     }
 
+    /** A negotiation, from sitting down to somebody getting up. `table` comes from run.parley. */
+    async function haggle(run, table, { keep, practice }) {
+      effect("door");
+      await playHaggle({ stage: stage(run, `${table.kase.title}${practice ? ", for practice" : ""}`, [table.them.id]), table, keep, effect, practice });
+      hide();
+    }
+
     // ---- the meeting
 
     async function meeting(run, keep) {
@@ -211,7 +218,7 @@
       await done;
     }
 
-    return { ...sittings, hard, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, hard, haggle, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;
