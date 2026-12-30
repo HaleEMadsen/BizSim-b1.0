@@ -1895,3 +1895,92 @@ legend {
   max-width: 480px;
   margin-top: 10px;
 }
+
+/* ---- meetings the player runs, the CEO's desk, and the player's own rules */
+.wall {
+  position: relative;
+}
+.agenda {
+  position: absolute;
+  top: 44px;
+  left: 14px;
+  width: min(330px, 38%);
+  max-height: calc(100% - 56px);
+  overflow: auto;
+  padding: 10px 14px 12px;
+  border: 3px solid #7a4d33;
+  background: #f3e9cd;
+  color: #2e1d17;
+  font-size: 17px;
+  text-align: left;
+}
+.agenda ol {
+  margin: 6px 0 0;
+  padding-left: 22px;
+}
+.agenda .on {
+  font-weight: 600;
+}
+.agenda .ok {
+  color: #31543f;
+}
+.agenda small {
+  display: block;
+  font-size: 15px;
+}
+#scene .aside {
+  display: block;
+  margin-top: 8px;
+  color: #6b422d;
+  font-size: 18px;
+}
+.ticklist {
+  display: grid;
+  gap: 6px;
+}
+.ticklist.folk {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.tick {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 2px solid #b89a6a;
+  background: #fff8e2;
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #31543f;
+}
+.tick:has(:checked) {
+  border-color: #31543f;
+  background: #e2e6c4;
+}
+.rules label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+.rules label input {
+  flex: 1;
+  min-width: 0;
+}
+.seats.desktop {
+  height: 40px;
+  border-top-width: 10px;
+}
+@media (max-width: 760px) {
+  .agenda {
+    position: static;
+    grid-row: 2;
+    width: auto;
+    margin: 0 10px;
+    max-height: 26vh;
+  }
+}

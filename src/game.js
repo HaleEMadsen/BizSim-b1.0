@@ -246,7 +246,7 @@
   function officeOf(who) {
     const tip = Math.random() < 0.4 ? run.tipFrom(who) : null;
     const months = run.state.month;
-    const voice = who.job.rank === 4 ? run.ceo.voice : "";
+    const voice = who.job.rank === 4 ? run.blindspot.voice() : "";
     run.buzz.follow(crew.cases);
     const burning = run.buzz.burning(who);
     return () => ({
@@ -302,7 +302,7 @@
 
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
-    google: createGoogle(), keep, onHard: (item) => sitIn(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google: createGoogle(), keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -325,7 +325,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onHard: (item) => sitIn(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onWord: () => privateWord(), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const shrine = createShrine({
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
@@ -361,6 +361,21 @@
     canvas.focus();
   }
 
+  /** The conference room, with the player at the head of the table. */
+  async function runMeeting(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.chair(run, item, keep);
+    canvas.focus();
+  }
+  /** Something for the CEO's ears only. */
+  async function privateWord() {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.word(run, keep);
+    canvas.focus();
+  }
+
   async function endMonth() {
     chat.end();
     const { meeting } = run.endMonth();
@@ -372,10 +387,11 @@
   /** The meeting, unless it has been held, and then the CEO's note. */
   async function closeQuarter() {
     if (!run.state.meetings.some(({ n }) => n === run.quarter())) await scenes.meeting(run, keep);
-    scenes.writing(run, `${run.boss.first} is ${run.quarter() % 4 ? "writing you a note" : "writing your yearly review"}`);
+    scenes.writing(run, `${run.boss.first} is ${run.quarter() % 4 ? "writing you a note" : "reading through your year"}`);
     const words = await run.closeQuarter();
-    run.post({ from: run.boss.id, subject: words.review ? `Your review, year ${words.n / 4}` : "The quarter", text: words.review ? `${words.note}\n\n${words.review.summary}\n\nGoal: ${words.review.goal}` : words.note });
+    if (!words.review) run.post({ from: run.boss.id, subject: "The quarter", text: words.note });
     keep();
+    if (words.review) await scenes.review(run, keep);
     await scenes.quarter(run, words);
     if (words.fired) await theEnd();
     else await nextMonth();
@@ -402,7 +418,7 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.state.usedSurprises.map((id) => `!${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`)];
       career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
@@ -432,7 +448,15 @@
     const { phase } = run.state;
     if (!saved) await openMonth(run.begin());
     else if (phase === "meeting") await closeQuarter();
-    else if (phase === "closing") await nextMonth();
+    else if (phase === "closing") {
+      // Called away in the middle of the yearly review? The chair's still warm.
+      const left = run.sitdown.pending();
+      if (left) {
+        await scenes.review(run, keep);
+        await scenes.quarter(run, left.words);
+      }
+      await nextMonth();
+    }
     else if (phase !== "work") await theEnd();
     else say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
   }

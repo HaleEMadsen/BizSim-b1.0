@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onHard, onMonth, onClose, keep, effect, google }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onChair, onMonth, onClose, keep, effect, google }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -78,6 +78,7 @@
         if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
         if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
         if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
+        if (open.chair !== null && open.chair !== undefined) put(chair(run.chairing.list[open.chair]));
         if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
         return;
       }
@@ -93,6 +94,17 @@
 
     // ---- work
 
+    /** A meeting to run, or what somebody says about it afterwards. */
+    function chair(item) {
+      if (item.status === "waiting") return make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onChair(item); } }, "Plan it and hold it"));
+      const box = make("div", { className: "choices" });
+      const { blame } = item;
+      if (blame?.open) box.append(...run.chairing.answers(item).map(([how, text]) => make("button", { type: "button", onclick: () => { run.chairing.answer(item, how); keep(); show("post", viewing); } }, text)));
+      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: "You sent the CEO your note.", own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
+      else if (item.status === "missed") box.append(make("p", { className: "note" }, "You never held it."));
+      return box;
+    }
+
     /** The way into a hard conversation, wherever it's offered. */
     const sitting = (item) => make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onHard(item); } }, item.role === "lead" ? "I'm ready. Ask them in" : "Go in and sit down"));
 
@@ -105,6 +117,7 @@
       if (viewing) return assignment(viewing);
       const open = run.open();
       put(...heading("Work", open.length ? "Do them in any order. Ask around first, if you like: heads of department usually have a view." : "Nothing waiting. You could talk to people, read the news, or call it a month from the calendar."));
+      for (const item of run.chairing.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "A meeting for you to run, this month."), chair(item)));
       for (const item of run.hard.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "Yours to do, face to face, this month." : "They want you in the room, this month."), sitting(item)));
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
       put(make("ul", { className: "list" }, open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },

@@ -6,7 +6,7 @@
   const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
-  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onReport, onClose }) {
+  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onWord, onReport, onClose }) {
     let run = null;
     let deciding = false;
     let shown = "";
@@ -25,7 +25,7 @@
       if (strip.hidden) return;
       const todo = run.open().length;
       const urgent = run.state.surprise;
-      const sit = run.hard.waiting().length;
+      const sit = run.hard.waiting().length + run.chairing.waiting().length;
       const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
       if (text === shown) return;
       shown = text;
@@ -54,6 +54,7 @@
       const nodes = [make("header", {}, make("h2", {}, "Notebook"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×"))];
       if (s) nodes.push(...urgent(s));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
+      for (const item of run.chairing.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "It's your meeting to run, this month."), make("button", { type: "button", onclick: () => { close(); onChair(item); } }, "Plan it and hold it")));
       const open = run.open();
       nodes.push(make("h3", {}, "To do"));
       if (!open.length) nodes.push(make("p", {}, "Nothing. Call it a month from the calendar on your computer, or have a wander."));
@@ -65,7 +66,10 @@
       if (notes.length) nodes.push(make("h3", {}, "What you've been told"), ...notes.map(quote));
       const tips = Object.entries(run.state.tips).filter(([key]) => key !== "seen" && Number(key.split("-")[1]) >= run.quarter() - 1);
       if (tips.length) nodes.push(make("h3", {}, "In confidence"), ...tips.map(([key, text]) => quote({ say: text, name: run.person(Number(key.split("-")[0])).name, title: "" })));
-      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk")));
+      const rules = run.lessons.latest();
+      if (rules.length) nodes.push(make("h3", {}, "Your own rules"), make("ol", {}, rules.map((r) => make("li", {}, r.text))));
+      const word = run.blindspot.mayAsk() && run.state.month > 2;
+      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk"), word ? make("button", { type: "button", onclick: () => { close(); onWord(); } }, `Ask ${run.boss.first} for a private word`) : null));
       nodes.push(make("p", { className: "note" }, "Near a colleague, press C to talk. If there's something they'd know about, you'll see it to click on."));
       book.replaceChildren(...nodes);
     }

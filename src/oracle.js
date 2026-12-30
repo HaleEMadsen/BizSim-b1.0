@@ -27,8 +27,8 @@ Rules of judgement:
   /** An entry in the journal, as the Oracle is told it. */
   function retell(entry) {
     const who = entry.who ? `${entry.who.name} (${entry.who.title})` : "";
-    const words = entry.lines.map((line) => `${line.by === "you" ? "PLAYER" : entry.who.name.split(" ")[0].toUpperCase()}: ${JSON.stringify(line.text)}${line.face ? ` [with ${line.face}]` : ""}`);
-    return [entry.kind === "refused" ? `The player tried to talk to ${who} and was turned away.` : entry.lines.length ? `A conversation with ${who}${entry.room ? ` in ${entry.room}` : ""}.` : "Something that happened in the office.",
+    const words = entry.lines.map((line) => `${line.by === "you" ? "PLAYER" : (line.name || entry.who.name.split(" ")[0]).toUpperCase()}: ${JSON.stringify(line.text)}${line.face ? ` [with ${line.face}]` : ""}`);
+    return [entry.kind === "refused" ? `The player tried to talk to ${who} and was turned away.` : entry.lines.length ? `${entry.title ? `${entry.title}. Several people were there` : `A conversation with ${who}`}${entry.room ? ` in ${entry.room}` : ""}.` : "Something that happened in the office.",
       ...entry.seen.map((text) => `- ${aloof(text)}`), ...words].join("\n");
   }
 

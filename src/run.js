@@ -57,12 +57,17 @@
     const last = () => state.month >= ledger.months;
     const hard = createHard({ state, crew, boss, firstId: people.length + directors.length, roll, live, ask, ceo, career, lore, journal, buzz, pacing, holder: (title) => holder(title), ledger, post: (item) => post(item), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), seen });
     const analyst = createAnalyst({ state, id: ANALYST, boss, career, crew, roll, live, ask, post: (item) => post(item), quarter, task: (key) => task(key) });
+    const blindspot = createBlindspot({ state: (state.blindspot ??= {}), ceo, boss, crew, lore, career, buzz, headOf, roll, post: (item) => post(item), now: () => state.month, quarter, busy: (m) => pacing.busy(m) });
+    const chairing = createChairing({ state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder: (title) => holder(title), headOf, post: (item) => post(item), quarter, learnTerms: (list) => learnTerms(list), seen });
+    const worked = () => finished().map((w) => (w.kind === "surprise" ? w : { ...w, askable: Object.keys(task(w.key)?.views ?? {}).length > 0 }));
+    const lessons = createLessons({ state: (state.lessons ??= {}), career, boss, ask, voice: blindspot.voice, journal, work: worked });
+    const sitdown = createSitdown({ state, ceo, boss, crew, career, roll, ask, voice: blindspot.voice, cold: blindspot.cold, situation: () => situation(), post: (item) => post(item) });
     const stories = STORIES[ledger.history];
 
     // ---- post
 
-    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null }) {
-      const item = { hard: sitting, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
+    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, chair = null }) {
+      const item = { hard: sitting, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
       if (state.mail.length > 160) state.mail.splice(0, state.mail.length - 160);
       return item;
@@ -169,8 +174,9 @@
       const areas = {};
       for (const { area } of recent) areas[area] = (areas[area] || 0) + 1;
       hard.plan(n);
+      chairing.plan(n);
       // A quarter with something heavy in it has one ordinary thing less.
-      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - (hard.list.at(-1)?.n === n ? 1 : 0);
+      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - (hard.list.at(-1)?.n === n ? 1 : 0) - (chairing.list.at(-1)?.n === n ? 1 : 0);
       const load = [0, 0, 0];
       let disputed = false;
       load[story.place - 1] += 2;
@@ -282,10 +288,13 @@
       for (const work of all()) if (work.status === "later" && work.given <= m) deliver(work, d);
       if (d.chance(0.2) && m > 2) post(smallTalk(d));
       hard.open(m);
+      chairing.open(m);
+      chairing.followUp(m);
+      blindspot.month(m);
       const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
-      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: hard.waiting().map(hard.titleOf) };
+      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`)] };
     }
 
     function welcome() {
@@ -384,7 +393,7 @@
 
     /** Whether the CEO will give more time, and what they'd say. They seldom move. */
     function mayExtend(work) {
-      const chance = ceo.slack + (career.state.trust - 50) / 130 + boss.regard / 220 - (work.critical - 1) * 0.22 - (work.extended ? 0.55 : 0) - (work.kind === "story" ? 0.1 : 0);
+      const chance = ceo.slack + (career.state.trust - 50) / 130 + boss.regard / 220 - (work.critical - 1) * 0.22 - (work.extended ? 0.55 : 0) - (work.kind === "story" ? 0.1 : 0) - (blindspot.cold() ? 0.35 : 0);
       return roll(`extend-${work.key}-${work.extended ? 2 : 1}`).random() < chance;
     }
 
@@ -429,7 +438,7 @@
       let [say, failed] = ["", claude ? null : "absent"];
       if (claude) {
         try {
-          const rules = `You are ${boss.name}, CEO of a small business software company. You are ${ceo.voice}. Your apprentice is writing back about an assignment you gave them. ${situation()}
+          const rules = `You are ${boss.name}, CEO of a small business software company. You are ${blindspot.voice()}. Your apprentice is writing back about an assignment you gave them. ${situation()}
 
 THE ASSIGNMENT
 ${whole.brief}${whole.table ? `\n${whole.table.map((row) => row.join(" | ")).join("\n")}` : ""}
@@ -582,7 +591,7 @@ Reply with the words of your email and nothing else.`;
     // ---- the end of a month and of a quarter
 
     /** What would be left undone if the month ended now. */
-    const unfinished = () => [...open().filter((w) => w.due <= state.month), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 }))];
+    const unfinished = () => [...open().filter((w) => w.due <= state.month), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 })), ...chairing.waiting().map((item) => ({ key: "chair", title: chairing.titleOf(item), critical: 2 }))];
 
     /** Call it a month. Returns { meeting: true } if there's one to go to first. */
     function endMonth() {
@@ -590,6 +599,7 @@ Reply with the words of your email and nothing else.`;
       if (state.surprise) report(-1);
       for (const work of open()) if (work.due <= state.month) drop(work, false);
       for (const item of hard.waiting()) hard.miss(item);
+      for (const item of chairing.waiting()) chairing.miss(item);
       state.waiting = null;
       if (ledger.placeOf(state.month) === 3) {
         state.phase = "meeting";
@@ -665,6 +675,9 @@ Reply with the words of your email and nothing else.`;
     /** Ask somebody in the meeting a question of your own. */
     async function question(plan, id, text) {
       const who = person(id);
+      // Said to the CEO's face, with the whole room listening.
+      const told = who === boss ? blindspot.overheard(text) : null;
+      if (told) return { say: told.say, failed: null };
       const claude = ask();
       const dept = Object.keys(HEADS).find((key) => HEADS[key] === who.job.title);
       const view = stories[quarter() - 1].views[dept];
@@ -717,7 +730,12 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
         buzz.stir({ key: `promoted-${n}`, text: `The apprentice has been made ${title}. Some think that it's deserved, and some think that it's early.`, heat: 3, you: true });
       }
       if (outcome.warning) buzz.stir({ key: `warned-${n}`, text: "The apprentice has had a formal warning from the CEO, for leaving most of the quarter's work undone.", heat: 2, you: true });
-      if (annual) words.review = await review(n);
+      if (annual) {
+        // Their own rules first, since the review may lean on them.
+        const check = await lessons.yearly(n / 4, state);
+        words.review = await review(n, check);
+        sitdown.begin(words, check);
+      }
       else await aside(n);
       return words;
     }
@@ -736,7 +754,9 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       const gaps = skipped && done ? ` ${skipped === 1 ? "One thing" : `${skipped} things`} never reached me. I'd rather have a bad answer than none.` : "";
       const weak = career.skills().filter((s) => s.count >= 2).sort((a, b) => a.average - b.average)[0];
       const advice = weak && weak.average < 62 ? ` If I were you I'd spend some time on ${weak.name.toLowerCase()}.` : "";
-      return `${d.pick(tone)}${move}${gaps}${advice}`;
+      // Their own words are fair game, about every other quarter.
+      const quoted = n % 4 && d.chance(0.5) ? lessons.remark(n, state) : null;
+      return `${d.pick(tone)}${move}${gaps}${quoted ? ` ${quoted}` : advice}`;
     }
 
     /** What the player is like to work with, for reviews and the verdict: from those who know. */
@@ -767,7 +787,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
     }
 
     /** The yearly review. Claude writes it from the record; without Claude the record speaks. */
-    async function review(n) {
+    async function review(n, check = null) {
       const year = career.state.results.filter((r) => r.n > n - 4);
       const skills = career.skills().filter((s) => s.count);
       const best = skills.slice().sort((a, b) => b.average - a.average);
@@ -787,13 +807,14 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
             const w = state.work[r.key]?.result?.written;
             return `- ${r.title} (${AREAS[r.area]}): ${r.skipped ? "not handed in" : Math.round(r.score)}${w?.strong ? `; good: ${w.strong}` : ""}${w?.better ? `; to improve: ${w.better}` : ""}`;
           }).join("\n");
-          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company, writing the yearly review of your apprentice (${career.title()}). You are ${ceo.voice}. ${situation()}
+          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company, writing the yearly review of your apprentice (${career.title()}). You are ${blindspot.voice()}. ${situation()}
 
 THEIR YEAR, marked out of 100
 ${lines}
 Average by subject so far: ${skills.map((s) => `${s.name} ${s.average}`).join(", ")}.
 ${sureness()}Your trust in them: ${career.state.trust > 75 ? "high" : career.state.trust > 55 ? "growing" : career.state.trust > 38 ? "cautious" : "low"}.
 
+${check ? `THE RULES THEY WROTE FOR THEMSELVES A YEAR AGO, and how they kept them (you'll read these out separately)\n${check.list.map((r) => `- "${r.text}": ${r.why}`).join("\n")}\n` : ""}
 WHAT COLLEAGUES SAY
 ${heard.map((v) => `- ${v.name}, ${v.title}: "${v.say}"${v.known.length ? ` (knows: ${v.known.join(" ")})` : ""}`).join("\n")}
 
@@ -822,7 +843,7 @@ Answer with one line of JSON and nothing else:
       const said = (boss.lastTalk || []).join("\n");
       const chosen = state.order.filter((key) => ledger.quarterOf(state.work[key].given) === n).map((key) => state.work[key]?.answer?.text).filter(Boolean).slice(-3).map((text) => `- ${text.slice(0, 220)}`).join("\n");
       try {
-        const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company. You are ${ceo.voice}. ${situation()}
+        const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company. You are ${blindspot.voice()}. ${situation()}
 Your apprentice's quarter:
 ${summary(n)}
 Some of what they wrote:
@@ -886,7 +907,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      hard, analyst, surely, sureness,
+      hard, chairing, blindspot, lessons, sitdown, analyst, surely, sureness,
       /** Those who aren't in the office but have faces: customers, a supplier, and the analyst. */
       outsiders: () => [...hard.outsiders, ...(analyst.me() ? [analyst.me()] : [])],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

@@ -70,6 +70,7 @@
       if (kind === "work" || kind === "meeting") return item.title;
       if (kind === "pattern") return "How you've been doing";
       if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
+      if (item.title) return item.title;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
     const kindOf = ({ kind, item }) => (kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
@@ -115,7 +116,7 @@
     function consultation(head) {
       const { item, kind } = subject;
       const nodes = [head, make("button", { type: "button", className: "link", disabled: busy, onclick: () => { subject = null; fill(); } }, "← Ask about something else"), make("h3", {}, titleOf(subject))];
-      if (kind === "entry") nodes.push(make("details", {}, make("summary", {}, "What happened"), item.seen.map((text) => make("p", { className: "note" }, text)), item.lines.map((line) => make("p", { className: line.by }, make("b", {}, `${line.by === "you" ? "You" : item.who.name.split(" ")[0]}: `), line.text, line.face && make("i", {}, ` (${line.face})`)))));
+      if (kind === "entry") nodes.push(make("details", {}, make("summary", {}, "What happened"), item.seen.map((text) => make("p", { className: "note" }, text)), item.lines.map((line) => make("p", { className: line.by }, make("b", {}, `${line.by === "you" ? "You" : line.name || item.who.name.split(" ")[0]}: `), line.text, line.face && make("i", {}, ` (${line.face})`)))));
       const { reading } = item;
       if (!reading) {
         nodes.push(make("p", { className: "thinking" }, "The Oracle is looking"));
