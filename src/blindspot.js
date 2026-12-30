@@ -49,7 +49,7 @@
         post({ from: boss.id, subject: "What you said", text: `You told me something a while ago that I didn't care to hear. I've caught myself at it twice since. I was cross because you were right, and that's the most tiresome kind of cross.\n\nI mean to ${flaw.mend}. If I slip, you have my leave to say so. In private.\n\n${boss.first}` });
       }
       // About one sign in five months, fewer once the CEO is trying.
-      if (m < 3 || m - state.last < 3 || !d.chance(0.32 * (1 - state.mended * 0.75))) return null;
+      if (m < 3 || m - state.last < 4 || !d.chance(0.26 * (1 - state.mended * 0.75))) return null;
       const open = flaw.signs.map((_, k) => k).filter((k) => !state.shown.includes(k));
       // Told all of them once? They come round again after a time, by word of mouth only.
       const k = d.pick(open.length ? open : flaw.signs.map((_, n) => n));
@@ -70,7 +70,7 @@
       const other = FLAWS.some((f) => f !== flaw && new RegExp(f.words, "i").test(text));
       const words = text.trim().split(/\s+/).filter(Boolean).length;
       return {
-        names: wide.test(text) ? 1 : 0, elsewhere: other, vague: words < 6,
+        names: wide.test(text) ? 1 : 0, elsewhere: other, vague: words < 6 || !/\b(you|your|you're|yourself)\b/i.test(text),
         proof: Math.min(1, (PROOF.test(text) ? 0.6 : 0) + (words > 35 ? 0.3 : words > 18 ? 0.15 : 0)),
         tact: Math.max(0, Math.min(1, 0.5 + (GENTLE.test(text) ? 0.35 : 0) - (ROUGH.test(text) ? 0.55 : 0))), say: "",
       };
@@ -177,7 +177,7 @@ ${text.slice(0, 900).replace(/<\/?said>/gi, "")}
         const told = state.talks.filter((t) => t.named);
         return {
           name: flaw.name, what: flaw.what, signs: state.shown.length,
-          ending: state.mended >= 0.5 ? "You saw it, you said it, and the CEO got better at it. Few people ever do that for the person they work for." : told.length ? "You saw it and said so. It didn't take, or not in time. That happens with true things." : state.talks.length ? "You raised a weakness with the CEO, though not this one. The evidence was in their emails, and in what the heads let slip." : "You never raised it. Perhaps you didn't see it, or perhaps you thought better of it. Both are common.",
+          ending: state.mended >= 0.5 ? "You saw it, you said it, and the CEO got better at it. Few people ever do that for the person they work for." : told.length ? "You saw it and said so. It didn't take, or not in time. That happens with true things." : state.talks.some((t) => t.how !== "vague") ? "You raised a weakness with the CEO, though not this one. The evidence was in their emails, and in what the heads let slip." : "You never raised it. Perhaps you didn't see it, or perhaps you thought better of it. Both are common.",
         };
       },
     };

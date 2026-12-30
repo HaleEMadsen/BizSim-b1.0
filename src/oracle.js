@@ -103,6 +103,34 @@ Allow up to 5 in each list here, and up to 60 words for each string.`;
     return { verdict, good, awkward, lesson: awkward[0]?.instead || kase.lesson };
   }
 
+  const TOLD = { say: "stated as certain", checking: "said to be still under review", leave: "kept inside" };
+  /** A crisis, once it's over: what was known, by whom, and what was done with it. */
+  const retellCrisis = (r) => `A crisis at the company: "${r.title}". It took ${r.clock} minutes of the story's own time${r.late ? ", which was too long" : ""}.
+WHAT THEY WERE TOLD, AND WHAT THEY DID WITH IT
+${r.facts.map((f) => `- ${f.by} (${{ checked: "had checked", thinks: "only thought so", heard: "had only heard it" }[f.sure]}): "${f.first}" ${f.right ? "It was true." : `It was FALSE. In fact: ${f.truth}`} The player ${f.asked ? "had it checked" : f.right ? "didn't ask further" : "didn't have it checked"}. In the statement it was ${TOLD[f.stance]}.`).join("\n")}
+WHAT THEY DECIDED
+${r.picks.map((p) => `- ${p.title}: "${p.text}" ${p.points === 3 ? "It was the best choice." : `Better: "${p.best}"`}`).join("\n")}
+THE STATEMENT THEY WROTE FOR THE CEO: ${JSON.stringify(r.text)}
+WHAT CAME BACK: ${r.bites.join(" ") || "nothing"}
+THE CAUSE: ${r.cause}
+HOW THE CEO SEES IT: ${r.ceo}`;
+
+  function plainlyCrisis(r) {
+    const good = [];
+    const awkward = [];
+    const [checked, burnt] = [r.facts.filter((f) => !f.right && f.asked), r.facts.filter((f) => !f.right && !f.asked && f.stance === "say")];
+    if (checked.length) good.push({ what: `You had this checked, and it was wrong: "${checked[0].first}"`, why: "First reports are made by frightened people in a hurry. They're wrong about half the time, and nobody's lying." });
+    if (burnt.length) awkward.push({ what: `You stated this as certain: "${burnt[0].first}" It wasn't so.`, why: "People forgive a company for what went wrong. They don't forgive having been told something false about it.", instead: "Before a sentence goes out, ask who has checked it themselves, and call the rest 'still being checked'." });
+    const leaked = r.facts.find((f) => f.stance === "say" && /for the CEO/.test(f.note));
+    if (leaked) awkward.push({ what: `You put this in public: "${leaked.first}"`, why: "Naming or blaming your own people in public tells the rest of them to hide the next mistake.", instead: "Tell the CEO. Tell the world what has been changed." });
+    if (r.late) awkward.push({ what: "The first word took too long.", why: "Silence gets filled by whoever is least informed.", instead: "Send two lines early: what you know, what you don't, and when you'll say more." });
+    const best = r.picks.find((p) => p.points === 3);
+    if (best) good.push({ what: `${best.title}: "${best.text}"`, why: best.why });
+    const worst = r.picks.slice().sort((a, b) => a.points - b.points)[0];
+    if (worst && worst.points < 2) awkward.push({ what: `${worst.title}: "${worst.text}"`, why: worst.why, instead: `${worst.best}.` });
+    return { verdict: r.score >= 65 ? "You kept your head, and it showed in the wording." : r.score >= 42 ? "It ended, and not mainly through your doing." : "The trouble was bad. What was said about it was worse.", good: good.slice(0, 3), awkward: awkward.slice(0, 3), lesson: awkward[0]?.instead ?? "Say what you know, say what you don't, and say when you'll speak again." };
+  }
+
   /** After the end: a decision taken again, with the player arguing the road not taken. */
   function retellReplay(run, { work, mine, rival, text }) {
     const t = run.task(work.key);
@@ -210,6 +238,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     /** What to make of one thing: { kind: "entry" | "work" | "meeting", item }. */
     function judge(run, { kind, item }) {
       if (kind === "parley") return consult(retellParley(item, earlierTalks(run, item)), PARLEY, () => plainlyParley(item), 5);
+      if (kind === "crisis") return consult(retellCrisis(item), "Judge how they handled a crisis: whether they told what was checked from what was merely said, whom they asked, what they said in public and what they kept in, how fast, and whether they went after causes or culprits. Quote their own statement, and write out the better sentence where one was needed.", () => plainlyCrisis(item));
       if (kind === "work") return consult(retellWork(run, item), "Judge the METHOD as much as the result: whom they consulted and whom they didn't, what they asked, how they reasoned, whether they faced the cost and the other side of it, how they put it to this reader. Then what to do differently next time.", () => plainlyWork(run, item));
       if (kind === "replay") return consult(retellReplay(run, item), "This is an exercise in seeing the other side, so don't mark them down for having chosen differently then. Judge the CASE: does it say what that way gains, what it costs, and what would have to be true for it to be right? Would it have persuaded a hard-headed CEO at that time, knowing only what was known then? Say honestly whether the other way was better or worse than the one they took.", () => plainlyReplay(run, item));
       if (kind === "meeting") return consult(retellMeeting(item), "Judge how they carried themselves when put on the spot in front of their seniors: brevity, honesty about what they didn't know, respect for who was in the room, and whether they answered what was asked.", () => ({
@@ -221,13 +250,13 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
 
     /** The negotiations before this one, for habits. */
     const earlierTalks = (run, item) => (run.finished?.() ?? []).filter((w) => w.kind === "parley" && w.talks?.result?.points && w !== item && !(item.practice && w.id === item.id)).slice(-4);
-    const storyOf = (run, { kind, item }) => (kind === "parley" ? retellParley(item) : kind === "work" ? retellWork(run, item) : kind === "meeting" ? retellMeeting(item) : retell(item));
+    const storyOf = (run, { kind, item }) => (kind === "crisis" ? retellCrisis(item) : kind === "parley" ? retellParley(item) : kind === "work" ? retellWork(run, item) : kind === "meeting" ? retellMeeting(item) : retell(item));
 
     /** What they do again and again. `items` are the latest, oldest first. */
     function pattern(run, items) {
-      const story = items.map(({ kind, item }, n) => `${n + 1}. ${storyOf(run, { kind, item }).slice(0, kind === "parley" ? 5000 : 1800)}`).join("\n\n");
+      const story = items.map(({ kind, item }, n) => `${n + 1}. ${storyOf(run, { kind, item }).slice(0, ["parley", "crisis"].includes(kind) ? 5000 : 1800)}`).join("\n\n");
       return consult(story, "These are the player's most recent dealings, oldest first. Look for HABITS that show up more than once, good and bad, both with people and in how they work. Don't go through them one at a time.", () => {
-        const all = items.map(({ kind, item }) => (kind === "parley" ? plainlyParley(item) : kind === "work" ? plainlyWork(run, item) : kind === "entry" ? plainly(item) : { good: [], awkward: [] }));
+        const all = items.map(({ kind, item }) => (kind === "crisis" ? plainlyCrisis(item) : kind === "parley" ? plainlyParley(item) : kind === "work" ? plainlyWork(run, item) : kind === "entry" ? plainly(item) : { good: [], awkward: [] }));
         const often = (key) => {
           const counts = new Map();
           for (const point of all.flatMap((a) => a[key])) counts.set(point.why, { ...point, n: (counts.get(point.why)?.n ?? 0) + 1 });
@@ -255,5 +284,5 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     return { judge, pattern, follow };
   }
 
-  Object.assign(globalThis, { createOracle, oracleParts: { retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley } });
+  Object.assign(globalThis, { createOracle, oracleParts: { retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley, retellCrisis, plainlyCrisis } });
 }

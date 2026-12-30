@@ -4,9 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "run", "oracle", "replay"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "run", "oracle", "replay"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, HARD, TEMPERS, LIBRARY, BOARD, boardQuestions, boardAsks, createDice, createOracle, replayParts, weighHunch, temperOf } = globalThis;
+
+const { drama } = require("./play.js");
 
 const bad = /undefined|NaN|null|\[object|Infinity/;
 const PROSE = "Because the cash runs out first, and the cost of waiting is higher than the risk. On the other hand we could be wrong.";
@@ -25,6 +27,7 @@ async function until(run, month) {
       const t = run.task(w.key);
       await run.submit(w.key, { calc: (t.calc ?? []).map((c) => String(c[1])), pick: t.pick?.findIndex((p) => p[1] === 3), text: PROSE });
     }
+    await drama(run);
     const { meeting } = run.endMonth();
     if (meeting) {
       await run.speak(run.meeting(), PROSE);

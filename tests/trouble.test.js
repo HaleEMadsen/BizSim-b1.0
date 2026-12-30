@@ -3,10 +3,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "crisis", "sidelined", "reading", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, weighNote, MOMENTS, SIDES, PRESSURE, GLOSSARY } = globalThis;
 
+const { drama } = require("./play.js");
 const bad = /undefined|NaN|\[object|Infinity/;
 const GOOD = (first) => `This morning by the printer ${first} said "I'd be careful if I were you". I said that I didn't know what they meant, and left. Nobody else was there.`;
 const PROSE = "I spoke to both, and to a witness nearby. We can't know who is right, so treat them the same, put it in writing, keep it quiet, and make sure that nobody is punished for speaking up.";
@@ -37,6 +38,7 @@ async function until(run, month, { note = null, answers = null, way = "refuse", 
       assert.doesNotMatch(t.brief, bad, w.key);
       await run.submit(w.key, { calc: (t.calc ?? []).map((c) => String(c[1])), pick: pick && w.kind === "trouble" ? pick : t.pick?.findIndex((p) => p[1] === 3), text: PROSE });
     }
+    await drama(run);
     const { meeting } = run.endMonth();
     if (meeting) {
       await run.speak(run.meeting(), PROSE);

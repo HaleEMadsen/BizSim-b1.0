@@ -55,6 +55,32 @@
       hide();
     }
 
+    /** The CEO keeps the player back after a meeting. The meeting is planned again, so it reads the same. */
+    async function reading(run, keep) {
+      effect("door");
+      await playReading({ stage: stage(run, "After the meeting", [run.boss.id]), run, lines: run.meeting().lines, keep });
+      hide();
+    }
+
+    /** A conversation that was decided beforehand. Resolves to whether the player is still employed. */
+    async function parting(run, keep) {
+      const [row, inside] = pressed("Go in");
+      show("card", make("article", {}, make("p", { className: "over" }, run.ledger.nameOf(run.state.month)), make("h2", {}, "Have you got a minute?"), make("p", {}, `It's in the diary for ten past nine, with no subject. When you get there, ${run.headOf("hr").name} is sitting next to ${run.boss.first}, and there's a folder on the table.`), row));
+      root.querySelector("button").focus();
+      await inside;
+      effect("door");
+      const out = await playParting({ stage: stage(run, "The small meeting room", run.sidelined.talk().present), run, keep });
+      const [end, done] = pressed(out.over ? "Clear your desk" : "Back to your desk");
+      show("card", make("article", {}, make("p", { className: "over" }, out.over ? "By mutual consent" : "You're staying"), make("h2", {}, out.over ? "Out by Friday" : "For now"),
+        out.over ? make("p", {}, `${out.terms.text} ${out.reason}`) : make("p", {}, "It's rare. It worked because there were dates, or friends, or work that spoke for you, and because you stayed calm. Now it has to go on working."),
+        make("h3", {}, "What the signs had been"), signsOf(out.signs), make("p", { className: "note" }, "One of these means nothing. It happens to everybody. It's when they come one after another, and always from the same direction, that somebody has made up their mind."), end));
+      root.querySelector("button").focus({ preventScroll: true });
+      root.scrollTop = 0;
+      await done;
+      hide();
+      return !out.over;
+    }
+
     // ---- the meeting
 
     async function meeting(run, keep) {
@@ -246,9 +272,10 @@
         d.surely?.count && ["Sure, and right", `${d.surely.said}% / ${d.surely.right}%`], d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)], run.trail.promises.length && ["Promises kept", `${run.trail.tally().kept} of ${run.trail.tally().kept + run.trail.tally().broken}`],
       ].filter(Boolean);
       show("verdict", make("article", {},
-        make("p", { className: "over" }, d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
+        make("p", { className: "over" }, d.parting ? "Eight in the morning, a cardboard box" : d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
         make("p", { className: "lead" }, `${d.title}. ${d.meaning}`),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), ...paragraphs(words.letter), words.pattern ? make("p", {}, words.pattern) : null),
+        d.parting ? make("section", {}, make("h2", {}, "What you could have seen coming"), signsOf(d.parting.signs)) : null,
         make("section", {}, make("h2", {}, "Your five years"), make("div", { className: "tiles" }, tiles.map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
           d.trail.length > 1 ? make("div", { className: "charts" },
             dataChart(d.trail.map((t) => [label(t.n), t.average, `${t.done} handed in`]), { title: "Your average mark, quarter by quarter", range: [0, 100], format: (v) => String(Math.round(v)) }),
@@ -277,7 +304,7 @@
       await done;
     }
 
-    return { ...sittings, hard, haggle, moment, counsel, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

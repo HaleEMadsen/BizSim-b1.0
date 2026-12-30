@@ -90,6 +90,39 @@ A note is kept, sent to the person as an email, or written as a real Google Doc,
 Notes can't be changed afterwards. Promises are noticed in conversation ("I'll find out about..."), and so is making good on
 them. One that's forgotten costs regard, and that person stops helping until it's put right.
 
+## Crises
+
+`src/crisis.js` runs them and `src/library/crises.js` holds the twelve: breaches, outages and hostile stories. A career
+has one to four, never before quarter 3. A third of them are small, and blowing those up is a mistake too.
+
+It moves when the player does, but a clock inside the story counts every step. Facts come in from people who have checked,
+think so, or heard it from somebody, and at least one is always false. Asking whoever could settle it takes minutes, and
+walking over is cheaper than ringing. The player says what to do first, then sorts each fact into "we know", "we're still
+checking" and "keep it in here", and writes the CEO's statement. Something false that was stated as certain comes back
+later. In between come one or two turns drawn afresh, such as a lawyer who wants silence, or a reporter who hangs up after 75
+seconds. The mark is 46% the statement (truth, words and speed), 16% the first move, 18% what is changed afterwards, and the
+rest what came between. The month can't end while one is going on.
+
+## Managing people out
+
+`src/sidelined.js`. **Somebody else:** once or twice, between quarters 5 and 17, a head asks the player privately to help
+ease somebody out. There's always a reason that the letter leaves out, and three people who may give it away. Going along, an
+open process, a warning and going to the CEO are each the wisest in some case and foolish in another. It ends months later.
+
+**The player:** possible from quarter 6 to 17, once at most. It takes a long slump (trust under 40, poor work and a poor
+impression) or a rival head who dislikes them, isn't too honest, and has cause to feel threatened. Even then it's a chance of
+a few percent a quarter. Signs come for at least five months. Good work, friends among the heads and a word with the CEO turn
+it round; notes and patience help at the end; accusations make it worse. In simulated careers nobody with good or decent
+marks lost the job over it, and about two in three of the hopeless did. Everybody gets a sign or two that means nothing.
+
+## Reading the room
+
+`src/reading.js`. In about a third of the quarterly meetings, two or three lines have something going on underneath, or look
+as if they had. The CEO then asks the player privately who held the power and who was keeping something back. Nothing is said
+about whether it was right until two to four months later, when what people did shows it. What the player said can get out:
+that depends on the CEO's gossip and integrity, on harsh words, and on who might have been listening. The thin-skinned never
+forgive it. The honest sometimes thank you.
+
 ## The analyst
 
 Only the Chief of Staff has one. The player briefs them on an assignment, waits a minute or two, and gets a draft with
@@ -217,6 +250,7 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | A meeting the player runs: what the room says | Haiku | Each line |
 | A private word with the CEO, and the yearly review across the desk | Haiku | Each line |
 | The player's own rules, checked | Sonnet | Once a year |
+| The statement in a crisis, a favour refused or granted, a private opinion: marked | Sonnet | Once each |
 | The analyst's draft, in words | Haiku | Once per draft |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |

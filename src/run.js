@@ -56,6 +56,18 @@
     const quarter = () => ledger.quarterOf(Math.max(1, state.month));
     const last = () => state.month >= ledger.months;
     const hard = createHard({ state, crew, boss, firstId: people.length + directors.length, roll, live, ask, ceo, career, lore, journal, buzz, pacing, holder: (title) => holder(title), ledger, post: (item) => post(item), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), seen });
+    /** What the features that make drama borrow from the run. */
+    const lent = {
+      ledger, crew, boss, pacing, roll, seen, buzz, journal, career, ceo, person, headOf, ask, judge, quarter, situation: () => situation(), holder: (title) => holder(title), post: (item) => post(item),
+      learnTerms: (list) => learnTerms(list), month: () => state.month, take: (to) => take(to), blindSpot: () => state.blindspot?.id ?? null,
+      file: (note) => trail.add(note), mailOf: (sign) => state.mail.find((item) => item.sign === sign)?.text.split("\n")[0] ?? "",
+    };
+    const crises = createCrises((state.crises ??= {}), lent);
+    const sidelined = createSidelined((state.sidelined ??= {}), lent);
+    const reading = createReading((state.reading ??= {}), lent);
+    // How many there can be is settled for each career, so that nobody can count on another.
+    pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
+    pacing.offer("sidelining", { share: 2, most: roll("sidelinings").pick([1, 2, 2]), from: 5, to: 17 });
     const analyst = createAnalyst({ state, id: ANALYST, boss, career, crew, roll, live, ask, post: (item) => post(item), quarter, task: (key) => task(key) });
     const blindspot = createBlindspot({ state: (state.blindspot ??= {}), ceo, boss, crew, lore, career, buzz, headOf, roll, post: (item) => post(item), now: () => state.month, quarter, busy: (m) => pacing.busy(m) });
     const chairing = createChairing({ state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder: (title) => holder(title), headOf, post: (item) => post(item), quarter, learnTerms: (list) => learnTerms(list), seen });
@@ -68,8 +80,8 @@
 
     // ---- post
 
-    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, trouble: about = null, chair = null }) {
-      const item = { hard: sitting, trouble: about, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
+    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, trouble: about = null, chair = null, ...more }) {
+      const item = { ...more, hard: sitting, trouble: about, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
       if (state.mail.length > 160) state.mail.splice(0, state.mail.length - 160);
       return item;
@@ -231,6 +243,14 @@
       }
     }
 
+    /** Something meant for the player goes to somebody else, before they've seen it. Returns its title. */
+    function take(to) {
+      const work = all().find((w) => w.status === "later" && w.kind === "lib" && w.critical < 3);
+      if (!work) return null;
+      Object.assign(work, { status: "moved", to: to.name });
+      return work.title;
+    }
+
     const all = () => state.order.map((key) => state.work[key]);
     const open = () => all().filter((w) => w.status === "open");
     const finished = () => all().filter((w) => ["done", "skipped"].includes(w.status));
@@ -277,6 +297,11 @@
       for (let k = 0; k < 2; k++) lore.spread();
       trail.open(m);
       const departures = hard.departures().map((id) => depart(id, "let go"));
+      for (const id of sidelined.endings(m)) departures.push(depart(id, "managed out"));
+      crises.plan(m);
+      sidelined.plan(m);
+      sidelined.month(m, n, starts);
+      reading.month(m);
       for (const id of trouble.leaving()) departures.push(depart(id, "left"));
       for (const event of lore.plots(m, n)) {
         if (event.open) buzz.stir({ ...event.open, heat: 2 });
@@ -534,6 +559,7 @@ Reply with the words of your email and nothing else.`;
         if (clue) list.push({ key: "surprise", title: s.title, text: clue[1], heard: state.surprise.heard.some((h) => h.who === p.id) });
         else list.push({ key: "surprise", title: s.title, text: null, heard: false });
       }
+      list.push(...crises.topics(p), ...sidelined.topics(p));
       const dept = Object.keys(HEADS).find((id) => HEADS[id] === p.job.title);
       for (const work of open()) {
         if (work.kind === "parley") {
@@ -559,6 +585,8 @@ Reply with the words of your email and nothing else.`;
         state.surprise.heard.push({ who: p.id, name: p.name, title: p.job.title, say, text: topic.text });
         return;
       }
+      if (topic.key.startsWith("crisis:")) return void crises.learn(topic.key.slice(7), "ask");
+      if (topic.key.startsWith("ease:")) return void (topic.text && sidelined.hear(topic.key, p, say));
       const work = state.work[topic.key];
       if (!work || !topic.text || work.notes.some((note) => note.who === p.id)) return;
       work.notes.push({ who: p.id, name: p.name, title: p.job.title, say, text: topic.text });
@@ -590,9 +618,11 @@ Reply with the words of your email and nothing else.`;
 
     // ---- surprises
 
-    /** Time passing in the office. Returns "starts", "minute" or "over" when something happens. */
+    /** Time passing in the office. Returns "starts", "minute" or "over" for a surprise, and "breaks" or "missed" for a crisis. */
     function tick(dt) {
       state.played += dt;
+      const news = crises.tick(dt);
+      if (news) return news;
       if (state.waiting && !state.surprise && (state.waiting.after -= dt) <= 0) {
         const s = SURPRISES.find((item) => item.id === state.waiting.id);
         state.surprise = { id: s.id, left: s.minutes * 60, heard: [], over: false };
@@ -648,11 +678,15 @@ Reply with the words of your email and nothing else.`;
     // ---- the end of a month and of a quarter
 
     /** What would be left undone if the month ended now. */
-    const unfinished = () => [...open().filter((w) => w.due <= state.month && !w.id?.startsWith?.("own-pay")), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 })), ...chairing.waiting().map((item) => ({ key: "chair", title: chairing.titleOf(item), critical: 2 }))];
+    const unfinished = () => [...open().filter((w) => w.due <= state.month && !w.id?.startsWith?.("own-pay")), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 })), ...chairing.waiting().map((item) => ({ key: "chair", title: chairing.titleOf(item), critical: 2 })), ...sidelined.waiting().filter((item) => item.due <= state.month).map((item) => ({ key: "ease", title: `A favour for ${item.cast.a.name}`, critical: 1 }))];
 
-    /** Call it a month. Returns { meeting: true } if there's one to go to first. */
+    /** Call it a month. Returns { meeting: true } if there's one to go to first, and { crisis: true } if nobody's going home yet. */
     function endMonth() {
       if (state.phase !== "work") return { meeting: state.phase === "meeting" };
+      if (crises.active()) {
+        crises.hurry();
+        return { crisis: true };
+      }
       if (state.surprise) report(-1);
       for (const work of open()) if (work.due <= state.month && !(work.kind === "parley" && parley.lapse(work))) drop(work, false);
       for (const item of hard.waiting()) hard.miss(item);
@@ -670,6 +704,7 @@ Reply with the words of your email and nothing else.`;
       const n = quarter();
       const events = [2, 1, 0].flatMap((k) => eventsIn(n * 3 - k));
       const plan = planMeeting({ ledger, n, dice: roll(`meeting-${n}`), crew, story: stories[n - 1], stories, directors, ceoStyle: ceo.style, used: state.asked, events });
+      reading.weave(plan);
       const ids = state.board?.[n / 4];
       if (ids) grill(plan, ids, state.work[`board-${n / 4}`]);
       return plan;
@@ -930,6 +965,16 @@ Answer with one line of JSON and nothing else:
       }
     }
 
+    /** The conversation about leaving has been had. It may be the end: see sidelined.js. */
+    function leave(id) {
+      const out = sidelined.decide(id);
+      if (out.over) {
+        state.phase = "fired";
+        state.parting = { terms: out.terms, reason: out.reason };
+      }
+      return out;
+    }
+
     /** On to the next month, or to the end. */
     function goOn() {
       if (state.phase === "fired") return null;
@@ -966,7 +1011,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      hard, chairing, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness,
+      hard, chairing, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

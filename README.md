@@ -70,6 +70,10 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/blindspot.js`, `src/library/flaws.js` | The CEO's one real weakness, its signs, and being told about it |
 | `src/sitdown.js`, `src/lessons.js` | The yearly review across the CEO's desk, and the player's own three rules |
 | `src/sittings.js` | The screens for those three |
+| `src/pacing.js` | One limit on drama, shared by everything that makes any |
+| `src/crisis.js`, `src/library/crises.js`, `src/warroom.js` | Breaches, outages and hostile stories: the rules, the cases, and the file they're run from |
+| `src/sidelined.js`, `src/library/sidelining.js`, `src/quietly.js` | Managing somebody out, and being managed out: the rules, the cases and signs, and the pages on the computer |
+| `src/reading.js`, `src/library/undercurrents.js`, `src/privately.js` | What goes on under a meeting, the CEO's private question about it, and the talk at the door |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
 | `src/store.js`, `src/dom.js`, `src/rng.js` | Saving, page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |
