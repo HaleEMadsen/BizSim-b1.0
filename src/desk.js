@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onMonth, onClose, keep, effect }) {
+  function createDesk({ root, run: current, portrait, helper, onMonth, onClose, keep, effect, google }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -37,8 +37,9 @@
     const clock = make("div", { className: "clock" });
     root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
 
+    const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
     const APPS = [
-      ["post", "Post", () => post()], ["work", "Work", () => work()], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
+      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
       ["news", "World news", () => news()], ["people", "People", () => staff()], ["terms", "Glossary", () => terms()], ["record", "My record", () => record()], ["quill", "Quill, the helper", () => quill()],
     ];
 
@@ -74,6 +75,7 @@
           whole?.table && dataTable(whole.table),
         );
         if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
+        if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
         if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
         return;
       }
@@ -118,7 +120,9 @@
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? " · The CEO says that this one matters" : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(t.brief)), t.table && dataTable(t.table),
+        ...files.panel(key, t, draft, save),
       );
+      let without = false; // hand it in though the file can't be read
       const form = make("form", { onsubmit: (e) => { e.preventDefault(); hand(); } });
       if (t.calc) form.append(make("fieldset", {}, make("legend", {}, "Work it out"), t.calc.map(([label, , unit], n) => make("label", { className: "sum" }, make("span", {}, label), make("input", {
         type: "text", inputMode: "decimal", autocomplete: "off", value: draft.calc[n] ?? "", oninput: (e) => { draft.calc[n] = e.target.value; save(); },
@@ -144,19 +148,34 @@
       put(asking(item));
 
       async function hand() {
-        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean);
+        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean) && !draft.paper && !draft.pasted?.trim();
         if (empty) {
           status.hidden = false;
           status.textContent = "There's nothing on the page yet.";
           return;
         }
-        for (const field of form.elements) field.disabled = true;
+        const lock = (on) => { for (const field of form.elements) field.disabled = on; };
+        lock(true);
         status.hidden = false;
         status.className = "alert thinking";
+        const mine = run;
+        let paper = null;
+        if (!without) {
+          try {
+            if (draft.paper) status.textContent = "Fetching your file from Google";
+            paper = await files.gather(t, draft);
+          } catch (error) {
+            lock(false);
+            status.className = "alert";
+            status.textContent = `${error.message} Or press again to hand it in without the file.`;
+            without = true;
+            return;
+          }
+          if (mine !== run) return;
+        }
         status.textContent = `${run.boss.first} is reading it`;
         effect("paper");
-        const mine = run;
-        await run.submit(key, draft);
+        await run.submit(key, { ...draft, paper });
         delete item.draft;
         keep();
         if (mine === run && !root.hidden && app === "work" && viewing === key) show("work", key);
@@ -253,12 +272,14 @@
         const row = make("div", { className: `part ${state}` });
         if (part.kind === "calc") row.append(make("b", {}, part.label), make("p", {}, state === "right" ? `${part.given}. ${part.note}` : `You said ${part.given}. It's ${part.right}. ${part.note}`));
         else if (part.kind === "pick") row.append(make("b", {}, part.given), make("p", {}, part.why), state !== "right" && make("p", {}, `I'd have picked: ${part.right}. ${part.rightWhy}`) || "");
+        else if (part.kind === "check") row.append(make("b", {}, part.label), make("p", {}, part.note));
         else if (part.kind === "rank") row.append(make("b", {}, part.note), make("ol", {}, part.right.map((text) => make("li", {}, text))));
         else if (part.kind === "split") row.append(make("b", {}, part.note), dataTable([["", "You", "I'd say"], ...part.rows.map((r) => [r.name, r.given, `${r.low} to ${r.high}`])]), ...part.rows.map((r) => make("p", {}, `${r.name}: ${r.why}`)));
         else if (part.kind === "spot") row.append(make("b", {}, part.note), ...part.rows.map((r) => make("p", { className: r.wrong === r.marked ? "ok" : "off" }, `${r.wrong ? "✗" : "✓"} ${r.text} ${r.why}`)));
         list.append(row);
       }
       if (result.parts.length) put(list);
+      if (answer?.paper) put(make("p", {}, "You sent: ", answer.paper.url ? files.link(answer.paper, answer.paper.title) : answer.paper.title));
       if (answer?.text) put(make("section", {}, make("h3", {}, "What you wrote"), make("blockquote", {}, ...paragraphs(answer.text))));
       put(make("section", {}, w.strong && make("p", {}, make("b", {}, "Best in it: "), w.strong), w.better && make("p", {}, make("b", {}, "To improve: "), w.better)));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
@@ -306,29 +327,30 @@
 
     // ---- the books
 
+    let span = "all"; // how far back the tables go
+    /** Everything there is, or the latest stretch. Trends need the first, a quick look the second. */
+    const reach = (few) => make("div", { className: "toggle", role: "group", "aria-label": "How far back" }, [["all", "As far back as we have"], ["few", few]].map(([id, label]) => make("button", { type: "button", className: span === id ? "on" : "", "aria-pressed": String(span === id), onclick: () => { span = id; show(); } }, label)));
+
     function books() {
-      const n = run.books.closed;
-      const q = (k) => run.ledger.quarter(k);
-      put(...heading("The books", "In thousands of dollars. A quarter shows up here once it's closed."));
-      if (!n) {
-        put(make("p", {}, "No quarter has closed since you came. These are the four before."), dataTable([["Revenue", "4 ago", "3 ago", "2 ago", "Latest"], ["Total", ...[3, 2, 1, 0].map((k) => run.ledger.revenueOf(-k).toLocaleString("en-US"))]]));
-        const o = run.ledger.opening;
-        put(make("h3", {}, "On your first day"), dataTable([["", "$K"], ...[["Cash", o.cash], ["Accounts receivable", o.receivables], ["Accounts payable", o.payables], ["Deferred revenue", o.deferred], ["Debt", o.debt ?? 0]].map(([name, value]) => [name, value.toLocaleString("en-US")])]));
-        put(make("p", { className: "note" }, "The filing cabinets in Finance hold this month's statements."));
-        return;
-      }
-      const from = Math.max(1, n - 4);
-      const list = Array.from({ length: n - from + 1 }, (_, k) => q(from + k));
-      const cell = (value) => (value === null || value === undefined ? "\u2013" : value < 0 ? `(${Math.abs(value).toLocaleString("en-US")})` : value.toLocaleString("en-US"));
-      const heads = list.map((x) => `Y${x.year} Q${x.inYear}`);
+      const papers = run.papers();
+      const all = papers.quarters.map(papers.quarter);
+      put(...heading("The books", "In thousands of dollars. A quarter shows up here once it's closed. Y0 is the year before you came, and a dash means that nobody could find the figure."));
+      if (!run.books.closed) put(make("p", { className: "note" }, "No quarter has closed since you came. The filing cabinets in Finance hold this month's statements."));
+      const list = span === "all" ? all : all.slice(-5);
+      const cell = (value) => (value === null || value === undefined || Number.isNaN(value) ? "\u2013" : value < 0 ? `(${Math.abs(value).toLocaleString("en-US")})` : value.toLocaleString("en-US"));
+      const heads = list.map((x) => x.label);
       const rows = (pairs) => pairs.map(([name, get]) => [name, ...list.map((x) => (typeof get(x) === "string" ? get(x) : cell(get(x))))]);
-      const all = Array.from({ length: n }, (_, k) => q(k + 1));
-      const pick = (name, format, get, kind) => dataChart(all.map((x) => [`Y${x.year}Q${x.inYear}`, get(x)]), { title: name, format, kind });
+      const pick = (name, format, get, kind) => dataChart(all.filter((x) => Number.isFinite(get(x)) && (x.n > 0 || get(x) !== 0)).map((x) => [x.label.replace(" ", ""), get(x)]), { title: name, format, kind });
+      const yoy = (x) => (x.n > 0 ? x.revenue / papers.quarter(x.n - 4).revenue - 1 : null);
+      const known = (x) => x.assets !== null && x.assets !== undefined;
+      const wide = (table) => dataTable(table, { className: "wide" });
       put(
-        make("div", { className: "charts" }, pick("Revenue each quarter", moneyShort, (x) => x.revenue, "bar"), pick("Net result", moneyShort, (x) => x.net, "bar"), pick("Cash and securities", moneyShort, (x) => x.cash, "line")),
-        make("h3", {}, "Income statement"), dataTable([["$K", ...heads], ...rows([["Revenue", (x) => x.revenue], ["Cost of service", (x) => -x.service], ["Gross profit", (x) => x.gross], ["Gross margin", (x) => percent(x.margin, 1)], ["Sales and marketing", (x) => -x.selling], ["Research and development", (x) => -x.research], ["General and administrative", (x) => -x.admin], ["One-off costs", (x) => -(x.other ?? 0)], ["Operating result", (x) => x.operating], ["Net result", (x) => x.net], ["Budgeted revenue", (x) => x.budget], ["Against budget", (x) => `${x.revenue >= x.budget ? "+" : "\u2212"}${percent(Math.abs(x.revenue / x.budget - 1), 1)}`], ["Growth on a year ago", (x) => percent(x.yoy, 1)]])]),
-        make("h3", {}, "Cash flow"), dataTable([["$K", ...heads], ...rows([["From operations", (x) => x.operations], ["From investing", (x) => x.investing], ["From financing", (x) => x.financing], ["Pay in shares, no cash", (x) => x.shareBased]])]),
-        make("h3", {}, "Balance sheet"), dataTable([["$K", ...heads], ...rows([["Cash and securities", (x) => x.cash], ["Receivables", (x) => x.receivables], ["Equipment", (x) => x.equipment], ["Total assets", (x) => x.assets], ["Payables", (x) => x.payables], ["Deferred revenue", (x) => x.deferred], ["Debt", (x) => x.debt], ["Total liabilities", (x) => x.liabilities], ["Shareholders' equity", (x) => x.assets - x.liabilities]])]),
+        make("div", { className: "charts" }, pick("Revenue each quarter", moneyShort, (x) => x.revenue, "bar"), pick("Net result", moneyShort, (x) => x.net, "bar"), pick("Cash and securities", moneyShort, (x) => (known(x) ? x.cash : null), "line"), all.length > 5 && pick("Growth on a year ago", (v) => percent(v), yoy, "line"), pick("Sales and marketing, share of revenue", (v) => percent(v), (x) => x.selling / x.revenue, "line")),
+        reach("Last five quarters"),
+        make("h3", {}, "Income statement"), wide([["$K", ...heads], ...rows([["Revenue", (x) => x.revenue], ["Cost of service", (x) => -x.service], ["Gross profit", (x) => x.gross], ["Gross margin", (x) => percent(x.margin, 1)], ["Sales and marketing", (x) => -x.selling], ["Research and development", (x) => -x.research], ["General and administrative", (x) => -x.admin], ["One-off costs", (x) => -(x.other ?? 0) || 0], ["Operating result", (x) => x.operating], ["Net result", (x) => x.net], ["Budgeted revenue", (x) => x.budget], ["Against budget", (x) => `${x.revenue >= x.budget ? "+" : "\u2212"}${percent(Math.abs(x.revenue / x.budget - 1), 1)}`], ["Growth on a year ago", (x) => (yoy(x) === null ? null : percent(yoy(x), 1))]])]),
+        make("h3", {}, "Cash flow"), wide([["$K", ...heads], ...rows([["From operations", (x) => x.operations], ["From investing", (x) => x.investing], ["From financing", (x) => x.financing], ["Pay in shares, no cash", (x) => x.shareBased]])]),
+        make("h3", {}, "Balance sheet"), wide([["$K", ...heads], ...rows([["Cash and securities", (x) => (known(x) ? x.cash : null)], ["Receivables", (x) => x.receivables], ["Equipment", (x) => x.equipment], ["Total assets", (x) => x.assets], ["Payables", (x) => x.payables], ["Deferred revenue", (x) => x.deferred], ["Debt", (x) => (known(x) ? x.debt ?? 0 : null)], ["Total liabilities", (x) => x.liabilities], ["Shareholders' equity", (x) => (known(x) ? x.assets - x.liabilities : null)]])]),
+        make("p", { className: "note" }, "Finance's workbook goes down to single accounts. "), make("button", { type: "button", onclick: () => show("files", "finance") }, "Open the finance pack"),
       );
     }
 
@@ -336,14 +358,18 @@
 
     function customers() {
       const m = run.state.month;
-      const months = Array.from({ length: Math.min(12, m) }, (_, k) => run.ledger.month(m - Math.min(12, m) + 1 + k));
-      const now = months.at(-1);
-      const label = (x) => run.ledger.nameOf(x.m).slice(0, 3);
+      const every = Array.from({ length: m }, (_, k) => run.ledger.month(k + 1));
+      const now = every.at(-1);
+      const papers = run.papers();
+      const short = (k) => papers.monthName(k).replace(/ 20/, " \u2019");
       put(...heading("Customers", `${now.customers.total} of them, paying $${now.customers.pays.toLocaleString("en-US")} a month on average.`));
       put(make("div", { className: "tiles" }, [["Monthly recurring revenue", dollars(now.mrr)], ["A year's worth of that", dollars(now.mrr * 12)], ["Kept and grown over a year", percent(now.retention)], ["Pipeline against need", `${now.pipeline.cover} times`], ["Uptime", `${now.uptime}%`], ["Support tickets", String(now.tickets)]].map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))));
-      put(make("div", { className: "charts" }, dataChart(run.ledger.lastYear(m).map((value, k) => [run.ledger.nameOf(m - 11 + k).slice(0, 3), value]), { title: "Recurring revenue, last twelve months", format: moneyShort }), months.length > 1 && dataChart(months.map((x) => [label(x), x.lost / x.was]), { title: "Revenue lost each month, as a share", format: (v) => percent(v, 1) }), months.length > 1 && dataChart(months.map((x) => [label(x), x.tickets]), { title: "Support tickets", kind: "bar", format: (v) => String(Math.round(v)) })));
-      put(make("h3", {}, "What moved it"), dataTable([["$K", ...months.slice(-5).map((x) => run.ledger.nameOf(x.m).split(" ")[0])], ["Before", ...months.slice(-5).map((x) => x.was.toLocaleString("en-US"))], ["New customers", ...months.slice(-5).map((x) => `+${x.won}`)], ["Existing ones buying more", ...months.slice(-5).map((x) => `+${x.expanded}`)], ["Lost", ...months.slice(-5).map((x) => `\u2212${x.lost}`)], ["After", ...months.slice(-5).map((x) => x.mrr.toLocaleString("en-US"))]]));
-      put(make("h3", {}, "The funnel this month"), dataTable([["Leads", "Meetings", "Proposals", "Signed", "Left us"], [now.pipeline.leads, now.pipeline.meetings, now.pipeline.proposals, now.pipeline.signed, now.customers.lost]]));
+      const line = (title, format, get, kind) => every.length > 1 && dataChart(every.map((x) => [short(x.m), get(x)]), { title, format, kind });
+      put(make("div", { className: "charts" }, dataChart(Array.from({ length: m + 12 }, (_, k) => [short(k - 11), run.ledger.revenueIn(k - 11)]), { title: "Recurring revenue each month", format: moneyShort }), line("Revenue lost each month, as a share", (v) => percent(v, 1), (x) => x.lost / x.was), line("New customers each month", (v) => String(Math.round(v)), (x) => x.customers.won, "bar"), line("Pipeline against need", (v) => `${v.toFixed(1)}x`, (x) => x.pipeline.cover), line("Support tickets", (v) => String(Math.round(v)), (x) => x.tickets, "bar")));
+      const list = (span === "all" ? every : every.slice(-6)).slice().reverse();
+      put(reach("Last six months"), make("h3", {}, "What moved it"), dataTable([["$K", "Before", "New customers", "Bought more", "Lost", "After"], ...list.map((x) => [short(x.m), x.was.toLocaleString("en-US"), `+${x.won}`, `+${x.expanded}`, `\u2212${x.lost}`, x.mrr.toLocaleString("en-US")])]));
+      put(make("h3", {}, "The funnel"), dataTable([["", "Leads", "Meetings", "Proposals", "Signed", "Left us"], ...list.map((x) => [short(x.m), x.pipeline.leads, x.pipeline.meetings, x.pipeline.proposals, x.pipeline.signed, x.customers.lost])]));
+      put(make("p", { className: "note" }, "Sales keeps a workbook with the larger customers in it, one by one. "), make("button", { type: "button", onclick: () => show("files", "customers") }, "Open the customer workbook"));
     }
 
     // ---- news

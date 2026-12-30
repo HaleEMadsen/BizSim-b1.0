@@ -3,10 +3,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
-for (const name of ["rng", "ledger", "people", "relations", "repute"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "surprises", "glossary"])
+require("../assets/detail.js");
+for (const name of ["rng", "ledger", "people", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "glossary"])
   require(`../src/library/${name}.js`);
-const { LIBRARY, SURPRISES, STORIES, GLOSSARY, WORLD_EVENTS, JOBS, createLedger, createDice, createRandom, dollars, percent } = globalThis;
+const { LIBRARY, SURPRISES, STORIES, GLOSSARY, WORLD_EVENTS, JOBS, createLedger, createDice, createRandom, dollars, percent, createPapers } = globalThis;
 
 const HISTORIES = ["winner", "plodder", "cautionary-tale"];
 const UNITS = ["%", "$K", "$M", "$", "months", "x", "", "people", "weeks", "days"];
@@ -16,6 +17,7 @@ const bad = /undefined|NaN|null|Infinity|\[object/;
 function check(task, x, label) {
   const brief = text(task.brief, x);
   assert.ok(brief && !bad.test(brief), `${label}: ${brief}`);
+  assert.ok(!bad.test(text(task.ceo, x)), `${label}: ${text(task.ceo, x)}`);
   assert.ok(task.title && task.ceo && task.teach.length && task.looks.length, label);
   for (const term of task.teach) assert.ok(GLOSSARY[term], `${label}: no meaning for ${term}`);
   const table = text(task.table, x);
@@ -26,7 +28,7 @@ function check(task, x, label) {
     assert.ok(UNITS.includes(unit), `${label}: ${unit}`);
   }
   for (const look of task.looks) for (const pattern of look.split("|").slice(1)) assert.doesNotThrow(() => new RegExp(pattern, "i"), label);
-  assert.ok(task.calc || task.pick || task.rank || task.split || task.spot || task.write, `${label}: nothing to do`);
+  assert.ok(task.calc || task.pick || task.rank || task.split || task.spot || task.make || task.write, `${label}: nothing to do`);
 }
 
 test("every general task works wherever it can come up", () => {
@@ -42,7 +44,7 @@ test("every general task works wherever it can come up", () => {
         const [from, to] = task.q || [1, 20];
         if (n < from || n > to || (task.fit && !(task.fit(c) > 0))) continue;
         places++;
-        const x = { c, q: (k) => ledger.quarter(k), $: dollars, pct: percent, n: {}, v: task.roll ? task.roll(createDice(createRandom(n)), c) : {} };
+        const x = { c, q: (k) => ledger.quarter(k), $: dollars, pct: percent, n: {}, v: task.roll ? task.roll(createDice(createRandom(n)), c) : {}, papers: createPapers({ ledger, seed: n, closed: n - 1, month: n * 3 - 1 }) };
         check(task, x, `${task.id} in ${history} Q${n}`);
       }
     }
