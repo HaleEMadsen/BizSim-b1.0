@@ -631,11 +631,15 @@
     if (notice?.kind === "cut-in") {
       if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
     } else if (notice && notice.who) say(LINES[notice.kind](notice));
-    const remark = staff.takeRemark();
+    let remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
     if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
       chat.cutOff(remark.text.slice(1, -1));
       return;
+    }
+    if (remark?.kind === "fussing") {
+      if (!chat.active() || chat.person().who.name === remark.from) say(remark.text);
+      remark = null; // and that is all: nobody breaks off over it
     }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);

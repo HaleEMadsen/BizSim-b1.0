@@ -205,7 +205,7 @@ ${outlook(p, airing)}
 
 RIGHT NOW
 You are in ${PLACES[room]}, ${doing}. ${load(p.busyness)}${mood ? ` You are feeling ${mood}.` : ""}
-${facts.join(" ")}${close ? "\nThe apprentice is standing much too close to you, and it makes you uncomfortable. Mention it, or lean away, or be short with them. It colours everything they say." : ""}
+${facts.join(" ")}${close ? "\nThe apprentice is standing much too close to you, and it makes you uncomfortable. Mention it, or lean away, or be short with them. It colours everything they say." : hearing ? "" : "\nThe apprentice is at an ordinary, polite distance. Don't complain that they are too close or in your space."}
 
 THE PERSON TALKING TO YOU
 ${standing}. You don't know their name unless they have told you. ${feeling(p.regard)}${p.hunch ? ` You have a superstition about them you would be embarrassed to admit: ${p.hunch.replace(/\byou\b/g, "they").replace(/\byour\b/g, "their")}.` : ""}

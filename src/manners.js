@@ -11,6 +11,7 @@
 
   // Personal space. Across a desk is about 55 away, and beside a chair about 30.
   const IN_THEIR_FACE = 30;
+  const ON_TOP = 22; // too near for anyone, however welcome
   const ERRAND = 15; // seconds anyone may stand at a printer or a bookshelf, whoever is beside it
   const AGE_WARY = { young: 0.35, old: -0.25 };
 
@@ -411,6 +412,7 @@
       p.withPlayer = false;
       p.pause = 0;
       p.nod = 0.7;
+      p.stared = 0; // looking at someone while they talk to you isn't staring
       quiet = Math.max(quiet, 60);
     }
 
@@ -430,16 +432,33 @@
       if (p.room !== player.room || p.nap || p.wants || p === visit?.who) return false;
       if (player.sitting || (player.using && !p.withPlayer)) return false;
       if (p.moving !== player.moving) return false; // one of them is only passing by
-      if (p.withPlayer && p.who.regard >= 0 && !isWoman(p)) return false; // a welcome chat
       const distance = gap(p, player);
-      if (isWoman(p)) return distance < 36 + Math.min(12, wary * 6);
+      if (p.withPlayer && p.who.regard >= 0 && !isWoman(p)) return distance < ON_TOP; // a welcome chat
+      if (isWoman(p)) return distance < IN_THEIR_FACE + Math.min(4, wary * 2);
       const [dx, dy] = World.DIRS[player.face] || [0, 0];
       return distance < IN_THEIR_FACE && (p.x - player.x) * dx + (p.y - player.y) * dy > 0;
     }
 
+    /**
+     * An arm's length away: near enough for the touchy to say something, and not near enough
+     * for them to be right. They say it once, and nothing comes of it.
+     */
+    function fusses(player, p, wary, dt) {
+      const near = isWoman(p) && wary > 0.9 && !p.warnings && !p.fussed && !p.close && p.room === player.room &&
+        !player.moving && !p.moving && !player.sitting && (p.withPlayer || !player.using) && !p.nap && !p.wants &&
+        p !== visit?.who && !visit?.near && !p.plan[0]?.meeting && gap(p, player) < 36 + Math.min(6, wary * 3);
+      p.hemmed = near ? (p.hemmed || 0) + dt : 0;
+      if (p.hemmed < 18 / wary || !near) return;
+      p.fussed = true;
+      if (random() > 0.35) return; // most of them let it pass
+      lookAt(p, player, 2);
+      p.hello = 1.6;
+      remark = { kind: "fussing", text: remarks.other("fussing", remarks.toneOf(p.who.traits)), from: p.who.name };
+    }
+
     /** Or staring at a woman from further off, which staff.js keeps count of. */
     const ogles = (player, p, wary) =>
-      isWoman(p) && p.room === player.room && p.ogled && p.stared > 5 / wary && !p.nap && !p.wants && !p.withPlayer &&
+      isWoman(p) && p.room === player.room && p.ogled && p.stared > 6 / wary && !p.nap && !p.wants && !p.withPlayer &&
       !player.moving && !player.sitting && !player.using && !p.talk && !p.plan[0]?.meeting && p !== visit?.who;
 
     /** Standing at something people have reason to stand at. */
@@ -458,6 +477,7 @@
      * harassment. She says so, or says nothing and goes straight to her supervisor. A man
      * takes about twice as long over it: a look, a scowl, and only then words. Walking past
      * is nothing, nor is waiting at the printer, and with your back turned it takes far longer.
+     * Only being right on top of them counts. At an arm's length the worst is a remark.
      */
     function personalSpace(dt, player) {
       errand = !player.moving && atSomething(player) ? errand + dt : 0;
@@ -466,13 +486,14 @@
       for (const p of people) {
         const wary = wariness(p);
         const close = (p.close = crowds(player, p, wary));
+        if (!excused) fusses(player, p, wary, dt);
         if (excused || (inHand && !p.warnings) || (!close && !ogles(player, p, wary))) {
           p.crowded = Math.max(0, (p.crowded || 0) - dt * 1.5);
           if (!p.crowded) p.uneasy = 0;
           continue;
         }
-        const base = (!isWoman(p) ? 13 : close ? 7 : 14) / wary;
-        const limit = p.withPlayer ? Math.min(20, base * 2) : base; // a chat buys some time
+        const base = (!isWoman(p) ? 10 : close ? 4.5 : 15) / wary;
+        const limit = p.withPlayer ? Math.min(16, base * 1.6) : base; // a chat buys a little time
         p.crowded = (p.crowded || 0) + dt * (faces(player, p) ? 1 : 0.35);
         thinkWorse(p, 0.3 * dt);
         if (p.crowded > limit * 0.4 && !p.uneasy) {

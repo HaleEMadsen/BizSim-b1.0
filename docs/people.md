@@ -241,8 +241,11 @@ off first and they come after you, into any room. Walk off again, or keep out of
 40 seconds, and they go straight to their own boss.
 
 **Too close.** Stand on top of someone and they mind. Across a desk is a proper distance;
-beside the chair is not. A woman takes it for harassment after about 7 seconds, a man for
-squaring up after about 13, and only if you are facing him, right up close. The time
+beside the chair is not. A woman takes it for harassment after about 4.5 seconds, a man for
+squaring up after about 10, and only if you are facing him. That is for being right up close:
+within about 30 of them, where a chair's width is 30 and across a desk is 55 or more. At an
+arm's length, up to about 42, the touchy may say something once, and nothing follows: no
+warning, no report, and nobody breaks off. The time
 shrinks with neuroticism, a poor opinion of you and, for women, youth, and grows with
 agreeableness *(all chosen)*. A woman also minds being stared at from
 further off: she takes it that you are checking her out. A look comes first, then a scowl,
@@ -258,8 +261,8 @@ passes the next report up instead. When it reaches the
 CEO there is a hearing (section 9), usually ending in a warning the first time and the sack
 the second. It is a case like any other, so those involved remember it, and word that you
 are a pervert gets round.
-A man who agreed to a chat and thinks well of you doesn't mind you close. A woman puts up
-with it for twice as long, says so, and then breaks off. The arrow keys still walk while the
+A man who agreed to a chat and thinks well of you minds only if you are almost on top of him.
+A woman puts up with it for half as long again, says so, and then breaks off. The arrow keys still walk while the
 line is empty, so you can step back. E can win back a warning.
 
 **The sack.** The CEO warns you once: for staying put after being let go, or for walking
