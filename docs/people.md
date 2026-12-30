@@ -62,6 +62,8 @@ Quotas for the whole company, drawn afresh each game:
 - **Sex:** 50–70% men, the rest women.
 - **Age:** 20–30% young, 50–60% middle-aged, the rest old. C-suite and VPs are never young.
 - **Race:** 70–90% white, the rest black or brown.
+- **Build:** 15% overweight, which is 7 of 46. An old colleague is about three times as likely
+  to be as a young one *(chosen)*. It takes 10 off their beauty, and shows in the sprite.
 
 Within the quotas, jobs lean:
 
@@ -292,6 +294,14 @@ talking to cuts in three times in ten, and so does anyone with a complaint for a
 seconds for an answer (C). It is about twelve times as likely if one of the player's open
 assignments touches their work. The outgoing do it more, as do those who like the player, and
 the busy less. Nobody does it twice in seven minutes. Walking on without a word is noticed.
+
+**The talk of the office.** Small news goes from friend to friend. Big news everybody has heard:
+a departure, a scandal that comes out, job cuts, a headline, and above all what happens to the
+player, such as a promotion, a formal warning, an accusation, or a triumph or a silence in a
+big meeting. It stays the talk of the office for one, two or four months by how big it was, and
+fades. Whoever the player talks to has a view of it. Unasked, somebody of middling gossip brings
+up big news about the player in up to about seven talks in ten, and other big news in four, the
+nosy and outgoing more. Each says it once. Now and then somebody walks up to say it *(chosen)*.
 
 **The Oracle.** It keeps a record of what a bystander would have seen and heard: words, faces,
 who was kept waiting, who walked off. It is told nothing about traits, regard or private

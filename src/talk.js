@@ -193,7 +193,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
       money ? `Monthly recurring revenue is about $${state.mrr.at(-1)}K, and there is $${(state.balance.cash / 1000).toFixed(1)}M in the bank.` : "",
     ].filter(Boolean);
     // What comes of the round system: who the player is by now, and what this person knows.
-    const { standing = "The CEO's new apprentice, who has just started", known = [], asks = [], tip = null, voice = "" } = office ?? {};
+    const { standing = "The CEO's new apprentice, who has just started", known = [], asks = [], tip = null, voice = "", talk = [] } = office ?? {};
     const talkative = p.traits.extraversion > 62 ? "one to three short sentences" : p.traits.extraversion < 38 ? "often just a few words, never more than one sentence" : "one or two short sentences";
     const record = hearing ? [] : onRecord(cases, p);
     return `You are writing the spoken lines of one character in an office comedy game. Stay inside this person's head. Everything they say must sound like a real colleague talking out loud at work, not like an assistant.
@@ -219,6 +219,8 @@ ${events.length ? `Lately:\n${events.map((e) => `- ${e}`).join("\n")}` : ""}
 
 ${known.length ? `WHAT YOU KNOW FROM AROUND THE OFFICE (you know nothing else about the company's affairs)
 ${known.map((f) => `- ${f.text}${f.from && f.hops ? ` (from ${f.from})` : ""}${f.secret > 1 ? " [secret: it would do harm if it got out. Only the indiscreet, or somebody who trusts them completely, would so much as hint at it]" : f.secret ? " [not for everyone]" : ""}`).join("\n")}
+` : ""}${talk.length ? `THE TALK OF THE OFFICE (everybody has heard this, and it's on people's minds. If the talk drifts that way you have a view, coloured by your nature, your politics, whom you like, and what you think of the apprentice. You only know what is said here. Don't add events)
+${talk.map((t) => `- ${t.text}${t.doubt ? " [nobody knows for sure what really happened. You may have a theory]" : ""}${t.you ? " (this is about the person you're talking to)" : ""}`).join("\n")}
 ` : ""}${asks.length ? `WHAT THE APPRENTICE IS WORKING ON, WHERE IT TOUCHES YOU (say nothing about it unless they bring it up)
 ${asks.map((a, n) => `${n + 1}. "${a.title}": ${a.text ? `you think this, and will say it in your own words if asked: "${a.text}"` : a.cold ? "you have a view, but you don't like them, so you won't share it" : a.defer ? `you've no view worth having. ${a.defer} would` : "you know nothing about it"}`).join("\n")}
 ` : ""}${tip ? `SOMETHING USEFUL YOU COULD TELL THEM (you rather like them. If the talk is friendly, take them aside and tell them quietly, once, in your own words): ${tip}
@@ -304,6 +306,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     let doubt = null; // something said that they have asked the player to explain, and may report
     let insults = 0;
     let denials = 0;
+    let aired = false; // whether they have brought up the talk of the office
 
     function weigh({ feel, note, about }) {
       const by = Math.max(-MOST - moved, Math.min(MOST - moved, feel));
@@ -346,14 +349,29 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     /** Whether something calls them away: seldom for the idle, and often for the swamped. */
     const calledAway = () => !hearing && !doubt && answers > 1 && random() < (who.busyness / 100) ** 2 * 0.3;
 
+    /** The talk of the office, if this is when they come out with it: in the first answer or two. */
+    function news(last, away, topic) {
+      if (hearing || aired || last || away || topic || doubt || answers > 2) return null;
+      const { burning, raised } = office() ?? {};
+      const found = began?.talk ?? burning;
+      if (!found) return null;
+      aired = true;
+      raised?.(found);
+      return found;
+    }
+
     /** What they should bear in mind for this answer, besides the brief. */
-    function aside(last, away) {
+    function aside(last, away, news) {
       const notes = [];
       if (doubt) notes.push(`You asked them to explain this: ${JSON.stringify(doubt.quote)}. If they have, and you believe it, offence is 0. If they dodge, or make it worse, it is 2 or 3 and you are done with them.`);
       if (began && answers === 1)
         notes.push(began.title
           ? `It was you who started this conversation, because "${began.title}" is their work and it touches yours. Ask how they mean to go about it or what they've found. Share what you think if they ask for it.`
-          : "It was you who started this conversation, for company as much as anything. Keep it light.");
+          : began.talk ? "It was you who started this conversation, because of what everybody is saying about them." : "It was you who started this conversation, for company as much as anything. Keep it light.");
+      if (news)
+        notes.push(`Answer them, and then bring this up yourself, because everybody's talking about it: ${JSON.stringify(news.text)} ${news.you
+          ? "It's about them, and you're saying it to their face. Do it as your nature has it: asking outright, hinting, teasing, asking kindly how they are, or a little too pleased about it."
+          : "Say what you make of it, or ask what they've heard."}`);
       if (last && hearing) notes.push("You have heard enough. Give your decision and end it, without asking anything more.");
       else if (last) notes.push("You really have to get on now. Answer, and end the conversation in your own way, without asking anything.");
       else if (away) notes.push("Work has just caught up with you: a deadline, a message, whatever fits. Break off now, politely or not, and end it without asking anything.");
@@ -376,14 +394,15 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       const about = topic && (topic.text
         ? `\n(They want to know about "${topic.title}". What you know, which you now tell them in your own words, in up to four sentences, without leaving out anything that matters: ${JSON.stringify(topic.text)})`
         : `\n(${topic.cold ? "You have a view on that, but not one you'd give to them. Fob them off." : `You don't know anything useful about "${topic.title}". Say so${topic.defer ? `, and send them to ${topic.defer}` : ""}. Don't invent anything.`})`);
-      let answer = await answerTo(`The apprentice says: ${JSON.stringify(text)}${about || ""}${aside(last, away)}`, topic?.text ? 520 : LONGEST);
+      const talk = news(last, away, topic);
+      let answer = await answerTo(`The apprentice says: ${JSON.stringify(text)}${about || ""}${aside(last, away, talk)}`, topic?.text ? 520 : LONGEST);
       if (answer.failed) {
         const abuse = abusive(text);
         if (DENIAL.test(text.replace(/\u2019/g, "'"))) denials++;
         const believed = last && denials > 1 && hearing?.file.kind === "leering" && hearing.file.by !== who &&
           disbelief(crew, who, hearing.file, hearing.warnings).lean > 0.3;
         answer = {
-          ...answer, told: 0, tip: false, say: (topic && plainly(topic)) || spare(last || away || (abuse && !hearing), abuse, believed), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
+          ...answer, told: 0, tip: false, say: (topic && plainly(topic)) || (talk && !abuse && sayBuzz(who, talk)) || spare(last || away || (abuse && !hearing), abuse, believed), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
           offence: abuse ? 2 : 0, gist: "", verdict: believed ? "let_off" : null,
         };
       }

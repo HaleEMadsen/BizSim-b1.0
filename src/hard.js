@@ -31,7 +31,7 @@
   }
 
   /** `run` is what this needs of the game: see where run.js makes it. */
-  function createHard({ state, crew, boss, firstId, roll, live, ask, ceo, career, lore, journal, holder, ledger, post, quarter, situation, learnTerms, seen = [] }) {
+  function createHard({ state, crew, boss, firstId, roll, live, ask, ceo, career, lore, journal, buzz, holder, ledger, post, quarter, situation, learnTerms, seen = [] }) {
     state.hard ??= { list: [], leaving: [] };
     const { list, leaving } = state.hard;
     const caseOf = (item) => HARD.find((c) => c.id === item.id);
@@ -271,6 +271,8 @@ Answer with one line of JSON and nothing else: {"say": "your words alone, one to
       }
       if (lead && score >= 80) career.moment(n, "good", `"${h.title}": you said it plainly and kindly, and ${p.name} left with some dignity.`);
       if (lead && score < 35) career.moment(n, "bad", `"${h.title}": it needed saying well, and it wasn't. ${p.name} won't forget it.`);
+      // A bad one gets out. The door was shut, but the wall is thin.
+      if (lead && !p.outside && score < 35) buzz?.stir({ key: `hard-${item.id}`, text: `The apprentice had to give ${p.name} bad news in private, and made a mess of it. ${p.first} came out looking like thunder.`, heat: 2, you: true, about: [p.id] });
       const yours = item.lines.filter((line) => line.who === "you").length;
       const names = (id) => (id === item.who ? p.first : crew.people[id]?.first ?? "");
       journal.scene({

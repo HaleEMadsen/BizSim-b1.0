@@ -122,7 +122,7 @@ test("desks fill up with work, some jobs faster than others", () => {
 
 test("documents leave one desk and land on another, and full desks get cleared", () => {
   const used = [];
-  const staff = createStaff(rooms, seededRandom(5), (thing) => used.push(thing.info));
+  const staff = createStaff(rooms, seededRandom(11), (thing) => used.push(thing.info));
   let filed = 0;
   let delivered = 0;
   const wasFiling = new Set();
