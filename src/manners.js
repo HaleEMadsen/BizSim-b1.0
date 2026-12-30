@@ -344,33 +344,34 @@
         if (step && (step.friend || step.meeting || step.huddle || step.party || step.confront || step.getUp || step.attend || step.exit)) continue;
         if (p.who.regard < -15 || clock - (p.spokeFirst ?? -999) < 420 || clock - (p.hurtAt ?? -999) < SORE) continue;
         const work = player.work?.(p.who) ?? null;
-        if (random() >= keenness(p, work)) continue;
+        const talk = work ? null : player.talk?.(p.who) ?? null; // or they have heard something about the player
+        if (random() >= keenness(p, work, talk)) continue;
         p.spokeFirst = clock;
         const tone = remarks.toneOf(p.who.traits);
-        const line = remarks.plain(work ? "overture-work" : "overture", tone, { title: work?.title });
-        overture = { who: p, line, work, left: 11 };
+        const line = remarks.plain(work ? "overture-work" : talk ? "overture-talk" : "overture", tone, { title: work?.title });
+        overture = { who: p, line, work, talk, left: 11 };
         remark = { kind: "overture", name: p.who.name, line };
         return;
       }
     }
 
     /** The chance in any one second that someone speaks up. */
-    function keenness(p, work) {
+    function keenness(p, work, talk) {
       const { busyness, regard } = p.who;
       const character = Math.max(0.12, 1 + off(p, "extraversion") * 0.9 + off(p, "openness") * 0.3 + off(p, "gossip") * 0.3 + regard / 80);
-      return (work ? 0.035 : 0.003) * character * Math.max(0.2, 1.2 - busyness / (work ? 180 : 90));
+      return (work ? 0.035 : talk ? 0.004 * (1 + talk.heat) : 0.003) * character * Math.max(0.2, 1.2 - busyness / (work ? 180 : 90));
     }
 
     /** The player answers. Nobody who began a conversation is too busy for it. */
     function takeUp(player) {
-      const { who, line, work } = overture;
+      const { who, line, work, talk } = overture;
       overture = null;
       quiet = 150;
       who.withPlayer = true;
       who.fidget = null;
       attendTo(who, player);
       const tone = remarks.toneOf(who.who.traits);
-      return { who, line, patience: Math.round(6 + Math.max(0, willingness(who)) / 9), began: { title: work?.title ?? null }, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
+      return { who, line, patience: Math.round(6 + Math.max(0, willingness(who)) / 9), began: { title: work?.title ?? null, talk: talk ?? null }, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     // ---- waiting for the player to finish with somebody

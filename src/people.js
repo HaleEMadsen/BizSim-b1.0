@@ -97,6 +97,18 @@
   ];
   const LEANS_ON = { openness: -0.35, neuroticism: -0.15, gossip: -0.15, agreeableness: -0.08, conscientiousness: 0.12 };
 
+  // About one in seven is overweight, more often the older. It costs them some of their looks.
+  const HEAVY = 0.15;
+  const HEAVIER = { young: 0.5, "middle-aged": 1, old: 1.7 };
+  const HEAVY_LOOKS = -10;
+  /** Chance from a name, from 0 to 1, so that it takes nothing from the dice older games were rolled with. */
+  function fate(name) {
+    let hash = 2166136261;
+    for (const c of `build-${name}`) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+    hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+    return (((hash ^ (hash >>> 13)) >>> 0) + 1) / 4294967297;
+  }
+
   const SPREAD = 18; // standard deviation of a trait before the nudges
   const TOGETHER = 0.4; // how far conscientiousness and competence go hand in hand
 
@@ -183,6 +195,8 @@
 
     // ---- traits, then politics
 
+    const byBuild = [...people].sort((a, b) => fate(b.name) ** (1 / HEAVIER[b.age]) - fate(a.name) ** (1 / HEAVIER[a.age]));
+    byBuild.forEach((p, n) => (p.heavy = n < Math.round(count * HEAVY)));
     people.forEach(temper);
 
     function temper(p) {
@@ -193,6 +207,7 @@
         const nudge = NUDGES.reduce((sum, [applies, by]) => sum + (applies(p) ? by[trait] || 0 : 0), 0);
         p.traits[trait] = Math.round(clamp(clamp(50 + rolls[trait] * SPREAD) + nudge));
       }
+      if (p.heavy) p.traits.beauty = clamp(p.traits.beauty + HEAVY_LOOKS);
       let lean = 50 + normal() * 12;
       for (const [applies, by] of LEANINGS) if (applies(p)) lean += by;
       for (const [trait, by] of Object.entries(LEANS_ON)) lean += (p.traits[trait] - 50) * by;
@@ -235,6 +250,7 @@
       const was = [p.first, p.last];
       christen(p);
       for (const name of was) taken.delete(name);
+      p.heavy = fate(p.name) < HEAVY * HEAVIER[p.age];
       temper(p);
       relations.renew(p);
       repute.renew(p);

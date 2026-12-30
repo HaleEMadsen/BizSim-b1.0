@@ -416,6 +416,12 @@
     ["You. \"{title}\". A word, if you have one.", "I hear that you've been given \"{title}\". Who have you asked so far?", "Before you hand in \"{title}\", you might want to talk to somebody who knows."],
     ["Is it YOU who's got \"{title}\"? Has anybody TOLD you anything?", "Wait, wait. \"{title}\". That's yours? We need to talk.", "I've been fretting about \"{title}\" all morning. Have you started it?"],
   ];
+  // They have heard something about the player, and come out with it.
+  const OVERTURE_TALK = [
+    ["Can I say something? I've heard a thing or two about you, and I'd sooner ask you than anybody else.", "How are you holding up? People do talk, you know."],
+    ["Ah. The talk of the building, in person.", "Your name keeps coming up at the coffee machine. I thought you'd like to know."],
+    ["Is it TRUE? What they're saying about you?", "It's YOU! Do you know what people are SAYING?"],
+  ];
   // Said once, by somebody touchy, to a player who is at a perfectly decent distance.
   const FUSSING = [
     ["I'm sure it's just me, but I do like a bit of room.", "Don't mind me. I'm one for elbow room."],
@@ -428,7 +434,7 @@
     ["Is it me, or is today just ENDLESS?", "Have you heard anything? Nobody tells me anything.", "Please talk to me about something that isn't a spreadsheet."],
   ];
   const POOLS = {
-    "overture-work": OVERTURE_WORK, overture: OVERTURE, fussing: FUSSING,
+    "overture-work": OVERTURE_WORK, overture: OVERTURE, fussing: FUSSING, "overture-talk": OVERTURE_TALK,
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
     abused: ABUSED, "opening-close": OPENING_CLOSE, "breaking-off": BREAKING_OFF, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,

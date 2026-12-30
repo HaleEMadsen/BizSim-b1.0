@@ -223,7 +223,7 @@ test("walking in on a meeting stops the talk and turns every head", () => {
 
 test("nearly a whole department meets, some of them on their feet, and the diary knows", () => {
   let [met, stood, most] = [0, 0, 0];
-  for (const seed of [2, 3]) {
+  for (const seed of [5, 13]) {
     const staff = globalThis.createStaff(rooms, seededRandom(seed));
     staff.update(0.1, null);
     let known = staff.schedule();

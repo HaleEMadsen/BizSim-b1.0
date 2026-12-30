@@ -247,7 +247,10 @@
     const tip = Math.random() < 0.4 ? run.tipFrom(who) : null;
     const months = run.state.month;
     const voice = who.job.rank === 4 ? run.ceo.voice : "";
+    run.buzz.follow(crew.cases);
+    const burning = run.buzz.burning(who);
     return () => ({
+      talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
       standing: run.career.state.level ? `The CEO's former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? "The CEO's new apprentice, who has just started" : `The CEO's apprentice, ${months} months into the job`,
     });
@@ -600,13 +603,16 @@
   /** Something on the player's list that this person knows about and hasn't been asked. */
   const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard) ?? null;
 
+  /** Something the whole office is talking about, about the player, which this person hasn't mentioned. */
+  const talkOf = (who) => run.buzz.heardBy(who).find((topic) => topic.you && !topic.raised.includes(who.id)) ?? null;
+
   // ---- each frame
 
   function update(dt) {
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen()), running, work: workWith });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -626,6 +632,7 @@
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
     if (clock - lastKept > 60) keep();
     if (disturbed) say(LINES.interrupting(disturbed));
+    run.buzz.follow(crew.cases);
     for (const incident of staff.takeIncidents()) run.journal.incident(incident);
     const notice = staff.takeNotice();
     if (notice?.kind === "cut-in") {
