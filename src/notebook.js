@@ -6,7 +6,7 @@
   const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
-  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onCrisis, onReport, onClose }) {
+  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onCounsel, onCrisis, onReport, onClose }) {
     let run = null;
     let deciding = false;
     let shown = "";
@@ -26,7 +26,7 @@
       const todo = run.open().length;
       const urgent = run.state.surprise;
       const crisis = Boolean(run.crises.view());
-      const sit = run.hard.waiting().length + run.sidelined.waiting().length;
+      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length;
       const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${crisis}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
       if (text === shown) return;
       shown = text;
@@ -56,6 +56,7 @@
       const crisis = run.crises.view();
       if (crisis) nodes.push(make("section", { className: "urgent" }, make("h3", {}, crisis.title), make("p", {}, `${run.boss.first} needs you on this now. What we know is in the file, with the names of those who could tell you more.`), make("button", { type: "button", onclick: () => { close(); onCrisis(); } }, "Open the file")));
       if (s) nodes.push(...urgent(s));
+      for (const item of run.trouble.called()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month. Bring what you've got in writing."), make("button", { type: "button", onclick: () => { close(); onCounsel(item); } }, "Go and see them")));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
       const open = run.open();
       nodes.push(make("h3", {}, "To do"));
@@ -64,8 +65,10 @@
       nodes.push(make("ul", { className: "list" }, open.map((w) => {
         const views = Object.keys(run.task(w.key).views ?? {}).map((dept) => run.headOf(dept).name);
         const knows = w.kind === "parley" && !w.talks.sit ? run.task(w.key).asks.map((title) => run.holder(title)?.name).filter((name) => name && name !== w.talks.who.name) : [];
-        return make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(w.key); } }, make("b", {}, w.title), make("small", {}, w.due <= run.state.month ? "This month" : run.ledger.nameOf(w.due)), views.length ? make("span", {}, `Has a view: ${views.join(", ")}`) : knows.length ? make("span", {}, `Might know something: ${knows.join(", ")}`) : null, run.task(w.key).clues ? make("span", {}, `Knows how it's counted: ${run.task(w.key).clues.map(([title]) => run.holder(title)).filter(Boolean).map((p) => p.name).join(", ")}`) : null));
+        return make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(w.key); } }, make("b", {}, w.title), make("small", {}, w.due <= run.state.month ? "This month" : run.ledger.nameOf(w.due)), views.length ? make("span", {}, `Has a view: ${views.join(", ")}`) : knows.length ? make("span", {}, `Might know something: ${knows.join(", ")}`) : null, run.task(w.key).clues ? make("span", {}, `${run.task(w.key).dispute ? "Knows how it's counted" : "Worth asking"}: ${run.task(w.key).clues.map(([title]) => run.knower(title)).filter(Boolean).map((p) => p.name).join(", ")}`) : null));
       })));
+      const owed = run.trail.promises.filter((x) => x.status === "open" && !x.key);
+      if (owed.length) nodes.push(make("h3", {}, "You said you would"), ...owed.map((x) => quote({ say: x.text, name: `To ${x.name}`, title: "" })));
       const notes = [...open.map((w) => [w.title, w.notes]), ...run.sidelined.waiting().map((c) => [`A favour for ${c.cast.a.name}`, c.notes])].flatMap(([about, list]) => list.map((note) => ({ ...note, title: `${note.title}, on "${about}"` })));
       if (notes.length) nodes.push(make("h3", {}, "What you've been told"), ...notes.map(quote));
       const tips = Object.entries(run.state.tips).filter(([key]) => key !== "seen" && Number(key.split("-")[1]) >= run.quarter() - 1);

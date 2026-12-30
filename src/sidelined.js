@@ -233,6 +233,7 @@
       const s = SIGNS.find((x) => x.id === item.id);
       const good = recent(5) >= 58;
       if (how.rude) crew.think(from, item.real ? -8 : -14);
+      if (how.note) run.file({ kind: "self", who: from.id, text: `${run.ledger.nameOf(item.m)}. ${from.name} sent me this: "${s.subject}". It said: "${run.mailOf(k)}" I didn't answer. Nobody else was copied in.` });
       if (how.show) crew.think(boss, good ? 3 : -1);
       if (self && item.real) {
         self.seen.push(id);

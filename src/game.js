@@ -224,6 +224,7 @@
     launch: ({ person, ...rest }) =>
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
     topics: (who) => run.topics(who),
+    onSaid: (who, text) => run.trail.heard(who, text),
     onTold(who, { told, tip, line }) {
       const topic = told && run.topics(who).find(({ key }) => key === told);
       if (topic) {
@@ -302,10 +303,11 @@
   }
   addEventListener("pagehide", () => keep());
 
+  const google = createGoogle();
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google: createGoogle(), keep, onHard: (item) => sitIn(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -328,7 +330,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const warroom = createWarroom({
     panel: document.getElementById("warroom"), run: () => run, portrait, places: PLACES_HERE, whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
@@ -381,6 +383,20 @@
     canvas.focus();
   }
 
+  async function seeCounsel(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.counsel(run, item, keep, google);
+    canvas.focus();
+  }
+
+  /** Somebody stops you before you've sat down. */
+  async function stopped() {
+    const item = run.trouble.pending();
+    if (item) await scenes.moment(run, item, keep, google);
+    canvas.focus();
+  }
+
   async function endMonth() {
     chat.end();
     const { meeting, crisis } = run.endMonth();
@@ -420,7 +436,7 @@
     keep();
     await scenes.month(run, now);
     if (!(await shownTheDoor())) return;
-    canvas.focus();
+    await stopped();
     if (now.month === 1) say("Your computer is on your desk. Press Enter beside it. J is your notebook.");
   }
 
@@ -471,7 +487,10 @@
     else if (phase === "meeting") await closeQuarter();
     else if (phase === "closing") await nextMonth();
     else if (phase !== "work") await theEnd();
-    else if (await shownTheDoor()) say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    else if (await shownTheDoor()) {
+      await stopped();
+      say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    }
   }
 
   /** Chairs are entered from the side, so from the back it takes a few steps. */

@@ -3,8 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "negotiation", "parley", "crisis", "sidelined", "reading", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "crisis", "sidelined", "reading", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, finalVerdict, CRISES, CRISIS_TURNS, CRISIS_CALLS, CRISIS_AMENDS, EASINGS, EASING_ASKS, EASING_COURSES, SIGNS, SIGN_REPLIES, UNDERCURRENTS, READING_ASKS, GLOSSARY, JOBS } = globalThis;
 const { crisis, drama, after } = require("./play.js");
 
@@ -246,4 +246,22 @@ test("dates on paper keep some people in their jobs, and leaving has its own ver
   const { data } = await finalVerdict(run);
   assert.equal(data.rank, "Parted by mutual consent");
   assert.ok(data.parting.signs.every((s) => s.meant));
+});
+
+test("Claude is asked properly, and isn't told to give anything away", async () => {
+  const prompts = [];
+  const company = createCompany();
+  company.open({ role: "apprentice", mentor: "ceo", outlook: "base" });
+  const run = createRun({ seed: 77, crew: createPeople(createRandom(77)), company, ask: () => async ([{ content }]) => { prompts.push(typeof content === "string" ? content : JSON.stringify(content)); return { text: '{"score": 71, "remark": "Shorter, and it would be perfect.", "strong": "The first line.", "better": "The last one.", "found": []}' }; } });
+  run.begin();
+  stage(run, "phished");
+  const result = await crisis(run);
+  assert.equal(result.written.by, "claude");
+  assert.match(prompts.at(-1), /stated? as certain/);
+  run.state.pacing.events.push({ n: 1, m: 1, kind: "sidelining" });
+  run.sidelined.plan(1);
+  await run.sidelined.answer(0, 1, "Let's say it to their face, because it will come out later.");
+  const { a } = run.state.sidelined.cases[0].cast;
+  assert.ok(prompts.at(-1).includes(a.name));
+  for (const text of prompts) clean(text, "a prompt");
 });
