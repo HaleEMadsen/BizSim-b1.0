@@ -19,9 +19,12 @@
         <h1>BizSim</h1>
         <div class="menu"></div>
       </div>
-      <header id="room" aria-live="polite">Loading…</header>
-      <button id="strip" type="button" title="Notebook (J)" hidden></button>
-      <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
+      <div id="hud">
+        <header id="room" aria-live="polite">Loading…</header>
+        <button id="strip" type="button" title="Notebook (J)" hidden></button>
+        <button id="ask-oracle" type="button" title="Ask the Oracle (O)" hidden></button>
+        <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
+      </div>
       <section id="page" aria-live="polite" hidden></section>
       <section id="fired" role="alertdialog" aria-labelledby="fired-title" hidden>
         <h2 id="fired-title">You’re fired</h2>
@@ -42,6 +45,7 @@
         <p class="notice" hidden></p>
       </section>
       <aside id="notebook" tabindex="-1" aria-label="Notebook" hidden></aside>
+      <aside id="oracle" tabindex="-1" aria-label="The Oracle" hidden></aside>
       <section id="desk" aria-label="Your computer" hidden></section>
       <section id="scene" tabindex="-1" hidden></section>
       <p id="message" role="status" hidden></p>
@@ -86,12 +90,15 @@
     <script src="src/career.js"></script>
     <script src="src/knowledge.js"></script>
     <script src="src/meetings.js"></script>
+    <script src="src/journal.js"></script>
     <script src="src/run.js"></script>
     <script src="src/epilogue.js"></script>
     <script src="src/verdict.js"></script>
     <script src="src/store.js"></script>
     <script src="src/dom.js"></script>
     <script src="src/helper.js"></script>
+    <script src="src/oracle.js"></script>
+    <script src="src/shrine.js"></script>
     <script src="src/desk.js"></script>
     <script src="src/notebook.js"></script>
     <script src="src/scenes.js"></script>

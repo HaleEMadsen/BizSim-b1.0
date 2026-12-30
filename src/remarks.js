@@ -410,7 +410,19 @@
     ["Right. I'll remember that exactly as you said it.", "Interesting choice. We're done."],
     ["Oh, we are DONE here!", "How DARE you!"],
   ];
+  // Somebody speaks to the player first: about work that touches theirs, or for company.
+  const OVERTURE_WORK = [
+    ["Oh, hello! You're the one doing \"{title}\", aren't you? Have you got a minute?", "Sorry to pounce. It's about \"{title}\". Is this a good time?", "I hoped I'd catch you. How is \"{title}\" coming along?"],
+    ["You. \"{title}\". A word, if you have one.", "I hear that you've been given \"{title}\". Who have you asked so far?", "Before you hand in \"{title}\", you might want to talk to somebody who knows."],
+    ["Is it YOU who's got \"{title}\"? Has anybody TOLD you anything?", "Wait, wait. \"{title}\". That's yours? We need to talk.", "I've been fretting about \"{title}\" all morning. Have you started it?"],
+  ];
+  const OVERTURE = [
+    ["You look as if you're settling in. How's it going?", "Hello, you! I keep meaning to say hello properly.", "Have they shown you where the good biscuits are?"],
+    ["So you're the apprentice. What do they have you doing?", "You walk past here a lot. I assume there's a plan.", "Tell me something. Is it always like this upstairs?"],
+    ["Is it me, or is today just ENDLESS?", "Have you heard anything? Nobody tells me anything.", "Please talk to me about something that isn't a spreadsheet."],
+  ];
   const POOLS = {
+    "overture-work": OVERTURE_WORK, overture: OVERTURE,
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
     abused: ABUSED, "opening-close": OPENING_CLOSE, "breaking-off": BREAKING_OFF, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,
     reporting: REPORTING, "releasing-close": RELEASING_CLOSE, "warning-close": WARNING_CLOSE,

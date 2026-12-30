@@ -158,3 +158,10 @@ test("the tidy keep a tidier desk", () => {
   };
   assert.ok(load(95) < load(5));
 });
+
+test("the untidiest, busiest person still has a desk, and the game still starts", () => {
+  const seats = Object.values(rooms).flatMap((r) => r.seats).filter((s) => s.role !== "spare");
+  const owners = seats.map((seat) => ({ room: "cfo", seat, care: 0, load: () => 100 }));
+  const desks = createDesks(owners, () => 0.999);
+  for (const seat of seats) assert.ok(desks.fullness(seat) <= 1.1);
+});

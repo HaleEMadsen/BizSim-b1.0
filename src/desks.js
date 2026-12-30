@@ -66,7 +66,8 @@
         turn: between(20, 120), // seconds of work before they get to the next page
       };
       desks.set(seat, desk);
-      const started = between(0.2, 0.45) * desk.mess ** 2 * desk.work();
+      // A very untidy, very busy person would start past full, and there is no room for more than that.
+      const started = Math.min(1, between(0.2, 0.45) * desk.mess ** 2 * desk.work());
       while (desk.papers.length < job.papers * started) desk.papers.push(sheet(seat));
       while (desk.items.length < Math.floor(job.room * started)) drop(desk);
       if (job.papers) desk.tray = desk.tray.map(() => (random() < 0.4 ? sheet(seat) : null));

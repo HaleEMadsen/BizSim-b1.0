@@ -41,6 +41,13 @@
     state.knowledge = lore.state;
     const career = createCareer(ceo, state.career);
     state.career = career.state;
+    const journal = createJournal((state.journal ??= {}), () => state.month);
+    state.helped ??= [];
+    /** What the player asked Quill, which says something about how they work. */
+    function askedQuill(text) {
+      state.helped.push({ m: state.month, text: text.slice(0, 160) });
+      if (state.helped.length > 15) state.helped.shift();
+    }
 
     const quarter = () => ledger.quarterOf(Math.max(1, state.month));
     const last = () => state.month >= ledger.months;
@@ -749,7 +756,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      state, seed, ask, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
+      state, seed, ask, journal, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),

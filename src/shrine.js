@@ -1,0 +1,161 @@
+// The Oracle's side of the screen: a list of what you've lately done, and what it makes of
+// whichever you ask about. O opens it anywhere. It never speaks first. The most it does is put
+// an exclamation mark on its button when something has gone badly.
+{
+  const TAGS = { barge: "You broke in", queue: "Somebody waited for you", busy: "Turned away", cold: "Snubbed", close: "Too close", bump: "A collision", meeting: "A meeting, interrupted", ignored: "Somebody spoke to you", "told-off": "Told off", apology: "An apology" };
+
+  /** A crystal ball, in a few square pixels. */
+  function ball() {
+    const art = ["..bbbbb..", ".baaaaab.", "baawaaaab", "baaaaaaab", "baaaaacab", ".baaacab.", "..bbbbb..", ".gggggg..", "gggggggg."];
+    const colours = { a: "#456075", b: "#2e1d17", w: "#f3e9cd", c: "#9db5b0", g: "#c79a3e" };
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 9 9");
+    svg.setAttribute("aria-hidden", "true");
+    art.forEach((row, y) => [...row].forEach((c, x) => {
+      if (!colours[c]) return;
+      const dot = document.createElementNS(svg.namespaceURI, "rect");
+      for (const [key, value] of Object.entries({ x, y, width: 1.03, height: 1.03, fill: colours[c] })) dot.setAttribute(key, value);
+      svg.append(dot);
+    }));
+    return svg;
+  }
+
+  function createShrine({ button, panel, run: current, oracle, onOpen, onClose, keep }) {
+    let run = null;
+    let subject = null; // { kind, item }, or null for the list
+    let busy = false;
+    let turns = [];
+    let shown = "";
+    button.append(ball(), make("span", {}, "Oracle"), make("kbd", {}, "O"));
+    const mark = make("strong", { hidden: true }, "!");
+    button.append(mark);
+
+    const isOpen = () => !panel.hidden;
+    function close() {
+      if (panel.hidden) return;
+      panel.hidden = true;
+      onClose();
+    }
+    function open() {
+      run = current();
+      if (!run?.state.month) return;
+      onOpen();
+      subject = null;
+      panel.hidden = false;
+      fill();
+      panel.focus();
+    }
+
+    /** Each frame, and cheap: is there anything that went badly? */
+    function update() {
+      run = current();
+      const text = run?.state.month ? `on${run.journal.flagged()?.id ?? ""}` : "";
+      if (text === shown) return;
+      shown = text;
+      button.hidden = !text;
+      const flagged = Boolean(run?.state.month && run.journal.flagged());
+      mark.hidden = !flagged;
+      button.classList.toggle("flagged", flagged);
+      button.title = flagged ? "That could have gone better. Ask the Oracle (O)" : "Ask the Oracle (O)";
+    }
+
+    /** Everything there is to ask about, the latest first. */
+    function subjects() {
+      const entries = run.journal.entries.map((item) => ({ kind: "entry", item, m: item.m, at: item.id }));
+      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: "work", item, m: item.done, at: 0 }));
+      const meetings = run.state.meetings.slice(-3).map((item) => ({ kind: "meeting", item, m: item.n * 3, at: 1e6 }));
+      return [...work, ...entries, ...meetings].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
+    }
+    const titleOf = ({ kind, item }) => {
+      if (kind === "work" || kind === "meeting") return item.title;
+      if (kind === "pattern") return "How you've been doing";
+      if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
+      return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
+    };
+    const kindOf = ({ kind, item }) => (kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
+    const readingOf = ({ item }) => item.reading ?? null;
+
+    function fill() {
+      const head = make("header", {}, make("h2", {}, ball(), "The Oracle"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Leave the Oracle" }, "×"));
+      if (subject) return consultation(head);
+      const all = subjects();
+      const flagged = run.journal.flagged();
+      const nodes = [head, make("p", { className: "note" }, "It sees what anybody watching would have seen, and nothing of what people keep to themselves.")];
+      if (flagged) nodes.push(make("section", { className: "omen" }, make("p", {}, "Something went badly. You may want to look at it while it's fresh."), make("button", { type: "button", onclick: () => choose({ kind: "entry", item: flagged }) }, titleOf({ kind: "entry", item: flagged }))));
+      if (all.length > 2) nodes.push(make("button", { type: "button", onclick: () => choose({ kind: "pattern", item: {}, items: subjects().slice(0, 8).reverse() }) }, "How have I been doing lately?"));
+      nodes.push(make("h3", {}, "Ask about"));
+      if (!all.length) nodes.push(make("p", {}, "Nothing yet. Talk to somebody, or hand something in, and come back."));
+      nodes.push(make("ul", { className: "list" }, all.slice(0, 18).map((s) => make("li", {}, make("button", { type: "button", onclick: () => choose(s) },
+        make("b", {}, titleOf(s)), make("small", {}, run.ledger.nameOf(s.m)), make("span", {}, kindOf(s)), s.kind === "entry" && s.item.grave ? make("i", { className: "urgent" }, "!") : readingOf(s) ? make("i", { className: "done" }, "Asked") : null)))));
+      panel.replaceChildren(...nodes);
+      panel.scrollTop = 0;
+      return undefined;
+    }
+
+    async function choose(wanted) {
+      if (busy) return;
+      subject = wanted;
+      turns = [];
+      if (wanted.kind === "entry") wanted.item.read = true;
+      if (!wanted.item.reading) await consult();
+      else fill();
+    }
+
+    async function consult() {
+      const [asked, mine] = [subject, run];
+      busy = true;
+      fill();
+      const reading = asked.kind === "pattern" ? await oracle.pattern(mine, asked.items) : await oracle.judge(mine, asked);
+      busy = false;
+      asked.item.reading = reading;
+      if (mine === current()) keep();
+      if (isOpen() && subject === asked) fill();
+    }
+
+    function consultation(head) {
+      const { item, kind } = subject;
+      const nodes = [head, make("button", { type: "button", className: "link", disabled: busy, onclick: () => { subject = null; fill(); } }, "← Ask about something else"), make("h3", {}, titleOf(subject))];
+      if (kind === "entry") nodes.push(make("details", {}, make("summary", {}, "What happened"), item.seen.map((text) => make("p", { className: "note" }, text)), item.lines.map((line) => make("p", { className: line.by }, make("b", {}, `${line.by === "you" ? "You" : item.who.name.split(" ")[0]}: `), line.text, line.face && make("i", {}, ` (${line.face})`)))));
+      const { reading } = item;
+      if (!reading) {
+        nodes.push(make("p", { className: "thinking" }, "The Oracle is looking"));
+        panel.replaceChildren(...nodes);
+        return;
+      }
+      nodes.push(make("p", { className: "verdict" }, reading.verdict));
+      if (reading.good.length) nodes.push(make("h4", {}, "What went well"), ...reading.good.map((p) => make("div", { className: "part right" }, make("b", {}, p.what), make("p", {}, p.why))));
+      if (reading.awkward.length) nodes.push(make("h4", {}, "What didn't"), ...reading.awkward.map((p) => make("div", { className: "part wrong" }, make("b", {}, p.what), make("p", {}, p.why), p.instead && make("p", {}, make("b", {}, "Instead: "), p.instead))));
+      if (reading.lesson) nodes.push(make("h4", {}, "To carry away"), make("p", {}, reading.lesson));
+      if (reading.note) nodes.push(make("p", { className: "note" }, reading.note), make("button", { type: "button", onclick: () => { item.reading = null; consult(); } }, "Ask again"));
+      const log = make("div", { "aria-live": "polite" });
+      const line = make("input", { type: "text", maxLength: 500, placeholder: "Ask it more", "aria-label": "Ask the Oracle more" });
+      nodes.push(log, make("form", { className: "row", async onsubmit(e) {
+        e.preventDefault();
+        const text = line.value.trim();
+        if (!text || busy) return;
+        busy = true;
+        line.value = "";
+        turns.push({ role: "user", content: text });
+        const box = make("blockquote", { className: "thinking" });
+        log.append(make("p", { className: "you" }, make("b", {}, "You: "), text), box);
+        const { say, failed } = await oracle.follow(run, subject, reading, turns, ({ text: part }) => box.replaceChildren(...paragraphs(part)));
+        busy = false;
+        if (failed) turns.pop();
+        else turns.push({ role: "assistant", content: say });
+        box.className = "";
+        box.replaceChildren(...paragraphs(say));
+      } }, line, make("button", { type: "submit" }, "Ask")));
+      panel.replaceChildren(...nodes);
+      panel.scrollTop = 0;
+    }
+
+    panel.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape" || (e.code === "KeyO" && e.target.tagName !== "INPUT")) close();
+    });
+    button.addEventListener("click", () => (isOpen() ? close() : open()));
+    return { open, close, isOpen, update };
+  }
+
+  globalThis.createShrine = createShrine;
+}

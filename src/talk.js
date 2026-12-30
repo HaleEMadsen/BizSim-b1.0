@@ -293,7 +293,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
    * times this person will answer before they have to get on. `hearing` is for the CEO come
    * to deal with a complaint: { file, warnings }. They speak first, through begin().
    */
-  function createTalk({ who, patience, opener, scene, crew, company, ask, spare, hearing = null, random = Math.random, office = () => null }) {
+  function createTalk({ who, patience, opener, scene, crew, company, ask, spare, hearing = null, began = null, random = Math.random, office = () => null }) {
     const turns = hearing ? [] : [{ role: "assistant", content: JSON.stringify({ say: opener, feel: 0, end: false }) }];
     const topics = new Set();
     const past = (who.lastTalk || []).slice();
@@ -350,6 +350,10 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     function aside(last, away) {
       const notes = [];
       if (doubt) notes.push(`You asked them to explain this: ${JSON.stringify(doubt.quote)}. If they have, and you believe it, offence is 0. If they dodge, or make it worse, it is 2 or 3 and you are done with them.`);
+      if (began && answers === 1)
+        notes.push(began.title
+          ? `It was you who started this conversation, because "${began.title}" is their work and it touches yours. Ask how they mean to go about it or what they've found. Share what you think if they ask for it.`
+          : "It was you who started this conversation, for company as much as anything. Keep it light.");
       if (last && hearing) notes.push("You have heard enough. Give your decision and end it, without asking anything more.");
       else if (last) notes.push("You really have to get on now. Answer, and end the conversation in your own way, without asking anything.");
       else if (away) notes.push("Work has just caught up with you: a deadline, a message, whatever fits. Break off now, politely or not, and end it without asking anything.");
@@ -399,7 +403,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       if (asks && (hearing ? insults < 2 : !terrible || forgivable)) end = false;
       return {
         told: topic?.text ? topic.key : asked[answer.told - 1]?.text ? asked[answer.told - 1].key : null, tip: answer.tip,
-        say: answer.say, end, failed: answer.failed,
+        say: answer.say, end, failed: answer.failed, feel: answer.feel || 0,
         offence: forgivable ? null : offence,
         slip: !terrible && answer.manner ? { manner: answer.manner, gist: answer.gist, quote: text.slice(0, 160) } : null,
         verdict: hearing && end ? answer.verdict || (insults ? "fired" : "warning") : null,

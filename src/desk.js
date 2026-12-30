@@ -408,32 +408,73 @@
 
     function quill() {
       const log = make("div", { className: "log", "aria-live": "polite" });
-      const say = (who, text) => log.appendChild(make("div", { className: who }, ...paragraphs(text)));
-      if (!talkWithQuill.length) say("quill-says", "Hello, I'm Quill. Ask me what something means, how to work it out, or whether your argument holds. I know a good deal about business and nothing at all about yours.");
-      for (const { who, text } of talkWithQuill) say(who, text);
-      const line = make("textarea", { rows: 2, maxLength: 3000, placeholder: "Ask Quill. Enter sends it", "aria-label": "Ask Quill", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } } });
+      const picture = (url) => make("img", { src: url, alt: "The picture you showed Quill" });
+      const say = (who, text, pictures = []) => log.appendChild(make("div", { className: who }, ...pictures.map(picture), ...(text ? paragraphs(text) : [])));
+      if (!talkWithQuill.length) say("quill-says", "I'm Quill. I know the org chart, how a subscription business makes its money, and a fair amount about why sensible people do foolish things. I know nothing of what goes on in here until you tell me or show me. Ask, and I'll give you the reason along with the answer.");
+      for (const { who, text, pictures } of talkWithQuill) say(who, text, pictures);
       let busy = false;
+      let held = []; // pictures about to be sent: { blob, url }
+      const tray = make("div", { className: "tray", hidden: true });
+      const trouble = make("p", { className: "note", role: "status", hidden: true });
+      const complain = (text) => {
+        trouble.hidden = !text;
+        trouble.textContent = text;
+      };
+      const showTray = () => {
+        tray.hidden = !held.length;
+        tray.replaceChildren(...held.map((item) => make("span", {}, picture(item.url), make("button", { type: "button", "aria-label": "Take this picture out", onclick: () => { held = held.filter((other) => other !== item); showTray(); line.focus(); } }, "×"))));
+      };
+      async function take(files) {
+        const images = [...files].filter((file) => file.type.startsWith("image/"));
+        if (!images.length) return;
+        const sight = await helper.sight();
+        if (!sight) return complain("Quill can't look at pictures here. That needs the version of BizSim on claude.ai, and your permission.");
+        const good = images.filter((file) => file.size < quillParts.LARGE && (!sight.mediaTypes || sight.mediaTypes.includes(file.type)));
+        complain(good.length < images.length ? "Quill can only open PNG, JPEG, WebP and GIF pictures under 20 MB." : held.length + good.length > quillParts.PICTURES ? `Quill can look at ${quillParts.PICTURES} pictures at a time.` : "");
+        held = [...held, ...good.map((blob) => ({ blob, url: URL.createObjectURL(blob) }))].slice(0, quillParts.PICTURES);
+        showTray();
+        line.focus();
+      }
+      const line = make("textarea", {
+        rows: 2, maxLength: 3000, placeholder: "Ask Quill. Enter sends it. You can paste a screenshot too", "aria-label": "Ask Quill",
+        onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } },
+        onpaste: (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); take(e.clipboardData.files); } },
+      });
+      const chooser = make("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true, hidden: true, onchange: () => { take(chooser.files); chooser.value = ""; } });
       const form = make("form", {
         className: "row", async onsubmit(e) {
           e.preventDefault();
           const text = line.value.trim();
-          if (!text || busy) return;
+          if ((!text && !held.length) || busy) return;
           busy = true;
+          const sent = held;
+          held = [];
+          showTray();
+          complain("");
           line.value = "";
-          say("you-say", text);
+          const pictures = sent.map((item) => item.url);
+          say("you-say", text, pictures);
           const box = say("quill-says thinking", "");
           log.scrollTop = log.scrollHeight;
-          const { say: said } = await helper.answer(text, { level, onText: (part) => { if (typeof part === "string") box.replaceChildren(...paragraphs(part)); } });
+          run.askedQuill(text || "(showed it a picture)");
+          const { say: said } = await helper.answer(text, { level, images: sent.map((item) => item.blob), onText: ({ text: part }) => { box.replaceChildren(...paragraphs(part)); log.scrollTop = log.scrollHeight; } });
           box.className = "quill-says";
           box.replaceChildren(...paragraphs(said));
-          talkWithQuill.push({ who: "you-say", text }, { who: "quill-says", text: said });
+          talkWithQuill.push({ who: "you-say", text, pictures }, { who: "quill-says", text: said });
           talkWithQuill = talkWithQuill.slice(-30);
           log.scrollTop = log.scrollHeight;
           busy = false;
         },
-      }, line, make("button", { type: "submit" }, "Ask"));
+      }, line, chooser, make("button", { type: "button", className: "show", title: "Show Quill a picture", onclick: () => chooser.click() }, "Picture"), make("button", { type: "submit" }, "Ask"));
       const option = (id, label) => make("button", { type: "button", "aria-pressed": String(level === id), className: level === id ? "on" : "", onclick(e) { level = id; for (const b of e.target.parentNode.children) { b.className = b === e.target ? "on" : ""; b.setAttribute("aria-pressed", String(b === e.target)); } } }, label);
-      put(...heading("Quill"), make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Basic: quick"), option("advanced", "Advanced: thinks harder")), log, form);
+      const whole = make("div", {
+        className: "whole",
+        ondragover: (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); whole.classList.add("over"); } },
+        ondragleave: () => whole.classList.remove("over"),
+        ondrop: (e) => { e.preventDefault(); whole.classList.remove("over"); take(e.dataTransfer.files); },
+      }, log, tray, trouble, form);
+      put(...heading("Quill"), make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Basic: quick"), option("advanced", "Advanced: thinks harder")), whole);
+      log.scrollTop = log.scrollHeight;
       line.focus();
     }
 
