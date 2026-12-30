@@ -143,7 +143,7 @@ signs of it turn up over the run, in the CEO's emails and in what others say. Th
 
 At any time the player can ask for a private word. How it goes depends on the CEO's temperament, the trust between them, proof, tact and
 timing: a mentor can be told almost anything, a hawk wants evidence, a showman wants it gently. It may mend the fault, sink
-in slowly, or cost trust and a cold month or two. Saying it in front of others is far worse. It never costs the job. The verdict says what it was.
+in slowly, or cost trust and three to six cold months. Saying it in front of others is far worse. It never costs the job. The verdict says what it was.
 
 ## Your review, and your own rules
 
