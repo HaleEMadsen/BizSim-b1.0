@@ -4,10 +4,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+const { haggle } = require("./talks.js");
 const { createRun, createPeople, createCompany, createRandom, seedFrom, SURPRISES, LIBRARY } = globalThis;
 
+globalThis.createStranger ??= (d, role) => ({ id: 60, name: "Pat Moore", first: "Pat", last: "Moore", traits: Object.fromEntries(["beauty", "competence", "gossip", "integrity", "extraversion", "agreeableness", "neuroticism", "openness", "conscientiousness"].map((t) => [t, d.int(20, 80)])), regard: 0, job: { title: role, rank: 2 } });
 const bad = /undefined|NaN|null|\[object|Infinity/;
 
 function start({ seed = 1, outlook = "base", seen = [], ask, saved } = {}) {
@@ -39,6 +41,10 @@ async function play(run, { well = () => true, skip = () => false, each = () => {
         run.hear(p, topic, topic.text);
       }
       if (run.state.surprise && !skip(run)) run.report(SURPRISES.find((s) => s.id === run.state.surprise.id).pick.findIndex((p) => p[1] === (well(run) ? 3 : 0)));
+    }
+    for (const work of run.open().filter((w) => w.kind === "parley")) if (!skip(run)) {
+      await haggle(run.parley.sit(work.key), well(run));
+      await run.parley.account(work.key, well(run) ? "I wanted a lower figure because of our limit. What they really needed was something else, so I traded it in return for the price. Next time I would ask earlier." : "Dunno.");
     }
     for (const work of run.open()) if (!skip(run)) await run.submit(work.key, answer(run, work.key, well(run)));
     each(run);
