@@ -15,25 +15,31 @@
 
   /** `game` is what this needs of a run: see createRun(). */
   function createParley(game) {
-    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, stranger } = game;
+    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, stranger, pacing } = game;
     state.after ??= []; // letters that will come next month
 
     // ---- when
+
+    // Somebody threatening to leave is a drama, so pacing.js says when. The others are ordinary work.
+    pacing.offer("negotiation", { share: 2.5, most: NEGOTIATIONS.filter((k) => k.leaves).length, from: 2 });
 
     /** Whether this quarter has one: about every second does. Returns the month it falls in, or null. */
     function plan(n, load) {
       if (n < 2) return null;
       const d = roll(`parley-${n}`);
+      const drama = pacing.inQuarter(n).find((e) => e.kind === "negotiation");
       const gap = n - (state.parleyed ?? 0);
-      if (!d.chance(gap <= 1 ? 0.15 : gap === 2 ? 0.65 : 1)) return null;
-      const quiet = (state.drama ??= []).some((x) => x.q === n); // one great upset at a time
-      const kase = d.weighted(NEGOTIATIONS, (k) => (n < k.q[0] || n > k.q[1] || state.used.includes(`parley:${k.id}`) || (quiet && k.leaves) ? 0 : (seen.includes(`parley:${k.id}`) ? 0.06 : 1) * (k.leaves ? 1.3 : 1)));
-      if (!kase) return null;
-      const place = d.weighted([0, 1, 2], (k) => 1 / (1 + load[k]));
+      if (!drama && !d.chance(gap <= 1 ? 0.1 : gap === 2 ? 0.55 : 1)) return null;
+      const kase = d.weighted(NEGOTIATIONS, (k) => (n < k.q[0] || n > k.q[1] || Boolean(k.leaves) !== Boolean(drama) || state.used.includes(`parley:${k.id}`) ? 0 : seen.includes(`parley:${k.id}`) ? 0.06 : 1));
+      if (!kase) {
+        if (drama) pacing.drop("negotiation", drama.m);
+        return null;
+      }
+      const first = (n - 1) * 3 + 1;
+      const place = drama ? drama.m - first : d.weighted([0, 1, 2], (k) => (pacing.busy(first + k) ? 0.05 : 1) / (1 + load[k]));
       state.parleyed = n;
       state.used.push(`parley:${kase.id}`);
-      if (kase.leaves) state.drama.push({ q: n, kind: "negotiation" });
-      give({ kind: "parley", id: kase.id }, (n - 1) * 3 + 1 + place);
+      give({ kind: "parley", id: kase.id }, first + place);
       return place;
     }
     /** After a promotion there is your own pay to talk about. */

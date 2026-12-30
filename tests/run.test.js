@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
 for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 const { createRun, createPeople, createCompany, createRandom, seedFrom, SURPRISES, LIBRARY } = globalThis;
@@ -166,4 +166,26 @@ test("Claude's private decisions and odd ideas are taken in, and rubbish is igno
   assert.ok(Object.keys(run.state.twists).length >= 1 && Object.keys(run.state.twists).length <= 3);
   assert.ok(run.all().some((w) => w.kind === "twist" && w.status === "done"));
   assert.equal(run.career.state.reviews[0].by, "claude");
+});
+
+test("negotiations come up about every second quarter, and promotion brings one about pay", async () => {
+  const counts = [];
+  const kinds = {};
+  for (let seed = 0; seed < 12; seed++) {
+    const run = start({ seed: 900 + seed, outlook: ["bull", "base", "bear"][seed % 3] });
+    await play(run, { well: () => seed % 4 !== 3 });
+    const talks = run.all().filter((w) => w.kind === "parley");
+    const own = talks.filter((w) => w.id.startsWith("own-pay"));
+    assert.equal(own.length, run.career.state.promotions.filter((p) => p.n < 20).length);
+    counts.push(talks.length - own.length);
+    for (const w of talks) {
+      assert.equal(w.status, "done");
+      assert.ok(!bad.test(`${w.talks.brief} ${w.result.line}`), `${w.talks.brief} ${w.result.line}`);
+      kinds[w.talks.result.kind] = (kinds[w.talks.result.kind] ?? 0) + 1;
+    }
+    if (own.length) assert.ok(run.career.pay() >= 74);
+  }
+  const mean = counts.reduce((a, b) => a + b) / counts.length;
+  assert.ok(mean > 6 && mean < 11, counts.join(" "));
+  assert.ok(kinds.deal > 30 && kinds.stormed > 5, JSON.stringify(kinds));
 });
