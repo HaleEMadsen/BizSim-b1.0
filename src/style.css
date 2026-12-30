@@ -2072,6 +2072,9 @@ legend {
   border-top-width: 10px;
 }
 @media (max-width: 760px) {
+  .wall:has(.agenda) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
   .agenda {
     position: static;
     grid-row: 2;

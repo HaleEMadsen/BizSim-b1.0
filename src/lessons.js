@@ -81,7 +81,10 @@
     async function check(rules, from, to, whole) {
       const y = evidence(from, to, whole);
       const list = rules.map((rule) => plainly(rule, y));
-      const told = list.filter((r) => r.kept !== null).sort((a, b) => Math.abs(b.kept - 0.5) - Math.abs(a.kept - 0.5))[0];
+      // The one that says most, though not the same one two years running if there's another.
+      const said = state.checks.at(-1)?.quote ?? "";
+      const force = (r) => Math.abs(r.kept - 0.5) - (said.includes(r.text) ? 1 : 0);
+      const told = list.filter((r) => r.kept !== null).sort((a, b) => force(b) - force(a))[0];
       const empty = list.find((r) => !r.worth);
       const out = {
         list, by: "record",

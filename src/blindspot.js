@@ -48,8 +48,8 @@
         career.moment(quarter(), "good", "The CEO came round to something hard that you'd told them in private.");
         post({ from: boss.id, subject: "What you said", text: `You told me something a while ago that I didn't care to hear. I've caught myself at it twice since. I was cross because you were right, and that's the most tiresome kind of cross.\n\nI mean to ${flaw.mend}. If I slip, you have my leave to say so. In private.\n\n${boss.first}` });
       }
-      // About one sign in two months, fewer once the CEO is trying.
-      if (m < 3 || m - state.last < 2 || !d.chance(0.6 * (1 - state.mended * 0.75))) return null;
+      // About one sign in five months, fewer once the CEO is trying.
+      if (m < 3 || m - state.last < 3 || !d.chance(0.32 * (1 - state.mended * 0.75))) return null;
       const open = flaw.signs.map((_, k) => k).filter((k) => !state.shown.includes(k));
       // Told all of them once? They come round again after a time, by word of mouth only.
       const k = d.pick(open.length ? open : flaw.signs.map((_, n) => n));
