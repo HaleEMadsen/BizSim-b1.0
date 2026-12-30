@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onMonth, onClose, keep, effect, google }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onMonth, onClose, keep, effect, google }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -38,8 +38,9 @@
     root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
 
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
+    const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
     const APPS = [
-      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
+      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
       ["news", "World news", () => news()], ["people", "People", () => staff()], ["terms", "Glossary", () => terms()], ["record", "My record", () => record()], ["quill", "Quill, the helper", () => quill()],
     ];
 
@@ -49,8 +50,8 @@
       const todo = run.open().length;
       const unread = run.unread();
       clock.textContent = `${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
-      side.replaceChildren(...APPS.map(([id, label]) => {
-        const count = id === "post" ? unread : id === "work" ? todo : 0;
+      side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
+        const count = id === "post" ? unread : id === "work" ? todo : id === "analyst" ? run.analyst.jobs().filter((job) => job.status === "back").length : 0;
         return make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, onclick: () => show(id) }, label, count ? make("i", {}, String(count)) : null);
       }));
       pane.className = `pane ${app}`;
@@ -75,6 +76,7 @@
           whole?.table && dataTable(whole.table),
         );
         if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
+        if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
         if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
         if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
         return;
@@ -91,6 +93,9 @@
 
     // ---- work
 
+    /** The way into a hard conversation, wherever it's offered. */
+    const sitting = (item) => make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onHard(item); } }, item.role === "lead" ? "I'm ready. Ask them in" : "Go in and sit down"));
+
     function due(item) {
       if (item.due <= run.state.month) return "Due this month";
       return `Due ${run.ledger.nameOf(item.due)}`;
@@ -100,6 +105,7 @@
       if (viewing) return assignment(viewing);
       const open = run.open();
       put(...heading("Work", open.length ? "Do them in any order. Ask around first, if you like: heads of department usually have a view." : "Nothing waiting. You could talk to people, read the news, or call it a month from the calendar."));
+      for (const item of run.hard.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "Yours to do, face to face, this month." : "They want you in the room, this month."), sitting(item)));
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
       put(make("ul", { className: "list" }, open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
         make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
@@ -120,8 +126,9 @@
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? " · The CEO says that this one matters" : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(t.brief)), t.table && dataTable(t.table),
-        ...files.panel(key, t, draft, save),
+        ...files.panel(key, t, draft, save), helped.panel(key),
       );
+      if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
       const form = make("form", { onsubmit: (e) => { e.preventDefault(); hand(); } });
       if (t.calc) form.append(make("fieldset", {}, make("legend", {}, "Work it out"), t.calc.map(([label, , unit], n) => make("label", { className: "sum" }, make("span", {}, label), make("input", {
@@ -135,11 +142,14 @@
       if (t.spot) form.append(make("fieldset", {}, make("legend", {}, t.spot.ask), t.spot.rows.map(([text], n) => make("label", { className: "choice" }, make("input", {
         type: "checkbox", checked: Boolean(draft.spot[n]), onchange: (e) => { draft.spot[n] = e.target.checked; save(); },
       }), make("span", {}, text)))));
+      if (t.board) form.append(preparing(t, draft, save));
       const count = make("small", {}, "");
       const words = make("textarea", { id: "why", rows: 7, maxLength: 3500, value: draft.text, placeholder: "Plain sentences. Say what you'd do, why, and what would change your mind.", oninput: (e) => { draft.text = e.target.value; tally(); save(); } });
       const tally = () => (count.textContent = `${draft.text.trim().split(/\s+/).filter(Boolean).length} words. Two or three good sentences are often enough.`);
       tally();
-      form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "why" }, t.write || t.ask || "Tell me why.")), words, count));
+      if (!t.board) form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "why" }, t.write || t.ask || "Tell me why.")), words, count));
+      if (t.hunch?.kind === "sure") form.append(make("fieldset", {}, make("legend", {}, "And how sure are you?"), make("div", { className: "sureness" }, SURENESS.map(([level, label]) => make("label", {}, make("input", { type: "radio", name: "sure", value: level, checked: draft.sure === level, onchange: () => { draft.sure = level; save(); } }), make("b", {}, `${level}%`), make("small", {}, label))))));
+      if (t.hunch?.kind === "assume") form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "assume" }, "What are you assuming that would change your answer if it were wrong?")), make("textarea", { id: "assume", rows: 2, maxLength: 400, value: draft.assume ?? "", oninput: (e) => { draft.assume = e.target.value; save(); } })));
       const status = make("p", { className: "alert", hidden: true, role: "status" });
       const send = make("button", { type: "submit" }, "Hand it in");
       form.append(status, make("div", { className: "row" }, send));
@@ -148,7 +158,7 @@
       put(asking(item));
 
       async function hand() {
-        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean) && !draft.paper && !draft.pasted?.trim();
+        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean) && !draft.paper && !draft.pasted?.trim() && !Object.values(draft.board ?? {}).some((x) => x.trim());
         if (empty) {
           status.hidden = false;
           status.textContent = "There's nothing on the page yet.";
@@ -175,12 +185,27 @@
         }
         status.textContent = `${run.boss.first} is reading it`;
         effect("paper");
+        if (t.board) draft.text = t.board.filter((q) => draft.board?.[q.id]?.trim()).map((q) => `Asked: ${q.text}\nThe CEO should say: ${draft.board[q.id].trim()}`).join("\n\n");
         await run.submit(key, { ...draft, paper });
         delete item.draft;
         keep();
         if (mine === run && !root.hidden && app === "work" && viewing === key) show("work", key);
         else if (!root.hidden) show();
       }
+    }
+
+    /** The board's questions: six to look at, three to answer. */
+    function preparing(t, draft, save) {
+      draft.board ??= {};
+      const boxes = t.board.map((q) => make("textarea", { rows: 3, maxLength: 600, value: draft.board[q.id] ?? "", placeholder: "What the CEO should say", "aria-label": q.text, oninput: (e) => { draft.board[q.id] = e.target.value; limit(); save(); } }));
+      const left = make("p", { className: "note" });
+      const limit = () => {
+        const written = boxes.filter((box) => box.value.trim()).length;
+        for (const box of boxes) box.disabled = written >= 3 && !box.value.trim();
+        left.textContent = written >= 3 ? "That's three. Empty one if you'd rather answer another." : `${3 - written} still to choose.`;
+      };
+      limit();
+      return make("fieldset", { className: "board" }, make("legend", {}, "Which three will they ask, and what should I say?"), left, t.board.map((q, n) => make("div", {}, make("p", {}, `\u201c${q.text}\u201d`), boxes[n])));
     }
 
     /** An order to put things in, by buttons, so that it works with a keyboard and a thumb. */
@@ -279,11 +304,14 @@
         list.append(row);
       }
       if (result.parts.length) put(list);
+      if (result.hunch) put(make("section", { className: "hunch" }, make("h3", {}, result.hunch.kind === "sure" ? (result.hunch.level ? `You said you were ${result.hunch.level}% sure` : "How sure you were") : "What you were assuming"), result.hunch.text && make("blockquote", {}, make("p", {}, result.hunch.text)), make("p", {}, result.hunch.say), make("p", { className: "note" }, result.hunch.points ? `That ${result.hunch.points > 0 ? "added" : "cost you"} ${Math.abs(result.hunch.points)} ${Math.abs(result.hunch.points) === 1 ? "point" : "points"}.` : "It made no difference to the mark.")));
+      put(helped.after(item.key));
       if (answer?.paper) put(make("p", {}, "You sent: ", answer.paper.url ? files.link(answer.paper, answer.paper.title) : answer.paper.title));
       if (answer?.text) put(make("section", {}, make("h3", {}, "What you wrote"), make("blockquote", {}, ...paragraphs(answer.text))));
       put(make("section", {}, w.strong && make("p", {}, make("b", {}, "Best in it: "), w.strong), w.better && make("p", {}, make("b", {}, "To improve: "), w.better)));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
       put(make("section", {}, make("h3", {}, "Good answers tend to mention"), make("ul", { className: "ticks" }, w.found.map((f) => make("li", { className: f.ok ? "ok" : "" }, f.label)))));
+      if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, "Who knew how the figures were made"), t.clues.map(([title, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, title)))));
       if (t.views) put(make("section", { className: "heard" }, make("h3", {}, "Where the others stood"), Object.entries(t.views).map(([dept, view]) => make("blockquote", {}, make("p", {}, view), make("footer", {}, `${run.headOf(dept).name}, ${run.headOf(dept).job.title}`)))));
       put(termList(result.terms));
       if (result.legwork) put(make("p", { className: "note" }, `Asking around added ${result.legwork} ${result.legwork === 1 ? "point" : "points"}.`));
@@ -426,6 +454,8 @@
       if (trail.length > 1) put(make("div", { className: "charts" }, dataChart(trail.map((t) => [`Y${Math.ceil(t.n / 4)}Q${((t.n - 1) % 4) + 1}`, t.average]), { title: "Average mark each quarter", range: [0, 100], format: (v) => String(Math.round(v)) })));
       const skills = run.career.skills().filter((s) => s.count);
       put(make("h3", {}, "By subject"), make("div", { className: "bars" }, skills.map((s) => make("div", {}, make("span", {}, s.name), make("i", {}, make("b", { style: `width:${s.average}%` })), make("strong", {}, String(s.average)), make("small", {}, `${s.count} ${s.count === 1 ? "piece" : "pieces"}${s.change === null ? "" : `, ${s.change >= 0 ? "+" : "\u2212"}${Math.abs(s.change)} lately`}`)))));
+      const sure = run.surely();
+      if (sure.count) put(make("h3", {}, "How sure you were, and how right"), dataTable([["When you said", "Times", "You were right"], ...sure.rows.map((r) => [r.label, String(r.count), r.count ? `${r.right}%` : "\u2013"])]), make("p", {}, sure.say));
       if (state.reviews.length) put(make("h3", {}, "Yearly reviews"), state.reviews.slice().reverse().map((r) => make("article", { className: "story" }, make("h3", {}, `Year ${r.n / 4}: ${r.overall}`), make("p", {}, r.summary), make("p", {}, make("b", {}, "Goal: "), r.goal))));
       if (state.moments.length) put(make("h3", {}, "Moments"), make("ul", { className: "moments" }, state.moments.slice().reverse().map((x) => make("li", { className: x.kind }, make("small", {}, `Year ${Math.ceil(x.n / 4)}, quarter ${((x.n - 1) % 4) + 1}`), ` ${x.text}`))));
     }
@@ -520,7 +550,7 @@
       e.stopPropagation(); // typing here mustn't walk the apprentice about
       if (e.key === "Escape") close();
     });
-    return { open, close, isOpen: () => !root.hidden, refresh: () => !root.hidden && show(), reset: () => { talkWithQuill = []; helper.forget(); } };
+    return { open, close, isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { talkWithQuill = []; helper.forget(); } };
   }
 
   /** How a surprise turned out: shared by the notebook and the computer. */
