@@ -4,9 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "crisis", "sidelined", "reading", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, SURPRISES, LIBRARY } = globalThis;
+
+const { drama, after } = require("./play.js");
 
 const bad = /undefined|NaN|null|\[object|Infinity/;
 
@@ -41,6 +43,7 @@ async function play(run, { well = () => true, skip = () => false, each = () => {
       if (run.state.surprise && !skip(run)) run.report(SURPRISES.find((s) => s.id === run.state.surprise.id).pick.findIndex((p) => p[1] === (well(run) ? 3 : 0)));
     }
     for (const work of run.open()) if (!skip(run)) await run.submit(work.key, answer(run, work.key, well(run)));
+    await drama(run, well(run));
     each(run);
     const { meeting } = run.endMonth();
     if (meeting) {
@@ -50,13 +53,16 @@ async function play(run, { well = () => true, skip = () => false, each = () => {
         assert.ok(run.person(line.who ?? line.by), "somebody says it");
       }
       await run.speak(plan, well(run) ? "I would watch the pipeline, because it shows revenue before revenue does. If it falls below three we should act." : "");
+      await after(run, well(run));
       const outcome = await run.closeQuarter();
       report.outcomes.push(outcome);
-      report.counts.push(run.career.inQuarter(outcome.n).length);
+      // Not counting what an old favour or an old opinion turned out to be worth.
+      report.counts.push(run.career.inQuarter(outcome.n).filter((r) => !/^(ease|reading)-/.test(r.key)).length);
       assert.ok(outcome.note && !bad.test(outcome.note));
       if (outcome.fired) break;
     }
     if (!run.goOn()) break;
+    if (run.sidelined.due() && run.leave("bargain").over) break;
   }
   return report;
 }
@@ -108,14 +114,16 @@ test("saving in the middle and coming back changes nothing", async () => {
   assert.equal(stories(run), stories(again));
 });
 
-test("refusing to work ends it, and doing it badly doesn't", async () => {
+test("refusing to work ends it at once, and doing it badly doesn't, or not at once", async () => {
   const idle = start({ seed: 31 });
   const { outcomes } = await play(idle, { skip: () => true });
   assert.equal(idle.state.phase, "fired");
   assert.equal(outcomes.length, 3);
   const hopeless = start({ seed: 32 });
   await play(hopeless, { well: () => false });
-  assert.equal(hopeless.state.phase, "over");
+  // Somebody hopeless for long enough may be eased out: see sidelined.js. Nobody sacks them.
+  assert.ok(hopeless.state.phase === "over" || hopeless.state.parting, hopeless.state.phase);
+  assert.ok(hopeless.state.month > 20);
   assert.equal(hopeless.career.state.promotions.length, 0);
 });
 
