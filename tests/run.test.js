@@ -4,12 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 const { createRun, createPeople, createCompany, createRandom, seedFrom, SURPRISES, LIBRARY } = globalThis;
 
-globalThis.createStranger ??= (d, role) => ({ id: 60, name: "Pat Moore", first: "Pat", last: "Moore", traits: Object.fromEntries(["beauty", "competence", "gossip", "integrity", "extraversion", "agreeableness", "neuroticism", "openness", "conscientiousness"].map((t) => [t, d.int(20, 80)])), regard: 0, job: { title: role, rank: 2 } });
 const bad = /undefined|NaN|null|\[object|Infinity/;
 
 function start({ seed = 1, outlook = "base", seen = [], ask, saved } = {}) {

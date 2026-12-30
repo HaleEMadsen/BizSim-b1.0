@@ -55,6 +55,11 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
+| `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
+| `src/analyst.js`, `src/analystpage.js` | The Chief of Staff's analyst |
+| `src/confidence.js` | How sure the player says they are, and what that's worth |
+| `src/stage.js` | The screen for talking face to face, used by meetings and hard conversations |
+| `src/replay.js` | Arguing a decision again after the verdict |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |

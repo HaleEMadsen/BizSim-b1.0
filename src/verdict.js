@@ -41,7 +41,7 @@
       sums: share("calc"), choices: share("pick"), orders: share("rank"), spots: share("spot"), writing: written.length ? Math.round(mean(written.map((w) => w.result.written.score))) : null,
       surprises: { count: results.filter((r) => r.surprise).length, average: Math.round(mean(results.filter((r) => r.surprise).map((r) => r.score))) },
       meetings: { count: state.meetings.length, average: Math.round(mean(state.meetings.map((m) => m.score))), silent: state.meetings.filter((m) => !m.answer).length },
-      asked, tips: state.tips.seen || 0, likers: regards.filter((r) => r > 15).length, critics: regards.filter((r) => r < -15).length, voices: run.voices(6), boss: Math.round(run.boss.regard), warnings: career.state.warnings.length, terms: state.terms.length,
+      surely: run.surely?.() ?? null, asked, tips: state.tips.seen || 0, likers: regards.filter((r) => r > 15).length, critics: regards.filter((r) => r < -15).length, voices: run.voices(6), boss: Math.round(run.boss.regard), warnings: career.state.warnings.length, terms: state.terms.length,
     };
   }
 
@@ -58,6 +58,7 @@
     if (d.asked < d.done * 0.2) personal.push(`You asked a colleague about only ${d.asked} of ${d.done} pieces of work. The people who knew were usually a few doors away.`);
     if (d.critics > d.likers) personal.push(`${d.critics} people here would rather not work with you, against ${d.likers} who would. It's usually about how one asks, and not what.`);
     if (d.meetings.silent > d.meetings.count * 0.3) personal.push(`You had nothing to say in ${d.meetings.silent} of ${d.meetings.count} meetings. One prepared sentence is enough.`);
+    if (d.surely?.count > 3 && Math.abs(d.surely.gap) > 12) technical.splice(1, 0, d.surely.say);
     if (d.skipped > 4) personal.push(`${d.skipped} pieces of work were never handed in, and nobody was told. A short 'I can't' costs far less.`);
     if (d.surprises.count > 3 && d.surprises.average < 55) personal.push("Under time pressure you guessed. The clock was usually long enough to ask two people.");
     if (!personal.length) personal.push(d.tips > 2 ? "People told you things that they needn't have. Keep being somebody it's safe to tell." : "People were glad to work with you. The next step is to disagree with them, and keep it that way.");
@@ -80,7 +81,7 @@
 THE RECORD (marks out of 100)
 Rank reached: ${data.title}. Overall: ${data.rank}. Average ${data.average} over ${data.done} pieces of work, ${data.skipped} never handed in.
 Subjects: ${data.skills.filter((s) => s.count).map((s) => `${s.name} ${s.average}${s.change === null ? "" : ` (${s.change >= 0 ? "+" : ""}${s.change} from early to late)`}`).join("; ")}.
-Sums right: ${data.sums?.right ?? "none"}%. Choices: ${data.choices?.right ?? "none"}%. Written reasoning: ${data.writing ?? "none"}. Surprise jobs against the clock: ${data.surprises.average} over ${data.surprises.count}. Speaking in meetings: ${data.meetings.average}, silent in ${data.meetings.silent} of ${data.meetings.count}.
+Sums right: ${data.sums?.right ?? "none"}%. Choices: ${data.choices?.right ?? "none"}%. Written reasoning: ${data.writing ?? "none"}. Surprise jobs against the clock: ${data.surprises.average} over ${data.surprises.count}. ${run.sureness?.() ?? ""}Speaking in meetings: ${data.meetings.average}, silent in ${data.meetings.silent} of ${data.meetings.count}.
 By quarter: ${data.trail.map((t) => t.average).join(", ")}.
 Best:\n${data.best.map(line).join("\n")}
 Worst:\n${data.worst.map(line).join("\n")}

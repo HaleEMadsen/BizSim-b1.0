@@ -3,7 +3,6 @@
 // it back with a promise that settles when the player moves on.
 {
   function createScenes({ root, portrait, effect }) {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let onKey = null;
 
     root.addEventListener("keydown", (e) => {
@@ -29,6 +28,7 @@
       const done = new Promise((resolve) => (press = resolve));
       return [make("div", { className: "row" }, labels.map((label, n) => make("button", { type: "button", onclick: () => press(n) }, label))), done];
     }
+    const stage = (run, title, present) => createStage({ root, show, keys: (handler) => (onKey = handler), person: run.person, portrait, title, present });
     const quarterName = (n) => `Year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
 
     /** A new month: the date, the news, and who has come and gone. */
@@ -38,11 +38,18 @@
       show("card", make("article", {},
         make("p", { className: "over" }, quarterName(change.quarter)), make("h2", {}, change.name),
         change.news.length ? make("section", {}, make("h3", {}, "In the papers"), change.news.map((e) => make("p", {}, make("b", {}, `${e.title}. `), e.text))) : null,
-        change.departures.length ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`))) : null,
-        make("section", {}, make("h3", {}, "On your desk"), work.length ? make("ul", {}, work.map((w) => make("li", {}, w.title))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
+        change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
+        make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
       root.querySelector("button").focus();
       effect("paper");
       await done;
+      hide();
+    }
+
+    /** A negotiation, from sitting down to somebody getting up. `table` comes from run.parley. */
+    async function haggle(run, table, { keep, practice }) {
+      effect("door");
+      await playHaggle({ stage: stage(run, `${table.kase.title}${practice ? ", for practice" : ""}`, [table.them.id]), table, keep, effect, practice });
       hide();
     }
 
@@ -50,82 +57,16 @@
 
     async function meeting(run, keep) {
       const plan = run.meeting();
-      const big = make("div", { className: "speaker" });
-      const seats = make("div", { className: "seats" });
-      const name = make("b", { className: "who" });
-      const words = make("p", { className: "words", "aria-live": "polite" });
-      const more = make("div", { className: "more" });
-      show("meeting", make("div", { className: "wall" }, make("p", { className: "over" }, plan.title), big), seats, make("div", { className: "speech" }, name, words, more));
-
-      const face = (id) => {
-        const p = run.person(id);
-        name.textContent = `${p.name}, ${p.job.title}`;
-        big.replaceChildren(portrait(p));
-        seats.replaceChildren(...plan.present.filter((other) => other !== id).map((other) => {
-          const node = portrait(run.person(other));
-          node.title = run.person(other).name;
-          return node;
-        }));
-      };
-      /** One line, letter by letter, and on when the player says. */
-      function line(id, text, { wait = true } = {}) {
-        face(id);
-        more.replaceChildren();
-        words.classList.remove("thinking");
-        return new Promise((resolve) => {
-          let at = still ? text.length : 0;
-          let timer = 0;
-          const finish = () => {
-            clearInterval(timer);
-            at = text.length;
-            words.textContent = text;
-            if (!wait) resolve();
-            else {
-              const next = make("button", { type: "button", className: "next", onclick: go }, "▼");
-              next.setAttribute("aria-label", "Next");
-              more.replaceChildren(next);
-              next.focus();
-            }
-          };
-          const go = () => {
-            if (at < text.length) return finish();
-            onKey = null;
-            resolve();
-          };
-          onKey = (e) => {
-            if (!["Enter", "NumpadEnter", "Space"].includes(e.code)) return;
-            e.preventDefault();
-            if (!e.repeat) go();
-          };
-          words.parentNode.onclick = () => (at < text.length ? finish() : null);
-          words.textContent = "";
-          root.focus();
-          if (still) finish();
-          else timer = setInterval(() => {
-            at += 2;
-            words.textContent = text.slice(0, at);
-            if (at >= text.length) finish();
-          }, 28);
-        });
-      }
-      const ponder = (id) => {
-        face(id);
-        big.firstChild.classList.add("pondering");
-        words.textContent = "";
-        words.classList.add("thinking");
-        more.replaceChildren();
-        onKey = null;
-      };
+      const { line, ponder, ask, put } = stage(run, plan.title, plan.present);
 
       effect("door");
       for (const { who, text } of plan.lines) await line(who, text);
       for (let asked = 0; asked < 2; asked++) {
         await line(run.boss.id, asked ? "Anything else?" : "Before we finish: does anybody have a question?", { wait: false });
-        onKey = null;
         const wanted = await new Promise((resolve) => {
           const box = make("input", { type: "text", maxLength: 300, placeholder: "Your question", "aria-label": "Your question" });
           const to = make("select", { "aria-label": "Whom to ask" }, plan.present.map((id) => make("option", { value: id }, `${run.person(id).name}, ${run.person(id).job.title}`)));
-          more.replaceChildren(make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) resolve({ id: Number(to.value), text: box.value.trim() }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => resolve(null) }, "No questions")));
+          put(make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) resolve({ id: Number(to.value), text: box.value.trim() }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => resolve(null) }, "No questions")));
           box.focus();
         });
         if (!wanted) break;
@@ -135,21 +76,70 @@
       }
       const { question } = plan;
       await line(question.by, `${question.by === run.boss.id ? "And you, at the end of the table." : "I'd like to hear from the apprentice."} ${question.text}`, { wait: false });
-      onKey = null;
-      const answer = await new Promise((resolve) => {
-        const box = make("textarea", { rows: 3, maxLength: 900, placeholder: "Everyone's looking at you. Enter says it", "aria-label": "Your answer", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (box.value.trim()) resolve(box.value.trim()); } } });
-        more.replaceChildren(box, make("div", { className: "row" }, make("button", { type: "button", onclick: () => box.value.trim() && resolve(box.value.trim()) }, "Say it"), make("button", { type: "button", onclick: () => resolve("") }, "Say nothing")));
-        box.focus();
-      });
+      const answer = (await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900 })) ?? "";
       ponder(question.by);
       const result = await run.speak(plan, answer);
       keep();
       await line(question.by, result.reaction);
       const [row, done] = pressed("Leave the room");
       show("card", make("article", {}, make("p", { className: "over" }, plan.title), make("h2", {}, "On the way out"), make("div", { className: `mark ${result.score >= 65 ? "good" : result.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(Math.round(result.score))), make("span", {}, result.silent ? "You said nothing" : "Your answer")),
-        make("h3", {}, "What they were after"), make("p", {}, result.ceo), result.better ? make("p", {}, make("b", {}, "To improve: "), result.better) : null, row));
+        make("h3", {}, "What they were after"), make("p", {}, result.ceo), result.better ? make("p", {}, make("b", {}, "To improve: "), result.better) : null,
+        plan.board ? make("section", {}, make("h3", {}, plan.board.hits === 3 ? "They asked all three that you'd prepared" : `Of the board's three questions, you'd prepared ${plan.board.hits || "none"}`), make("ul", { className: "ticks" }, plan.board.asked.map((q) => make("li", { className: q.ready ? "ok" : "" }, q.text))), plan.board.hits && !plan.board.used ? make("p", {}, `${run.boss.first} looked at your notes, and put them away again.`) : null) : null, row));
       root.querySelector("button").focus();
       await done;
+    }
+
+    // ---- a hard conversation
+
+    /** Sit in on one, or hold it. Settles when the player leaves the room. */
+    async function hard(run, item, keep) {
+      const b = run.hard.brief(item);
+      const lead = b.role === "lead";
+      const first = run.person(b.who).first;
+      const [row, chosen] = pressed(lead ? "Ask them in" : "Go in", "Not yet");
+      show("card", make("article", {}, make("p", { className: "over" }, lead ? "Yours to do" : "Sitting in"), make("h2", {}, b.title), faceBadge(run, portrait, b.who),
+        make("h3", {}, "What's been decided"), make("p", {}, b.decided), make("h3", {}, "What you know"), make("ul", {}, b.facts.map((x) => make("li", {}, x))),
+        lead ? make("section", {}, make("h3", {}, "Your limits"), make("p", {}, b.bounds), make("p", { className: "note" }, `You speak first. You can say up to ${b.most} things, and stop whenever it's done.`)) : make("p", { className: "note" }, `You're there to watch ${run.person(b.by).first} do it. Say nothing unless somebody turns to you.`), row));
+      root.querySelector(".row button").focus();
+      if ((await chosen) === 1) return hide();
+      effect("door");
+      const { line, ponder, ask } = stage(run, b.title, b.present);
+      let out;
+      if (lead) {
+        let now = run.hard.begin(item);
+        for (let turn = 0; ; turn++) {
+          await line(b.who, now.text, { wait: Boolean(now.done) });
+          if (now.done) break;
+          const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "It's yours. Enter says it", other: turn ? (b.outside ? "End the call" : "End it there") : null });
+          if (text === null) break;
+          ponder(b.who);
+          now = await run.hard.reply(item, text);
+        }
+        ponder(run.boss.id);
+        out = await run.hard.close(item);
+      } else {
+        ponder(b.by);
+        const scene = await run.hard.watch(item);
+        for (const { who, text } of scene.before) await line(who, text);
+        await line(scene.cue.who, scene.cue.text, { wait: false });
+        const text = await ask({ placeholder: "They're looking at you. Enter says it", most: 400 });
+        ponder(b.who);
+        out = await run.hard.aside(item, text ?? "");
+        for (const { who, text: words } of out.after) await line(who, words);
+      }
+      keep();
+      const [end, done] = pressed("Back to work");
+      show("card", make("article", {}, make("p", { className: "over" }, b.title), make("h2", {}, "Afterwards"),
+        make("div", { className: `mark ${out.score >= 65 ? "good" : out.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(out.score)), make("span", {}, lead ? "How you handled it" : out.silent ? "You said nothing" : "What you said")),
+        make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), out.remark ? make("p", {}, out.remark) : null, out.slips.map((x) => make("p", {}, x)), make("p", {}, out.lesson)),
+        out.strong || out.better ? make("section", {}, out.strong ? make("p", {}, make("b", {}, "Best moment: "), out.strong) : null, out.better ? make("p", {}, make("b", {}, "To improve: "), out.better) : null) : null,
+        make("h3", {}, lead ? "How an old hand would have done it" : `What ${run.person(b.by).first} did, and why`), make("ul", {}, out.craft.map((x) => make("li", {}, x))),
+        make("h3", {}, `When somebody takes it the way ${first} did`), make("p", {}, out.temper), out.next ? make("p", {}, out.next) : null,
+        make("p", { className: "note" }, "The Oracle (O) can go through what was said, line by line."), end));
+      root.querySelector(".row button").focus({ preventScroll: true });
+      root.scrollTop = 0;
+      await done;
+      hide();
     }
 
     /** While the CEO writes. */
@@ -184,7 +174,7 @@
     }
     const label = (n) => `Y${Math.ceil(n / 4)}Q${((n - 1) % 4) + 1}`;
 
-    async function verdict(run, { data: d, words, epilogue }, earlier = []) {
+    async function verdict(run, { data: d, words, epilogue }, earlier = [], replay = null) {
       const closed = Math.min(20, run.books.closed || Math.floor(run.state.month / 3) || 0);
       const quarters = Array.from({ length: run.state.phase === "over" ? 20 : closed }, (_, k) => run.ledger.quarter(k + 1));
       const [row, done] = pressed("Play again");
@@ -193,7 +183,7 @@
       const tiles = [
         ["Average mark", `${d.average}`], ["Handed in", String(d.done)], ["Never handed in", String(d.skipped)],
         d.sums && ["Sums right", `${d.sums.right}%`], d.choices && ["Choices", `${d.choices.right}%`], d.writing !== null && ["Reasoning", String(d.writing)],
-        d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)],
+        d.surely?.count && ["Sure, and right", `${d.surely.said}% / ${d.surely.right}%`], d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)],
       ].filter(Boolean);
       show("verdict", make("article", {},
         make("p", { className: "over" }, d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
@@ -215,13 +205,14 @@
           quarters.length > 1 ? make("div", { className: "charts" }, dataChart(quarters.map((q) => [label(q.n), q.revenue]), { title: "Revenue each quarter", kind: "bar", format: moneyShort }), dataChart(quarters.map((q) => [label(q.n), q.net]), { title: "Net result", kind: "bar", format: moneyShort })) : null,
           stories.length ? make("details", {}, make("summary", {}, "The big decisions, and which of them were real"), stories.map((w) => { const s = run.stories[w.id]; return make("div", { className: "part" }, make("b", {}, `${quarterName(w.id + 1)}: ${w.title}`), make("p", {}, `${LABEL[s.basis] ?? ""}${s.later ? ` ${s.later[1]}` : ""}`)); })) : null,
           make("p", { className: "note" }, `${epilogue.sources} The people, the conversations and most of the assignments are invented. The company went the way it did whatever you answered: only your own story was yours to change.`)),
+        replay && stories.length ? replay.section(run) : null,
         earlier.length ? make("section", {}, make("h2", {}, "Earlier careers"), dataTable([["Company", "Ended as", "Months", "Average"], ...earlier.slice(-6).reverse().map((r) => [EPILOGUE[r.history]?.name ?? "", r.rank, String(r.months), String(r.average)])])) : null,
         row));
       root.focus();
       await done;
     }
 
-    return { month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { hard, haggle, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

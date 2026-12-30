@@ -2,7 +2,7 @@
 // CEO makes of the result, and what follows. The haggling itself is in negotiation.js.
 //
 // A negotiation is a piece of work like any other, state.work["parley-..."], with `talks` on it:
-//   { who, firm, brief, env, prep: { target, fallback, guess }, sit, result }
+//   { who: { id, name, title }, firm, brief, env, prep: { target, fallback, guess }, sit, result }
 // `env` is what the other side knows. It is for the end, and never shown before then.
 {
   const LOOKS = [
@@ -11,12 +11,32 @@
     "what you gave and what you got for it|gave|in return|exchange|instead|traded|for it",
     "what you'd do differently|next time|would|should|differently|mistake|earlier|better",
   ];
+  // Who sits on the other side, when it's nobody from here: [name, sex, age, race].
+  const FACES = [
+    ["Eleanor Drummond", "woman", "old", "white"], ["Stanley Wojcik", "man", "old", "white"], ["Bettina Krause", "woman", "middle-aged", "white"], ["Marcus Okafor", "man", "middle-aged", "black"],
+    ["Farah Siddiqui", "woman", "young", "brown"], ["Leland Pruitt", "man", "old", "white"], ["Corinne Baptiste", "woman", "middle-aged", "black"], ["Rohan Mehta", "man", "young", "brown"],
+    ["Dagny Halvorsen", "woman", "middle-aged", "white"], ["Vincent Scarpa", "man", "middle-aged", "white"], ["Harriet Loomis", "woman", "old", "white"], ["Felix Arbogast", "man", "young", "white"],
+    ["Yolanda Prewitt", "woman", "middle-aged", "black"], ["Hector Salcedo", "man", "middle-aged", "brown"], ["Tabitha Crane", "woman", "young", "white"], ["Emmett Radford", "man", "old", "black"],
+  ];
   const clip = (value, most) => (typeof value === "string" ? value.trim().slice(0, most) : "");
 
   /** `game` is what this needs of a run: see createRun(). */
   function createParley(game) {
-    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, stranger, pacing } = game;
+    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, firstId, pacing } = game;
     state.after ??= []; // letters that will come next month
+
+    // One person for each case that isn't settled within the house. Their ids and faces never change,
+    // whichever of them turn up, because portraits are drawn in this order.
+    const folk = (() => {
+      const d = roll("across-the-table");
+      const taken = new Set(crew.people.flatMap((p) => [p.first, p.last]));
+      const faces = d.shuffle(FACES).sort((a, b) => a[0].split(" ").some((x) => taken.has(x)) - b[0].split(" ").some((x) => taken.has(x)));
+      return NEGOTIATIONS.filter((k) => !k.insider).map((k, n) => {
+        const [name, sex, age, race] = faces[n];
+        return Object.assign(createStranger({ dice: roll(`across-${k.id}`), id: firstId + n, name, title: k.role.charAt(0).toUpperCase() + k.role.slice(1), sex, age }), { race, sits: k.id });
+      });
+    })();
+    const find = (id) => folk.find((p) => p.id === id) ?? null;
 
     // ---- when
 
@@ -49,7 +69,7 @@
 
     // ---- who
 
-    const personOf = (talks) => (talks.who.stranger ? talks.who.stranger : person(talks.who.id));
+    const personOf = (talks) => person(talks.who.id);
 
     /** Decide who is across the table, and what they know. Done on the day it lands. */
     function seat(work) {
@@ -64,7 +84,7 @@
         who = { id: d.pick(best.slice(0, Math.max(1, Math.ceil(best.length / 3)))).id };
       } else {
         firm = d.pick(FIRMS[kase.firm]);
-        who = { stranger: stranger(d, kase.role.charAt(0).toUpperCase() + kase.role.slice(1)) };
+        who = { id: folk.find((p) => p.sits === kase.id).id };
       }
       const env = sealEnvelope(kase, d, { limit: kase.own ? career.pay() : null, facts: ledger.facts(work.given) });
       work.talks = { who, firm: kase.firm === "contractor" ? null : firm, env, prep: { target: "", fallback: "", guess: "" }, sit: null, result: null };
@@ -77,7 +97,7 @@
     function task(work) {
       seat(work);
       const kase = caseOf(work.id);
-      return { ...kase, key: work.key, brief: work.talks.brief, table: null, papers: null, x: {}, looks: LOOKS, ceo: kase.lesson, write: "Tell me how it went, and why.", views: null, asks: kase.clues.map(([title]) => title) };
+      return { ...kase, key: work.key, brief: work.talks.brief, table: null, papers: null, x: {}, looks: LOOKS, ceo: kase.lesson, write: "Tell me how it went, and why.", views: null, clues: null, asks: kase.clues.map(([title]) => title) };
     }
 
     /** What somebody here could tell you before you sit down, or null. */
@@ -141,6 +161,14 @@
       return `There's no deal with ${who.name}. ${{ stormed: "They walked out, feeling insulted.", refused: "They turned down the final offer and left.", left: `The apprentice got up and left. The last thing on the table was ${talkParts.describe(kase, env, sit.ask)}.`, absent: "The apprentice never turned up." }[r.kind]}`;
     };
 
+    /** The same, said to the player. */
+    function yourLine(work, r) {
+      const { env, sit, who } = work.talks;
+      const kase = caseOf(work.id);
+      if (r.deal) return `You agreed ${talkParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : r.broke ? `Counting what you threw in, that's past the CEO's limit of ${figureOf(env.limit)}.` : `The CEO's limit was ${figureOf(env.limit)}, and you kept to it.`}`;
+      return `There's no deal with ${who.name}. ${{ stormed: "They walked out, insulted.", refused: "They turned down your final offer and left.", left: `You got up and left. The last thing on the table was ${talkParts.describe(kase, env, sit.ask)}.`, absent: "You never turned up." }[r.kind]}`;
+    }
+
     function conclude(work, r, marked, text) {
       const kase = caseOf(work.id);
       const n = ledger.quarterOf(state.month);
@@ -149,7 +177,7 @@
       work.status = "done";
       work.done = state.month;
       work.answer = { text: String(text ?? "").slice(0, 2500) };
-      work.result = { ...marked, parts: [], score: Math.round(worth), raw: score, legwork: 0, eased, reaction: ceo.react(worth, roll(`react-${work.key}`)), terms: game.learnTerms(kase.teach), line: outcomeLine(work, r) };
+      work.result = { ...marked, parts: [], score: Math.round(worth), raw: score, legwork: 0, eased, reaction: ceo.react(worth, roll(`react-${work.key}`)), terms: game.learnTerms(kase.teach), line: yourLine(work, r) };
       follow(work, r, marked.written.score, eased);
       return work.result;
     }
@@ -228,13 +256,18 @@
     function newMonth(m, depart) {
       for (const { from, subject, text } of state.after.filter((x) => x.m <= m)) post({ from, subject, text, kind: "note" });
       state.after = state.after.filter((x) => x.m > m);
+      // Whoever you were going to sit down with may have been shown the door in the meantime.
+      for (const key of state.order) {
+        const work = state.work[key];
+        if (work.kind === "parley" && work.status === "open" && work.talks && !work.talks.sit && person(work.talks.who.id)?.name !== work.talks.who.name) Object.assign(work, { status: "skipped", excused: true });
+      }
       const due = (state.leaving ?? []).filter((x) => x.m <= m);
       if (due.length) state.leaving = state.leaving.filter((x) => x.m > m);
       // Unless they've left already, for some other reason.
       return due.filter((x) => person(x.id).name === x.name).map((x) => depart(x.id, "negotiation"));
     }
 
-    return { plan, promoted, seat, task, clue, sit, practise, practised, account, lapse, newMonth, personOf, outcomeLine };
+    return { folk, find, plan, promoted, seat, task, clue, sit, practise, practised, account, lapse, newMonth, personOf, yourLine };
   }
 
   globalThis.createParley = createParley;

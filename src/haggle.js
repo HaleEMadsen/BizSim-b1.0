@@ -15,7 +15,7 @@
 
     const face = () => {
       const last = s.lines.findLast((l) => l.by === "them")?.face;
-      return { happy: "They look pleased.", irritated: "They look annoyed.", upset: "They look unhappy.", startled: "They look taken aback." }[last] ?? "They wait.";
+      return { happy: "They look pleased.", irritated: "They look annoyed.", upset: "They look unhappy.", startled: "They look taken aback." }[last] ?? null;
     };
 
     /** One turn: resolves to { say }, { accept } or { leave }. */
@@ -46,9 +46,9 @@
           return null;
         }
         const offer = make("fieldset", { className: "offer", hidden: !open }, make("legend", {}, "A formal offer"),
-          make("label", { className: "figure-in" }, make("span", {}, `${kase.term}: $`), figure, make("span", {}, "K")),
+          make("div", { className: "price" }, make("label", { className: "figure-in" }, make("span", {}, `${kase.term}: $`), figure, make("span", {}, "K")), total),
           make("div", { className: "extras" }, env.trades.map((t, n) => make("label", {}, boxes[n], make("span", {}, `${t.label} (${figureOf(t.cost)})`)))),
-          total, make("label", { className: "final" }, last, make("span", {}, "It's my final offer. They'll take it or leave.")));
+          make("label", { className: "final" }, last, make("span", {}, "It's my final offer. They'll take it or leave.")));
         const toggle = make("button", { type: "button", className: "plain", "aria-expanded": String(open), onclick: () => {
           open = !open;
           offer.hidden = !open;
@@ -87,7 +87,7 @@
         const cell = (label, text) => make("div", {}, make("small", {}, label), make("b", {}, text));
         const strip = make("div", { className: "terms" }, cell(s.last ? "Their last word" : "They're asking", table.describe(s.ask)), s.offer ? cell("Your last offer", table.describe(s.offer)) : null, cell(kase.own ? "The letter" : "The CEO's limit", figureOf(env.limit)));
         sum();
-        stage.put(strip, make("p", { className: "note" }, face()), form);
+        stage.put(...[strip, face() ? make("p", { className: "note" }, face()) : null, form].filter(Boolean));
         words.focus();
       });
     }
@@ -108,7 +108,8 @@
         await stage.line(them.id, s.lines.at(-1).text);
       } else {
         stage.ponder(them.id);
-        const answer = await table.say(move.say);
+        // Nobody answers at once. It also lets go of the Enter key, which would skip the reply.
+        const [answer] = await Promise.all([table.say(move.say), new Promise((done) => setTimeout(done, 600))]);
         const { text, offer } = move.say;
         if (offer) open = false;
         else {

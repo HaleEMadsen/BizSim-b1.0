@@ -1893,22 +1893,101 @@ legend {
   gap: 8px;
 }
 #scene .offer .figure-in input {
+  flex: none;
   width: 7em;
+}
+#scene button.plain {
+  border-color: #8c6424;
+  background: transparent;
+  color: #2e1d17;
+}
+#scene.meeting:has(.haggle) {
+  grid-template-rows: minmax(150px, 1fr) auto max-content;
+}
+#scene:has(.haggle) .words {
+  min-height: 0;
+  font-size: 24px;
+}
+.seats:empty {
+  height: 12px;
 }
 #scene .offer .extras {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 4px 16px;
-  margin: 8px 0;
+  margin: 6px 0;
 }
 #scene .offer input[type="checkbox"] {
   width: auto;
   flex: none;
 }
+#scene .offer .price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
 #scene .offer .sum {
+  flex: 1 1 320px;
+  max-width: none;
   margin: 4px 0;
 }
 #scene .offer .sum.over {
   color: #84412c;
   font-weight: bold;
+}
+/* ---- how sure you are, the board's questions, hard conversations and the analyst */
+.sureness {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.sureness label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 2px solid #cdb78e;
+  background: #fff8e2;
+  cursor: pointer;
+}
+.sureness label:has(:checked) {
+  border-color: #31543f;
+  background: #eef0d8;
+}
+.sureness input {
+  min-height: 0;
+}
+.sureness small {
+  grid-column: 2;
+}
+.board > div {
+  margin-top: 12px;
+}
+.board textarea:disabled {
+  opacity: 0.45;
+}
+.delegated,
+.sitting,
+.hunch {
+  margin: 16px 0;
+  padding: 10px 16px 14px;
+  border: 2px solid #cdb78e;
+  background: #fff8e2;
+}
+.delegated textarea {
+  margin-top: 8px;
+}
+:is(#notebook, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
+  margin-top: 0;
+}
+.replay textarea {
+  margin-top: 10px;
+}
+#scene details > select {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 10px;
 }

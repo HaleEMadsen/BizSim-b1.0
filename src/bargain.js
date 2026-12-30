@@ -60,7 +60,7 @@
         keep();
         show("work", item.key);
       } }, make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "account" }, `Tell ${run.boss.first} how it went, and why`)), box, make("small", {}, "What you were after, what they really needed, what you gave for what, and what you'd do differently. A bad result that you can explain costs you much less.")), status, make("div", { className: "row" }, make("button", { type: "submit" }, "Tell them")));
-      put(back, make("h2", {}, item.title), make("p", { className: "lead" }, run.parley.outcomeLine(item, r)), said(run, item), form);
+      put(back, make("h2", {}, item.title), make("p", { className: "lead" }, run.parley.yourLine(item, r)), said(run, item), form);
     }
 
     function said(run, item) {
@@ -106,7 +106,7 @@
       put(back, make("h2", {}, item.title), make("div", { className: `mark ${words(result.score).toLowerCase()}` }, make("strong", {}, String(result.score)), make("span", {}, words(result.score))),
         make("p", { className: "lead" }, result.line),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), make("p", {}, result.reaction), w.remark && make("p", {}, w.remark)),
-        make("p", { className: "note" }, `The result: ${talks.result.outcome}. How you went about it: ${talks.result.conduct}. Your account of it: ${w.score}.${result.eased ? " You prepared, kept your manners and could explain it, so the result counts against you less." : ""}`),
+        make("p", { className: "note" }, `Out of 100: the result ${talks.result.outcome}, how you went about it ${talks.result.conduct}, your account of it ${w.score}.${result.eased ? " You prepared, kept your manners and could explain it, so the result counts against you less." : ""}`),
         envelope(item), make("h3", {}, "How you went about it"), points(talks.result), debrief(run, item), said(run, item));
       if (item.answer.text) put(make("section", {}, make("h3", {}, "What you told the CEO"), make("blockquote", {}, ...paragraphs(item.answer.text)), w.better ? make("p", {}, make("b", {}, "To improve: "), w.better) : null));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(kase.lesson)));
@@ -117,7 +117,7 @@
       if (last?.talks.sit?.over) {
         run.parley.practised(item.key);
         const { result: r } = last.talks;
-        box.append(make("h4", {}, "Your last rehearsal"), make("p", {}, `${r.deal ? `You agreed ${talkParts.describe(kase, last.talks.env, r.deal)}. ` : "There was no deal. "}The result: ${r.outcome}. How you went about it: ${r.conduct}.`), envelope(last), points(r), debrief(run, last), said(run, last));
+        box.append(make("h4", {}, "Your last rehearsal"), make("p", {}, `${r.deal ? `You agreed ${talkParts.describe(kase, last.talks.env, r.deal)}. ` : "There was no deal. "}Out of 100: the result ${r.outcome}, how you went about it ${r.conduct}.`), envelope(last), points(r), debrief(run, last), said(run, last));
       }
       put(box);
     }
@@ -128,7 +128,7 @@
       run.parley.seat(item);
       const back = make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work");
       if (item.status === "done") after(run, item, back);
-      else if (item.status !== "open") put(back, make("h2", {}, item.title), make("p", {}, caseOf(item.id).own ? "You signed the letter as it was." : "You never went. They noticed."));
+      else if (item.status !== "open") put(back, make("h2", {}, item.title), make("p", {}, caseOf(item.id).own ? "You signed the letter as it was." : item.excused ? "They were gone before you could sit down." : "You never went. They noticed."));
       else if (item.talks.sit?.over) telling(run, item, back);
       else before(run, item, back);
     }

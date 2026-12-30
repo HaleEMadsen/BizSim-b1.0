@@ -54,7 +54,7 @@
   /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
   function dress() {
     const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
-    Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors].map(look)]));
+    Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors, ...run.outsiders()].map(look)]));
   }
 
   /** Start a career, or go on with a saved one. */
@@ -303,7 +303,7 @@
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google: createGoogle(), keep, onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google: createGoogle(), keep, onHard: (item) => sitIn(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -326,7 +326,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onReport: () => keep(), onClose: () => canvas.focus(),
+    onHard: (item) => sitIn(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const shrine = createShrine({
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
@@ -365,6 +365,14 @@
     sitDown("work", key);
   }
 
+  /** Into the small meeting room, for something that nobody looks forward to. */
+  async function sitIn(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.hard(run, item, keep);
+    canvas.focus();
+  }
+
   async function endMonth() {
     chat.end();
     const { meeting } = run.endMonth();
@@ -389,7 +397,7 @@
     const now = run.goOn();
     if (!now) return theEnd();
     staff.newRound();
-    if (now.departures.length) dress();
+    if (now.departures.length || now.joined) dress();
     await openMonth(now);
   }
 
@@ -406,12 +414,12 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.state.usedSurprises.map((id) => `!${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.state.usedSurprises.map((id) => `!${id}`)];
       career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
-    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1));
+    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1), createReplay({ oracle: createOracle({ ask: () => chat.claude() }) }));
     clearTimeout(toKeep);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
@@ -642,6 +650,12 @@
       desk.refresh();
     } else if (urgent === "minute") say("One minute left to report back.");
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    run.analyst.tick(dt)?.then((job) => {
+      if (!job) return;
+      say(`${run.analyst.me().first} has sent you a draft.`);
+      if (!desk.typing()) desk.refresh();
+      keep();
+    });
     if (clock - lastKept > 60) keep();
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
