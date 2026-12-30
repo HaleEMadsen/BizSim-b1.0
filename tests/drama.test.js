@@ -3,8 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "crisis", "sidelined", "reading", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "negotiation", "parley", "crisis", "sidelined", "reading", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, finalVerdict, CRISES, CRISIS_TURNS, CRISIS_CALLS, CRISIS_AMENDS, EASINGS, EASING_ASKS, EASING_COURSES, SIGNS, SIGN_REPLIES, UNDERCURRENTS, READING_ASKS, GLOSSARY, JOBS } = globalThis;
 const { crisis, drama, after } = require("./play.js");
 
@@ -18,12 +18,12 @@ function start(seed = 5, saved = null, outlook = ["bull", "base", "bear"][seed %
   return run;
 }
 /** A whole career. `mark` is how good each ordinary piece of work is, from 0 to 100. */
-async function play(run, { mark = () => 70, well = () => true, each = () => {} } = {}) {
-  while (true) {
+async function play(run, { mark = () => 70, well = () => true, each = () => {}, until = 60 } = {}) {
+  while (run.state.month <= until) {
     await drama(run, well(run));
     for (const w of run.open()) {
       run.career.record({ key: w.key, title: w.title, area: w.area, score: mark(run), critical: w.critical, n: run.quarter() });
-      Object.assign(w, { status: "done", done: run.state.month, result: { score: 60, parts: [], written: { score: 60 } } });
+      Object.assign(w, { status: "done", answer: { text: "" }, done: run.state.month, result: { score: 60, parts: [], written: { score: 60 } } });
     }
     each(run);
     if (run.endMonth().meeting) {
@@ -37,6 +37,7 @@ async function play(run, { mark = () => 70, well = () => true, each = () => {} }
       if (run.leave("bargain").over) return run;
     }
   }
+  return run;
 }
 /** Put one crisis in front of the player now. */
 function stage(run, id) {
@@ -167,6 +168,7 @@ test("a private opinion is remembered, and sometimes it gets out", async () => {
 test("over many careers: a few crises, a favour or two, and few are eased out themselves", async () => {
   const tally = { crises: [], favours: [], signs: [] };
   const eased = { good: 0, decent: 0, poor: 0 };
+  const out = { good: 0, decent: 0, poor: 0 };
   const kinds = { good: () => 84, decent: () => 66, poor: () => 38 };
   const N = 40;
   for (const [kind, mark] of Object.entries(kinds)) for (let seed = 0; seed < N; seed++) {
@@ -174,6 +176,7 @@ test("over many careers: a few crises, a favour or two, and few are eased out th
     const d = globalThis.createDice(createRandom(seed));
     await play(run, { mark: () => mark() + d.int(-12, 12), well: () => kind !== "poor" });
     if (run.state.sidelined.was) eased[kind]++;
+    if (run.state.parting) out[kind]++;
     if (run.state.parting) assert.equal(run.state.phase, "fired");
     if (kind === "decent" && !run.state.parting) {
       tally.crises.push(run.state.crises.past.length);
@@ -183,10 +186,10 @@ test("over many careers: a few crises, a favour or two, and few are eased out th
     for (const item of run.state.mail) clean(`${item.subject} ${item.text}`, item.kind);
   }
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-  console.log(`crises ${mean(tally.crises).toFixed(1)} (${Math.min(...tally.crises)} to ${Math.max(...tally.crises)}), favours ${mean(tally.favours).toFixed(1)}, harmless signs ${mean(tally.signs).toFixed(1)}, being eased out begins in: ${Object.entries(eased).map(([k, x]) => `${k} ${x} of ${N}`).join(", ")}`);
+  console.log(`crises ${mean(tally.crises).toFixed(1)} (${Math.min(...tally.crises)} to ${Math.max(...tally.crises)}), favours ${mean(tally.favours).toFixed(1)}, harmless signs ${mean(tally.signs).toFixed(1)}, being eased out begins in: ${Object.entries(eased).map(([k, x]) => `${k} ${x} of ${N}, and it ends ${out[k]}`).join(", ")}`);
   assert.ok(mean(tally.crises) > 2 && mean(tally.crises) < 4 && Math.max(...tally.crises) <= 4);
   assert.ok(mean(tally.favours) > 0.8 && mean(tally.favours) <= 2);
-  assert.ok(eased.good <= N * 0.15 && eased.decent <= N * 0.3 && eased.poor > eased.decent && eased.poor < N * 0.9);
+  assert.ok(eased.good <= N * 0.15 && eased.decent <= N * 0.3 && eased.poor > eased.decent && out.poor > out.good && out.decent <= N * 0.15);
 });
 
 /** Somebody has decided that the player has to go. */
@@ -202,9 +205,8 @@ test("the signs come first, good work and a word with the CEO turn it round, and
     ease(run, seed % 2 ? "rival" : "slump");
     const began = run.state.month;
     await play(run, {
-      mark: () => (how === "good" ? 88 : 30), well: () => how === "good",
+      until: began + 10, mark: () => (how === "good" ? 88 : 30), well: () => how === "good",
       each: (r) => {
-        if (r.state.month > began + 10) r.state.month = 59; // that's all we need to see
         for (const s of r.state.sidelined.signs) if (!s.reply) clean(r.sidelined.respond(s.k, how === "good" ? "show" : "accuse"), "a reply");
       },
     });

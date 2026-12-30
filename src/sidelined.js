@@ -169,7 +169,7 @@
     function danger(n) {
       if (state.was || state.self || n < 6 || n > 17) return null;
       const { trust, level } = run.career.state;
-      if (trust < 40 && recent() < 52 && impression() < 4) return { cause: "slump", chance: clamp(0.18 + (40 - trust) / 80 - impression() / 90, 0.1, 0.55) };
+      if (trust < 40 && recent() < 52 && impression() < 4) return { cause: "slump", chance: clamp(0.05 + (40 - trust) / 260 - impression() / 160, 0.04, 0.12) };
       // Nobody troubles to get rid of someone who's no threat.
       const rival = heads().filter((p) => p.regard < -16 && p.traits.integrity < 55).sort((a, b) => a.regard - b.regard)[0];
       if (rival && trust < 72 && (recent() > 66 || level > 0) && boss.regard < 45) return { cause: "rival", by: rival.id, chance: clamp(0.06 - rival.regard / 320 + (crew.isAlly(rival, boss) ? 0.1 : 0) - friends() * 0.05, 0.02, 0.35) };
@@ -259,7 +259,7 @@
       const why = left ? `${self.name}, who had been telling me that you weren't up to it, has gone. I've been through what I was told, and little of it holds up.`
         : self.cause === "rival" ? `For some months ${self.name} has been telling me that you weren't up to it. Politely, and often. I half believed it. Then I looked at what you'd actually done.`
           : "I'd nearly given up on you, and I'm sorry that you had to find it out from the minutes of a meeting. I should've said it to your face in the first week.";
-      run.post({ from: boss.id, subject: "Something I owe you", kind: "note", text: `${why}\n\nSo, plainly: you were on your way out, and you aren't any more. ${self.notes > 1 ? "I hear that you kept a record. Keep it. I'd have wanted one." : "Next time, if it goes quiet around you, write down the dates. I would."}\n\n${boss.first}` });
+      run.post({ from: boss.id, subject: "Something I owe you", kind: "note", text: `${why}\n\nSo, plainly: you were on your way out, and you aren't any more. ${self.notes > 1 ? "I hear that you kept a record. Keep it. I'd have wanted one." : "Next time, if it goes quiet around you, write down the dates. I would."}${list().length ? `\n\nIn case you'd wondered about these:\n${list().map((s) => `\u201c${s.subject}\u201d: ${s.meant}`).join("\n")}` : ""}\n\n${boss.first}` });
       run.career.moment(n, "good", self.cause === "rival" ? `${self.name} was easing you out, and you turned it round.` : "You were being eased out, and you worked your way back.");
       run.career.state.trust = Math.max(run.career.state.trust, 48);
       run.learnTerms(["Managing out", "Paper trail"]);

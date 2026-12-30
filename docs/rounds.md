@@ -81,6 +81,27 @@ missed, and the player chooses whether to teach, credit, blame or say nothing.
 At the end of the verdict there's one closed line. Open it, and the player can pick a big decision and argue for the road
 not taken. The Oracle judges the case. It changes nothing.
 
+## Negotiations
+
+About every second quarter from the second, something has to be haggled over: a star with another offer, a
+customer who wants 30% off, the landlord, a supplier, somebody who says we owe them. There are 15, and each promotion brings one more,
+about the player's own pay. They take the place of an ordinary assignment. Only a star who may leave counts as a drama in `src/pacing.js`.
+
+Everything is settled before anybody sits down. The CEO sets a limit. The other side has a figure they won't go past, a
+fallback, two bluffs, and one thing they want besides money, picked from three. In about 60 of 100 the figure alone can
+do it; in 26 only a trade can; in 14 nothing can, and leaving is right. Two colleagues know part of it.
+
+Words are free, and only a formal offer binds. How fast they give ground depends on the player's own steps, good reasons, a bluff politely
+questioned, and their character; patience runs out. They can't be talked past their figure, whoever plays them. Claude Haiku gives them their
+words and says whether a reason was good or a remark rude; if it names a better figure than it was given, a written line takes its place.
+
+The mark is 55% the deal, measured against the best there was, 20% conduct and 25% how well the player explains it to the
+CEO. If the result was bad but conduct and account were good, up to half the gap to 72 is forgiven, and so is much of the blame. Breaking the limit binds the company
+and costs trust. A star who isn't kept leaves the next month. The company's results don't move.
+
+Afterwards the envelope is opened. It's the one time that the Oracle is told what somebody kept back. It gets the plan, the whole talk,
+the envelope, what the player says they were thinking, and how earlier negotiations went. Any negotiation can be had again for practice, with new figures.
+
 ## Papers, and Google
 
 Under Files on the computer there is a finance pack (statements, headcount, and every account by month,
@@ -137,6 +158,7 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | --- | --- | --- |
 | Conversations, questions in meetings, writing to the CEO | Haiku | Each line |
 | Marking written answers | Sonnet | Once per assignment |
+| The other side in a negotiation | Haiku | Each line |
 | Hard conversations: the scene, when sitting in | Sonnet | Once each |
 | Hard conversations: what the person says back | Haiku | Each line |
 | The analyst's draft, in words | Haiku | Once per draft |

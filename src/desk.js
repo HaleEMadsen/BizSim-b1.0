@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onHard, onMonth, onClose, keep, effect, google }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onMonth, onClose, keep, effect, google, onTalks, onOracle, onCrisis }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -38,6 +38,8 @@
     root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
 
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
+    const bargain = createBargain({ run: () => run, portrait, put: (...nodes) => put(...nodes), show, keep, badge, onTalks, onOracle });
+    const quietly = createQuietly({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, effect });
     const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
     const APPS = [
       ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
@@ -47,7 +49,7 @@
     function show(name = app, item = null) {
       app = name;
       viewing = item;
-      const todo = run.open().length;
+      const todo = run.open().length + run.sidelined.waiting().length;
       const unread = run.unread();
       clock.textContent = `${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
       side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
@@ -77,6 +79,9 @@
         );
         if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
         if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
+        if (open.kind === "sign") quietly.sign(open);
+        if (open.kind === "ease") put(make("button", { type: "button", onclick: () => show("work", `ease:${open.ease}`) }, run.sidelined.state.cases[open.ease].status === "open" ? "Decide what to do" : "Go through it again"));
+        if (open.kind === "crisis" && run.crises.view()) put(make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file"));
         if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
         if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
         return;
@@ -102,22 +107,34 @@
     }
 
     function work() {
+      if (String(viewing).startsWith("ease:")) return quietly.page(Number(viewing.slice(5)));
+      if (String(viewing).startsWith("crisis:")) return crisis(run.crises.state.past[viewing.slice(7)]);
       if (viewing) return assignment(viewing);
       const open = run.open();
       put(...heading("Work", open.length ? "Do them in any order. Ask around first, if you like: heads of department usually have a view." : "Nothing waiting. You could talk to people, read the news, or call it a month from the calendar."));
       for (const item of run.hard.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "Yours to do, face to face, this month." : "They want you in the room, this month."), sitting(item)));
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
-      put(make("ul", { className: "list" }, open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
+      if (run.crises.view()) put(make("section", { className: "brief" }, make("h3", {}, run.crises.view().title), make("p", {}, "It's going on now, and it won't wait."), make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file")));
+      put(make("ul", { className: "list" }, quietly.list(true), open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
         make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
       const past = run.finished().slice().reverse();
-      if (past.length) put(make("h3", {}, "Finished"), make("ul", { className: "list past" }, past.map((item) => make("li", {}, make("button", { type: "button", disabled: item.status === "skipped", onclick: () => show("work", item.key) },
+      const days = run.crises.state.past.map((r, k) => make("li", {}, make("button", { type: "button", onclick: () => show("work", `crisis:${k}`) }, make("b", {}, r.title), make("span", {}, "A crisis"), make("small", {}, run.ledger.nameOf(r.m)), make("i", { className: "done" }, String(r.score)))));
+      const favours = quietly.list(false);
+      if (days.length || favours.length) put(make("h3", {}, "Crises and quiet favours"), make("ul", { className: "list past" }, days.reverse(), favours));
+      if (past.length) put(make("h3", {}, "Finished"), make("ul", { className: "list past" }, past.map((item) => make("li", {}, make("button", { type: "button", disabled: item.status === "skipped" && item.kind !== "parley", onclick: () => show("work", item.key) },
         make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, run.ledger.nameOf(item.done ?? item.due)), make("i", { className: item.status === "skipped" ? "urgent" : "done" }, item.status === "skipped" ? (item.excused ? "Let off" : "Not done") : String(item.result.score)))))));
+    }
+
+    /** A bad day, gone through again. */
+    function crisis(result) {
+      put(make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"), make("h2", {}, result.title), make("p", { className: "note" }, `${run.ledger.nameOf(result.m)}. The Oracle (O) can go through it with you.`), ...crisisReport(run, portrait, result));
     }
 
     /** One assignment: the brief, whatever it asks for, and a place to say why. */
     function assignment(key) {
       const item = run.state.work[key];
       if (item.kind === "surprise") return surprised(item);
+      if (item.kind === "parley") return bargain.page(item);
       const t = run.task(key);
       if (item.status !== "open") return marked(item, t);
       const draft = (item.draft ??= { calc: [], pick: null, rank: t.pile?.slice() ?? null, split: [], spot: [], text: "" });

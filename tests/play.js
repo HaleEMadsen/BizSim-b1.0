@@ -15,7 +15,7 @@ async function crisis(run, well = true) {
       if (topic) run.hear(p, topic, topic.text);
     }
     if (page.step === "say") {
-      const stance = Object.fromEntries(from.facts.map((f) => [f.id, well ? (f.hush ? "leave" : "say") : f.vital ? "leave" : "say"]));
+      const stance = Object.fromEntries(from.facts.map((f) => [f.id, well ? (f.hush ? "leave" : "say") : f.right && f.vital ? "leave" : "say"]));
       await crises.publish(stance, well ? "Something went wrong this morning, and it was our fault. We've stopped it. We don't yet know everything, and we'll tell you more by six tonight. If you're worried, ring us and a person will answer. We're sorry." : "All is well.");
       continue;
     }

@@ -44,6 +44,7 @@ Booking|A signed order, whether or not it has been billed or delivered.
 Bottleneck|The slowest step, which sets the pace of the whole.
 Bottom-up estimate|Building a figure from countable pieces instead of taking a slice of a grand total.
 Breach notification|The legal duty to tell people, by a deadline, that their data was exposed.
+Breach of contract|Not doing what a contract says, without a lawful excuse.
 Break-even point|The volume at which revenue just covers all costs.
 Bribery|Giving something of value to improperly influence a decision.
 Bulk discount|A lower price each for buying many.
@@ -63,6 +64,7 @@ Capital expenditure|Money spent on things that last for years.
 Cash flow statement|Where cash came from and went: operations, investing and financing.
 Change control|Checking and recording changes before they go live.
 Change management|Helping people move from an old way of working to a new one.
+Channel conflict|When a company and those who resell its product chase the same customers.
 Channel partner|Another company that sells your product to its customers.
 Churn|Customers, or the revenue from them, lost in a period.
 Coaching|Helping someone find the answer instead of handing it over.
@@ -74,6 +76,7 @@ Commoditization|When buyers see all suppliers as the same and choose by price.
 Comparative advantage|Doing what you give up least to do, and trading for the rest.
 Common-size analysis|Showing each line as a share of revenue, so that years of different sizes can be compared.
 Compensating balance|Money a lender requires a borrower to keep on deposit.
+Compensation|Everything you're paid for a job: salary, bonus, shares and benefits.
 Competitive advantage|Something customers value that rivals can't easily match.
 Compliance|Keeping to laws, contracts and rules, and being able to show it.
 Compound growth|Growth on top of earlier growth, so the same rate adds more each time.
@@ -88,6 +91,7 @@ Conglomerate discount|Investors valuing a mixed group at less than its parts.
 Consideration|What each side gives in a contract. Without it there's usually no contract.
 Constant currency|Comparing sales as though exchange rates hadn't moved.
 Constructive feedback|Saying specifically what to change, and why, so that someone can.
+Contingency fee|A fee that's paid only if the result is delivered.
 Contingency plan|What we'll do if a particular thing goes wrong.
 Contingency planning|Preparing responses to setbacks before they happen.
 Contingent liability|A cost that will arise only if something uncertain happens, such as losing a lawsuit.
@@ -171,6 +175,7 @@ Ethos, pathos, logos|Persuading by character, by feeling and by reasoning.
 Euphemism|A mild word used to hide a hard fact.
 Evergreen clause|A contract term that renews automatically unless someone cancels in time.
 Exchange rate risk|Gains or losses because currencies move.
+Exclusivity|A promise to deal with nobody else, usually in one region or for a time.
 Executive summary|The one page that lets someone decide without reading the rest.
 Exempt employee|A salaried worker not legally owed overtime pay.
 Expectation management|Making sure that people expect what will really happen.
@@ -232,12 +237,15 @@ Information silo|Knowledge stuck where those who need it can't see it.
 Insider information|Facts about a company that the public doesn't have and would care about.
 Insider trading|Buying or selling shares on important secret information.
 Integration risk|The danger that a merged company never really joins up.
+Integrative bargaining|Making the deal larger by trading different things, before anybody divides it.
 Intellectual humility|Knowing that you may be wrong, and acting like it.
 Interest rates|The price of borrowing money.
+Interests, not positions|Asking why somebody wants a thing. What they demand is the position; the reason behind it is the interest.
 Interim management|Someone in charge for a while, until a lasting choice is made.
 Internal and external factors|Strengths and weaknesses are inside. Opportunities and threats are outside.
 Internal communication|How a company tells its own people what's going on.
 Internal controls|Checks that prevent and catch errors and theft.
+Internal politics|Who wants what inside a company, and what they'll do to get it.
 Intrinsic motivation|Doing something because the work itself is worth it.
 Intrinsic value|What something is worth on its own merits, whatever its price.
 Investment bank|A firm that raises money and arranges purchases for companies, for a fee.
@@ -249,6 +257,9 @@ Key performance indicator|One of the few numbers that show whether the plan is w
 Key person risk|What would be lost if one particular person left.
 Kitchen sinking|Putting all the bad news into one quarter so that later ones look better.
 Kotter's eight steps|A sequence for leading change, from urgency to habit.
+Land and expand|Starting small with a customer and growing from there.
+Lease|A contract to use a building or a thing for a set time, for rent.
+Logrolling|Trading things that you value differently, so that each side gives up what matters least to it.
 LTV to CAC ratio|A customer's lifetime value against the cost of winning them. Three or more is usually healthy.
 Labour market|The supply of workers, the demand for them and the pay that results.
 Lagging indicator|A number that confirms what has already happened.
@@ -339,6 +350,7 @@ Post-merger integration|The work of making two companies one after the deal.
 Post-mortem|Looking back at what happened, to learn from it.
 Pre-mortem|Imagining that a plan has failed, and asking why, before you begin.
 Precedent|An earlier decision that shapes later ones.
+Preferred supplier|One whom you've agreed to use first, in exchange for better terms.
 Present value|What future money is worth today.
 Preventive maintenance|Mending things before they break.
 Price anchoring|Showing a high price first so that others seem fair.
@@ -350,6 +362,7 @@ Price war|Rivals cutting prices in turn until nobody earns.
 Pricing error|A price published by mistake, which the law may let you correct.
 Primary source|Whoever was there, or the original record.
 Principal-agent problem|When someone acting for you has interests of their own.
+Principled negotiation|Arguing from reasons and fair standards, and not from stubbornness.
 Prioritization|Deciding what comes first, and so what waits.
 Procedural justice|People accept outcomes better when the process was fair.
 Process improvement|Making the way work's done simpler, faster or safer.
@@ -367,6 +380,7 @@ Quality of earnings|How far profit comes from lasting business and not from one-
 Queueing|How waiting lines grow, sharply, as staff get close to fully busy.
 Quota|A sales target for a person or team.
 RACI matrix|Who's responsible, accountable, consulted and informed for each task.
+Reservation price|The worst price you'd still accept. Beyond it, you walk away.
 RICE scoring|Ranking ideas by reach, impact, confidence and effort.
 Ransomware|Software that locks your files until you pay.
 Real option|A small investment now that gives the right to do more later.
@@ -400,6 +414,7 @@ Role transition|The awkward time between an old job and a new one.
 Root cause analysis|Digging past the symptom to what really caused it.
 Rule of 40|A software firm's growth rate plus profit margin should reach 40.
 Runway|How many months the cash will last at the present burn.
+Saving face|Leaving someone a way to agree without looking beaten.
 SBI model|Feedback in three steps: situation, behaviour, impact.
 SMART goals|Goals that are specific, measurable, achievable, relevant and dated.
 SWOT analysis|Strengths, weaknesses, opportunities and threats.
@@ -483,6 +498,7 @@ Total addressable market|All the money that could be spent on a kind of product.
 Toxic high performer|Someone whose results hide what they cost others.
 Trade secret|Valuable information that's protected because it's kept secret.
 Trailing twelve months|The last twelve months, whenever the year ends.
+Transaction costs|What a deal costs besides its price: searching, haggling, checking and correcting.
 Transmission mechanism|The steps by which a change in interest rates reaches ordinary life.
 Transparency|Letting people see what's going on, and why.
 Triage|Sorting by urgency when you can't do everything.
@@ -515,6 +531,7 @@ Word of mouth|Customers telling others.
 Work sample test|Judging candidates by having them do a piece of the job.
 Working capital|Short-term assets less short-term debts: what keeps daily business moving.
 Yield curve|Interest rates by length of loan. When short ones exceed long ones, a recession often follows.
-Zero-based budgeting|Justifying every cost from nothing each year.`;
+Zero-based budgeting|Justifying every cost from nothing each year.
+Zone of possible agreement|The range between the least that one side would take and the most that the other would give. Sometimes there isn't one.`;
   globalThis.GLOSSARY = Object.fromEntries(LINES.trim().split("\n").map((line) => line.split("|")));
 }
