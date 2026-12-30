@@ -30,7 +30,7 @@ The player can ask two questions, and is always asked one.
 
 ## Assignments
 
-There are 60 story decisions (20 for each history), 141 general assignments and 31 surprises.
+There are 60 story decisions (20 for each history), 151 general assignments and 31 surprises.
 A quarter has one story, two to six general ones and, usually, one surprise. A general assignment
 is picked by how well it suits the company's position that month, by what has been set lately,
 and by what earlier runs have used. Two runs of the same history share just under half of their
@@ -42,6 +42,44 @@ reasoning against what the CEO would look for; without Claude, the words are che
 same points and the page says that it's only that.
 
 `tests/library.test.js` checks that the best choice can't be told by its length. It could, once.
+
+Ten of them are quarrels over figures: two departments give different numbers for what sounds like the
+same thing. Usually both are right and count something different. Somebody junior on each side knows
+how it's counted, and the notebook says who. There is never more than one in a quarter.
+
+Some assignments ask how sure the player is, or what they're assuming. Which ones do is written down in
+`src/confidence.js`, with how much could have been known: some have an answer on the page, some need
+judgement, and some nobody could be certain of. Being right counts, and so does being no surer than the
+question allows. On a murky one, humility earns more than a lucky certainty. It moves the mark by up to 7 points.
+The record shows how sure they were against how often they were right.
+
+Before the yearly meeting the CEO asks what the board will want to know. The player answers three of six likely
+questions. The board asks three, of which some were on the list.
+
+## Hard conversations
+
+There are 13, about seven in a full run, in months that `src/pacing.js` deals out along with every other drama. The first is
+always to sit in on: the CEO, HR, Customer Success or somebody's own boss does the talking, and in the end the person
+turns to the player and says something that needs an answer. From the second level the player may be asked to hold
+one. The decision is made and never changes. What's marked is how it was said.
+
+How people take it follows from their character (`src/library/tempers.js`). There are nine ways. The highly strung,
+disagreeable and careless may say wild things. The highly strung and careful ask for it in writing and mention a lawyer.
+Others bargain, cry, go cold, ask why, threaten to talk, or are gracious. No slurs, violence or threats of harm.
+Whoever is let go leaves at the end of the month, and a talk that went badly becomes the talk of the office.
+
+## The analyst
+
+Only the Chief of Staff has one. The player briefs them on an assignment, waits a minute or two, and gets a draft with
+mistakes in it or without. That depends on how able and careful they are, on the brief (what for, what's wanted,
+where to look, what to watch for, what to do when stuck) and on what they've been taught. Whether they own up to doubts depends
+on their honesty. A draft can go back once. The mark is the player's. Afterwards the page shows what was caught and
+missed, and the player chooses whether to teach, credit, blame or say nothing.
+
+## A decision taken again
+
+At the end of the verdict there's one closed line. Open it, and the player can pick a big decision and argue for the road
+not taken. The Oracle judges the case. It changes nothing.
 
 ## Papers, and Google
 
@@ -99,6 +137,9 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | --- | --- | --- |
 | Conversations, questions in meetings, writing to the CEO | Haiku | Each line |
 | Marking written answers | Sonnet | Once per assignment |
+| Hard conversations: the scene, when sitting in | Sonnet | Once each |
+| Hard conversations: what the person says back | Haiku | Each line |
+| The analyst's draft, in words | Haiku | Once per draft |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
 | The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |

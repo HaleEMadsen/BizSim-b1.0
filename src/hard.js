@@ -31,7 +31,7 @@
   }
 
   /** `run` is what this needs of the game: see where run.js makes it. */
-  function createHard({ state, crew, boss, firstId, roll, live, ask, ceo, career, lore, journal, buzz, holder, ledger, post, quarter, situation, learnTerms, seen = [] }) {
+  function createHard({ state, crew, boss, firstId, roll, live, ask, ceo, career, lore, journal, buzz, pacing, holder, ledger, post, quarter, situation, learnTerms, seen = [] }) {
     state.hard ??= { list: [], leaving: [] };
     const { list, leaving } = state.hard;
     const caseOf = (item) => HARD.find((c) => c.id === item.id);
@@ -59,19 +59,19 @@
 
     // ---- when
 
-    /** One about every other quarter, from the second. Decided when the quarter's planned. */
+    pacing.offer("hard", { share: 7, from: 2 });
+    /** When the shared limit on drama says that it's time: see pacing.js. Called as each quarter's planned. */
     function plan(n) {
-      const last = list.at(-1);
-      if (n < 2 || n > 20) return;
+      const turn = pacing.inQuarter(n).find((e) => e.kind === "hard");
+      if (!turn || list.some((item) => item.n === n)) return;
       const d = roll(`hard-${n}`);
-      if (!d.chance(!last || n - last.n > 1 ? 0.72 : 0.22)) return;
       const c = ledger.facts(n * 3 - 1);
       const used = list.map((item) => item.id);
       // They sit in once before they're trusted with one, and never lead while still an apprentice.
       const lead = career.state.level > 0 && list.some((item) => item.role === "sit" && item.status === "done") && d.chance(career.state.level > 1 ? 0.7 : 0.55);
       const choice = d.weighted(HARD.filter((h) => !used.includes(h.id) && (!lead || h.lead)), (h) => (h.fit ? h.fit(c) : 1) * (seen.includes(`~${h.id}`) ? 0.15 : 1));
-      if (!choice) return;
-      list.push({ id: choice.id, n, m: (n - 1) * 3 + d.int(1, 3), role: lead ? "lead" : "sit", status: "later" });
+      if (!choice) return pacing.drop("hard", turn.m);
+      list.push({ id: choice.id, n, m: turn.m, role: lead ? "lead" : "sit", status: "later" });
     }
 
     /** The month has come: cast it, and tell the player. */
@@ -84,6 +84,7 @@
         const p = h.outside ? outsiders.find((q) => q.kind === h.outside && !list.some((other) => other !== item && other.who === q.id)) ?? outsiders.find((q) => q.kind === h.outside) : d.weighted(crew.people.filter((q) => !busy.has(q.id) && actor(h.by, q) !== q), h.who);
         if (!p) {
           item.status = "dropped";
+          pacing.drop("hard", item.m);
           continue;
         }
         const by = actor(h.by, p) ?? boss;
