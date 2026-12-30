@@ -68,8 +68,13 @@
       return add({ kind: "incident", tag: kind, who: nameOf(who), room: null, lines: [], seen: [text], grave });
     }
 
+    /** Something longer that was held sitting down. `lines` are { by: "you" | "them", text, face }. */
+    function scene({ who, room, seen, lines, grave = 0 }) {
+      return add({ kind: "talk", who: nameOf(who), room, seen, lines: lines.slice(-24), grave, short: 0, cross: 0 });
+    }
+
     return {
-      begin, said, heard, end, incident, entries,
+      scene, begin, said, heard, end, incident, entries,
       /** The latest thing that went badly and hasn't been looked at. */
       flagged: () => entries.findLast((entry) => entry.grave && !entry.read) ?? null,
       settle: () => entries.forEach((entry) => (entry.read = true)),

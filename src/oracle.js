@@ -61,6 +61,18 @@ WHAT GOOD ANSWERS TEND TO MENTION: ${result.written.found.map((f) => `${f.label}
 The player ${m.answer ? `answered: ${JSON.stringify(m.answer)}` : "said nothing"}.
 ${m.by} replied: ${JSON.stringify(m.reaction)}`;
 
+  /** After the end: a decision taken again, with the player arguing the road not taken. */
+  function retellReplay(run, { work, mine, rival, text }) {
+    const t = run.task(work.key);
+    return `Years ago the player had to decide this: "${work.title}".
+WHAT THE CEO ASKED: ${t.brief}
+WHAT THEY CHOSE THEN: "${mine}"
+THE OTHER WAY, WHICH THEY ARE NOW ARGUING FOR AS AN EXERCISE: "${rival[0]}"
+WHAT CAN HONESTLY BE SAID OF THAT WAY: ${rival[2]}
+THEIR CASE FOR IT: ${JSON.stringify(text)}
+WHAT A GOOD CASE HERE TENDS TO MENTION: ${(t.looks ?? []).map((look) => look.split("|")[0]).join("; ")}`;
+  }
+
   // ---- without Claude
 
   const POINTERS = {
@@ -118,6 +130,17 @@ ${m.by} replied: ${JSON.stringify(m.reaction)}`;
     return { verdict: result.score >= 65 ? "Sound work, soundly done." : result.score >= 42 ? "Passable. The method needs more attention than the answer." : "It fell short, and mostly before you began to write.", good, awkward, lesson: awkward[0]?.instead ?? "Keep doing it this way." };
   }
 
+  function plainlyReplay(run, { work, rival, text }) {
+    const looks = (run.task(work.key).looks ?? []).map((look) => {
+      const [label, ...patterns] = look.split("|");
+      return { label, ok: new RegExp(patterns.join("|"), "i").test(text) };
+    });
+    const [ok, missed] = [looks.filter((l) => l.ok), looks.filter((l) => !l.ok)];
+    const good = ok.length ? [{ what: `You covered this: ${ok.slice(0, 3).map((l) => l.label).join("; ")}.`, why: "A case that names its own terms is harder to wave away." }] : [];
+    const awkward = missed.length ? [{ what: `You left out: ${missed.slice(0, 3).map((l) => l.label).join("; ")}.`, why: "Whoever opposed you would have started there.", instead: "Raise the strongest objection yourself, and answer it, before anybody else does." }] : [];
+    return { verdict: `${ok.length >= missed.length ? "It would have been heard out." : "It wouldn't have survived the first question."} What can be said of that road: ${rival[2]}`, good, awkward, lesson: "If you can't make the case for the other side, you haven't yet understood your own." };
+  }
+
   const SHAPE = `Answer with one line of JSON and nothing else:
 {"verdict": "one or two sentences: how it went, all in all", "good": [{"what": "something they did well, pointing at the moment", "why": "why it worked"}], "awkward": [{"what": "something weird, awkward, weak or harmful, pointing at the moment", "why": "how it probably came across, and why people react that way", "instead": "exactly what to do or say instead"}], "lesson": "the one general rule to carry away, with its reason"}
 At most 3 in each list, and an empty list where there is nothing honest to put. Each string under 45 words.`;
@@ -145,6 +168,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     /** What to make of one thing: { kind: "entry" | "work" | "meeting", item }. */
     function judge(run, { kind, item }) {
       if (kind === "work") return consult(retellWork(run, item), "Judge the METHOD as much as the result: whom they consulted and whom they didn't, what they asked, how they reasoned, whether they faced the cost and the other side of it, how they put it to this reader. Then what to do differently next time.", () => plainlyWork(run, item));
+      if (kind === "replay") return consult(retellReplay(run, item), "This is an exercise in seeing the other side, so don't mark them down for having chosen differently then. Judge the CASE: does it say what that way gains, what it costs, and what would have to be true for it to be right? Would it have persuaded a hard-headed CEO at that time, knowing only what was known then? Say honestly whether the other way was better or worse than the one they took.", () => plainlyReplay(run, item));
       if (kind === "meeting") return consult(retellMeeting(item), "Judge how they carried themselves when put on the spot in front of their seniors: brevity, honesty about what they didn't know, respect for who was in the room, and whether they answered what was asked.", () => ({
         verdict: item.answer ? "You spoke, which is more than most apprentices do." : "You said nothing, and the room noticed.", good: item.answer ? [{ what: "You answered on the spot.", why: "A room forgives a rough answer sooner than a blank face." }] : [],
         awkward: item.answer ? [] : [{ what: "You let the question fall.", why: "Silence leaves other people to decide what it meant.", instead: "Say what you do know in one sentence, and when you'll have the rest." }], lesson: "Have one thing ready to say before you walk in.",
@@ -184,5 +208,5 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     return { judge, pattern, follow };
   }
 
-  Object.assign(globalThis, { createOracle, oracleParts: { retell, retellWork, plainly, plainlyWork } });
+  Object.assign(globalThis, { createOracle, oracleParts: { retell, retellWork, plainly, plainlyWork, plainlyReplay } });
 }
