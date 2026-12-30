@@ -179,7 +179,9 @@ Write what ${w.first} says back, in character: one or two short sentences. If th
           Promise.resolve(said).then((line) => line || answer),
         ]);
       }
-      const score = silent ? 58 : rude ? Math.min(marked.score, 20) : marked.score;
+      // By rule, short and decent is all that can be told, and it's most of what matters.
+      const decent = !silent && marked.written.by === "skim" && SOFT.test(text) && !RASH.test(text) && text.length < 220;
+      const score = silent ? 58 : rude ? Math.min(marked.score, 20) : decent ? Math.max(marked.score, 74) : marked.score;
       const after = [{ who: item.who, text: inTheirWords(answer, w.p) }, { who: item.by, text: settle(h.close, w) }, { who: item.who, text: inTheirWords(t.says.exit[0], w.p) }];
       item.lines.push(...(silent ? [] : [{ who: "you", text: text.slice(0, 500) }]), ...after);
       return { after, ...finish(item, { score, silent, marked }) };

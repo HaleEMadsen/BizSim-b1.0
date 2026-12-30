@@ -22,7 +22,7 @@
       const r = run();
       if (!r.analyst.me()) return null;
       const job = r.analyst.jobFor(key);
-      const box = make("section", { className: "analyst" });
+      const box = make("section", { className: "delegated" });
       if (!job) {
         const may = r.analyst.mayTake(key);
         if (!may.ok) return may.why ? make("p", { className: "note" }, may.why) : null;
@@ -63,7 +63,7 @@
       const r = run();
       const job = r.analyst.me() && r.analyst.jobFor(key);
       if (!job || job.status !== "done") return null;
-      const box = make("section", { className: "analyst" }, make("h3", {}, `${name()}'s part in it`));
+      const box = make("section", { className: "delegated" }, make("h3", {}, `${name()}'s part in it`));
       const list = (slips, verb) => slips.map((s) => make("li", {}, `${verb}: ${s.label.replace(/[.?]$/, "")}. ${s.part === "pick" ? s.how : `They ${s.how}.`}`));
       box.append(job.slips.length ? make("ul", {}, list(job.caught, "You caught this"), list(job.missed, "This got past you")) : make("p", {}, "There were no mistakes in the draft."),
         job.missing.length ? make("p", {}, `Your brief didn't say ${job.missing.slice(0, 3).join(", or ")}. People guess at what they aren't told.`) : make("p", {}, "Your brief said everything it needed to."));

@@ -1873,7 +1873,7 @@ legend {
 .board textarea:disabled {
   opacity: 0.45;
 }
-.analyst,
+.delegated,
 .sitting,
 .hunch {
   margin: 16px 0;
@@ -1881,18 +1881,17 @@ legend {
   border: 2px solid #cdb78e;
   background: #fff8e2;
 }
-.analyst textarea {
+.delegated textarea {
   margin-top: 8px;
 }
-.analyst > :first-child,
-.sitting > :first-child,
-.hunch > :first-child {
+:is(#notebook, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
   margin-top: 0;
 }
 .replay textarea {
   margin-top: 10px;
 }
 #scene details > select {
-  max-width: 100%;
+  width: 100%;
+  max-width: 480px;
   margin-top: 10px;
 }

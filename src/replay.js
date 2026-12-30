@@ -2,6 +2,8 @@
 // taken, and hear from the Oracle whether the case would have stood. One closed line on the
 // last page, for whoever opens it. Nothing here changes the career that has been had.
 {
+  const quarterName = (n) => `Year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
+
   /** The strongest alternative to what was chosen: the best answer, or if they gave that, the runner-up. */
   function rivalOf(t, chosen) {
     const others = (t.pick ?? []).filter((_, k) => k !== chosen);

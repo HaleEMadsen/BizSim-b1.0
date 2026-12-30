@@ -170,6 +170,7 @@
       // A quarter with something heavy in it has one ordinary thing less.
       const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - (hard.list.at(-1)?.n === n ? 1 : 0);
       const load = [0, 0, 0];
+      let disputed = false;
       load[story.place - 1] += 2;
       for (let k = 0; k < wanted; k++) {
         // The first month is for finding your feet.
@@ -181,9 +182,11 @@
         });
         const choice = d.weighted(open, (t) => {
           const fit = t.fit ? t.fit(c) : 1;
+          if (t.dispute && disputed) return 0; // one quarrel over figures a quarter
           return fit <= 0 ? 0 : fit * (seen.includes(t.id) ? 0.06 : 1) * (t.lvl ? 2.2 : 1) * 0.55 ** (areas[t.area] || 0);
         });
         if (!choice) break;
+        disputed ||= Boolean(choice.dispute);
         areas[choice.area] = (areas[choice.area] || 0) + 1;
         const size = choice.size ?? 2;
         load[place] += size;
