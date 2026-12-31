@@ -355,7 +355,7 @@
       const joined = finance ? false : analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
-      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}, across ${boss.first}'s desk`) ?? [])], moment };
+      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
     }
 
     /** The lawyer's one piece of advice, which nobody takes until it's too late. */

@@ -334,9 +334,22 @@
     });
 
     const tool = (label, title, act) => make("button", { type: "button", title, onmousedown: (e) => e.preventDefault(), onclick: () => { if (editing) finish(true); act(); body.focus({ preventScroll: true }); } }, label);
-    const root = make("div", { className: "sheet" }, make("div", { className: "sheet-top" }, where, line), still ? null : make("div", { className: "sheet-tools" }, tool("Undo", "Ctrl+Z", undo), tool("Copy down", "Ctrl+D. Chosen cells take the formula at the top of them", () => fill(true)), tool("Copy across", "Ctrl+R. Chosen cells take the formula on their left", () => fill(false)), tally), body, tabs);
+    // Two hours is a long time to look through a letterbox.
+    const bigger = tool("Fill the screen", "Esc brings it back", () => swell(!root.classList.contains("large")));
+    function swell(on) {
+      root.classList.toggle("large", on);
+      bigger.textContent = on ? "Back to the page" : "Fill the screen";
+      if (extent()[0] > MANY) draw();
+    }
+    const root = make("div", { className: "sheet" }, make("div", { className: "sheet-top" }, where, line), still ? null : make("div", { className: "sheet-tools" }, tool("Undo", "Ctrl+Z", undo), tool("Copy down", "Ctrl+D. Chosen cells take the formula at the top of them", () => fill(true)), tool("Copy across", "Ctrl+R. Chosen cells take the formula on their left", () => fill(false)), bigger, tally), body, tabs);
     drawTabs();
-    at = from = { row: Math.min((sheet.freeze?.[0] ?? 0) + 1, 4), col: 0 };
+    root.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !root.classList.contains("large")) return;
+      e.stopPropagation(); // out of the large view, and not out of the chair
+      swell(false);
+    });
+    const first = sheet.rows.findIndex((cells) => cells?.some((c) => /^input/.test(c?.s ?? "")));
+    at = from = first < 0 ? { row: Math.min((sheet.freeze?.[0] ?? 0) + 1, 4), col: 0 } : { row: first, col: sheet.rows[first].findIndex((c) => /^input/.test(c?.s ?? "")) };
     draw();
     return {
       node: root, finish: () => finish(true),

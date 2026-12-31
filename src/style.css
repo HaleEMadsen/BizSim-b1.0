@@ -2217,6 +2217,22 @@ legend {
   background: #fffdf4;
   color: #2e1d17;
 }
+.sheet.large {
+  display: flex;
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  flex-direction: column;
+  margin: 0;
+}
+.sheet.large .sheet-body {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.sheet-tabs button i {
+  margin-left: 6px;
+}
 .sheet-top {
   display: flex;
   border-bottom: 1px solid #cdb78e;
@@ -2351,6 +2367,7 @@ legend {
 }
 .sheet-body td.note {
   color: #6b422d;
+  font-size: 13px;
   font-style: italic;
 }
 .sheet-body td.wrap {
