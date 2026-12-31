@@ -174,7 +174,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
   }
 
   /** Everything the model needs to be this person at this moment. */
-  function brief({ who: p, room, mood, doing, events, close, crew, company, heard, past, topics, remembered = [], life = [], cases = [], hearing = null, airing = false, office = null }) {
+  function brief({ who: p, room, mood, doing, events, close, crew, company, heard, past, topics, remembered = [], life = [], cases = [], hearing = null, airing = false, justNow = false, office = null }) {
     const { people } = crew;
     const boss = superior(people, p);
     const mates = people.filter((q) => q !== p && q.job.dept === p.job.dept && q.job.team === p.job.team);
@@ -215,7 +215,7 @@ ${job.chart}` : ""}
 THE PERSON TALKING TO YOU
 ${standing}. You don't know their name unless they have told you. ${feeling(p.regard)}${p.hunch ? ` You have a superstition about them you would be embarrassed to admit: ${p.hunch.replace(/\byou\b/g, "they").replace(/\byour\b/g, "their")}.` : ""}
 ${heard.length ? `What you know about them:\n${heard.map((h) => `- ${h.text}${h.from ? ` (${h.from.name} told you${h.hops > 1 ? ", who had it from someone else" : ""})` : ""}`).join("\n")}` : "You have heard nothing about them yet."}
-${past.length ? `Last time you spoke:\n${past.join("\n")}` : ""}
+${past.length ? `${justNow ? "You were talking to each other a minute or two ago" : "Last time you spoke"}:\n${past.join("\n")}` : ""}
 ${remembered.length && !hearing ? `What you remember of earlier talks with them:\n${remembered.map((x) => `- ${x}`).join("\n")}` : ""}
 ${record.length ? `Complaints about them that you know of. You haven't forgotten:\n${record.join("\n")}` : ""}
 ${hearing ? hearingBrief(crew, p, hearing) : ""}
@@ -296,6 +296,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     return all;
   }
 
+  const sayGossip = ({ gist }) => `${gist} That's what I heard, anyway.`;
   /** What they'd say about a piece of work without Claude to put it for them. */
   const plainly = ({ text, cold, defer }) => text ?? (cold ? "I'm rather busy. Ask somebody else." : defer ? `That's above me. You'd want ${defer}.` : "I don't know a thing about that. Sorry.");
 
@@ -304,7 +305,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
    * times this person will answer before they have to get on. `hearing` is for the CEO come
    * to deal with a complaint: { file, warnings }. They speak first, through begin().
    */
-  function createTalk({ who, patience, opener, scene, crew, company, ask, spare, hearing = null, began = null, tell = null, random = Math.random, office = () => null }) {
+  function createTalk({ who, patience, opener, scene, crew, company, ask, spare, hearing = null, began = null, before = null, tell = null, random = Math.random, office = () => null }) {
     const turns = hearing ? [] : [{ role: "assistant", content: JSON.stringify({ say: opener, feel: 0, end: false }) }];
     const topics = new Set();
     const past = (who.lastTalk || []).slice();
@@ -335,7 +336,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       turns.push({ role: "user", content });
       while (turns.length > TURNS_KEPT) turns.shift();
       const { memories: remembered, life } = office() ?? {};
-      const rules = brief({ who, crew, remembered, life, company, ...scene(), heard: crew.known(who), past, topics, cases: crew.cases, hearing, airing, office: hearing ? null : office() });
+      const rules = brief({ who, crew, remembered, life, company, ...scene(), heard: crew.known(who), past, topics, cases: crew.cases, hearing, airing, justNow: before === "talk", office: hearing ? null : office() });
       try {
         const { text } = await claude(conversation(rules, turns), MODEL);
         const answer = parse(text, longest);
@@ -374,7 +375,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     /** Something from home, or about the player's own news, if the moment is right. Once in a talk at most. */
     let chatted = false;
     function smallTalk(quiet) {
-      if (hearing || chatted || !quiet || doubt || answers > 3 || began?.title) return null;
+      if (hearing || chatted || (began?.gossip && answers < 2) || !quiet || doubt || answers > 3 || began?.title) return null;
       const found = office()?.raise?.() ?? null;
       if (found) {
         chatted = true;
@@ -392,7 +393,10 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
       if (began && answers === 1)
         notes.push(began.title
           ? `It was you who started this conversation, because "${began.title}" is their work and it touches yours. Ask how they mean to go about it or what they've found. Share what you think if they ask for it.`
+          : began.gossip ? `It was you who started this conversation, because you ${began.gossip.known ? "were just talking about something they overheard, and don't mind them knowing" : "can't keep something to yourself"}. Come out with it now, in your own words, and enjoy it: ${JSON.stringify(began.gossip.gist)} ${began.gossip.kind === "idle" ? "It's of no importance whatever." : "You've heard it, and you believe it more or less. Don't add new facts."}`
           : began.talk ? "It was you who started this conversation, because of what everybody is saying about them." : "It was you who started this conversation, for company as much as anything. Keep it light.");
+      if (before === "talk" && answers === 1) notes.push("You two were talking only a minute or two ago, and they've come back with something more. Carry straight on from there. Don't greet them again, and don't act as if you hadn't spoken.");
+      if (before === "hello" && answers === 1) notes.push("You've just said a friendly hello to each other, so stay civil, even if you're busy.");
       if (news)
         notes.push(`Answer them, and then bring this up yourself, because everybody's talking about it: ${JSON.stringify(news.text)} ${news.you
           ? "It's about them, and you're saying it to their face. Do it as your nature has it: asking outright, hinting, teasing, asking kindly how they are, or a little too pleased about it."
@@ -428,7 +432,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
         const believed = last && denials > 1 && hearing?.file.kind === "leering" && hearing.file.by !== who &&
           disbelief(crew, who, hearing.file, hearing.warnings).lean > 0.3;
         answer = {
-          ...answer, told: 0, tip: false, say: (topic && plainly(topic)) || (!abuse && !hearing && who.regard > -30 && office()?.answer?.(text, answers)) || (talk && !abuse && sayBuzz(who, talk)) || (small && !abuse && small.line) || spare(last || away || (abuse && !hearing), abuse, believed), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
+          ...answer, told: 0, tip: false, say: (topic && plainly(topic)) || (!abuse && !hearing && who.regard > -30 && office()?.answer?.(text, answers)) || (talk && !abuse && sayBuzz(who, talk)) || (began?.gossip && answers === 1 && !abuse && !topic && sayGossip(began.gossip)) || (small && !abuse && small.line) || spare(last || away || (abuse && !hearing), abuse, believed), end: last || away || abuse, feel: abuse ? -8 : 0, note: "", about: { name: "", shift: 0 },
           offence: abuse ? 2 : 0, gist: "", verdict: believed ? "let_off" : null,
         };
       }
