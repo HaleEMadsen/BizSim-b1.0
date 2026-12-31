@@ -43,6 +43,8 @@
   const room = () => rooms[roomId];
 
   const sound = createSound();
+  const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter });
+  let lastMail = 0; // the newest letter that has been announced
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
   // The company, its people and the career in progress. New ones for each game: see begin().
@@ -67,6 +69,7 @@
     run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null });
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
     if (saved) staff.warnings(saved.warnings);
+    lastMail = run.state.mail.at(-1)?.id ?? 0;
     for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
     dress();
   }
@@ -113,10 +116,11 @@
     else if (use.sit) {
       player.sitting = use;
       use.taken = true; // so no colleague heads for the same seat
+      sound.effect(use.kind === "stool" ? "stool" : "seat");
       finish(use);
     } else if (FURNITURE[use.kind].seconds) {
       task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
-      sound.effect(use.kind);
+      sound.effect(use.kind, {});
       message.hidden = true;
     } else finish(use);
   }
@@ -705,6 +709,10 @@
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
     } else Object.assign(you, { x: player.x, y: player.y, face: player.face, pose: null });
     staff.update(dt, you);
+    earshot.update(dt, { ...you, partner: chat.person() }, staff);
+    const newest = run.state.mail.at(-1)?.id ?? 0;
+    if (newest !== lastMail) sound.effect("mail");
+    lastMail = newest;
     for (const puff of staff.puffs)
       if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
     const heard = staff.printer(roomId)?.takeSound();
