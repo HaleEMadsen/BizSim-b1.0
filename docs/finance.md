@@ -80,3 +80,16 @@ says what the lesson was. Most quarters end with Finance's own staff meeting, an
 From the second year the CFO sends the player to agree terms about once a year: a late payer, the hosting bill, the lease, a small company
 or another department's budget. After each promotion there's the player's own pay to talk about. The rules are the CEO's
 career's, in `src/negotiation.js`, `src/chairing.js` and `src/analyst.js`. The analyst can't be given a spreadsheet.
+
+## What it shares with the CEO's career, and what it leaves out
+
+- **People from outside.** Eleven callers and visitors of the CFO's own, in `src/library/finance-outside.js`: a changed bank
+  account, money at 3%, a baker with a profit and no cash. About four in a career, and never in a month with an incident.
+- **Advice that comes back.** For 21 pieces of work, about half a dozen times in a career. For a spreadsheet, the choice is how
+  well the sheet held together. Nothing is taken up before its mark is final, and never what was plainly wrong.
+- **The way out.** The same three questions, and a reference from the CFO.
+- **Smaller things.** The trade paper's questions, long emails with a line in them that matters, and at most two
+  jobs that the CFO thinks up from what the player wrote.
+
+It leaves out crises, power plays, dismissals and the harder trouble at work, because it's meant to be calmer. The CEO's blind spot
+and reading the room belong to the CEO's career too.

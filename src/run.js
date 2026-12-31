@@ -406,9 +406,9 @@
       aftermath.month(m);
       dealings.month(m);
       inbox.month(m);
-      outside.month(m);
       if (finance) finance.month(m);
-      else hard.open(m);
+      outside.month(m);
+      if (!finance) hard.open(m);
       chairing.open(m);
       chairing.followUp(m);
       if (!finance) blindspot.month(m);
@@ -459,7 +459,7 @@ ${l.first} ${l.last}` });
       state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, learnTerms, buzz, pacing, ask,
       situation: () => situation(), firstId: ANALYST + 1, money,
     });
-    const outside = createOutside((state.outside ??= {}), { ...quiet, ambitions, firstId: ANALYST + 1 + parley.folk.length });
+    const outside = createOutside((state.outside ??= {}), { ...quiet, ambitions, taken: (m) => Boolean(finance?.booked(m)), firstId: ANALYST + 1 + parley.folk.length });
 
     // ---- doing the work
 
@@ -517,7 +517,7 @@ ${l.first} ${l.last}` });
       finance?.heard(work, work.result);
       if (work.kind === "trouble") trouble.decided(work);
       analyst.handedIn(key, answer, work.result.score);
-      if (!finance) aftermath.consider(work, whole);
+      if (!sealed(key)) aftermath.consider(work, whole);
       if (work.answer.text) inbox.sent({ to: boss.name, subject: `Re: ${work.title}`, text: work.answer.text });
       return work.result;
     }
@@ -563,7 +563,9 @@ ${l.first} ${l.last}` });
     /** The mark is final now, so the answers may be seen, and it counts as a lesson learned or missed. */
     function settled(work) {
       work.sealed = false;
-      if (work.result) work.result.echo = learn(work, work.result.plain ?? work.result.raw ?? work.result.score);
+      if (!work.result) return;
+      work.result.echo = learn(work, work.result.plain ?? work.result.raw ?? work.result.score);
+      aftermath.consider(work, task(work.key));
     }
     /** A second go that never came in leaves the first as it was. */
     function restore(work) {
@@ -919,7 +921,7 @@ Reply with the words of your email and nothing else.`;
       if (plan.board?.tried) {
         const { hits, used } = plan.board;
         const guessed = [30, 58, 80, 100][hits];
-        career.record({ key: `asked-${n}`, title: `Guessing what the board would ask: ${hits} of 3`, area: "strategy", score: used || !hits ? guessed : guessed * 0.7, critical: 1, n, size: 1 });
+        career.record({ key: `asked-${n}`, title: `Guessing what the board would ask: ${hits} of 3`, area: finance ? "conduct" : "strategy", score: used || !hits ? guessed : guessed * 0.7, critical: 1, n, size: 1 });
         if (hits === 3 && used) career.moment(n, "good", "The board asked its three worst questions, and the CEO answered all three in your words.");
         crew.think(boss, used ? hits : -1);
       }
@@ -1115,7 +1117,8 @@ Answer with one line of JSON and nothing else:
     async function aside(n) {
       const claude = ask();
       if (!claude || n > 18) return;
-      const twisty = !finance && Object.keys(state.twists).length < 3 && n > 1 && roll(`twist-${n}`).chance(0.3);
+      const twisty = Object.keys(state.twists).length < (finance ? 2 : 3) && n > (finance ? 3 : 1) && roll(`twist-${n}`).chance(finance ? 0.2 : 0.3);
+      const areas = finance ? ["books", "costs", "cash", "capital", "conduct"] : ["finance", "strategy", "market", "people", "management", "law", "operations", "communication"];
       const said = (boss.lastTalk || []).join("\n");
       const chosen = state.order.filter((key) => ledger.quarterOf(state.work[key].given) === n).map((key) => state.work[key]?.answer?.text).filter(Boolean).slice(-3).map((text) => `- ${text.slice(0, 220)}`).join("\n");
       try {
@@ -1128,7 +1131,7 @@ ${said ? `Your last chat with them:\n${said}` : ""}
 Decide privately what to do about them. You may mention them to one or two of these people: ${Object.keys(HEADS).filter((dept) => headOf(dept) !== boss).map((dept) => `${headOf(dept).name} (${HEADS[dept]})`).join(", ")}. Only if there's something worth saying.
 ${twisty ? "This time also think up one small assignment of your own that nobody would expect, growing out of something they wrote or said, or a gap you noticed. It must be answerable in writing from the office, without inventing figures or changing what the company does. If nothing suggests itself, use null." : "Set \"twist\" to null."}
 Answer with one line of JSON and nothing else:
-{"tell": [{"name": "who", "what": "what you say about the apprentice, third person, one sentence", "warm": -3 to 3}], "twist": null or {"title": "three to six words", "brief": "two to four sentences to them, in your voice", "looks": ["three things a good answer would show, each under eight words"], "view": "what you'd think a good answer is, two sentences", "area": "one of finance, strategy, market, people, management, law, operations, communication"}}` }], TALK);
+{"tell": [{"name": "who", "what": "what you say about the apprentice, third person, one sentence", "warm": -3 to 3}], "twist": null or {"title": "three to six words", "brief": "two to four sentences to them, in your voice", "looks": ["three things a good answer would show, each under eight words"], "view": "what you'd think a good answer is, two sentences", "area": "one of ${areas.map((id) => (finance ? `${id} (${AREAS[id].toLowerCase()})` : id)).join(", ")}"}}` }], TALK);
         const data = read(text);
         for (const { name, what, warm } of (Array.isArray(data.tell) ? data.tell : []).slice(0, 2)) {
           const p = Object.keys(HEADS).map(headOf).find((q) => typeof name === "string" && name.includes(q.last));
@@ -1137,7 +1140,7 @@ Answer with one line of JSON and nothing else:
           crew.think(p, Math.max(-3, Math.min(3, Number(warm) || 0)));
         }
         const t = twisty && data.twist;
-        if (t && clip(t.brief, 900) && AREAS[t.area]) {
+        if (t && clip(t.brief, 900) && areas.includes(t.area)) {
           const id = `t${n}`;
           state.twists[id] = { title: clip(t.title, 60) || "Something of my own", brief: clip(t.brief, 900), looks: (Array.isArray(t.looks) ? t.looks : []).map((l) => clip(l, 70).replace(/\|/g, "/")).filter(Boolean).slice(0, 4), ceo: clip(t.view, 600), area: t.area, write: "Your answer.", teach: [], size: 2, critical: 2 };
           give({ kind: "twist", id }, Math.min(59, n * 3 + 2));

@@ -335,7 +335,7 @@ a difference, and whether there's anything to know about somebody. The last can 
 Then the CEO writes a reference. Its tone follows trust, marks and rank, and the verdict says what
 it means to somebody who reads a hundred. Nobody who's fired gets one.
 
-In Finance, for now, there are only honest or grey ambitions, the inbox and the trade paper.
+Finance has all of this with cases of its own: see [the finance career](finance.md). Its ambitions are only ever honest or grey.
 
 ## What Claude does
 

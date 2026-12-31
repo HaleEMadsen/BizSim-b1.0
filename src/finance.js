@@ -289,6 +289,8 @@ ${boss.first}`,
     });
 
     return {
+      /** Whether something in the department is booked for this month, so that nothing else is. */
+      booked: (m) => state.booked?.some((b) => b.m === m) ?? false,
       state, plan, month, miss, welcome, meeting, waiting, titleOf, begin, answer, question, close, pending, incident, settle,
       kept: () => state.ones.filter((item) => item.keep).map((item) => ({ title: source(item).title, text: item.keep, m: item.m })),
       /** Something has been marked. The next one-on-one begins with it. */
