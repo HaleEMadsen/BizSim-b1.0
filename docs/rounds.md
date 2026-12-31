@@ -157,6 +157,36 @@ and costs trust. A star who isn't kept leaves the next month. The company's resu
 Afterwards the envelope is opened. It's the one time that the Oracle is told what somebody kept back. It gets the plan, the whole talk,
 the envelope, what the player says they were thinking, and how earlier negotiations went. Any negotiation can be had again for practice, with new figures.
 
+## Meetings you run
+
+Never as Apprentice, once as Associate, and about every second quarter as Chief of Staff, in a month with no drama in
+it. There are eight occasions in `src/library/agendas.js`. The player picks the agenda and who comes, then has 45 minutes, spent
+line by line. Who rambles, clashes, nods along, wanders off or sulks follows from their traits and feuds, and one person knows something
+they won't say unless asked. An item counts as settled when there's a decision, a named owner and a date.
+
+A month or two later it comes back. The able and careful have done it. Others forgot, or never understood that it
+was theirs, above all if they weren't told by name or no note went round. Some of them blame the player to the CEO. The player can
+send the note as evidence, own the mistake, or deny it, and is believed according to what's in writing.
+
+## The CEO's blind spot
+
+Each CEO has one real weakness out of eight (`src/library/flaws.js`), and temperament makes some likelier: dodging conflict, falling
+for charm, favourites, chasing the new, pride, meddling, shooting the bearer of bad news, promising too much. Up to five
+signs of it turn up over the run, in the CEO's emails and in what others say. The notebook doesn't say what they add up to.
+
+At any time the player can ask for a private word. How it goes depends on the CEO's temperament, the trust between them, proof, tact and
+timing: a mentor can be told almost anything, a hawk wants evidence, a showman wants it gently. It may mend the fault, sink
+in slowly, or cost trust and three to six cold months. Saying it in front of others is far worse. It never costs the job. The verdict says what it was.
+
+## Your review, and your own rules
+
+At the end of each year the CEO has the player sit down at the desk. They ask how the player thinks it went, give their
+view, and hear an answer. Then the player writes three rules for the year to come.
+
+A year later each rule is checked against what happened (asking first, handing in on time, keeping promises, candour, and so on). The CEO quotes one back,
+for the player or against, and trust moves by up to 3. A rule that nobody could ever break counts for nothing, and the CEO
+says so. At the verdict the rules move the final standing by up to 4 of 100.
+
 ## Papers, and Google
 
 Under Files on the computer there is a finance pack (statements, headcount, and every account by month,
@@ -217,6 +247,9 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | Hard conversations: the scene, when sitting in | Sonnet | Once each |
 | Hard conversations: what the person says back | Haiku | Each line |
 | Answers to the lawyer, marked | Sonnet | Once each |
+| A meeting the player runs: what the room says | Haiku | Each line |
+| A private word with the CEO, and the yearly review across the desk | Haiku | Each line |
+| The player's own rules, checked | Sonnet | Once a year |
 | The statement in a crisis, a favour refused or granted, a private opinion: marked | Sonnet | Once each |
 | The analyst's draft, in words | Haiku | Once per draft |
 | The Oracle, when asked | Sonnet | Once per question |

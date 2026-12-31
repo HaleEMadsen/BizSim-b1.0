@@ -6,12 +6,12 @@
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
 
   /** Where a career like this one would go next. Taken from trust, form and rank together. */
-  function standing(career, fired, parting) {
+  function standing(career, fired, parting, extra = 0) {
     const { trust, level } = career.state;
     const form = career.form(200) ?? 0;
     if (parting) return ["Parted by mutual consent", `It's what the letter says. ${parting.reason} You left with ${parting.terms.weeks} weeks' pay. Most people who last have been through it once, and the useful part is that you'll see it coming next time.`];
     if (fired) return ["Shown the door", "Everybody has one job that ended badly. The useful part is being able to say why."];
-    const score = trust * 0.45 + form * 0.4 + level * 9;
+    const score = trust * 0.45 + form * 0.4 + level * 9 + extra;
     if (score > 88) return ["The one they'd ring first", "If this company needed someone to run a part of it tomorrow, your name would be said before the meeting began."];
     if (score > 74) return ["Ready for a department", "You'd be given people to look after, a budget, and somebody watching you closely for six months."];
     if (score > 60) return ["A trusted pair of hands", "They'd keep you, and give you harder things. You're asked for advice, and it's usually taken."];
@@ -33,7 +33,8 @@
     const asked = run.all().filter((w) => w.notes?.length).length;
     const regards = crew.people.map((p) => p.regard);
     const fired = state.phase === "fired";
-    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting);
+    const rules = run.lessons.reckoning();
+    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points);
     return {
       rank, meaning, parting: state.parting && !run.dismissed ? { ...state.parting, signs: run.sidelined.state.ends.at(-1).signs } : null, fired: fired || Boolean(run.dismissed), title: career.title(), trust: Math.round(career.state.trust), months: state.month,
       average: Math.round(mean(done.map((r) => r.score))), done: done.length, skipped: results.filter((r) => r.skipped && !r.excused).length, excused: results.filter((r) => r.excused).length,
@@ -42,6 +43,7 @@
       sums: share("calc"), choices: share("pick"), orders: share("rank"), spots: share("spot"), writing: written.length ? Math.round(mean(written.map((w) => w.result.written.score))) : null,
       surprises: { count: results.filter((r) => r.surprise).length, average: Math.round(mean(results.filter((r) => r.surprise).map((r) => r.score))) },
       meetings: { count: state.meetings.length, average: Math.round(mean(state.meetings.map((m) => m.score))), silent: state.meetings.filter((m) => !m.answer).length },
+      rules, flaw: run.blindspot.reveal(), chaired: state.chaired.filter((c) => c.score !== undefined).map((c) => ({ title: run.chairing.titleOf(c), score: c.score, came: c.came ?? null })),
       surely: run.surely?.() ?? null, asked, tips: state.tips.seen || 0, likers: regards.filter((r) => r > 15).length, critics: regards.filter((r) => r < -15).length, voices: run.voices(6), boss: Math.round(run.boss.regard), warnings: career.state.warnings.length, terms: state.terms.length,
     };
   }
@@ -94,7 +96,7 @@ By quarter: ${data.trail.map((t) => t.average).join(", ")}.
 Best:\n${data.best.map(line).join("\n")}
 Worst:\n${data.worst.map(line).join("\n")}
 Moments: ${data.moments.slice(-14).map((m) => `Q${m.n}: ${m.text}`).join(" ")}${crisesOf(run)}
-Yearly reviews: ${data.reviews.map((r) => `${r.overall}. ${r.goal}`).join(" ")}
+${data.rules.list.length ? `Rules they wrote for themselves, and how they kept them: ${data.rules.list.map((r) => `"${r.text}" (${r.kept === null ? "can't be told" : `kept ${Math.round(r.kept * 100)}%`}): ${r.why}`).join(" ")}\n` : ""}${data.chaired.length ? `Meetings they ran: ${data.chaired.map((c) => `${c.title}: ${c.score}${c.came === null ? "" : `, ${c.came} of 3 things done afterwards`}`).join("; ")}.\n` : ""}Yearly reviews: ${data.reviews.map((r) => `${r.overall}. ${r.goal}`).join(" ")}
 
 PEOPLE
 They asked colleagues about ${data.asked} pieces of work. ${data.likers} of ${run.crew.people.length} like them, ${data.critics} don't.

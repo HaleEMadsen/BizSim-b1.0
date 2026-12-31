@@ -66,6 +66,10 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |
 | `src/parley.js`, `src/bargain.js`, `src/haggle.js` | When negotiations come up and what follows from them, their pages on the computer, and the table itself |
+| `src/chairing.js`, `src/library/agendas.js` | The meetings the player runs, and what comes of them |
+| `src/blindspot.js`, `src/library/flaws.js` | The CEO's one real weakness, its signs, and being told about it |
+| `src/sitdown.js`, `src/lessons.js` | The yearly review across the CEO's desk, and the player's own three rules |
+| `src/sittings.js` | The screens for those three |
 | `src/pacing.js` | One limit on drama, shared by everything that makes any |
 | `src/crisis.js`, `src/library/crises.js`, `src/warroom.js` | Breaches, outages and hostile stories: the rules, the cases, and the file they're run from |
 | `src/sidelined.js`, `src/library/sidelining.js`, `src/quietly.js` | Managing somebody out, and being managed out: the rules, the cases and signs, and the pages on the computer |

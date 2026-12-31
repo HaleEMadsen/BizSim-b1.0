@@ -69,8 +69,8 @@
     }
 
     /** Something longer that was held sitting down. `lines` are { by: "you" | "them", text, face }. */
-    function scene({ who, room, seen, lines, grave = 0 }) {
-      return add({ kind: "talk", who: nameOf(who), room, seen, lines: lines.slice(-24), grave, short: 0, cross: 0 });
+    function scene({ who, room, seen, lines, grave = 0, title = null }) {
+      return add({ kind: "talk", title, who: nameOf(who), room, seen, lines: lines.slice(-24), grave, short: 0, cross: 0 });
     }
 
     return {
