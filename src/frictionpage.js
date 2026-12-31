@@ -102,20 +102,23 @@
   /** For scenes.js: two things at the same hour, and what came of choosing. */
   function createClashScene({ root, show, hide, pressed, portrait, effect }) {
     return async function clash(run, item, keep) {
-      const { title, moved, a, b, notes, ways, order } = run.clashes.view(item);
+      const { title, moved, a, b, notes, ways, fill, c } = run.clashes.view(item);
       const over = make("p", { className: "over" }, `${run.ledger.nameOf(item.m)} · ${moved ? "A late change of plan" : "Two things at once"}`);
       const card = (p, text) => make("section", { className: "brief" }, faceBadge(run, portrait, p.id), make("p", {}, text));
       effect("paper");
-      const way = await new Promise((resolve) => {
+      const own = await new Promise((resolve) => {
         show("card", make("article", {}, over, make("h2", {}, title), make("div", { className: "invited" }, card(a, notes[0]), card(b, notes[1])), make("p", {}, "You can't be in both. What do you do?"),
-          make("div", { className: "ways" }, order.map((n) => make("button", { type: "button", onclick: () => resolve(n) }, ways[n])))));
+          wordsBox({
+            about: item, label: "What you do about it", placeholder: "Where do you go, and what do you tell the other one?", button: "Do it", busy: "You make up your mind", then: resolve,
+            send: (text) => run.own.take(text, { what: `${title}. Two things at the same hour.\n${a.name}: ${notes[0]}\n${b.name}: ${notes[1]}`, ways: ways.map((words, id) => ({ id, text: words, then: fill(c.ways[id][4]), points: c.ways[id][1] })), back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular" }),
+          })));
         root.scrollTop = 0;
-        root.focus(); // on nothing, so that nobody chooses by leaning on Enter
+        root.querySelector(".own textarea").focus({ preventScroll: true });
       });
-      const out = run.clashes.settle(item, way);
+      const out = run.clashes.settle(item, own.id, own);
       keep();
       const [row, done] = pressed("Back to work");
-      show("card", make("article", {}, over, make("h2", {}, title), make("blockquote", {}, make("p", {}, ways[way]), make("footer", {}, "You")), make("p", {}, out.after), out.sore && make("p", {}, out.sore),
+      show("card", make("article", {}, over, make("h2", {}, title), make("blockquote", {}, make("p", {}, own.text), make("footer", {}, "You")), make("p", {}, out.after), out.sore && make("p", {}, out.sore),
         make("div", { className: `mark ${out.score >= 65 ? "good" : out.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(out.score)), make("span", {}, "How you handled it")),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), make("p", {}, out.lesson), out.best && make("p", {}, make("b", {}, "What I'd have done: "), `${out.best}.`)), row));
       root.querySelector(".row button").focus({ preventScroll: true });

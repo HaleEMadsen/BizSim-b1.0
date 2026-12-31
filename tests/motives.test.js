@@ -32,9 +32,9 @@ async function play(run, { good = () => true, each = () => {}, until = 99 } = {}
         assert.ok(run.person(line.who), `${visitor.id}: somebody says it`);
       }
       assert.ok(s.present.every((id) => run.person(id)));
-      const out = await run.outside.answer(visitor, s.choices ? { pick: OUTSIDE.find((c) => c.id === visitor.id).pick.findIndex((p) => p[1] === 3) } : { text: "I'd ask why, tell them the truth, and call the lawyer before anything is changed." });
+      const out = await run.outside.answer(visitor, s.ways ? { pick: OUTSIDE.find((c) => c.id === visitor.id).pick.findIndex((p) => p[1] === 3) } : { text: "I'd ask why, tell them the truth, and call the lawyer before anything is changed." });
       assert.ok(out.score >= 0 && out.score <= 100);
-      if (s.choices) assert.ok(out.score > 85);
+      if (s.ways) assert.ok(out.score > 85);
     }
     for (const work of run.open()) {
       const t = run.task(work.key);

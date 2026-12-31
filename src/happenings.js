@@ -117,15 +117,15 @@
     function scene(item) {
       const { ask } = caseOf(item);
       const p = run.person(item.who);
-      return { title: ask.title, who: p.id, text: ask.text({ w: p.first, o: boss.first }), ways: ask.ways.map(([label]) => label) };
+      return { title: ask.title, who: p.id, text: ask.text({ w: p.first, o: boss.first }), ways: ask.ways.map(([label]) => label), then: ask.ways.map(([, text]) => text({ w: p.first, o: boss.first })) };
     }
-    function answer(item, k) {
+    function answer(item, k, own = null) {
       const { ask } = caseOf(item);
       const p = run.person(item.who);
       const [label, text, minds] = ask.ways[k] ?? ask.ways[0];
       Object.assign(item, { status: "done", way: k });
       for (const [title, by] of Object.entries(minds)) crew.think(title === ask.who ? p : run.holder(title), by);
-      return { label, text: text({ w: p.first, o: boss.first }) };
+      return { label: own?.text ?? label, text: own?.back ?? text({ w: p.first, o: boss.first }) };
     }
 
     /** Everybody's outside, and nothing else can begin. */

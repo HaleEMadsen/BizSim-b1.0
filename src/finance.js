@@ -211,11 +211,13 @@
       const p = person(item.who);
       return { ...s, who: p.id, seen: s.seen(p), lines: s.lines(p), order: roll(`way-${item.id}`).shuffle(s.ways.map((_, k) => k)) };
     }
-    /** What you did about it. Resolves to what came of that, and what the CFO says. */
-    function settle(item, k) {
+    /** What you did about it: what came of that, and what the CFO says. `own` is what was made of the player's words. */
+    function settle(item, k, own = null) {
       const s = FINANCE_INCIDENTS.find((i) => i.id === item.id);
-      const [, good, after, felt] = s.ways[k];
-      Object.assign(item, { status: "done", way: k, good });
+      const [, worth, came, felt] = s.ways[k];
+      const good = own?.points ?? worth;
+      const after = own?.back ?? came;
+      Object.assign(item, { status: "done", way: k, good, ...(own && { said: own.text }) });
       crew.think(person(item.who), felt);
       career.record({ key: `incident-${item.id}`, title: s.title, area: "conduct", score: WORTH[good], critical: 1, n: quarter(), size: 1 });
       return { after, good, score: WORTH[good], lesson: s.lesson, best: good < 3 ? s.ways.find((w) => w[1] === 3)[0] : null, terms: learnTerms(s.teach) };

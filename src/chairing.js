@@ -402,11 +402,12 @@ Answer with one line of JSON and nothing else:
     /** How the player may answer being blamed. Only what's true is offered as proof. */
     const answers = (item) => (item.blame?.open ? [item.blame.written && ["note", "Send the note you wrote round, with their name in it"], ["own", "Say that you should have made it clearer, and will sort it out with them"], ["deny", "Say that they were told, and that it's their job"]].filter(Boolean) : []);
 
-    function answer(item, how) {
+    function answer(item, how, own = null) {
       const { blame } = item;
       if (!blame?.open) return null;
       blame.open = false;
       blame.how = how;
+      if (own) blame.mine = own.text;
       const p = person(blame.who);
       const here = p.name === blame.name;
       const move = (trust, them, chief) => {
@@ -429,8 +430,8 @@ Answer with one line of JSON and nothing else:
         move(blame.muddled ? -2.6 : -1.4, -7, -3);
         say = `Perhaps they were. ${p.first} says not, you say so, and I wasn't there. With nothing in writing, all that I've got is two people pointing at each other. Send a note round next time. It takes four minutes.`;
       }
-      blame.reply = say;
-      return say;
+      blame.reply = own?.back ?? say;
+      return blame.reply;
     }
 
     return { list, plan, open, waiting, choices, begin, resume, turn, board, finish, miss, followUp, answers, answer, titleOf: (item) => caseOf(item).title, most: MOST };

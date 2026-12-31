@@ -147,8 +147,12 @@
       stage.ponder(n ? qa[n - 1].who : boss.id);
       const q = await podium.question(item, talk, qa);
       await stage.line(q.who, q.text, { wait: false });
-      qa.push({ ...q, answer: (await stage.ask({ placeholder: "Your answer. Enter says it", most: 900, other: "I don't know", dodge: () => run.followup.dodge(q.who) })) ?? "I don't know." });
+      const answer = await stage.ask({ placeholder: "Your answer. Enter says it", most: 900 });
+      qa.push({ ...q, answer });
       keep();
+      stage.ponder(q.who);
+      const { line: noticed } = await run.followup.weigh(q.who, q.text, answer);
+      if (noticed) await stage.line(q.who, noticed);
     }
     stage.ponder(boss.id);
     talk.images = await pictures;

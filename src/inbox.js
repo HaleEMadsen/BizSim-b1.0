@@ -65,18 +65,19 @@
       if (d.chance(0.16)) aside(d);
     }
 
-    /** What the player may answer to a message: [[id, words]]. Empty if there's nothing to say. */
+    /** The ways that an answer to a message can go: [[id, words, what comes back]]. Empty if there's nothing to say. */
     function replies(item) {
       if (!item.noise || item.reply || (item.kind === "buried" && item.missed)) return [];
-      return (INBOX.phish.some((x) => x.id === item.noise) ? PHISH_REPLIES : from(item)?.replies ?? []).map(([id, text]) => [id, text]);
+      return (INBOX.phish.some((x) => x.id === item.noise) ? PHISH_REPLIES : from(item)?.replies ?? []).map(([id, text, back]) => [id, text, back]);
     }
-    function reply(id, choice) {
+    function reply(id, choice, own = null) {
       const item = mail().find((x) => x.id === id);
       if (!item || item.reply) return null;
       const phish = INBOX.phish.some((x) => x.id === item.noise);
       const found = (phish ? PHISH_REPLIES : from(item)?.replies ?? []).find(([x]) => x === choice);
       if (!found) return null;
-      const [, text, back, think, terms] = found;
+      const [, usual, came, think, terms] = found;
+      const [text, back] = [own?.text ?? usual, own?.back ?? came];
       item.reply = { choice, text, back };
       const p = item.from === null ? (phish || terms ? sender("IT Support")[0] : null) : people[item.from];
       if (p) crew.think(p, think);

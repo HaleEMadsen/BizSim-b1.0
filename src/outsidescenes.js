@@ -9,11 +9,6 @@
       root.scrollTop = 0;
     };
     const grade = (score) => (score >= 65 ? "good" : score >= 42 ? "fair" : "poor");
-    /** Buttons in the place where answers go. Resolves to the id of the one pressed. */
-    const choose = (put, options) => new Promise((resolve) => {
-      put(make("div", { className: "ways" }, options.map(([id, label]) => make("button", { type: "button", onclick: () => resolve(id) }, label))));
-      root.focus();
-    });
 
     /** The CEO on the telephone, or a visitor. */
     async function visit(run, item, keep) {
@@ -24,13 +19,20 @@
       focus();
       await inside;
       effect(call ? "paper" : "door");
-      const { line, ponder, ask, put } = stage(run, call ? "One end of a telephone call" : `${run.boss.first}'s office`, s.present);
+      const { line, ponder, ask } = stage(run, call ? "One end of a telephone call" : `${run.boss.first}'s office`, s.present);
       for (const { who, text } of s.lines) await line(who, text);
       await line(s.ask.who, s.ask.text, { wait: false });
       let given;
-      if (s.choices) given = { pick: await choose(put, s.choices) };
-      else {
-        given = { text: (await ask({ placeholder: "They're all looking at you. Enter says it", most: 500, other: null, dodge: () => run.followup.dodge(s.ask.who) })) ?? "" };
+      if (s.ways) {
+        const text = await ask({ placeholder: "What did you make of it? Enter says it" });
+        ponder(s.ask.who);
+        const own = await run.own.take(text, { what: `${s.title}. The player listened to one end of a telephone call: ${s.lines.map((l) => l.text).join(" ")}\nThen ${run.boss.first} asked: ${s.ask.text}`, ways: s.ways, back: "one or two short sentences to the player on what they heard rightly and what they missed" });
+        given = { pick: own.id, own };
+      } else {
+        given = { text: await ask({ placeholder: "They're all looking at you. Enter says it", most: 500 }) };
+        ponder(s.ask.who);
+        const { line: noticed } = await run.followup.weigh(s.ask.who, s.ask.text, given.text);
+        if (noticed) await line(s.ask.who, noticed);
         ponder(s.ask.who);
       }
       const out = await run.outside.answer(item, given);
@@ -71,7 +73,7 @@
             root.focus();
           });
           given = id;
-        } else given = (await ask({ placeholder: "One thing. Enter says it", most: 700, other: "Nothing" })) ?? "";
+        } else given = (await ask({ placeholder: "One thing. Enter says it", most: 700, nothing: true })) ?? "";
         const back = exit.answer(q.id, given);
         keep();
         await line(h.id, back);

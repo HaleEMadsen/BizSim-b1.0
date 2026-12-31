@@ -96,6 +96,7 @@
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const dealings = createDealings((state.dealings ??= {}), quiet);
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
+    const own = createOwnWords({ ask, boss, career, situation: () => situation() });
     const followup = createFollowup({ ask, crew, boss, career, person, live, situation: () => situation() });
     // Everyday friction: see each of these.
     const intent = createIntent((state.intent ??= {}), { ...quiet, live, finish: (work, words) => explain(work, words) });
@@ -911,20 +912,20 @@ Reply with the words of your email and nothing else.`;
       return { ...s, ...state.surprise, choices: roll(`surprise-${s.id}`).shuffle(s.pick.map((_, n) => n)), who: s.clues.map(([title]) => title) };
     }
 
-    /** Report back. Being right counts most; so does having asked, and being in time. */
-    function report(choice) {
+    /** Report back. Being right counts most; so does having asked, and being in time. `own` is what was made of the player's words: see ownwords.js. */
+    function report(choice, own = null) {
       const now = state.surprise;
       if (!now) return null;
       const s = SURPRISES.find((item) => item.id === now.id);
       const picked = s.pick[choice];
       const asked = Math.min(1, now.heard.length / Math.min(2, s.clues.length));
-      let score = picked ? (picked[1] / 3) * 72 + asked * 28 : 0;
+      let score = picked ? ((own?.points ?? picked[1]) / 3) * 72 + asked * 28 : 0;
       if (now.over) score *= 0.6;
       score = Math.round(score);
       const n = quarter();
       const critical = s.critical ?? 2;
       const key = `surprise-${s.id}`;
-      const result = { score, late: now.over, asked: now.heard.length, given: picked?.[0] ?? "Nothing", why: picked?.[2] ?? "", right: s.pick.find((p) => p[1] === 3)[0], clues: s.clues, ceo: s.ceo, terms: learnTerms(s.teach), reaction: now.over ? "I had to do without you. Still, here's what I make of it." : ceo.react(score, roll(`react-${key}`)) };
+      const result = { score, late: now.over, asked: now.heard.length, given: own?.text ?? picked?.[0] ?? "Nothing", why: own?.back ?? picked?.[2] ?? "", right: own?.points === 3 ? own.text : s.pick.find((p) => p[1] === 3)[0], clues: s.clues, ceo: s.ceo, terms: learnTerms(s.teach), reaction: now.over ? "I had to do without you. Still, here's what I make of it." : ceo.react(score, roll(`react-${key}`)) };
       if (picked) career.record({ key, title: s.title, area: s.area, score, critical, n, surprise: true, size: 1 });
       else career.skip({ key, title: s.title, area: s.area, critical, n });
       state.work[key] = { kind: "surprise", id: s.id, key, given: state.month, due: state.month, done: state.month, status: picked ? "done" : "skipped", title: s.title, area: s.area, critical, size: 1, notes: now.heard, questions: [], answer: { pick: choice }, result };
@@ -1318,7 +1319,7 @@ Answer with one line of JSON and nothing else:
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
       recall, learn, master, hint: (key) => hintFor(state.work[key]?.help, task(key)), primer,
-      hard, chairing, podium, followup, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
+      hard, chairing, podium, followup, own, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

@@ -55,10 +55,10 @@
           offer.hidden = !open;
           toggle.textContent = open ? "Only talk" : "Make an offer";
           toggle.setAttribute("aria-expanded", String(open));
-          send.textContent = open ? "Offer it" : "Say it";
+          send.hidden = !open;
           (open ? figure : words).focus();
         } }, open ? "Only talk" : "Make an offer");
-        const send = make("button", { type: "submit" }, open ? "Offer it" : "Say it");
+        const send = make("button", { type: "submit", hidden: !open }, "Offer it"); // words need only Enter
         const trouble = make("p", { className: "alert", role: "status", hidden: !note }, note);
         const complain = (text) => {
           trouble.hidden = false;

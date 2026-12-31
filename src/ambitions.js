@@ -154,17 +154,18 @@
     // ---- what the player may find out
 
     /** A small favour, answered. Returns what comes back. */
-    function favour(n, reply) {
+    function favour(n, reply, own = null) {
       const item = state.list[n];
       if (!item?.favour || item.favour.reply || !FAVOUR_REPLIES.some(([id]) => id === reply)) return null;
       item.favour.reply = reply;
+      if (own) item.favour.words = own.text;
       const { a } = item.cast;
       if (!still(a)) return (item.favour.said = `${a.first} has gone, so it hardly matters now.`);
       const p = people[a.id];
       if (reply === "along") crew.think(p, 9);
       else if (reply === "no") crew.think(p, p.traits.agreeableness > 55 ? -1 : -5);
       else crew.think(p, item.id === "duty" ? 1 : -1.5);
-      item.favour.said = { along: "\u201cYou're a treasure. I knew that you'd understand how things work.\u201d", ask: "\u201cOh, nothing really. Forget that I mentioned it.\u201d You notice that it isn't mentioned again, by anybody, rather carefully.", no: p.traits.agreeableness > 55 ? "\u201cOf course. It was wrong of me to ask.\u201d" : "\u201cNoted.\u201d It's a short word, and it was sent four seconds after yours." }[reply];
+      item.favour.said = own?.back ?? { along: "\u201cYou're a treasure. I knew that you'd understand how things work.\u201d", ask: "\u201cOh, nothing really. Forget that I mentioned it.\u201d You notice that it isn't mentioned again, by anybody, rather carefully.", no: p.traits.agreeableness > 55 ? "\u201cOf course. It was wrong of me to ask.\u201d" : "\u201cNoted.\u201d It's a short word, and it was sent four seconds after yours." }[reply];
       // Asking what it's for is the best evidence there is: they had to decide what to say.
       if (reply === "ask") note(item, { who: a.id, name: a.name, title: a.title, say: `Asked for a favour, and then wouldn't say what it was for: \u201c${FAVOURS[item.favour.id].text(words(item))}\u201d` });
       return item.favour.said;

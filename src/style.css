@@ -3789,3 +3789,17 @@ legend {
     animation: none;
   }
 }
+
+/* A place to write what you'd say, in your own words */
+.own {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.own textarea {
+  width: 100%;
+  margin: 0;
+}
+.own .row {
+  margin: 0;
+}

@@ -108,14 +108,30 @@
       const box = make("section", { className: "urgent" }, make("h3", {}, `Quickly: ${s.title}`), make("p", { className: "countdown" }, s.over ? "Out of time. Report anyway: late is better than never." : `${time(s.left)} left`), ...paragraphs(s.brief));
       box.append(make("h4", {}, "Who might know"), make("ul", { className: "people" }, known.map((p) => who(p, s.heard.some((h) => h.who === p.id) ? "You've asked." : ""))));
       if (s.heard.length) box.append(make("h4", {}, "What they said"), ...s.heard.map(quote));
-      if (!deciding) box.append(make("button", { type: "button", onclick: () => { deciding = true; fill(); book.querySelector(".choices button")?.focus(); } }, `Report to ${run.boss.first}`));
-      else box.append(make("h4", {}, s.ask ?? "What do you tell them?"), make("div", { className: "choices" }, s.choices.map((n) => make("button", { type: "button", onclick: () => report(n) }, s.pick[n][0]))));
+      if (!deciding) box.append(make("button", { type: "button", onclick: () => { deciding = true; fill(); book.querySelector(".own textarea")?.focus(); } }, `Report to ${run.boss.first}`));
+      else box.append(make("h4", {}, s.ask ?? "What do you tell them?"), reporting(s));
       return [box];
     }
 
-    function report(n) {
+    /** What was found out, in the player's own words. The clock runs while it's written, but not while it's read. */
+    function reporting(s) {
+      const mine = run;
+      const now = run.state.surprise;
+      return wordsBox({
+        about: now, label: `What you tell ${run.boss.first}`, placeholder: "What's going on, and what should we do?", button: "Report it", busy: `${run.boss.first} is listening`,
+        send: async (text) => {
+          const { left, over } = now;
+          const own = await mine.own.take(text, { what: `${s.title}. ${s.brief} ${s.ask ?? ""}\nWhat people who know could tell: ${s.clues.map(([, clue]) => (typeof clue === "string" ? clue : "")).join(" ")}`, ways: s.pick.map(([words, points, then], id) => ({ id, text: words, then, points })), back: `what ${mine.boss.first} says to that: one or two short sentences on what's right in it or mistaken` });
+          Object.assign(now, { left, over });
+          return own;
+        },
+        then: (own) => (mine.state.surprise === now ? report(own.id, own) : fill()),
+      });
+    }
+
+    function report(n, own) {
       const title = run.surprise().title;
-      const result = run.report(n);
+      const result = run.report(n, own);
       deciding = false;
       onReport(result);
       book.replaceChildren(...[make("header", {}, make("h2", {}, title), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×")), ...outcomeOf(run, portrait, result), result.briefing ? make("p", { className: "alert" }, "It isn't over: the heads want to be told what happened. There's a briefing in your post, for this month.") : null, make("button", { type: "button", onclick: close }, "Back to work")].filter(Boolean));

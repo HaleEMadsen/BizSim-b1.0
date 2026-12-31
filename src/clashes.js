@@ -31,13 +31,14 @@
       const c = CLASHES.find((x) => x.id === item.id);
       const [a, b] = [person(item.a), person(item.b)];
       const fill = (text) => text.replaceAll("{a}", a.first).replaceAll("{b}", b.first).replaceAll("{boss}", boss.first);
-      return { title: c.title, moved: Boolean(c.moved), a, b, notes: [fill(c.note.a), fill(c.note.b)], ways: c.ways.map(([text]) => fill(text)), order: roll(`clash-order-${c.id}`).shuffle(c.ways.map((_, n) => n)), fill, c };
+      return { title: c.title, moved: Boolean(c.moved), a, b, notes: [fill(c.note.a), fill(c.note.b)], ways: c.ways.map(([text]) => fill(text)), fill, c };
     }
 
-    function settle(item, n) {
+    function settle(item, n, own = null) {
       if (item.status !== "waiting") return null;
       const { c, a, b, fill } = view(item);
-      const [, worth, forA, forB, after] = c.ways[n];
+      const [, usual, forA, forB, came] = c.ways[n];
+      const worth = own?.points ?? usual;
       Object.assign(item, { status: "over", way: n });
       let sore = null;
       for (const [p, change] of [[a, forA], [b, forB]]) {
@@ -51,7 +52,7 @@
       career.record({ key: `clash-${c.id}`, title: c.title, area: light ? "conduct" : "management", score, critical: 1, n: quarter(), size: 1 });
       const mood = sore && frictionLine(sore.p, STOOD_UP);
       const best = c.ways.find((way) => way[1] === 3)[0];
-      return { score, after: fill(after), sore: mood ? mood.replaceAll("{x}", sore.p.first) : null, lesson: c.lesson, best: worth === 3 ? null : fill(best) };
+      return { score, after: own?.back ?? fill(came), sore: mood ? mood.replaceAll("{x}", sore.p.first) : null, lesson: c.lesson, best: worth === 3 ? null : fill(best) };
     }
 
     return { state, month: openMonth, pending, view, settle };
