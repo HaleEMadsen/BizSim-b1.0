@@ -178,7 +178,9 @@
 
   function report(dept, { papers, who, story = null, left = [] }) {
     const made = KINDS[dept]({ papers, who, story, left, d: papers.roll(`report-${dept}-${papers.closed}`) });
-    return { ...made, dept, blocks: made.blocks.filter(Boolean).map((b) => (typeof b === "string" ? b.replace(/ {2,}/g, " ").trim() : b)) };
+    // The writer's own way of beginning, where it's known what they were like.
+    const own = Nature.reportLine(who.marks?.[dept], papers.roll(`hand-${dept}-${papers.closed}`));
+    return { ...made, dept, blocks: [own, ...made.blocks].filter(Boolean).map((b) => (typeof b === "string" ? b.replace(/ {2,}/g, " ").trim() : b)) };
   }
 
   /** The words alone, for Claude to read. */

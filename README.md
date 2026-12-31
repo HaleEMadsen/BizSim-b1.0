@@ -57,6 +57,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/people.js` | Who works here: the org chart, traits and politics, rolled for each game |
 | `src/relations.js` | Allies, enemies, gossip and who knows what about whom |
 | `src/looks.js` | What each of them looks like |
+| `src/nature.js`, `src/dealings.js` | What traits do to how people talk, write, meet and help, and who takes the credit afterwards |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, apologies, speaking first, and patience with loiterers and queues |
 | `src/repute.js` | What people think and hear about you |

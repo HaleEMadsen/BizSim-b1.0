@@ -5,7 +5,7 @@
 {
   const up = (value) => (value >= 0 ? "up" : "down");
   const size = (value) => percent(Math.abs(value), Math.abs(value) < 0.1 ? 1 : 0);
-  const firstOf = (text, count = 2) => text.match(/[^.!?]+[.!?]+['"\u2019]?\s*/g)?.slice(0, count).join("").trim() ?? text;
+  const firstOf = (text, count = 2) => text.trim().split(/(?<=[.!?]['"\u201d\u2019]?)\s+/).slice(0, count).join(" ");
 
   /** What each head might say, most telling first: [weight, text]. */
   function reports({ q, was, c, beat, d }) {
@@ -73,7 +73,7 @@
   ];
 
   /** The whole meeting: who's there, what is said in what order, and what you're asked. */
-  function planMeeting({ ledger, n, dice: d, crew, story, stories, directors, ceoStyle, used = [], events = [] }) {
+  function planMeeting({ ledger, n, dice: d, crew, story, stories, directors, ceoStyle, used = [], events = [], manners = null }) {
     const annual = n % 4 === 0;
     const q = ledger.quarter(n);
     const was = n > 1 ? ledger.quarter(n - 1) : { margin: q.margin, headcount: 46, revenue: ledger.revenueOf(0) };
@@ -84,12 +84,17 @@
     const ceo = crew.people.find((p) => p.job.rank === 4);
     const lines = [{ who: ceo.id, text: d.pick(annual ? ANNUAL : OPENINGS)({ q, date: ledger.nameOf(n * 3) }) }];
     const all = reports({ q, was, c, beat, d });
-    for (const dept of ["cfo", ...d.shuffle(["sales", "coo", "hr"])]) {
+    const order = d.shuffle(["sales", "coo", "hr"]);
+    const seats = ["cfo", "coo", "sales", "hr"].map(head);
+    // How these particular people go about it: see nature.js. It has dice of its own.
+    const asThey = (from, most) => manners && lines.splice(from, lines.length - from, ...Nature.round(lines.slice(from), { seats, chair: ceo, crew, d: manners, most }));
+    for (const dept of ["cfo", ...(manners ? Nature.eager(order.map(head), manners).map((p) => p.job.dept) : order)]) {
       const told = all[dept].filter(([weight]) => weight > 0);
       const first = d.weighted(told, ([weight]) => weight ** 2);
       lines.push({ who: head(dept).id, text: first[1] });
       if (dept === "cfo" || (annual && d.chance(0.5))) lines.push({ who: head(dept).id, text: d.weighted(told.filter((t) => t !== first), ([weight]) => weight ** 2)[1] });
     }
+    asThey(1, annual ? 3 : 2);
     const event = events.filter((e) => e.size > 1).at(-1) ?? events.at(-1);
     if (event && d.chance(0.75)) {
       const [where, effect] = d.pick(Object.entries(event.hits));
@@ -99,7 +104,9 @@
     // The decision that split them. Two get to speak, and the CEO settles it.
     const sides = d.shuffle(Object.entries(story.views)).slice(0, annual ? 3 : 2);
     lines.push({ who: ceo.id, text: `${d.pick(["Now, the awkward one.", "And then there's this.", "We have to talk about it sometime."])} "${story.title}." You've all had your say in private. Say it here.` });
+    const argued = lines.length;
     for (const [dept, text] of sides) lines.push({ who: head(dept).id, text });
+    asThey(argued, 1);
     const settles = lines.length;
     lines.push({ who: ceo.id, text: `${d.pick(["Thank you. Here's where I come down.", "I've heard you. This is what we're doing, and why.", "I may be wrong. But somebody has to decide."])} ${firstOf(story.ceo, 3)}` });
     // An old decision comes back to be judged by what followed.

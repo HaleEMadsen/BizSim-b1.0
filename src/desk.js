@@ -430,6 +430,7 @@
       if (t.clues) more(make("section", { className: "heard" }, make("h3", {}, t.dispute ? "Who knew how the figures were made" : "What people had to say"), t.clues.map(([who, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, typeof who === "number" ? run.person(who).name : who)))));
       if (t.views) more(make("section", { className: "heard" }, make("h3", {}, "Where the others stood"), Object.entries(t.views).map(([dept, view]) => make("blockquote", {}, make("p", {}, view), make("footer", {}, `${run.headOf(dept).name}, ${run.headOf(dept).job.title}`)))));
       more(termList(result.terms));
+      for (const { name, text } of result.unsaid ?? []) more(make("p", { className: "note" }, `${name} told you less than they knew. What they left out: \u201c${text}\u201d`));
       if (result.legwork) more(make("p", { className: "note" }, `Asking around added ${result.legwork} ${result.legwork === 1 ? "point" : "points"}.`));
       if (w.by === "skim" && answer?.text) more(make("p", { className: "note" }, result.failed === "absent" || result.failed === "not_granted" ? "The writing was only checked for the points above, because the game can't reach Claude. It couldn't judge whether the argument holds." : "The writing was only checked for the points above, because Claude didn't answer this time."));
       folded();
