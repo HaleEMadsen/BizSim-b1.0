@@ -10,22 +10,23 @@
     };
     const card = (over, title, ...rest) => show("card", make("article", {}, make("p", { className: "over" }, over), make("h2", {}, title), ...rest));
     const grade = (score) => (score >= 65 ? "good" : score >= 42 ? "fair" : "poor");
-    /** Buttons to choose from. Resolves to the id of the one pressed. */
-    const buttons = (options, then) => make("div", { className: "ways" }, options.map(([id, label]) => make("button", { type: "button", onclick: () => then(id) }, label)));
 
     /** Something small and odd. It takes a minute, and nobody marks it. */
     async function happening(run, item, keep) {
       const s = run.happenings.scene(item);
       effect("paper");
-      const k = await new Promise((resolve) => {
-        card(run.ledger.nameOf(run.state.month), s.title, faceBadge(run, portrait, s.who), ...paragraphs(s.text), buttons(s.ways.map((label, n) => [n, label]), resolve));
+      const own = await new Promise((resolve) => {
+        card(run.ledger.nameOf(run.state.month), s.title, faceBadge(run, portrait, s.who), ...paragraphs(s.text), wordsBox({
+          about: item, label: "What you say or do", placeholder: "What do you say, or do?", button: "Do it", busy: `${run.person(s.who).first} takes that in`, rows: 3, most: 500, then: resolve,
+          send: (text) => run.own.take(text, { what: `${s.title}. ${s.text}`, ways: s.ways.map((label, id) => ({ id, text: label, then: s.then[id] })), back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular" }),
+        }));
         root.scrollTop = 0;
-        root.focus(); // on nothing, so that nobody chooses by leaning on Enter
+        root.querySelector(".own textarea").focus({ preventScroll: true });
       });
-      const out = run.happenings.answer(item, k);
+      const out = run.happenings.answer(item, own.id, own);
       keep();
       const [end, done] = pressed("Back to work");
-      card(s.title, out.label, make("p", {}, out.text), end);
+      card(run.ledger.nameOf(run.state.month), s.title, make("blockquote", {}, make("p", {}, out.label), make("footer", {}, "You")), make("p", {}, out.text), end);
       focus();
       await done;
       hide();
@@ -41,14 +42,13 @@
         focus();
         await on;
       }
-      const { line, put } = stage(run, "The one dry room, nine in the morning", s.present);
+      const { line, ask, ponder } = stage(run, "The one dry room, nine in the morning", s.present);
       for (const { who, text } of s.lines) await line(who, text);
       await line(s.ask.who, s.ask.text, { wait: false });
-      const pick = await new Promise((resolve) => {
-        put(buttons(s.choices, resolve));
-        root.focus();
-      });
-      const out = run.disaster.answer(pick);
+      const text = await ask({ placeholder: "They're all looking at you. What do we do first? Enter says it" });
+      ponder(s.ask.who);
+      const own = await run.own.take(text, { what: `${s.title}, the morning after. ${s.pages.join(" ")}\nAround the table: ${s.lines.map((l) => l.text).join(" ")}\n${run.boss.first} asks the player: ${s.ask.text}`, ways: s.ways, back: "one or two short sentences to the player on what's right in it, and what it would cost" });
+      const out = run.disaster.answer(own.id, own);
       keep();
       const [end, done] = pressed("Get to work");
       card(s.title, "What we do first",

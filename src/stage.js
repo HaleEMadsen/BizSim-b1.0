@@ -269,22 +269,23 @@
     });
 
     /**
-     * The player's turn, with what was last said still on the screen. Resolves to their words,
-     * or null if they press the other button, `other`. With `dodge`, there's a third button, for not
-     * answering a straight question: it's called, and the answer is null.
+     * The player's turn, with what was last said still on the screen: a box, and nothing else to
+     * press but the microphone. Resolves to their words. `leave` is the label of a button that
+     * ends the talk, where it may be ended, and then it's null. So it is with `nothing`, if what
+     * they say comes to "no, that's all".
      */
-    function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", dodge = null, most = 700, patience, hint } = {}) {
+    function ask({ placeholder = "What do you say? Enter says it", leave: way = null, nothing = false, extra = null, most = 700, patience, hint } = {}) {
       Skim.run(false);
       return new Promise((resolve) => {
         const done = (text) => {
           speech.cancel();
           keys(null);
-          resolve(text);
+          resolve(nothing && text !== null && saysNo(text) ? null : text);
         };
         const go = () => box.value.trim() && done(box.value.trim().slice(0, Math.max(most, 2000)));
-        const box = make("textarea", { rows: 3, maxLength: most, placeholder, "aria-label": "Your words", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!box.readOnly) go(); } } });
+        const box = make("textarea", { rows: 3, maxLength: most, placeholder, enterKeyHint: "send", "aria-label": "Your words", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!box.readOnly) go(); } } });
         const it = mic(box, { send: go, patience, hint });
-        more.replaceChildren(it.node, box, make("div", { className: "row" }, make("button", { type: "button", onclick: go }, say), other && make("button", { type: "button", onclick: () => done(null) }, other), dodge && make("button", { type: "button", className: "plain", onclick: () => { dodge(); done(null); } }, "Dodge the question (they'll mind)")));
+        more.replaceChildren(it.node, box, ...(way ? [make("div", { className: "row" }, make("button", { type: "button", className: "plain", onclick: () => done(null) }, way))] : []), ...(extra ? [extra] : []));
         space(it);
         it.focus();
       });

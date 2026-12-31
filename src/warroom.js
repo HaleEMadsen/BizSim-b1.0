@@ -111,12 +111,25 @@
     function deciding(page) {
       const box = make("section", { className: "decide" }, make("h3", {}, page.ask), page.from !== undefined ? faceBadge(run, portrait, page.from) : null, page.says ? make("p", {}, page.says) : null, page.cause ? make("p", {}, page.cause) : null,
         page.bites?.map((text) => make("p", {}, text)), page.ringing ? make("p", { className: "countdown", "aria-live": "off" }, "") : null,
-        make("div", { className: "choices" }, page.choices.map(({ n, text }) => make("button", { type: "button", onclick: () => decide(n, text) }, text))));
+        page.step === "call" ? answering(page) : make("div", { className: "choices" }, page.choices.map(({ n, text }) => make("button", { type: "button", onclick: () => decide(n, text) }, text))));
       shown = "";
       return box;
     }
-    function decide(n, text) {
-      const out = run.crises.choose(n);
+    /** To a reporter, in words that may be printed. */
+    function answering(page) {
+      const mine = run;
+      const { now } = run.state.crises;
+      return wordsBox({
+        about: now, label: "What you say to the reporter", placeholder: "What do you say? It may be printed.", button: "Say it", busy: "You can hear them typing", rows: 3, most: 500,
+        send: async (text) => {
+          now.ringing = null; // they won't hang up on somebody who's talking
+          return mine.own.take(text, { what: `In the middle of a crisis (${page.title}), a reporter is on the telephone. ${page.says}`, ways: page.ways, back: "one or two short sentences on how it will read in the paper" });
+        },
+        then: (own) => (mine === run && mine.state.crises.now === now && mine.crises.view()?.step === "call" ? decide(own.id, own.text, own) : fill()),
+      });
+    }
+    function decide(n, text, own = null) {
+      const out = run.crises.choose(n, own);
       if (!out) return;
       effect("paper");
       news = { title: text, text: out.why };

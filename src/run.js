@@ -66,7 +66,7 @@
       voiced: () => (ceo.voice += plainly(ceo.traits)), newBoss: (m) => blindspot.renew?.(m),
     });
     const happenings = createHappenings((state.happenings ??= {}), {
-      roll, crew, boss, buzz, ledger, pacing, seen, person, month: () => state.month, firm: () => state.firm, holder: (title) => holder(title), post: (item) => post(item), shut: disaster.shut,
+      roll, crew, boss, buzz, ledger, pacing, seen, person, journal, month: () => state.month, firm: () => state.firm, holder: (title) => holder(title), post: (item) => post(item), shut: disaster.shut,
     });
     state.helped ??= [];
     /** What the player asked Quill, which says something about how they work. */
@@ -96,6 +96,7 @@
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const dealings = createDealings((state.dealings ??= {}), quiet);
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
+    const own = createOwnWords({ ask, boss, career, situation: () => situation() });
     const followup = createFollowup({ ask, crew, boss, career, person, live, situation: () => situation() });
     // Everyday friction: see each of these.
     const intent = createIntent((state.intent ??= {}), { ...quiet, live, finish: (work, words) => explain(work, words) });
@@ -911,20 +912,20 @@ Reply with the words of your email and nothing else.`;
       return { ...s, ...state.surprise, choices: roll(`surprise-${s.id}`).shuffle(s.pick.map((_, n) => n)), who: s.clues.map(([title]) => title) };
     }
 
-    /** Report back. Being right counts most; so does having asked, and being in time. */
-    function report(choice) {
+    /** Report back. Being right counts most; so does having asked, and being in time. `own` is what was made of the player's words: see ownwords.js. */
+    function report(choice, own = null) {
       const now = state.surprise;
       if (!now) return null;
       const s = SURPRISES.find((item) => item.id === now.id);
       const picked = s.pick[choice];
       const asked = Math.min(1, now.heard.length / Math.min(2, s.clues.length));
-      let score = picked ? (picked[1] / 3) * 72 + asked * 28 : 0;
+      let score = picked ? ((own?.points ?? picked[1]) / 3) * 72 + asked * 28 : 0;
       if (now.over) score *= 0.6;
       score = Math.round(score);
       const n = quarter();
       const critical = s.critical ?? 2;
       const key = `surprise-${s.id}`;
-      const result = { score, late: now.over, asked: now.heard.length, given: picked?.[0] ?? "Nothing", why: picked?.[2] ?? "", right: s.pick.find((p) => p[1] === 3)[0], clues: s.clues, ceo: s.ceo, terms: learnTerms(s.teach), reaction: now.over ? "I had to do without you. Still, here's what I make of it." : ceo.react(score, roll(`react-${key}`)) };
+      const result = { score, late: now.over, asked: now.heard.length, given: own?.text ?? picked?.[0] ?? "Nothing", why: own?.back ?? picked?.[2] ?? "", right: own?.points === 3 ? own.text : s.pick.find((p) => p[1] === 3)[0], clues: s.clues, ceo: s.ceo, terms: learnTerms(s.teach), reaction: now.over ? "I had to do without you. Still, here's what I make of it." : ceo.react(score, roll(`react-${key}`)) };
       if (picked) career.record({ key, title: s.title, area: s.area, score, critical, n, surprise: true, size: 1 });
       else career.skip({ key, title: s.title, area: s.area, critical, n });
       state.work[key] = { kind: "surprise", id: s.id, key, given: state.month, due: state.month, done: state.month, status: picked ? "done" : "skipped", title: s.title, area: s.area, critical, size: 1, notes: now.heard, questions: [], answer: { pick: choice }, result };
@@ -1314,16 +1315,59 @@ Answer with one line of JSON and nothing else:
       if (Number.isFinite(said)) learn(w, said, ledger.quarterOf(w.done ?? w.given));
     }
 
+    /**
+     * The Oracle hears of the rest of what the player says and does. Each of these is left to do
+     * its work, and then told to the journal: `tell` returns what to note, or nothing.
+     */
+    function remembered(owner, name, tell) {
+      const act = owner?.[name];
+      if (!act) return;
+      owner[name] = (...args) => {
+        const before = tell.before?.(...args);
+        const out = act(...args);
+        const keep = (result) => {
+          const entry = result ? tell(result, args, before) : null;
+          if (entry) journal.note(entry);
+          return result;
+        };
+        return typeof out?.then === "function" ? out.then(keep) : keep(out);
+      };
+    }
+    const you = (text) => ({ by: "you", text: String(text ?? "").slice(0, 600) });
+    const them = (text) => ({ by: "them", text: String(text ?? "").slice(0, 600) });
+    const written = (key, out, [, text]) => ({ title: `Writing back to ${boss.name} about "${state.work[key]?.title ?? task(key)?.title}"`, who: boss, lines: [you(text), them(out.say)] });
+    const about = {
+      outside: Object.assign((out, [item, given], scene) => ({ title: scene?.title ?? "A caller or a visitor", who: null, lines: [...(scene?.ask ? [them(scene.ask.text)] : []), you(given.own?.text ?? (given.text || out.given))], seen: [out.remark || out.why, `It was marked ${Math.round(out.score)} out of 100.`].filter(Boolean) }), { before: (item) => outside.scene?.(item) }),
+    };
+    remembered(outside, "answer", about.outside);
+    remembered(outside, "reply", (said, [, choice, own]) => ({ title: "Telling the CEO about something in the trade press", who: boss, lines: [you(own?.text ?? choice), them(said)] }));
+    remembered(intent, "question", (out, args) => written(args[0], out, args));
+    remembered(waiting, "chase", (out, [key, how]) => ({ title: `Chasing a figure for "${state.work[key]?.title}"`, lines: [them(out.say)], seen: [{ nudge: "The player sent a friendly reminder.", why: "The player said what it was for, and when it was needed.", boss: "The player asked again and copied in the boss." }[how]] }));
+    remembered(inbox, "reply", (back, [id]) => {
+      const item = state.mail.find((x) => x.id === id);
+      return { title: `Answering the email "${item?.subject}"`, lines: [them(item?.text), you(item?.reply?.text)], seen: [`What came of it: ${back}`] };
+    });
+    remembered(sidelined, "answer", (out, [n, , text]) => ({ title: "Asked to help ease somebody out", lines: [you(text)], seen: [state.sidelined.cases?.[n]?.result?.told ?? ""].filter(Boolean) }));
+    remembered(sidelined, "respond", (said, [, id, own]) => ({ title: "A message that may have meant something", lines: [you(own?.text ?? id)], seen: [`What came of it: ${said}`] }));
+    remembered(ambitions, "raise", (out, [dept, way]) => ({ title: `Raising what you suspect about ${headOf(dept).name}`, lines: [], seen: [`The player took it up (${way}).`, `${out.title}. ${out.text}`] }));
+    remembered(reading, "answer", (out, [, given]) => ({ title: "Telling the CEO, in private, what you saw in a meeting", who: boss, lines: [given.pass ? you("(passed)") : you(given.text), them(out.say)] }));
+    remembered(sitdown, "reply", (out, [text]) => ({ title: "Your annual review, face to face", who: boss, lines: [you(text), ...(out.say ? [them(out.say)] : [])] }));
+
+    const asks = { askAbout, question };
+    remembered(asks, "askAbout", (out, args) => written(args[0], out, args));
+    remembered(asks, "question", (out, [plan, id, text]) => ({ title: `Asking ${person(id).name} in the ${plan.title.toLowerCase()}`, who: person(id), lines: [you(text), them(out.say)] }));
+    const { askAbout: heardAbout, question: heardQuestion } = asks;
+
     return {
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
       recall, learn, master, hint: (key) => hintFor(state.work[key]?.help, task(key)), primer,
-      hard, chairing, podium, followup, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
+      hard, chairing, podium, followup, own, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
-      parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
-      meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
+      parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout: heardAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
+      meeting, speak, question: heardQuestion, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       intent, waiting, interruptions, clashes, occasions, clear,
       /** What has come in since the last time of asking, in words. */
       arrivals: () => arrivals.splice(0),

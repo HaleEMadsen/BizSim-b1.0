@@ -99,13 +99,13 @@
       await line(plan.chair ?? run.boss.id, "Before we finish: does anybody have a question?", { wait: false });
       for (let asked = 0; asked < 2; asked++) {
         const wanted = await new Promise((resolve) => {
-          const box = make("input", { type: "text", maxLength: 300, placeholder: asked ? "Another question, if you have one" : "Your question", "aria-label": "Your question" });
+          const box = make("input", { type: "text", maxLength: 300, enterKeyHint: "send", placeholder: asked ? "Another question, if you have one. Enter asks it" : "Your question. Enter asks it", "aria-label": "Your question" });
           const to = make("select", { "aria-label": "Whom to ask" }, plan.present.map((id) => make("option", { value: id }, `${run.person(id).name}, ${run.person(id).job.title}`)));
           const done = (it) => {
             speech.cancel();
-            resolve(it);
+            resolve(it && saysNo(it.text) ? null : it);
           };
-          const form = make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) done({ id: Number(to.value), text: box.value.trim().slice(0, 700) }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => done(null) }, asked ? "No more questions" : "No questions"));
+          const form = make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) done({ id: Number(to.value), text: box.value.trim().slice(0, 700) }); } }, to, box, make("button", { type: "button", className: "plain", onclick: () => done(null) }, asked ? "No more questions" : "No questions"));
           const it = mic(box, { send: () => form.requestSubmit() });
           put(it.node, form);
           space(it);
@@ -118,11 +118,11 @@
       }
       const { question } = plan;
       await line(question.by, `${question.by === run.boss.id ? "And you, at the end of the table." : "I'd like to hear from the apprentice."} ${question.text}`, { wait: false });
-      const answer = (await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900, other: null, dodge: () => run.followup.dodge(question.by) })) ?? "";
+      const answer = await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900 });
       ponder(question.by);
-      const result = await run.speak(plan, answer);
+      const [result, { line: noticed }] = await Promise.all([run.speak(plan, answer), run.followup.weigh(question.by, question.text, answer)]);
       keep();
-      await hearOut(room, run, question.by, result.reaction, { about: `${plan.title}. You asked: ${question.text}`, log: [{ by: "you", text: answer || "(nothing)" }] });
+      await hearOut(room, run, question.by, noticed ?? result.reaction, { about: `${plan.title}. You asked: ${question.text}`, log: [{ by: "you", text: answer }] });
       const [row, done] = pressed("Leave the room");
       show("card", make("article", {}, make("p", { className: "over" }, plan.title), make("h2", {}, "On the way out"), make("div", { className: `mark ${result.score >= 65 ? "good" : result.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(Math.round(result.score))), make("span", {}, result.silent ? "You said nothing" : "Your answer")),
         twoThings(result.silent ? { keep: "", fix: "Say one thing next time, however small. Silence is remembered." } : takeaway({ written: result })), make("h3", {}, "What they were after"), make("p", {}, result.ceo),
@@ -163,7 +163,7 @@
           keep(); // what has been said has been said
           await line(b.who, now.text, { wait: Boolean(now.done) });
           if (now.done) break;
-          const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "It's yours. Enter says it", other: turn ? (b.outside ? "End the call" : "End it there") : null });
+          const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "It's yours. Enter says it", leave: turn ? (b.outside ? "End the call" : "End it there") : null });
           if (text === null) break;
           ponder(b.who);
           now = await run.hard.reply(item, text);
@@ -175,9 +175,11 @@
         const scene = await run.hard.watch(item);
         for (const { who, text } of scene.before) await line(who, text);
         await line(scene.cue.who, scene.cue.text, { wait: false });
-        const text = await ask({ placeholder: "They're looking at you. Enter says it", most: 400, other: null, dodge: () => run.followup.dodge(scene.cue.who) });
+        const text = await ask({ placeholder: "They're looking at you. Enter says it", most: 400 });
         ponder(b.who);
-        out = await run.hard.aside(item, text ?? "");
+        const [ended, { line: noticed }] = await Promise.all([run.hard.aside(item, text), run.followup.weigh(scene.cue.who, scene.cue.text, text)]);
+        out = ended;
+        if (noticed) await line(scene.cue.who, noticed);
         for (const { who, text: words } of out.after) await line(who, words);
       }
       keep();
@@ -200,17 +202,16 @@
     async function moment(run, item, keep, google) {
       const s = run.trouble.scene(item);
       const p = run.person(s.who);
-      const { line, ask, put } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
+      const { line, ask, ponder } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
       for (const text of s.lines.slice(0, -1)) await line(s.who, text);
       await line(s.who, s.lines.at(-1), { wait: false });
       let ended;
       if (s.ways) {
-        const way = await new Promise((resolve) => {
-          put(make("div", { className: "ways" }, s.ways.map(([id, label]) => make("button", { type: "button", onclick: () => resolve(id) }, label))));
-          root.focus(); // on nothing, so that nobody says yes by leaning on Enter
-        });
-        ended = run.trouble.answer(item, { way });
-      } else ended = run.trouble.answer(item, { text: (await ask({ most: 400, other: "Say nothing" })) ?? "" });
+        const text = await ask({ placeholder: "What do you say, or do? Enter says it", most: 400 });
+        ponder(s.who);
+        const own = await run.own.take(text, { what: `${s.title}. ${s.seen}\n${p.name} (${p.job.title}) says: ${s.lines.join(" ")}`, ways: s.ways.map(([id, label]) => ({ id, text: label })), back: `how ${p.first} takes it, told to the player as \u201cyou\u201d: one or two short sentences, with nothing about what may follow later` });
+        ended = run.trouble.answer(item, { way: own.id, text: own.text, back: own.back });
+      } else ended = run.trouble.answer(item, { text: await ask({ most: 400 }) });
       keep();
       await new Promise((resolve) => {
         const box = noteBox({ run, google, who: s.who, event: run.trouble.list.indexOf(item), place: s.place, keep, leave: "Leave it", then: resolve });
@@ -237,7 +238,7 @@
       const answers = [];
       for (const text of questions) {
         await line(lawyer.who, text, { wait: false });
-        answers.push((await ask({ placeholder: "Your answer. Enter says it", most: 700 })) ?? "");
+        answers.push(await ask({ placeholder: "Your answer. Enter says it", most: 700 }));
       }
       ponder(lawyer.who);
       const out = await run.trouble.rule(item, answers, docs);

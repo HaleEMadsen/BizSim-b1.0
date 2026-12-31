@@ -47,7 +47,7 @@
         for (const [k, said] of now.lines.entries()) await line(said.who, said.text, { wait: k < now.lines.length - 1 || now.over });
         if (now.over) break;
         if (now.note) root.querySelector(".words").append(make("small", { className: "aside" }, now.note));
-        const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "The room's waiting for you to begin. Enter says it", other: turn ? "End the meeting" : null, most: 500 });
+        const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "The room's waiting for you to begin. Enter says it", leave: turn ? "End the meeting" : null, most: 500 });
         if (text === null) break;
         ponder(now.lines.at(-1).who);
         now = await run.chairing.turn(item, text);
@@ -91,7 +91,7 @@
       effect("door");
       const { line, ask, ponder } = stage(run, `${boss.first}'s office, door shut`, [boss.id]);
       await line(boss.id, blindspot.opening(), { wait: false });
-      const text = await ask({ placeholder: "What do you tell them? Enter says it", other: "Never mind", most: 900 });
+      const text = await ask({ placeholder: "What do you tell them? Enter says it", leave: "Never mind", most: 900 });
       if (text === null) return hide();
       ponder(boss.id);
       const out = await blindspot.tell(text, run.ask());
@@ -135,20 +135,21 @@
         const about = `Their yearly review: ${s.goal}`;
         await line(boss.id, s.open);
         await line(boss.id, s.ask, { wait: false });
-        const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours", dodge: () => run.followup.dodge(boss.id) });
+        const mine = await ask({ placeholder: "How do you think your year went? Enter says it" });
         ponder(boss.id);
-        await hearOut(room, run, boss.id, (await sitdown.own(mine ?? "")).say, { about, log: [{ by: "you", text: mine ?? "(nothing)" }] });
+        await hearOut(room, run, boss.id, (await sitdown.own(mine)).say, { about, log: [{ by: "you", text: mine }] });
         for (const text of s.lines) await line(boss.id, text);
         if (s.rules) await line(boss.id, s.rules);
         await line(boss.id, s.goal);
-        let asked = false; // did they end on a question of their own?
+        let asked = null; // their own question, if they ended on one
         for (let turn = 0; turn < sitdown.most; turn++) {
           if (!turn) await line(boss.id, "That's my side of it. What do you say?", { wait: false });
-          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", other: turn ? "That's all" : "Nothing to add", dodge: asked ? () => run.followup.dodge(boss.id) : null });
+          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", leave: turn ? "That's all" : "Nothing to add", nothing: !asked });
           if (text === null) break;
           ponder(boss.id);
-          const { say, over } = await sitdown.reply(text);
-          asked = asksBack(say);
+          const [{ say: heard, over }, weighed] = await Promise.all([sitdown.reply(text), asked && run.followup.weigh(boss.id, asked, text)]);
+          const say = weighed?.line ?? heard;
+          asked = asksBack(say) ? say : null;
           if (over) await hearOut(room, run, boss.id, say, { about, log: [{ by: "you", text }] });
           else await line(boss.id, say, { wait: false });
           if (over) break;
@@ -156,7 +157,7 @@
         // The one time in the year when it's asked for. Asking and wanting aren't the same.
         if (blindspot.mayAsk()) {
           await line(boss.id, "And is there anything that you'd like to tell me? About how I do this job.", { wait: false });
-          const text = await ask({ placeholder: "It's a real question. It's also a risk. Enter says it", other: "Nothing comes to mind", most: 900 });
+          const text = await ask({ placeholder: "It's a real question. It's also a risk. Enter says it", leave: "Nothing comes to mind", nothing: true, most: 900 });
           if (text !== null) {
             ponder(boss.id);
             await line(boss.id, (await blindspot.tell(text, run.ask())).say);

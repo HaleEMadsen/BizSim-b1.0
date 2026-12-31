@@ -55,7 +55,7 @@
       for (const item of state.trade) if (item.ask && !item.told && item.back <= m) {
         item.told = true;
         const { ask, title } = paper(item);
-        const said = item.answer && TRADE_ANSWERS.find(([id]) => id === item.answer)[1].split(".")[0].toLowerCase();
+        const said = item.words ? item.words.slice(0, 160).replace(/[.\s]+$/, "") : item.answer && TRADE_ANSWERS.find(([id]) => id === item.answer)[1].split(".")[0].toLowerCase();
         run.post({ from: boss.id, subject: `Remember \u201c${title}\u201d?`, kind: "note", text: `${!item.answer ? "I asked you about this one, and you never said." : item.answer === ask.best ? `You said \u201c${said}\u201d, and you were right.` : `You said \u201c${said}\u201d. I'd have said \u201c${ask.best}\u201d.`} ${ask.why}\n\nAnd this is how it went. ${ask.later}\n\n${boss.first}` });
         if (item.answer) career.state.trust = clamp(career.state.trust + (item.answer === ask.best ? 0.6 : -0.2), 0, 100);
       }
@@ -103,12 +103,12 @@
         // On the telephone the other end can't be seen. Nobody but the CEO is in the room.
         present: c.kind === "call" ? [boss.id] : [...new Set([p.id, boss.id, ...others])],
         ask: c.kind === "call" ? { who: boss.id, text: c.ask } : { who: idOf(c.ask[0]), text: c.ask[1] },
-        choices: c.pick ? run.roll(`outside-order-${c.id}`).shuffle(c.pick.map((_, k) => k)).map((k) => [k, c.pick[k][0]]) : null,
+        ways: c.pick ? c.pick.map(([text, points, then], id) => ({ id, text, then, points })) : null,
       };
     }
 
     /** The player answers: { pick } after a call, { text } to a visitor. Resolves to how it went. */
-    async function answer(item, { pick = null, text = "" }) {
+    async function answer(item, { pick = null, text = "", own = null }) {
       const c = caseOf(item);
       const n = run.quarter();
       const x = wordsFor(item);
@@ -117,7 +117,8 @@
       const out = { silent, remark: "", better: "", ceo: c.ceo, given: "", why: "", right: "", failed: null };
       if (c.pick) {
         const [chosen, best] = [c.pick[pick], c.pick.find((q) => q[1] === 3)];
-        Object.assign(out, { score: chosen ? [22, 48, 70, 92][chosen[1]] : 20, given: chosen?.[0] ?? "", why: chosen?.[2] ?? "", right: chosen === best ? "" : best[0], rightWhy: chosen === best ? "" : best[2] });
+        const right = Boolean(chosen) && (own?.points ?? chosen[1]) === 3;
+        Object.assign(out, { score: chosen ? [22, 48, 70, 92][own?.points ?? chosen[1]] : 20, given: own?.text ?? chosen?.[0] ?? "", why: own?.back ?? chosen?.[2] ?? "", right: right ? "" : best[0], rightWhy: right ? "" : best[2] });
       } else if (silent) Object.assign(out, { score: 22, remark: "Everybody waited, and then somebody mentioned the weather." });
       else {
         const task = { brief: c.ask[1], title: c.title, looks: c.looks, ceo: c.ceo, area: c.area, write: "Said aloud, to a visitor's face. A few sentences at most." };
@@ -128,7 +129,7 @@
       crew.think(boss, clamp((out.score - 55) / 18, -2, 2));
       if (c.kind === "visit" && out.score >= 85) career.moment(n, "good", `${p.name} came to see the ${run.ceo.job}, turned to you instead, and got a good answer.`);
       out.terms = run.learnTerms(c.terms);
-      Object.assign(item, { status: "done", back: Math.min(60, item.m + run.roll(`back-${c.id}`).int(1, 2)), said: String(text).slice(0, 600), score: out.score });
+      Object.assign(item, { status: "done", back: Math.min(60, item.m + run.roll(`back-${c.id}`).int(1, 2)), said: String(own?.text ?? text).slice(0, 600), score: out.score });
       return out;
     }
 
@@ -138,12 +139,13 @@
     const clippings = () => state.trade.map((item) => ({ ...item, title: paper(item).title, text: paper(item).text })).reverse();
     /** What the player may still tell the CEO about one of them. */
     const mayAnswer = (id) => { const item = state.trade.find((x) => x.id === id); return Boolean(item?.ask && !item.answer && !item.told); };
-    function reply(id, choice) {
+    function reply(id, choice, own = null) {
       if (!mayAnswer(id) || !TRADE_ANSWERS.some(([x]) => x === choice)) return null;
       const item = state.trade.find((x) => x.id === id);
       item.answer = choice;
+      if (own) item.words = own.text;
       item.back = Math.max(item.back, run.month() + 2);
-      return (item.said = "\u201cNoted. I'll tell you in a couple of months whether you were right. By then we'll know, and it's cheaper than asking a consultant.\u201d");
+      return (item.said = own?.back ?? "\u201cNoted. I'll tell you in a couple of months whether you were right. By then we'll know, and it's cheaper than asking a consultant.\u201d");
     }
     const answered = (id) => state.trade.find((x) => x.id === id) ?? null;
 

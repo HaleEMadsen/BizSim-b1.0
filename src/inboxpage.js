@@ -62,27 +62,37 @@
 
     // ---- one message
 
-    /** The answers on offer, if it can be answered, and what came back if it was. */
+    /** A place to answer, if it can be answered, and what came back if it was. */
     function answering(item) {
       const box = make("section", { className: "replies" });
       const fill = () => {
         const back = (said, reply) => box.replaceChildren(make("blockquote", {}, make("p", { className: "you" }, said), make("footer", {}, "You")), ...(reply ? [make("div", { className: "came" }, ...paragraphs(reply))] : []));
-        const offer = (options, choose) => box.replaceChildren(make("div", { className: "ways" }, options.map(([id, text]) => make("button", { type: "button", onclick: () => { effect("sent"); choose(id); keep(); fill(); } }, text))));
+        const mine = run;
+        const write = (ways, choose, placeholder = "Write back, or say what you do with it") => box.replaceChildren(wordsBox({
+          about: item, label: "Your reply", placeholder, busy: "Sent. They're reading it", then: fill,
+          send: async (text) => {
+            effect("sent");
+            const what = `An email to the player from ${nameOf(item)}${item.sender ? " (from outside the company)" : ""}. Subject: ${item.subject}\n${item.text}${item.thread?.map((x) => `\n${x.name}, to everybody: ${x.text}`).join("") ?? ""}`;
+            const own = await mine.own.take(text, { what, ways: ways.map(([id, words, then]) => ({ id, text: words, then })), back: "what comes back: the sender's reply as an email of one to three short sentences, without a greeting or a name under it. If the player only did something with it, say in a sentence what came of that instead" });
+            choose(own);
+            keep();
+          },
+        }));
         if (item.kind === "favour") {
           const f = run.ambitions.state.list[item.want]?.favour;
           if (!f) return;
           const said = FAVOUR_REPLIES.find(([id]) => id === f.reply);
-          if (said) back(said[1], f.said);
-          else offer(FAVOUR_REPLIES, (id) => run.ambitions.favour(item.want, id));
+          if (said) back(f.words ?? said[1], f.said);
+          else write(FAVOUR_REPLIES, (own) => mine.ambitions.favour(item.want, own.id, own), "Write back");
         } else if (item.kind === "trade") {
           const t = run.outside.answered(item.trade);
-          if (t?.answer) back(TRADE_ANSWERS.find(([id]) => id === t.answer)[1], t.said);
-          else if (run.outside.mayAnswer(item.trade)) offer(TRADE_ANSWERS, (id) => run.outside.reply(item.trade, id));
+          if (t?.answer) back(t.words ?? TRADE_ANSWERS.find(([id]) => id === t.answer)[1], t.said);
+          else if (run.outside.mayAnswer(item.trade)) write(TRADE_ANSWERS, (own) => mine.outside.reply(item.trade, own.id, { ...own, back: null }), "Does it matter to us, and what should we do about it?");
         } else if (item.reply) back(item.reply.text, item.reply.back);
         else if (item.missed) box.replaceChildren(make("p", { className: "note" }, "You never answered this one."));
         else {
           const options = run.inbox.replies(item);
-          if (options.length) offer(options, (id) => run.inbox.reply(item.id, id));
+          if (options.length) write(options, (own) => mine.inbox.reply(item.id, own.id, own));
         }
       };
       fill();

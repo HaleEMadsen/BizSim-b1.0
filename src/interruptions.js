@@ -5,7 +5,7 @@
 {
   const WAIT = 40; // seconds that somebody stands there
 
-  function createInterruptions(state, { people, boss, crew, lore, topics, hear, roll, live, post, month }) {
+  function createInterruptions(state, { people, boss, crew, lore, topics, hear, roll, live, post, month, journal = null }) {
     state.heard ??= []; // stories already told
     state.now ??= null; // whoever's standing there
     state.next ??= null; // seconds at the desk until somebody comes
@@ -65,10 +65,20 @@
       return state.now ? "comes" : null;
     }
 
+    const DID = { now: "The player stopped and listened.", later: "The player asked them to come back in ten minutes.", no: "The player said not now.", ignored: "The player didn't look up." };
+
     /** "now", "later", "no", or "ignored" when nobody looked up. Returns what came of it, in words. */
     function answer(how) {
       const { now } = state;
       if (!now) return null;
+      const said = respond(how);
+      // The Oracle hears about it too.
+      journal?.note({ title: `${people[now.id].name} came to your desk`, who: people[now.id], room: "at your desk", lines: [{ by: "them", text: now.ask }], seen: [DID[how], `What came of it: ${said}`] });
+      return said;
+    }
+
+    function respond(how) {
+      const { now } = state;
       const p = people[now.id];
       const { agreeableness, neuroticism, conscientiousness, extraversion } = p.traits;
       const kind = SECONDS.find((s) => s.kind === now.kind);

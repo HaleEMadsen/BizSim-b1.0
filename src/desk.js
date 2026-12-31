@@ -161,8 +161,19 @@
       if (item.status === "waiting" || item.now) return make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onChair(item); } }, item.now ? "Go back in" : "Plan it and hold it"));
       const box = make("div", { className: "choices" });
       const { blame } = item;
-      if (blame?.open) box.append(...run.chairing.answers(item).map(([how, text]) => make("button", { type: "button", onclick: () => { run.chairing.answer(item, how); keep(); show("post", viewing); } }, text)));
-      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: `You sent the ${run.ceo.job} your note.`, own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
+      if (blame?.open) {
+        const [mine, at] = [run, viewing];
+        box.append(wordsBox({
+          about: item, label: "Your answer", placeholder: `Write back to ${run.boss.first}. If you wrote anything down at the time, say so`, busy: `${run.boss.first} is reading it`, then: () => show("post", at),
+          send: async (text) => {
+            effect("sent");
+            const own = await mine.own.take(text, { what: `The player ran a meeting, "${mine.chairing.titleOf(item)}". Something agreed there wasn't done, and ${blame.name} says to ${mine.boss.first}: "${blame.words}" ${blame.written ? "The player had sent round a note with that person's name in it." : "The player never sent round a note, so there's nothing in writing."} ${mine.boss.first} asks the player about it.`, ways: mine.chairing.answers(item).map(([id, words]) => ({ id, text: words })), back: `what ${mine.boss.first} writes back: one to three short sentences` });
+            mine.chairing.answer(item, own.id, own);
+            keep();
+          },
+        }));
+      }
+      else if (blame?.reply) box.append(blame.mine ? make("blockquote", {}, make("p", {}, blame.mine), make("footer", {}, "You")) : make("p", { className: "note" }, { note: `You sent the ${run.ceo.job} your note.`, own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
       else if (item.status === "missed") box.append(make("p", { className: "note" }, "You never held it."));
       return box;
     }

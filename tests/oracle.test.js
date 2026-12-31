@@ -35,7 +35,7 @@ test("a pleasant chat raises no flag, and a talk that never began isn't kept", (
   journal.said("How long have you been here?");
   journal.heard("Six years, and every one of them in March.", "happy");
   journal.end("You ended it.");
-  assert.equal(journal.entries.length, 1);
+  assert.equal(journal.entries.filter((e) => !e.minor).length, 1);
   assert.equal(journal.flagged(), null);
 });
 
@@ -80,4 +80,38 @@ test("Quill knows who reports to whom, no figures, and is shown the latest pictu
   await quill.answer("Plain");
   assert.equal("images" in calls.at(-1).options, false);
   assert.match(quillParts.RULES, /hierarchy/);
+});
+
+test("what is only said to you is remembered, without crowding out what you did", async () => {
+  const journal = createJournal({}, () => 2);
+  journal.begin({ who: ruth, line: "I've made a mess of the invoices.", room: "here", doing: "working", first: true });
+  assert.equal(journal.end("You ended it."), null);
+  assert.match(oracleParts.retell(journal.entries[0]), /made a mess of the invoices/);
+  for (let n = 0; n < 200; n++) journal.note({ title: `Ruth came to your desk ${n}`, who: ruth, lines: [{ by: "them", text: `n${n}` }], seen: ["The player said not now."] });
+  journal.scene({ who: ruth, room: "here", seen: [], lines: [] });
+  assert.equal(journal.entries.length, 161);
+
+  let prompt = "";
+  const claude = async (messages) => ((prompt = messages[0].content), { text: "Hear them out." });
+  const run = { state: { month: 2, mail: [{ m: 2, from: 1, by: "Ruth Vaughn", subject: "About the invoices", text: "I sent forty twice.", kind: "note", read: false }] }, ledger: { nameOf: () => "February" }, journal };
+  const oracle = createOracle({ ask: () => claude });
+  const { say } = await oracle.counsel(run, [{ role: "user", content: "What do I do about Ruth?" }]);
+  assert.equal(say, "Hear them out.");
+  assert.match(prompt, /I sent forty twice/);
+  assert.match(prompt, /came to your desk|came to the player's desk/);
+  assert.doesNotMatch(prompt, /neurotic|regard/);
+});
+
+test("something from long ago is brought back in full when it's asked about", async () => {
+  require("../src/debrief.js");
+  const journal = createJournal({}, () => 2);
+  journal.note({ title: "Ruth came to your desk", who: ruth, lines: [{ by: "them", text: "The supplier ledger is out by forty thousand." }] });
+  for (let n = 0; n < 100; n++) journal.note({ title: `Something ${n}`, seen: ["Nothing much."] });
+  let prompt = "";
+  const oracle = createOracle({ ask: () => async (messages) => ((prompt = messages[0].content), { text: "Yes." }) });
+  const run = { state: { month: 2 }, ledger: { nameOf: () => "February" }, journal };
+  await oracle.counsel(run, [{ role: "user", content: "Hello" }]);
+  assert.doesNotMatch(prompt, /out by forty thousand/);
+  await oracle.counsel(run, [{ role: "user", content: "What did Ruth tell me?" }]);
+  assert.match(prompt, /out by forty thousand/);
 });

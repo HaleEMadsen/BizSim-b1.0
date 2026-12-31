@@ -26,6 +26,8 @@
     let busy = false;
     let turns = [];
     let shown = "";
+    let shownMost = 18; // how far back the list goes
+    const asked = { run: null, turns: [] }; // the free questions
     button.append(ball(), make("span", {}, "Oracle"), make("kbd", {}, "O"));
     const mark = make("strong", { hidden: true }, "!");
     button.append(mark);
@@ -64,7 +66,7 @@
     /** Everything there is to ask about, the latest first. */
     function subjects() {
       const entries = run.journal.entries.map((item) => ({ kind: "entry", item, m: item.m, at: item.id }));
-      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
+      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-30).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
       const meetings = run.state.meetings.slice(-3).map((item) => ({ kind: "meeting", item, m: item.n * 3, at: 1e6 }));
       const crises = run.crises.state.past.map((item) => ({ kind: "crisis", item, m: item.m, at: 1e5 }));
       return [...work, ...entries, ...meetings, ...crises].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
@@ -76,7 +78,7 @@
       if (item.title) return item.title;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
-    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
+    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.some((line) => line.by === "you") ? `${item.lines.filter((line) => line.by === "you").length} things you said` : item.lines.length ? "Said to you" : item.minor ? "Something that happened" : "Seen in passing");
     const readingOf = ({ item }) => item.reading ?? null;
 
     function fill() {
@@ -87,13 +89,44 @@
       const nodes = [head, make("p", { className: "note" }, "It sees what anybody watching would have seen, and nothing of what people keep to themselves.")];
       if (flagged) nodes.push(make("section", { className: "omen" }, make("p", {}, "Something went badly. You may want to look at it while it's fresh."), make("button", { type: "button", onclick: () => choose({ kind: "entry", item: flagged }) }, titleOf({ kind: "entry", item: flagged }))));
       if (all.length > 2) nodes.push(make("button", { type: "button", onclick: () => choose({ kind: "pattern", item: {}, items: subjects().slice(0, 8).reverse() }) }, "How have I been doing lately?"));
-      nodes.push(make("h3", {}, "Ask about"));
+      nodes.push(anything());
+      nodes.push(make("h3", {}, "Or ask about one thing"));
       if (!all.length) nodes.push(make("p", {}, "Nothing yet. Talk to somebody, or hand something in, and come back."));
-      nodes.push(make("ul", { className: "list" }, all.slice(0, 18).map((s) => make("li", {}, make("button", { type: "button", onclick: () => choose(s) },
+      nodes.push(make("ul", { className: "list" }, all.slice(0, shownMost).map((s) => make("li", {}, make("button", { type: "button", onclick: () => choose(s) },
         make("b", {}, titleOf(s)), make("small", {}, run.ledger.nameOf(s.m)), make("span", {}, kindOf(s)), s.kind === "entry" && s.item.grave ? make("i", { className: "urgent" }, "!") : readingOf(s) ? make("i", { className: "done" }, "Asked") : null)))));
+      if (all.length > shownMost) nodes.push(make("button", { type: "button", onclick: () => { const at = panel.scrollTop; shownMost += 30; fill(); panel.scrollTop = at; } }, "Show older"));
       panel.replaceChildren(...nodes);
       panel.scrollTop = 0;
       return undefined;
+    }
+
+    /** A question about anything that's going on. The talk stays until another game is opened. */
+    function anything() {
+      if (asked.run !== run) Object.assign(asked, { run, turns: [] });
+      const { turns: said } = asked;
+      const log = make("div", { "aria-live": "polite" }, said.map(({ role, content }) => (role === "user" ? make("p", { className: "you" }, make("b", {}, "You: "), content) : make("blockquote", {}, paragraphs(content)))));
+      const line = make("textarea", { rows: 2, maxLength: 1500, placeholder: "What happened, and what should I do about it?", "aria-label": "Ask the Oracle anything" });
+      const send = make("button", { type: "submit" }, "Ask");
+      const form = make("form", { async onsubmit(e) {
+        e.preventDefault();
+        const text = line.value.trim();
+        if (!text || busy) return;
+        busy = true;
+        line.value = "";
+        said.push({ role: "user", content: text });
+        const box = make("blockquote", { className: "thinking" }, "The Oracle is looking");
+        log.append(make("p", { className: "you" }, make("b", {}, "You: "), text), box);
+        const { say, failed } = await oracle.counsel(run, said, ({ text: part }) => box.replaceChildren(...paragraphs(part)));
+        busy = false;
+        if (failed) said.pop();
+        else said.push({ role: "assistant", content: say });
+        box.className = "";
+        box.replaceChildren(...paragraphs(say));
+      } }, line, make("div", { className: "row" }, send));
+      line.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+      });
+      return make("section", { className: "anything" }, make("h3", {}, "Ask me anything"), log, form);
     }
 
     async function choose(wanted) {
@@ -127,8 +160,10 @@
         return;
       }
       nodes.push(make("p", { className: "verdict" }, reading.verdict));
+      if (reading.reading) nodes.push(make("h4", {}, "What was going on"), make("p", {}, reading.reading));
       if (reading.good.length) nodes.push(make("h4", {}, "What went well"), ...reading.good.map((p) => make("div", { className: "part right" }, make("b", {}, p.what), make("p", {}, p.why))));
       if (reading.awkward.length) nodes.push(make("h4", {}, "What didn't"), ...reading.awkward.map((p) => make("div", { className: "part wrong" }, make("b", {}, p.what), make("p", {}, p.why), p.instead && make("p", {}, make("b", {}, "Instead: "), p.instead))));
+      if (reading.next) nodes.push(make("h4", {}, "What to do now"), make("p", {}, reading.next));
       if (reading.lesson) nodes.push(make("h4", {}, "To carry away"), make("p", {}, reading.lesson));
       if (reading.note) nodes.push(make("p", { className: "note" }, reading.note), make("button", { type: "button", onclick: () => { item.reading = null; consult(); } }, "Ask again"));
       const log = make("div", { "aria-live": "polite" });
@@ -155,7 +190,7 @@
 
     panel.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (e.key === "Escape" || (e.code === "KeyO" && e.target.tagName !== "INPUT")) close();
+      if (e.key === "Escape" || (e.code === "KeyO" && !["INPUT", "TEXTAREA"].includes(e.target.tagName))) close();
     });
     button.addEventListener("click", () => (isOpen() ? close() : open()));
     return { open, close, isOpen, update };

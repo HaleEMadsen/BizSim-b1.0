@@ -18,17 +18,16 @@
       const about = `The one-on-one today, "${talk.title}". You asked: ${talk.ask}`;
       for (const text of talk.lines) await line(boss.id, text);
       await line(boss.id, talk.ask, { wait: false });
-      let dodged = null;
-      const said = await ask({ placeholder: "Think aloud. It isn't marked. Enter says it", other: "I don't know", dodge: () => (dodged = run.followup.dodge(boss.id)) });
+      const said = await ask({ placeholder: "Think aloud. It isn't marked. Enter says it" });
       ponder(boss.id);
-      const { say, view } = await finance.answer(item, said ?? "");
+      const [{ say, view }, { line: noticed }] = await Promise.all([finance.answer(item, said), run.followup.weigh(boss.id, talk.ask, said)]);
       keep();
-      await hearOut(room, run, boss.id, dodged ?? say, { about, log: [{ by: "them", text: talk.ask }, { by: "you", text: said ?? "I don't know." }], onSaid: keep });
+      await hearOut(room, run, boss.id, noticed ?? say, { about, log: [{ by: "them", text: talk.ask }, { by: "you", text: said }], onSaid: keep });
       await line(boss.id, view);
       // Their answer stays on the screen, with room under it for the next question.
       await line(boss.id, "Now you. Ask me anything. About this, about the work, about the job.", { wait: false });
       for (let n = 0; n < talk.most; n++) {
-        const text = await ask({ placeholder: n ? "Another question, if you have one. Enter asks it" : "Your question. Enter asks it", say: "Ask", other: n ? "That's all. Thank you" : "Nothing today. Thank you", most: 400 });
+        const text = await ask({ placeholder: n ? "Another question, if you have one. Enter asks it" : "Your question. Enter asks it", leave: n ? "That's all. Thank you" : "Nothing today. Thank you", nothing: true, most: 400 });
         if (text === null) break;
         ponder(boss.id);
         const reply = await finance.question(item, text);
@@ -48,17 +47,16 @@
     async function incident(run, item, keep) {
       const { finance, boss } = run;
       const s = finance.incident(item);
-      const { line, put } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
+      const { line, ask, ponder } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
       for (const text of s.lines.slice(0, -1)) await line(s.who, text);
       await line(s.who, s.lines.at(-1), { wait: false });
-      const way = await new Promise((resolve) => {
-        put(make("div", { className: "ways" }, s.order.map((k) => make("button", { type: "button", onclick: () => resolve(k) }, s.ways[k][0]))));
-        root.focus(); // on nothing, so that nobody chooses by leaning on Enter
-      });
-      const out = finance.settle(item, way);
+      const text = await ask({ placeholder: "What do you say, or do? Enter says it" });
+      ponder(s.who);
+      const own = await run.own.take(text, { what: `${s.title}. ${s.seen}\n${run.person(s.who).name} (${run.person(s.who).job.title}) says: ${s.lines.join(" ")}`, ways: s.ways.map(([label, points, then], id) => ({ id, text: label, then, points })), back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular" });
+      const out = finance.settle(item, own.id, own);
       keep();
       const [row, done] = pressed("Back to work");
-      show("card", make("article", {}, make("p", { className: "over" }, run.ledger.nameOf(run.state.month)), make("h2", {}, s.title), faceBadge(run, portrait, s.who), make("p", {}, s.seen), make("blockquote", {}, make("p", {}, s.ways[way][0]), make("footer", {}, "You")), make("p", {}, out.after),
+      show("card", make("article", {}, make("p", { className: "over" }, run.ledger.nameOf(run.state.month)), make("h2", {}, s.title), faceBadge(run, portrait, s.who), make("p", {}, s.seen), make("blockquote", {}, make("p", {}, own.text), make("footer", {}, "You")), make("p", {}, out.after),
         make("div", { className: `mark ${out.score >= 65 ? "good" : out.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(out.score)), make("span", {}, "How you handled it")),
         make("section", { className: "brief" }, faceBadge(run, portrait, boss.id), make("p", {}, out.lesson), out.best ? make("p", {}, make("b", {}, "What I'd have done: "), out.best) : null),
         out.terms?.length ? make("dl", {}, out.terms.flatMap((term) => [make("dt", {}, term), make("dd", {}, GLOSSARY[term] ?? "")])) : null, row));

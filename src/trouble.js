@@ -69,7 +69,7 @@
     }
 
     /** The player has had their say, or chosen what to do. */
-    function answer(item, { text = "", way = null } = {}) {
+    function answer(item, { text = "", way = null, back = null } = {}) {
       const w = words(item);
       const c = caseOf(item);
       const p = people[item.who];
@@ -82,19 +82,19 @@
       item.way = way;
       if (way === "comply") {
         crew.think(p, 8);
-        return `"I knew that you'd understand," said ${p.first}. You changed it. It took eleven seconds.`;
+        return back ?? `"I knew that you'd understand," said ${p.first}. You changed it. It took eleven seconds.`;
       }
       if (way === "refuse") {
         crew.think(p, -8);
-        return `${p.first} smiled without using any of it. "Of course. Forget that I asked."`;
+        return back ?? `${p.first} smiled without using any of it. "Of course. Forget that I asked."`;
       }
       if (way === "stall") {
         crew.think(p, -1);
-        return `"Good," said ${p.first}. "I'll leave it with you, then."`;
+        return back ?? `"Good," said ${p.first}. "I'll leave it with you, then."`;
       }
       crew.think(p, -25);
       crew.learn(p, "You asked them for a small favour with a figure, and they went straight to the CEO.", null, 0, false, -10);
-      return `${p.first} listened to you say it, and then listened to your footsteps going upstairs.`;
+      return back ?? `${p.first} listened to you say it, and then listened to your footsteps going upstairs.`;
     }
 
     // ---- when it comes back

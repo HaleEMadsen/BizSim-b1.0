@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "followup", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/occasions", "intent", "waiting", "interruptions", "clashes", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "followup", "ownwords", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/occasions", "intent", "waiting", "interruptions", "clashes", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
 for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, VAGUE, WAITS, CLASHES, SECONDS, OCCASIONS, LIBRARY, FINANCE_WORK, JOBS, weighQuestion } = globalThis;
 
@@ -276,4 +276,30 @@ test("a save from before any of this opens and goes on", () => {
   assert.equal(again.disturb(5), null);
   pass(again, 4);
   assert.ok(again.state.month > 8);
+});
+
+test("the Oracle hears of whoever came to the desk, and of what they said", () => {
+  const run = start({ seed: 3 });
+  run.begin();
+  run.interruptions.state.next = 1;
+  run.state.phase = "work";
+  run.state.surprise = null;
+  assert.equal(run.disturb(2), "comes");
+  const { p, ask } = run.interruptions.now();
+  const said = run.interruptions.answer("now");
+  const entry = run.journal.entries.at(-1);
+  assert.equal(entry.title, `${p.name} came to your desk`);
+  assert.equal(entry.lines[0].text, ask);
+  assert.ok(entry.seen.some((line) => line.includes(said)));
+});
+
+test("the Oracle hears of an email answered and a question sent back", async () => {
+  const run = start({ seed: 4 });
+  run.begin();
+  const work = run.open()[0];
+  await run.askAbout(work.key, "What is this for?");
+  assert.match(run.journal.entries.at(-1).title, /Writing back to/);
+  assert.equal(run.journal.entries.at(-1).lines[0].text, "What is this for?");
+  await run.askAbout(work.key, "And by when?");
+  assert.equal(run.journal.entries.filter((e) => /Writing back/.test(e.title)).length, 1);
 });

@@ -57,19 +57,20 @@
       return {
         title: kind.title, over: ledger.nameOf(m), pages: kind.scenes.map((page) => page(x)), lines, ask: { who: boss.id, text: DISASTER_TABLE.ask },
         present: [...new Set([chief, ...Object.values(seats)])].map((p) => p.id),
-        choices: roll("disaster-order").shuffle(DISASTER_TABLE.pick.map((_, k) => k)).map((k) => [k, DISASTER_TABLE.pick[k][0]]),
+        ways: DISASTER_TABLE.pick.map(([text, points, then], id) => ({ id, text, then, points })),
       };
     }
-    function answer(pick) {
+    function answer(pick, own = null) {
       const chosen = DISASTER_TABLE.pick[pick] ?? null;
-      const score = chosen ? [18, 45, 70, 94][chosen[1]] : 25;
-      Object.assign(state, { status: "done", answer: chosen?.[0] ?? null });
+      const score = chosen ? [18, 45, 70, 94][own?.points ?? chosen[1]] : 25;
+      Object.assign(state, { status: "done", answer: own?.text ?? chosen?.[0] ?? null });
       career.record({ key: "disaster", title: `${kind.title}: the first morning`, area: money ? "conduct" : "communication", score, critical: 3, n: state.n, size: 1 });
       crew.think(boss, (score - 50) / 8);
       if (score > 90) career.moment(state.n, "good", "On the worst morning in the company's life, you said the right thing first.");
       const terms = run.learnTerms(["Crisis communication", "Business continuity"]);
       const best = DISASTER_TABLE.pick.find((p) => p[1] === 3);
-      return { score, given: chosen?.[0] ?? null, why: chosen?.[2] ?? DISASTER_TABLE.silent, right: chosen === best ? null : best[0], rightWhy: best[2], ceo: DISASTER_TABLE.ceo, terms };
+      const right = Boolean(chosen) && (own?.points ?? chosen[1]) === 3;
+      return { score, given: own?.text ?? chosen?.[0] ?? null, why: own?.back ?? chosen?.[2] ?? DISASTER_TABLE.silent, right: right ? null : best[0], rightWhy: best[2], ceo: DISASTER_TABLE.ceo, terms };
     }
     /** They closed the page on it. The morning went by all the same. */
     function pass() {

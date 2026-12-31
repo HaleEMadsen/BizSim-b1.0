@@ -2,7 +2,8 @@
 // holds only what somebody standing there would have noticed, such as words, faces and who
 // walked off, and never a trait, an opinion or a score. The Oracle reads from it: see oracle.js.
 {
-  const KEPT = 30; // things remembered
+  const KEPT = 120; // things that the player did, remembered
+  const PASSING = 160; // things that happened to them, or were said to them, remembered apart so as not to crowd the others out
   const FACES = { happy: "a smile", laugh: "laughter", upset: "a hurt look", irritated: "an irritated look", startled: "a startled look" };
 
   /** `state` is plain data in the saved game. `now()` is the month. */
@@ -14,8 +15,13 @@
 
     function add(entry) {
       entries.push({ id: state.next++, m: now(), grave: 0, seen: [], read: false, reading: null, ...entry });
-      if (entries.length > KEPT) entries.splice(0, entries.length - KEPT);
-      return entries.at(-1);
+      const added = entries.at(-1);
+      const alike = entries.filter((e) => Boolean(e.minor) === Boolean(added.minor));
+      for (const old of alike.slice(0, Math.max(0, alike.length - (added.minor ? PASSING : KEPT)))) entries.splice(entries.indexOf(old), 1);
+      // Older ones are kept shorter, so that the saved game doesn't swell.
+      const faded = entries.at(-61);
+      if (faded && faded.lines.length > 10) faded.lines = faded.lines.slice(-10);
+      return added;
     }
     const face = (mood) => FACES[mood] ?? "";
     const nameOf = (who) => (who ? { name: who.name, title: who.job.title } : null);
@@ -46,12 +52,28 @@
       const { lines, ...rest } = talk;
       talk = null;
       const yours = lines.filter((line) => line.by === "you");
-      if (!yours.length && !rest.grave) return null;
+      // They spoke and the player only listened: still something that happened, if not something the player did.
+      if (!yours.length && !rest.grave) {
+        if (lines.length) note({ ...rest, lines: lines.slice(-24), seen: how ? [...rest.seen, how] : rest.seen });
+        return null;
+      }
       const short = lines.slice(1).filter((line) => line.by === "them" && !line.text.startsWith("(") && line.text.split(/\s+/).length < 6).length;
       const cross = lines.filter((line) => line.by === "them" && /irritated|hurt/.test(line.face)).length;
       if (short > 2) rest.seen.push(`They gave you ${short} very short answers.`);
       if (how) rest.seen.push(how);
       return add({ ...rest, lines: lines.slice(-24), grave: Math.max(rest.grave, cross > 1 ? 1 : 0), short, cross });
+    }
+
+    /** Something that happened to the player: who turned up, what they said, and what came of it. */
+    function note({ title = null, who = null, room = null, lines = [], seen = [], kind = "talk" }) {
+      // Back and forth about the same thing, the same month, is one story.
+      const last = entries.at(-1);
+      if (title && last?.minor && last.title === title && last.m === now() && !last.reading) {
+        last.lines = [...last.lines, ...lines.map((line) => ({ face: "", ...line }))].slice(-24);
+        last.seen = [...last.seen, ...seen].slice(-12);
+        return last;
+      }
+      return add({ kind, title, solo: true, minor: true, who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-24), grave: 0, short: 0, cross: 0 });
     }
 
     /** Things seen outside a conversation, or during one. Repeats run together. */
@@ -77,7 +99,7 @@
     }
 
     return {
-      scene, begin, said, heard, saw, end, incident, entries,
+      scene, note, begin, said, heard, saw, end, incident, entries,
       /** The latest thing that went badly and hasn't been looked at. */
       flagged: () => entries.findLast((entry) => entry.grave && !entry.read) ?? null,
       settle: () => entries.forEach((entry) => (entry.read = true)),

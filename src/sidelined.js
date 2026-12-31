@@ -90,7 +90,7 @@
       item.busy = true;
       const task = {
         title: `A favour for ${r.a.name}`, area: e.area,
-        brief: `${r.a.name}, a head of department, wrote privately to your apprentice, asking for help in easing out ${r.b.name} (${r.b.title}): "${EASING_ASKS[item.ask](r)}"\nThe apprentice chose this course: ${EASING_COURSES[pick][1](r)}.`,
+        brief: `${r.a.name}, a head of department, wrote privately to your apprentice, asking for help in easing out ${r.b.name} (${r.b.title}): "${EASING_ASKS[item.ask](r)}"\nThe apprentice answered in their own words, and it comes closest to this course: ${EASING_COURSES[pick][1](r)}.`,
         write: "What they wrote, and why they chose it. There's a sound case for more than one course here, so judge how well it's thought through and how well it's put, and not whether you'd have done the same.",
         looks: ["what's really behind the request|because|reason|why|motive|behind|real", "what it costs the person|fair|told|know|chance|them", "what it costs the player|risk|trust|enemy|favour|power|name|between", "what could go wrong later|law|record|writing|later|find out|court|others"],
         ceo: `${e.truth(r)} What matters to me is whether they'd found that out before they chose, and whether they saw what each course would cost, and whom.`,
@@ -223,11 +223,12 @@
     }
 
     /** What the player does about a sign. Resolves nothing at once: the reply says how it's taken. */
-    function respond(k, id) {
+    function respond(k, id, own = null) {
       const item = state.signs[k];
       const how = SIGN_REPLIES.find((x) => x.id === id);
       if (!item || item.reply || !how) return null;
       item.reply = id;
+      if (own) item.words = own.text;
       const { self } = state;
       const from = run.person(item.from);
       const s = SIGNS.find((x) => x.id === item.id);
