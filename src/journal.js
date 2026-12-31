@@ -2,8 +2,8 @@
 // holds only what somebody standing there would have noticed, such as words, faces and who
 // walked off, and never a trait, an opinion or a score. The Oracle reads from it: see oracle.js.
 {
-  const KEPT = 30; // things that the player did, remembered
-  const PASSING = 40; // things that happened to them, or were said to them, remembered apart so as not to crowd the others out
+  const KEPT = 120; // things that the player did, remembered
+  const PASSING = 160; // things that happened to them, or were said to them, remembered apart so as not to crowd the others out
   const FACES = { happy: "a smile", laugh: "laughter", upset: "a hurt look", irritated: "an irritated look", startled: "a startled look" };
 
   /** `state` is plain data in the saved game. `now()` is the month. */
@@ -18,6 +18,9 @@
       const added = entries.at(-1);
       const alike = entries.filter((e) => Boolean(e.minor) === Boolean(added.minor));
       for (const old of alike.slice(0, Math.max(0, alike.length - (added.minor ? PASSING : KEPT)))) entries.splice(entries.indexOf(old), 1);
+      // Older ones are kept shorter, so that the saved game doesn't swell.
+      const faded = entries.at(-61);
+      if (faded && faded.lines.length > 10) faded.lines = faded.lines.slice(-10);
       return added;
     }
     const face = (mood) => FACES[mood] ?? "";
@@ -63,6 +66,13 @@
 
     /** Something that happened to the player: who turned up, what they said, and what came of it. */
     function note({ title = null, who = null, room = null, lines = [], seen = [], kind = "talk" }) {
+      // Back and forth about the same thing, the same month, is one story.
+      const last = entries.at(-1);
+      if (title && last?.minor && last.title === title && last.m === now() && !last.reading) {
+        last.lines = [...last.lines, ...lines.map((line) => ({ face: "", ...line }))].slice(-24);
+        last.seen = [...last.seen, ...seen].slice(-12);
+        return last;
+      }
       return add({ kind, title, solo: true, minor: true, who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-24), grave: 0, short: 0, cross: 0 });
     }
 

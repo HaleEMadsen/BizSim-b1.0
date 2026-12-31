@@ -39,8 +39,27 @@ Rules of judgement:
       ...entry.seen.map((text) => `- ${aloof(text)}`), ...words].join("\n");
   }
 
+  /**
+   * What happened before the last while: a line for each, and in full only those that bear on what's
+   * being asked. That keeps a long career within reach without sending all of it every time.
+   */
+  function earlier(run, older, asked) {
+    if (!older.length) return [];
+    const { wordsOf, matches } = globalThis.debriefParts ?? {};
+    const words = wordsOf?.(asked) ?? [];
+    const named = (entry) => entry.who && new RegExp(`\\b(${entry.who.name.split(" ").join("|")})\\b`, "i").test(asked);
+    const scored = older.map((entry) => ({ entry, score: (named(entry) ? 5 : 0) + (matches?.(words, retell(entry)) ?? 0) })).filter((x) => x.score > 1);
+    const full = new Set(scored.sort((a, b) => b.score - a.score || b.entry.id - a.entry.id).slice(0, 8).map((x) => x.entry));
+    const when = (entry) => run.ledger.nameOf(Math.max(1, entry.m));
+    const line = (entry) => `${when(entry)}: ${entry.title ?? (entry.who ? `${entry.kind === "refused" ? "turned away by" : "talked to"} ${entry.who.name}` : entry.seen[0] ?? "something seen")}`;
+    return [
+      full.size ? `FROM FURTHER BACK, AND BEARING ON THIS\n${older.filter((entry) => full.has(entry)).map((entry) => `${when(entry)}: ${clip(retell(entry), 1600)}`).join("\n")}` : null,
+      `FURTHER BACK, IN BRIEF (ask them about any of it)\n${older.filter((entry) => !full.has(entry)).slice(-60).map(line).join("\n")}`,
+    ];
+  }
+
   /** What else is going on, as far as the player could know it: the month, their work, their post and lately. */
-  function around(run) {
+  function around(run, asked = "") {
     const state = run?.state;
     if (!state?.month) return "";
     const nameOf = (m) => run.ledger.nameOf(Math.max(1, m));
@@ -48,7 +67,8 @@ Rules of judgement:
     const owing = (run.unfinished?.() ?? []).map((item) => item.title);
     const mail = (state.mail ?? []).filter((item) => !["noise", "chatter"].includes(item.kind) && (run.inbox?.folderOf(item) ?? "inbox") === "inbox").slice(-14)
       .map((item) => `- ${nameOf(item.m)}, from ${item.by ?? run.person?.(item.from)?.name ?? "the company"}: "${item.subject}"${item.read ? "" : " (not opened yet)"}. ${clip(item.text, 280)}`);
-    const lately = (run.journal?.entries ?? []).slice(-14).map((entry) => `${nameOf(entry.m)}: ${clip(retell(entry), 700)}`);
+    const entries = run.journal?.entries ?? [];
+    const lately = entries.slice(-14).map((entry) => `${nameOf(entry.m)}: ${clip(retell(entry), 700)}`);
     const meetings = (state.meetings ?? []).slice(-3).map((m) => clip(retellMeeting(m), 500));
     const done = (run.finished?.() ?? []).filter((w) => w.result).slice(-6).map((w) => `- "${w.title}": ${Math.round(w.result.score)}/100. ${clip(w.result.reaction ?? w.result.written?.remark ?? "", 200)}`);
     const list = (head, items) => (items.length ? `${head}\n${items.join("\n")}` : null);
@@ -58,12 +78,13 @@ Rules of judgement:
       owing.length ? `STILL WAITING ON THEM: ${owing.join("; ")}` : null,
       list("THEIR RECENT MARKS", done),
       list("RECENT MAIL", mail),
+      ...earlier(run, entries.slice(0, -14), asked),
       list("LATELY, THE LATEST LAST", lately),
       list("LATELY IN MEETINGS", meetings),
     ].filter(Boolean).join("\n\n").slice(-24000);
   }
-  const context = (run) => {
-    const text = around(run);
+  const context = (run, asked) => {
+    const text = around(run, asked);
     return text ? `\n\nWHAT ELSE IS GOING ON (background: use it where it bears on the matter, and don't recite it)\n${text}` : "";
   };
 
@@ -310,7 +331,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       const claude = ask();
       if (!claude) return { ...fallback(), by: "rule", note: SAID.absent };
       try {
-        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}${context(run)}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
+        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}${context(run, story)}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
         return { ...tidy(read(text), most), by: "claude", note: "" };
       } catch (error) {
         return { ...fallback(), by: "rule", note: SAID[error?.code] || "The Oracle lost its thread, so this is only the obvious. Ask again in a moment." };
@@ -354,7 +375,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       const claude = ask();
       if (!claude) return { say: SAID.absent, failed: "absent" };
       const story = kind === "pattern" ? "The player's recent dealings, taken together." : storyOf(run, { kind, item });
-      const opening = `${voiceFor(run)}${context(run)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
+      const opening = `${voiceFor(run)}${context(run, `${story} ${turns.map((t) => t.content).join(" ")}`)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
       try {
         const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-7)], { ...MODEL, onText });
         return { say: text.trim(), failed: null };
@@ -367,7 +388,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     async function counsel(run, turns, onText) {
       const claude = ask();
       if (!claude) return { say: SAID.absent, failed: "absent" };
-      const opening = `${voiceFor(run)}${context(run)}\n\nThey now ask you about what is going on. Answer the question first, then what it rests on (the moment, the person, the words), then what to do next, with the words to say where that helps. Plain prose in short paragraphs, under 220 words, with no lists or markup. If the record doesn't show it, say so and say how they could find out. If they tell you something that isn't in the record, take it as their account of it. If they ask what somebody secretly thinks or is like, say what could be seen and what you'd infer from it, and label it as inference.`;
+      const opening = `${voiceFor(run)}${context(run, turns.filter((t) => t.role === "user").slice(-2).map((t) => t.content).join(" "))}\n\nThey now ask you about what is going on. Answer the question first, then what it rests on (the moment, the person, the words), then what to do next, with the words to say where that helps. Plain prose in short paragraphs, under 220 words, with no lists or markup. If the record doesn't show it, say so and say how they could find out. If they tell you something that isn't in the record, take it as their account of it. If they ask what somebody secretly thinks or is like, say what could be seen and what you'd infer from it, and label it as inference.`;
       try {
         const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-9)], { ...MODEL, onText });
         return { say: text.trim(), failed: null };

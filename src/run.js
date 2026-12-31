@@ -1315,6 +1315,49 @@ Answer with one line of JSON and nothing else:
       if (Number.isFinite(said)) learn(w, said, ledger.quarterOf(w.done ?? w.given));
     }
 
+    /**
+     * The Oracle hears of the rest of what the player says and does. Each of these is left to do
+     * its work, and then told to the journal: `tell` returns what to note, or nothing.
+     */
+    function remembered(owner, name, tell) {
+      const act = owner?.[name];
+      if (!act) return;
+      owner[name] = (...args) => {
+        const before = tell.before?.(...args);
+        const out = act(...args);
+        const keep = (result) => {
+          const entry = result ? tell(result, args, before) : null;
+          if (entry) journal.note(entry);
+          return result;
+        };
+        return typeof out?.then === "function" ? out.then(keep) : keep(out);
+      };
+    }
+    const you = (text) => ({ by: "you", text: String(text ?? "").slice(0, 600) });
+    const them = (text) => ({ by: "them", text: String(text ?? "").slice(0, 600) });
+    const written = (key, out, [, text]) => ({ title: `Writing back to ${boss.name} about "${state.work[key]?.title ?? task(key)?.title}"`, who: boss, lines: [you(text), them(out.say)] });
+    const about = {
+      outside: Object.assign((out, [item, given], scene) => ({ title: scene?.title ?? "A caller or a visitor", who: null, lines: [...(scene?.ask ? [them(scene.ask.text)] : []), you(given.own?.text ?? (given.text || out.given))], seen: [out.remark || out.why, `It was marked ${Math.round(out.score)} out of 100.`].filter(Boolean) }), { before: (item) => outside.scene?.(item) }),
+    };
+    remembered(outside, "answer", about.outside);
+    remembered(outside, "reply", (said, [, choice, own]) => ({ title: "Telling the CEO about something in the trade press", who: boss, lines: [you(own?.text ?? choice), them(said)] }));
+    remembered(intent, "question", (out, args) => written(args[0], out, args));
+    remembered(waiting, "chase", (out, [key, how]) => ({ title: `Chasing a figure for "${state.work[key]?.title}"`, lines: [them(out.say)], seen: [{ nudge: "The player sent a friendly reminder.", why: "The player said what it was for, and when it was needed.", boss: "The player asked again and copied in the boss." }[how]] }));
+    remembered(inbox, "reply", (back, [id]) => {
+      const item = state.mail.find((x) => x.id === id);
+      return { title: `Answering the email "${item?.subject}"`, lines: [them(item?.text), you(item?.reply?.text)], seen: [`What came of it: ${back}`] };
+    });
+    remembered(sidelined, "answer", (out, [n, , text]) => ({ title: "Asked to help ease somebody out", lines: [you(text)], seen: [state.sidelined.cases?.[n]?.result?.told ?? ""].filter(Boolean) }));
+    remembered(sidelined, "respond", (said, [, id, own]) => ({ title: "A message that may have meant something", lines: [you(own?.text ?? id)], seen: [`What came of it: ${said}`] }));
+    remembered(ambitions, "raise", (out, [dept, way]) => ({ title: `Raising what you suspect about ${headOf(dept).name}`, lines: [], seen: [`The player took it up (${way}).`, `${out.title}. ${out.text}`] }));
+    remembered(reading, "answer", (out, [, given]) => ({ title: "Telling the CEO, in private, what you saw in a meeting", who: boss, lines: [given.pass ? you("(passed)") : you(given.text), them(out.say)] }));
+    remembered(sitdown, "reply", (out, [text]) => ({ title: "Your annual review, face to face", who: boss, lines: [you(text), ...(out.say ? [them(out.say)] : [])] }));
+
+    const asks = { askAbout, question };
+    remembered(asks, "askAbout", (out, args) => written(args[0], out, args));
+    remembered(asks, "question", (out, [plan, id, text]) => ({ title: `Asking ${person(id).name} in the ${plan.title.toLowerCase()}`, who: person(id), lines: [you(text), them(out.say)] }));
+    const { askAbout: heardAbout, question: heardQuestion } = asks;
+
     return {
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
@@ -1323,8 +1366,8 @@ Answer with one line of JSON and nothing else:
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
-      parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
-      meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
+      parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout: heardAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
+      meeting, speak, question: heardQuestion, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       intent, waiting, interruptions, clashes, occasions, clear,
       /** What has come in since the last time of asking, in words. */
       arrivals: () => arrivals.splice(0),

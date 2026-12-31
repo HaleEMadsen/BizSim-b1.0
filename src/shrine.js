@@ -26,6 +26,7 @@
     let busy = false;
     let turns = [];
     let shown = "";
+    let shownMost = 18; // how far back the list goes
     const asked = { run: null, turns: [] }; // the free questions
     button.append(ball(), make("span", {}, "Oracle"), make("kbd", {}, "O"));
     const mark = make("strong", { hidden: true }, "!");
@@ -65,7 +66,7 @@
     /** Everything there is to ask about, the latest first. */
     function subjects() {
       const entries = run.journal.entries.map((item) => ({ kind: "entry", item, m: item.m, at: item.id }));
-      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
+      const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-30).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
       const meetings = run.state.meetings.slice(-3).map((item) => ({ kind: "meeting", item, m: item.n * 3, at: 1e6 }));
       const crises = run.crises.state.past.map((item) => ({ kind: "crisis", item, m: item.m, at: 1e5 }));
       return [...work, ...entries, ...meetings, ...crises].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
@@ -91,8 +92,9 @@
       nodes.push(anything());
       nodes.push(make("h3", {}, "Or ask about one thing"));
       if (!all.length) nodes.push(make("p", {}, "Nothing yet. Talk to somebody, or hand something in, and come back."));
-      nodes.push(make("ul", { className: "list" }, all.slice(0, 18).map((s) => make("li", {}, make("button", { type: "button", onclick: () => choose(s) },
+      nodes.push(make("ul", { className: "list" }, all.slice(0, shownMost).map((s) => make("li", {}, make("button", { type: "button", onclick: () => choose(s) },
         make("b", {}, titleOf(s)), make("small", {}, run.ledger.nameOf(s.m)), make("span", {}, kindOf(s)), s.kind === "entry" && s.item.grave ? make("i", { className: "urgent" }, "!") : readingOf(s) ? make("i", { className: "done" }, "Asked") : null)))));
+      if (all.length > shownMost) nodes.push(make("button", { type: "button", onclick: () => { const at = panel.scrollTop; shownMost += 30; fill(); panel.scrollTop = at; } }, "Show older"));
       panel.replaceChildren(...nodes);
       panel.scrollTop = 0;
       return undefined;

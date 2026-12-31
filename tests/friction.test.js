@@ -292,3 +292,14 @@ test("the Oracle hears of whoever came to the desk, and of what they said", () =
   assert.equal(entry.lines[0].text, ask);
   assert.ok(entry.seen.some((line) => line.includes(said)));
 });
+
+test("the Oracle hears of an email answered and a question sent back", async () => {
+  const run = start({ seed: 4 });
+  run.begin();
+  const work = run.open()[0];
+  await run.askAbout(work.key, "What is this for?");
+  assert.match(run.journal.entries.at(-1).title, /Writing back to/);
+  assert.equal(run.journal.entries.at(-1).lines[0].text, "What is this for?");
+  await run.askAbout(work.key, "And by when?");
+  assert.equal(run.journal.entries.filter((e) => /Writing back/.test(e.title)).length, 1);
+});
