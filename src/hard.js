@@ -198,6 +198,17 @@ Write what ${w.first} says back, in character: one or two short sentences. If th
       return { text: item.lines[0].text, mood: "calm", first };
     }
 
+    const begun = (item) => item.role === "lead" && item.status === "waiting" && Boolean(item.lines?.some((line) => line.who === "you"));
+    /** The game was closed in the middle of it. It goes on from there: nobody gets to start again. Resolves to the last thing said. */
+    async function resume(item) {
+      const last = item.lines.at(-1);
+      if (last.who === "you") {
+        item.lines.pop(); // they hadn't answered yet
+        return reply(item, last.text);
+      }
+      return { text: last.text, mood: last.mood, done: Boolean(last.done) };
+    }
+
     /** The player has spoken. Resolves to { text, mood, done }. */
     async function reply(item, text) {
       const [h, w, t] = [caseOf(item), setting(item), temperament(item)];
@@ -233,7 +244,7 @@ Answer with one line of JSON and nothing else: {"say": "your words alone, one to
       return heard(item, { text: inTheirWords(say, w.p), mood: told < 0 ? "calm" : { tears: "upset", gracious: "upset", ice: "cold", leverage: "cold" }[item.temper] ?? "angry", done: last || since > 4 });
     }
     function heard(item, line) {
-      item.lines.push({ who: item.who, text: line.text, mood: line.mood });
+      item.lines.push({ who: item.who, text: line.text, mood: line.mood, ...(line.done ? { done: true } : {}) });
       return line;
     }
 
@@ -305,7 +316,7 @@ Answer with one line of JSON and nothing else: {"say": "your words alone, one to
       post({ from: boss.id, subject: "I went without you", text: item.role === "lead" ? `I had to do it myself in the end, and ${item.name} waited a month to hear something that should have taken ten minutes. Not saying it is also a way of saying it, and it's the worst one.` : "You didn't come, so we did it without you. I understand not wanting to. Nobody does. I'd still rather that you'd been there.", kind: "note" });
     }
 
-    return { list, plan, open, waiting, departures, brief, watch, aside, begin, reply, close, miss, outsiders, find, titleOf: (item) => caseOf(item).title };
+    return { list, plan, open, waiting, departures, brief, watch, aside, begin, begun, resume, reply, close, miss, outsiders, find, titleOf: (item) => caseOf(item).title };
   }
 
   Object.assign(globalThis, { createHard, createStranger });

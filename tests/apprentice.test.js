@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
 const { FINANCE_OUTSIDE, FINANCE_AFTER, createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf, FINANCE_AGENDAS, FINANCE_MEETING, NEGOTIATIONS, finalVerdict } = globalThis;
 
 const { presentations } = require("./play.js");
@@ -380,7 +380,7 @@ test("a finance career has visitors, advice that comes back, and a letter at the
     const run = start({ seed, outlook });
     const { visits = 0 } = await year(run, {
       each(r) {
-        for (const item of r.state.mail) if (item.m === r.state.month && item.kind === "trade") r.outside.reply(item.trade, "watch");
+        for (const item of r.state.mail) if (item.m === r.state.month && item.kind === "trade", "trades") r.outside.reply(item.trade, "watch");
       },
     });
     sums.visits += visits;

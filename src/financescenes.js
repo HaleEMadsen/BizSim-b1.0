@@ -19,6 +19,7 @@
       const said = await ask({ placeholder: "Think aloud. It isn't marked. Enter says it", other: "I don't know" });
       ponder(boss.id);
       const { say, view } = await finance.answer(item, said ?? "");
+      keep();
       await line(boss.id, say);
       await line(boss.id, view);
       for (let n = 0; n < talk.most; n++) {

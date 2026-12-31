@@ -66,13 +66,13 @@
     /** `start` comes from manners.js: who answered, what they said and how long they'll stay. */
     function open(start) {
       if (talk) end();
-      const { who, line, patience, spare, hearing, began = null } = start;
+      const { who, line, patience, spare, hearing, began = null, before = null } = start;
       const tell = hearing || began ? null : tells?.of(who.who, patience > 0 ? "open" : "refused", { mood: who.mood?.kind }) ?? null;
       journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, ...setting(who) });
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;
-      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, tell, spare, hearing, began, ask: () => ask }), hearing, verdict: null, asked: new Set(), log: [[0, line]] };
+      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, tell, spare, hearing, began, before, ask: () => ask }), hearing, verdict: null, asked: new Set(), log: [[0, line]] };
       const now = talk;
       show(line, !talk.live);
       reveal(tell);
@@ -108,7 +108,7 @@
 
     function end() {
       if (!talk) return;
-      const { person, live, talk: held, hearing, verdict, over, cut, log } = talk;
+      const { person, live, talk: held, hearing, verdict, over, cut, log, sour = false } = talk;
       seen.hidden = true;
       if (!live) journal()?.end("They wouldn't talk to you.");
       else if (hearing) journal()?.end({ let_off: "The CEO let you off.", warning: "The CEO gave you a formal warning.", fired: "The CEO fired you." }[verdict] ?? "You walked out before the CEO had finished.");
@@ -122,7 +122,7 @@
         held.finish();
         if (log.some(([by]) => by)) onOver(person.who, log);
         if (hearing) staff().closeHearing(verdict, player());
-        else staff().endChat(person);
+        else staff().endChat(person, Boolean(offence) || sour);
         if (offence) staff().accuse(person, offence, player());
       }
       onEnd();
@@ -166,6 +166,7 @@
       // Walking off before they answer doesn't unsay it.
       if (offence && !now.hearing) staff().accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
+      if ((offence || slip) && !now.hearing) now.sour = true; // and it won't have been forgotten in a minute
       if (slip && !now.hearing) staff().slip(now.person, slip, player());
       now.log.push([0, line]);
       if (talk !== now || now.cut) return; // it ended in the meantime

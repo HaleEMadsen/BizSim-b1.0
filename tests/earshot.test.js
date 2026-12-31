@@ -68,3 +68,35 @@ test("whoever the player is talking to isn't background chatter", () => {
   o.tick();
   assert.equal(o.talkers().length, 0);
 });
+
+test("at your own desk you're spared other people's talk, unless it's for you and won't wait", () => {
+  const talker = somebody(1, { bubble: "talk", x: 110 });
+  const settled = [];
+  let pressing = false;
+  let talkers = [];
+  const ears = createEarshot({ rooms, effect() {}, chatter: (list) => (talkers = list), settle: (on) => settled.push(on) });
+  const staff = { inRoom: () => [talker], pressing: () => pressing };
+  const hear = (atDesk) => (ears.update(0.1, { room: "break", x: 120, y: 120, atDesk }, staff), talkers.length);
+  assert.equal(hear(false), 1);
+  assert.equal(hear(true), 0);
+  assert.deepEqual(settled, [false, true], "and the murmur of the room goes too");
+  pressing = true;
+  assert.equal(hear(true), 1);
+});
+
+test("a stray keyboard or telephone is heard from people at work, and only now and then", () => {
+  const seat = {};
+  const count = (atDesk, more = {}) => {
+    const heard = { typing: 0, phone: 0 };
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ears = createEarshot({ rooms, effect: (name, { gain }) => (heard[name]++, assert.ok(gain >= 0.4)), chatter() {}, random });
+    const p = somebody(1, { home: { seat }, seated: seat, ...more });
+    for (let t = 0; t < 1800; t += 0.5) ears.update(0.5, { room: "break", x: 230, y: 200, atDesk }, { inRoom: () => [p] });
+    return heard;
+  };
+  const [about, sitting] = [count(false), count(true)];
+  assert.ok(about.typing > 40 && about.typing < 100 && about.phone > 5 && about.phone < 16, JSON.stringify(about));
+  assert.ok(sitting.typing > 20 && sitting.typing < about.typing && sitting.phone > 3, JSON.stringify(sitting));
+  assert.deepEqual(count(true, { nap: 5 }), { typing: 0, phone: 0 });
+});

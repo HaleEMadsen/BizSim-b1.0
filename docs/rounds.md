@@ -9,10 +9,10 @@ takes as long as the player likes; it's written to take about half an hour.
 
 | The same every time | Different every time |
 | --- | --- |
-| The company's results in each of the three histories | Who works there, and what they're like |
+| The company's results in each of the three histories, unless there's a disaster | Who works there, what they're like, and who leaves |
 | The world events, on their real dates | The CEO's temperament, one of six |
 | The 20 big decisions of each history | Which general assignments come up, and when |
-| What each decision led to | Surprises, office dramas, who leaves, what you're asked in meetings |
+| What each decision led to | Surprises, office dramas, odd things, what you're asked in meetings |
 
 In apprentice mode nothing the player does changes the company. It changes the player's marks,
 the CEO's trust, and what people think of them. The page says so at the end.
@@ -327,6 +327,42 @@ ends in a choice and a visit in a spoken answer. Each is marked like a small pie
 The trade paper has something on our own industry about once in three or four months, under World
 news. Its firms are invented. Four or five times the CEO asks whether an item matters, for one word,
 and says a few months later whether it did. That isn't marked.
+
+## What nobody planned
+
+Every number in this section is in `src/library/odds.js`, with a line on what it does. Change it there.
+
+**A new boss.** Whoever the player works for is replaced in about half of all careers: never in 48, once
+in 37 and twice in 15 out of a hundred. It's settled by the seed, between months 10 and 54 and never in a
+month with a drama in it. The old one writes a goodbye, with one of six reasons that suit the company's position. The new one
+is another person of another temperament with another blind spot, has read the file, and keeps about 60%
+of whatever trust or doubt there was. When there are two, the first is sometimes an interim who only minds
+the chair for two to four months. An apprentice in Finance may also see the CEO replaced, one floor further up.
+
+**Everybody else.** People leave at the rate in the company's own figures. When a team lead goes,
+somebody from the team moves up nearly half the time. Competence counts most, and charm and
+friends count too, so it isn't always the right one. They take along their name, nature, friends,
+knowledge and opinion of the player. When somebody junior goes, about one time in eight nobody has been found yet: the desk stands
+empty for one to three months, the org chart says "Vacant", and the team lead answers for the job. The
+chart has a list of the latest changes under it.
+
+**Odd things.** About fifteen in a career, out of 26 in `src/library/happenings.js`: a pigeon in
+Operations, forty plants, an email that went to everybody. They're a few messages under Other, something to talk about,
+sometimes something to be seen, and now and then a small question with three ways out of it. None is marked. The
+most that comes of one is what somebody thinks of the player.
+
+**Fire drills.** About three in a career, a third of them with something really smoking. The bell
+rings, everybody drops what they're doing and runs out by the front door into the yard, and the Office Manager
+counts them. The player can go along or be counted as missing. Afterwards everybody
+goes back to where they were and carries on.
+
+**A disaster.** One career in fifteen has one, at the start of a quarter between the fourth and the
+sixteenth: a roof under snow, a flood, a tornado or the tail of a hurricane, by season. A third of revenue goes
+in a night, there's a bill that the insurer pays only nine months later, people leave, and if the money
+would run out there's an emergency loan. `strike()` in `src/ledger.js` works it into every quarter from then
+on, so all the papers agree about it. The next two big decisions are about the disaster, and later ones that no longer make
+sense are replaced as well. This is the one thing that changes the company's results. The verdict says that it was
+ours alone and never happened to the real company.
 
 ## The way out
 

@@ -69,7 +69,7 @@
       if (s) nodes.push(...urgent(s));
       for (const item of run.trouble.called()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month. Bring what you've got in writing."), make("button", { type: "button", onclick: () => { close(); onCounsel(item); } }, "Go and see them")));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
-      for (const item of run.chairing.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "It's your meeting to run, this month."), make("button", { type: "button", onclick: () => { close(); onChair(item); } }, "Plan it and hold it")));
+      for (const item of run.chairing.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "It's your meeting to run, this month."), make("button", { type: "button", onclick: () => { close(); onChair(item); } }, item.now ? "Go back in" : "Plan it and hold it")));
       for (const item of run.podium.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.podium.titleOf(item)), make("p", {}, item.kind === "briefing" ? "The heads are waiting to be told what happened, this month." : `A presentation to the heads, ${item.due <= run.state.month ? "this month" : `by the end of ${run.ledger.nameOf(item.due)}`}.`), make("button", { type: "button", onclick: () => { close(); onPodium(item); } }, item.kind === "briefing" ? "Get ready" : "Work on it")));
       for (const item of run.finance?.waiting() ?? []) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.finance.titleOf(item)), make("p", {}, `${run.boss.first} has half an hour for you, this month.`), make("button", { type: "button", onclick: () => { close(); onOne(item); } }, "Go and sit down")));
       const open = run.open();
@@ -87,6 +87,8 @@
       if (notes.length) nodes.push(make("h3", {}, "What you've been told"), ...notes.map(quote));
       const tips = Object.entries(run.state.tips).filter(([key]) => key !== "seen" && Number(key.split("-")[1]) >= run.quarter() - 1);
       if (tips.length) nodes.push(make("h3", {}, "In confidence"), ...tips.map(([key, text]) => quote({ say: text, name: run.person(Number(key.split("-")[0])).name, title: "" })));
+      const caught = (run.state.overheard ?? []).filter((x) => x.m > run.state.month - 4);
+      if (caught.length) nodes.push(make("h3", {}, "What you've overheard"), ...caught.slice().reverse().map((x) => quote({ say: x.text, name: x.who.join(" and "), title: "" })), make("p", { className: "note" }, "Some of it may even be true."));
       const rules = run.lessons.latest();
       if (rules.length) nodes.push(make("h3", {}, "Your own rules"), make("ol", {}, rules.map((r) => make("li", {}, r.text))));
       const word = run.blindspot.mayAsk() && run.state.month > 2;

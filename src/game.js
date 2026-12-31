@@ -47,7 +47,8 @@
 
   const sound = createSound();
   const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
-  const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter });
+  const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter, settle: sound.settle });
+  let curios = null; // what the odder things in the office have to say: see curios.js
   let lastMail = 0; // the newest letter that has been announced
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
@@ -93,12 +94,12 @@
     const seed = saved?.run.seed ?? drawn ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
     run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
+    openOffice(saved?.warnings);
     if (run.finance) {
       const { at } = rooms.cfo.uses.find(mine);
       Object.assign(player, { x: at[0], y: at[1], face: "up" });
       enter("cfo");
     }
-    openOffice(saved?.warnings);
     // A game from before anybody kept count: they've been round the ordinary rooms by now.
     run.state.visited ??= run.state.month > 1 ? ORDINARY.slice() : [];
     noted(roomId);
@@ -112,7 +113,8 @@
   function openOffice(warnings) {
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
     if (warnings) staff.warnings(warnings);
-    staff.follow({ routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
+    curios = createCurios({ run, crew, staff, company });
+    staff.follow({ facts: (who) => run.lore.known(who, 12), routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
     desksTaken = without();
     boxes = null;
     for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
@@ -139,15 +141,23 @@
   let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-  const usable = (use) => (use.info || FURNITURE[use.kind]) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
+  const usable = (use) => (use.info || FURNITURE[use.kind] || isCurio(use)) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
     message.hidden = false;
+    message.whispered = false;
     message.until = clock + 4 + text.length / 25;
   }
 
   function finish(use) {
+    if (isCurio(use)) {
+      const found = curios.look(use, you, clock);
+      if (typeof found === "string") say(found);
+      else showPage(found, use);
+      keep(true);
+      return;
+    }
     const { say: words, mug } = FURNITURE[use.kind];
     say(words(use === FIRST_FRAME ? run.almanac.desk().first : use.kind === "printer" && staff.printer(roomId)));
     if (mug) player.mugUntil = clock + 60;
@@ -168,8 +178,9 @@
       use.taken = true; // so no colleague heads for the same seat
       sound.effect(use.kind === "stool" ? "stool" : "seat");
       finish(use);
-    } else if (FURNITURE[use.kind].seconds) {
-      task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
+    } else if (CURIO_SECONDS[use.kind] || FURNITURE[use.kind]?.seconds) {
+      if (use.kind === "safe" && !curios.wants()) return finish(use);
+      task = { use, done: 0, seconds: CURIO_SECONDS[use.kind] ?? FURNITURE[use.kind].seconds };
       sound.effect(use.kind, {});
       message.hidden = true;
     } else finish(use);
@@ -213,7 +224,11 @@
   function openPage(use) {
     const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
     opened.set(use, turn + 1);
-    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing());
+    const found = PAGES[use.info](company, turn, staffing());
+    showPage({ ...found, note: [found.note, curios.margin(use.info, turn)].filter(Boolean).join("\n\n") }, use);
+  }
+
+  function showPage({ title: heading, rows, chart, note, term }, use) {
     const add = (parent, tag, text = "") => {
       const node = parent.appendChild(document.createElement(tag));
       node.textContent = text;
@@ -230,7 +245,7 @@
         add(list, "dd", value);
       }
     }
-    if (note) add(page, "p", note);
+    for (const line of note ? note.split("\n\n") : []) add(page, "p", line);
     if (term) {
       const box = add(page, "p");
       box.className = "term";
@@ -313,7 +328,7 @@
       talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       memories: run.smalltalk.memories(who), life: [...run.smalltalk.lines(who), ...run.routines.lines(who)],
       remember: (text) => run.smalltalk.remember(who, text), raise: () => run.smalltalk.raise(who),
-      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
+      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), job: run.knowhow.brief(who), answer: (text, n) => run.knowhow.answer(who, text, n), works: knowhowParts.aboutWork, asks: run.topics(who),
       standing: run.career.state.level ? `The ${run.ceo.job}'s former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? `The ${run.ceo.job}'s new apprentice, who has just started` : `The ${run.ceo.job}'s apprentice, ${months} months into the job`,
     });
   }
@@ -352,22 +367,25 @@
   // ---- the career: the computer, the notebook, the months and the meetings
 
   let lastKept = 0;
+  let lastSent = 0; // to claude.ai, and not only to the browser
   let toKeep = 0;
   let warned = false; // that saving isn't working
   let leaving = false; // for another save: this one has been put away, and mustn't be written over it
   /** Save. Typing asks for it `soon`; everything else happens at once. */
-  function keep(soon = false) {
+  function keep(soon = false, quiet = false, near = false) {
     clearTimeout(toKeep);
     if (!run?.state.month || leaving) return null;
     if (soon) {
-      toKeep = setTimeout(() => keep(), 2500);
+      toKeep = setTimeout(() => keep(false, true), 2500);
       return null;
     }
     lastKept = clock;
-    const written = store.keep("game", snapshot());
+    if (!near) lastSent = clock;
+    const written = store.keep("game", snapshot(), { near });
     written.then((ok) => {
       if (!ok && !warned) say("This game can't be saved in this browser just now. Press K to download a backup.");
       warned = !ok;
+      if (ok && !quiet) saves.blink();
     });
     return written;
   }
@@ -703,10 +721,6 @@
     let saved = null;
     if (asked.resume) try {
       from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
-      if (from?.kind === "point") {
-        await store.open(from.id);
-        from = store.latest();
-      }
       saved = await store.read(from.id);
     } catch {
       offer();
@@ -803,7 +817,7 @@
     noted(id);
     title.textContent = room().title;
     sound.enter(id);
-    if (from) sound.effect("door");
+    if (from) sound.effect("shut");
   }
 
   // ---- input
@@ -936,6 +950,9 @@
     return hits.sort((a, b) => b.area[1] - a.area[1])[0];
   }
 
+  /** Close enough to their own desk to be working at it, or at the computer on it. */
+  const atMyDesk = () => desk.isOpen() || (!player.moving && roomId === myRoom() && World.gapTo(player.x, player.y, room().uses.find(mine).area) < 14);
+
   /** Something on the player's list that this person knows about and hasn't been asked. */
   const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard && !topic.key.startsWith("odd:")) ?? null;
 
@@ -946,9 +963,9 @@
 
   function update(dt) {
     clock += dt;
-    if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
+    if (!message.hidden && clock > message.until && (!player.sitting || message.whispered)) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, work: workWith, talk: talkOf });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, atDesk: atMyDesk(), level: run.career.state.level, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -984,7 +1001,7 @@
       if (!desk.typing()) desk.refresh();
       keep();
     });
-    if (clock - lastKept > 60) keep();
+    if (clock - lastKept > 15) keep(false, true, clock - lastSent < 60);
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
     for (const incident of staff.takeIncidents()) run.journal.incident(incident);
@@ -1007,6 +1024,16 @@
     if (remark?.kind === "fired") dismissal(remark);
     else if (remark?.kind === "hearing") talkTo(remark);
     else if (remark) say(remark.text || LINES[remark.kind](remark));
+    const words = staff.whispers.takeWords();
+    if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {
+      say(words.text);
+      message.whispered = true;
+      message.until = clock + words.seconds;
+    }
+    for (const { key, ...story } of staff.whispers.takeOverheard()) {
+      run.state.overheard = [...(run.state.overheard ?? []).filter((x) => x.text !== story.text), { m: run.state.month, ...story }].slice(-12);
+      keep(true);
+    }
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
     player.nod = you.greeting ? you.greeting / 1.5 : 0;
     if (!you.greeting) player.head = null;
@@ -1054,7 +1081,10 @@
       sound.effect("step");
     }
     const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
-    if (exit) change = { to: exit.to, t: 0, done: false };
+    if (exit) {
+      change = { to: exit.to, t: 0, done: false };
+      sound.effect("open");
+    }
     if (task && (task.done += dt) >= task.seconds) {
       finish(task.use);
       task = null;
@@ -1750,8 +1780,7 @@
     if (start.hidden || leaving || onward) return;
     if (saves.isOpen()) return saves.refresh(); // and the menu when it closes
     const all = store.all();
-    const careers = all.filter(({ kind }) => kind === "career");
-    titleScreen.offer((careers.length ? careers : all).map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
+    titleScreen.offer(all.map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
   }
   addEventListener("resize", titleScreen.resize);
 

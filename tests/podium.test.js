@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
-for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 for (const name of ["speech"]) require(`../src/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, createLedger, seedFrom, CAPSTONES, CAPSTONE_TURNS, GLOSSARY, AREAS, SURPRISES, dollars, percent, podiumParts, createSpeech, voiceOf, googleParts } = globalThis;
@@ -231,4 +231,19 @@ test("slides are found however the file comes wrapped", () => {
   for (const result of [{ payload: { id: "1", content: data } }, { content: [{ type: "text", text: JSON.stringify({ content: data }) }] }, { content: [{ type: "resource", resource: { uri: "x", blob: data } }] }])
     assert.equal(Buffer.from(googleParts.bytesIn(result)).toString().slice(0, 4), "%PDF");
   assert.equal(googleParts.bytesIn({ content: [{ type: "text", text: "No such file" }] }), null);
+});
+
+test("closing the game after the talk doesn't buy a second one", async () => {
+  require("../src/speaking.js");
+  globalThis.slidePictures = async () => [];
+  const run = start({ seed: 2 });
+  const item = untilAsked(run);
+  Object.assign(item, { floor: { parts: TALK.parts, seconds: 200, spoken: true }, answered: [] });
+  const heard = [];
+  const stage = { line: async (who, text) => heard.push(text), ponder() {}, ask: async () => "Because it costs forty hours a month." };
+  let kept = 0;
+  await playPodium({ stage, speech: {}, run, item, keep: () => kept++ }); // there's no floor to stand on here: it would throw
+  assert.equal(item.status, "done");
+  assert.ok(item.said.includes("weekly report") && item.qa.length === run.podium.asked(item) && kept > item.qa.length);
+  assert.ok(!item.floor && !item.answered && !heard.some((text) => /Phones away/.test(text)));
 });

@@ -2666,6 +2666,12 @@ legend {
 #open-saves {
   gap: 8px;
 }
+#open-saves span {
+  min-width: 5ch;
+}
+#open-saves.saved {
+  border-color: #eccf7c;
+}
 #open-saves svg {
   width: 22px;
 }

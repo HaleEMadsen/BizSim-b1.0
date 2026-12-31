@@ -112,6 +112,7 @@
     // What the month brings, from run.js: who has which routine, and whose birthday it is.
     let almanac = { routine: () => null, birthday: () => null, holiday: () => false };
     let drill = null; // the fire alarm, while everybody's out: see evacuate()
+    let facts = () => []; // and what somebody knows, which some of them pass on
     const rituals = new Map(); // seconds until each next does what they always do
     let feted = false; // whether this month's cake has been cut
 
@@ -286,6 +287,27 @@
         confide(other, one);
       } else go(one, pick(shelves), linger("stores"));
       return true;
+    }
+
+    /** Two who get on, or one to join whoever is already there, go for a sit-down in the break room. */
+    function elevenses() {
+      const free = people.filter((p) => atDesk(p) && !p.talk && !p.nap && !p.chatting && p.rested > 20 && rankOf(p) < 3 &&
+        !STAY_PUT.includes(p.home.seat.role) && !keptIn(p.home.room) && awayFrom(p.home.room) < MOST_WITH_COURIERS);
+      const there = people.find((p) => p.room === "break" && loitering(p) && !p.plan[0].party);
+      const go = (p) => {
+        const errand = p && useSomething("break", RESTFUL, between(45, 80));
+        if (!errand) return null;
+        p.hurry = false;
+        send(p, errand);
+        return p;
+      };
+      const joins = (one) => {
+        const mates = free.filter((p) => p !== one && !hates(one, p) && !hates(p, one));
+        return mates.length ? go(favour(mates, (p) => liking(one, p) * (1 + Math.max(0, off(p, "gossip"))))) : null;
+      };
+      if (there) return joins(there);
+      const one = free.length && go(pick(free));
+      return one && joins(one);
     }
 
     /** Something is humming at the wrong pitch. Engineers go and look, and so does IT. */
@@ -2112,7 +2134,8 @@
         const { talk } = p;
         if (!talk?.leads || !talk.with.talk) continue;
         const spent = talk.total - talk.seconds;
-        if (talk.kind === "hurry") p.bubble = talk.with.bubble = "hurry";
+        if (talk.kind === "whisper") turns(p, talk.with, talk.turn);
+        else if (talk.kind === "hurry") p.bubble = talk.with.bubble = "hurry";
         else if (talk.total < 2) turns(p, talk.with, spent < talk.total / 2 ? 0 : 1);
         else turns(p, talk.with, Math.floor(spent / 1.6) % 3); // each speaks, then a pause
       }
@@ -2137,7 +2160,9 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
+    const tidbits = createTidbits({ crew, random, sources: { facts: (who) => facts(who) } });
+    const manners = createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting, tidbits });
+    const whispers = createWhispers({ people, crew, random, between, pick, off, lookAt, feel, loitering, elevenses, tidbits, noted: manners.noted, confided: manners.confide });
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,
@@ -2318,6 +2343,7 @@
       playChess(dt);
       glances(player);
       manners.update(dt, player);
+      whispers.update(dt, player);
       runEyeContact(dt, player);
       stares(dt, player);
       runParty(dt);
@@ -2370,13 +2396,15 @@
         speakUp(player, chat?.who);
         return chat;
       },
-       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
+       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings, pressing: manners.pressing,
+      whispers,
       meeting: () => (drill ? null : meeting),
       evacuate, drill: () => drill?.phase ?? null,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       /** Hear from run.js what the month brings. */
-      follow: (source) => {
+      follow: ({ facts: known, ...source }) => {
         almanac = { ...almanac, ...source };
+        if (known) facts = known;
         if (almanac.holiday() || almanac.birthday()) nextParty = Math.min(nextParty, between(60, 160));
       },
       celebrating: () => party && (party.holiday || party.honours) ? party : null,

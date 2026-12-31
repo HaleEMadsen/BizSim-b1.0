@@ -1,5 +1,6 @@
 // What the player can use besides the pages in boards.js, and what happens. Only seats,
-// a few curiosities and appliances that take a moment are listed; everything else is
+// a few jokes and appliances that take a moment are listed; the things that repay a closer look
+// are in curios.js, and everything else is
 // scenery (staff may still fiddle with it). `seconds` makes something take time before `say` runs.
 {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -21,7 +22,6 @@
     stores: { say: () => "Paper, toner and nine hundred branded stress balls." },
     archive: { say: () => "Every box says URGENT. The newest is from years ago." },
     gong: { seconds: 1, say: () => "It hums. Nobody looks up. You have not closed a deal." },
-    portrait: { say: () => "The previous CEO. Nobody mentions the previous CEO." },
     printer: {
       seconds: 5,
       say: (printer) =>
@@ -120,7 +120,8 @@
       return `You: ${q(said)}\n${pick(!forgiven && worn ? WORN_OUT : kind)}`;
     },
     pardon: ({ how, temper }) => `You: ${q("Pardon me.")}\n${pick(PARDON[how][temper])}${how === "busy" ? "\nThey\u2019re listening. Press C to talk." : ""}`,
-    overture: ({ name, line }) => `${name}: ${q(line)}\nPress C to answer, or walk on.`,
+    overture: ({ name, line }) => `${name}: ${q(line)}\nPress C to answer, or E to excuse yourself.`,
+    declined: ({ name, line }) => `You: ${q("I\u2019d like to, but I\u2019m in the middle of something.")}\n${name}: ${q(line)}`,
     queueing: ({ who, friend }) => `${who.name} is waiting for a word with ${friend.first}, and has started looking at the clock.`,
     birthday: ({ who }) => pick([`There's cake in the break room. It's ${who.first}'s birthday.`, `Somebody is singing in the break room, badly. It's ${who.first}'s birthday.`, `A cake goes past, with ${who.first}'s name on it. It's nearly spelt right.`]),
     holiday: () => pick(["The holiday party has started in the break room. Somebody has brought a hat.", "There's music in the break room, and a bowl of something red. It's the holiday party."]),

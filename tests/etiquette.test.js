@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
-for (const name of ["world", "relations", "repute", "people", "nature", "desks", "remarks", "talk", "manners", "printing", "staff", "furniture"]) require(`../src/${name}.js`);
+for (const name of ["world", "relations", "repute", "people", "nature", "desks", "remarks", "talk", "library/gossip", "whispers", "manners", "printing", "staff", "furniture"]) require(`../src/${name}.js`);
 const { rooms } = globalThis.BIZSIM;
 
 function seededRandom(seed) {
