@@ -535,7 +535,7 @@
       const log = make("div", { className: "log", "aria-live": "polite" });
       const picture = (url) => make("img", { src: url, alt: "The picture you showed Quill" });
       const say = (who, text, pictures = []) => log.appendChild(make("div", { className: who }, ...pictures.map(picture), ...(text ? paragraphs(text) : [])));
-      if (!talkWithQuill.length) say("quill-says", "I'm Quill. I know the org chart, how a subscription business makes its money, and a fair amount about why sensible people do foolish things. I know nothing of what goes on in here until you tell me or show me. Ask, and I'll give you the reason along with the answer.");
+      if (!talkWithQuill.length) say("quill-says", `I'm Quill. I know the org chart, how a subscription business makes its money, and a fair amount about why sensible people do foolish things. I know nothing of what goes on in here until you tell me or show me. ${run.finance ? `Ask me what anything means and why anybody cares, and I'll go on for as long as you like. The sums are yours. ${run.boss.first} had a word with me.` : "Ask, and I'll give you the reason along with the answer."}`);
       for (const { who, text, pictures } of talkWithQuill) say(who, text, pictures);
       let busy = false;
       let about = shownQuill; // goes along with the first question, and then it's in what Quill remembers
