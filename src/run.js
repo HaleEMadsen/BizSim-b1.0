@@ -99,7 +99,8 @@
     const stories = STORIES[ledger.history];
     const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, presenting: (n) => podium.inQuarter(n), chairing: (n) => chairing.list.at(-1)?.n === n, talks: (...x) => parley.set(...x) }) : null;
 
-    // Life besides the work: see each of these.
+    // Life besides the work: see each of these. Nothing at work depends on the wallet.
+    const wallet = globalThis.createWallet?.((state.wallet ??= {}), { ledger, career, levels: money ? CFO_LADDER.levels : LEVELS, roll, month: () => Math.max(1, state.month) }) ?? null;
     const almanac = createAlmanac({ state, seed, ledger, people, career, open: () => open() });
     const routines = createRoutines({ state: (state.routines ??= {}), seed, people, roll, troubled: () => (lore.state.plots ?? []).filter((x) => !x.over).flatMap((x) => Object.values(x.cast ?? {})).map((who) => who?.id ?? who).filter(Number.isInteger) });
     const smalltalk = createSmallTalk({ state: (state.smalltalk ??= {}), seed, people, now: () => Math.max(1, state.month), quarter, news: (p) => lately(p) });
@@ -414,6 +415,7 @@
       chairing.followUp(m);
       if (!finance) blindspot.month(m);
       podium.open(m);
+      wallet?.open(m);
       const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
@@ -1203,6 +1205,7 @@ Answer with one line of JSON and nothing else:
       delete state.cases;
     }
     if (state.month) company.showMonth(state.month);
+    if (state.month) wallet?.open(state.month); // games from before there was one are caught up
 
     // A game from before lessons came back has some to bring back already.
     if (saved && !Object.keys(recall.ideas).length) for (const w of finished()) {
@@ -1213,7 +1216,7 @@ Answer with one line of JSON and nothing else:
 
     return {
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
-      almanac, routines, smalltalk, wrote,
+      almanac, routines, smalltalk, wrote, wallet,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
       hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
