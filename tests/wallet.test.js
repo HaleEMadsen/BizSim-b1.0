@@ -147,3 +147,29 @@ test("the wallet rides along in a real game, and comes back with a save", () => 
     assert.equal(play(old).wallet.state.months.length, 4, "a save from before it");
   }
 });
+
+test("nobody out-earns their boss, however well they asked and whatever the shares did", () => {
+  const { CFO_LADDER, OWN_PAY_CFO, OWN_PAY, SALARIES, salaryFor, JOBS, sealEnvelope, WALLET } = globalThis;
+  for (const { title, dept, rank } of JOBS) {
+    assert.ok(SALARIES[title], title);
+    const head = JOBS.find((j) => j.rank === 3 && j.dept === dept) ?? JOBS.find((j) => j.rank === 4);
+    if (rank < 3) assert.ok(salaryFor(title, 1).total < salaryFor(head.title, 0).total, title);
+    if (rank === 3) assert.ok(salaryFor(title, 1).total < salaryFor("Chief Executive Officer", 0).total, title);
+  }
+  const cfo = salaryFor("Chief Financial Officer", 0);
+  for (const [ladder, kase] of [[CFO_LADDER, OWN_PAY_CFO], [{ levels: LEVELS }, OWN_PAY]]) for (let seed = 0; seed < 200; seed++) {
+    const asked = sealEnvelope(kase, createDice(createRandom(seed)), { limit: ladder.levels[2].pay }).reserve;
+    assert.ok(asked < cfo.salary, `${asked} against ${cfo.salary}`);
+    // In an ordinary year, as the app counts it: the bonus aimed at, and a quarter of the shares.
+    assert.ok(asked * (1 + WALLET.EXTRAS[2].bonus + WALLET.EXTRAS[2].shares / 4) < cfo.total, String(asked));
+  }
+});
+
+test("pay that was agreed before Finance's was put right comes down with it, once", () => {
+  const { createCareer, CFO_LADDER } = globalThis;
+  const ceo = { regard: 50, strict: 0, trust: 1 };
+  const old = { ...createCareer(ceo, null, CFO_LADDER).state, level: 2, pay: 231, scaled: undefined };
+  const career = createCareer(ceo, old, CFO_LADDER);
+  assert.equal(career.pay(), Math.round((231 * 145) / 210));
+  assert.equal(createCareer(ceo, structuredClone(career.state), CFO_LADDER).pay(), career.pay());
+});

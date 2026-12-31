@@ -3,7 +3,6 @@
 // office while it is open, though the clock on a surprise keeps running. The pictures are in icons.js.
 {
   const UNITS = { "%": "%", $K: "thousand dollars", $M: "million dollars", $: "dollars", months: "months", weeks: "weeks", days: "days", people: "people", x: "times" };
-  const PAY = { 4: [420, 640], 3: [250, 340], 2: [118, 176], 1: [58, 112] };
 
   /** A name and a face, small. */
   function badge(run, portrait, id, extra = "") {
@@ -14,12 +13,11 @@
   /** What anybody could look up: what they're paid, near enough, and how long they've been here. */
   function publicFacts(run, p) {
     const d = createDice(createRandom(seedFrom(run.seed, `pay-${p.name}`)));
-    const [low, high] = PAY[p.job.rank];
-    const boost = /Engineer|Developer|Engineering/.test(p.job.title) ? 24 : 0;
+    const pay = salaryFor(p.job.title, d.between(0, 1));
     const joined = run.state.left.filter((x) => x.id === p.id && !x.up).at(-1)?.n; // whoever moved up was here before
     const before = joined ? 0 : Math.round(d.between(p.job.rank * 0.4, p.job.rank * 2 + (p.age === "old" ? 4 : 1)) * 10) / 10;
     const years = joined ? (run.state.month - joined) / 12 : before + (run.state.month - 1) / 12;
-    return { pay: d.int(low, high, 2) + boost, years: years < 1 ? "Under a year" : `${Math.floor(years)} ${Math.floor(years) < 2 ? "year" : "years"}` };
+    return { ...pay, years: years < 1 ? "Under a year" : `${Math.floor(years)} ${Math.floor(years) < 2 ? "year" : "years"}` };
   }
 
   /**
@@ -94,6 +92,7 @@
         if (from === "home") panel.animate?.([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: calm() ? 0 : 110 });
       }
       side.replaceChildren(...here().filter(([id]) => spots.has(id)).map(([id, label]) => make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, "aria-label": label, title: label, onclick: () => (id === app ? show(id) : again(id)) }, icon(id), make("span", {}, label), badgeOf(id))));
+      side.classList.toggle("many", side.children.length > 5); // then only the one in front has room for its name
       desktop();
       pane.scrollTop = 0;
       if (!found && from !== "home") (home.querySelector(`[data-app="${from}"]`) ?? home.querySelector("button"))?.focus();
@@ -130,6 +129,8 @@
       else show("home");
     }
     const put = (...nodes) => pane.append(...nodes.flat().filter(Boolean));
+    /** A page with nothing on it yet. It should look meant, and not broken. */
+    const nothing = (id, text) => make("div", { className: "nothing" }, icon(id), make("p", {}, text));
     const heading = (text, note) => [make("h2", {}, text), note && make("p", { className: "note" }, note)];
 
     // ---- post
@@ -512,7 +513,8 @@
     /** What has to be said standing up, and what has been. */
     function slides() {
       const talks = standing.list();
-      put(...heading("Slides", talks.open.length ? "Make them in Google Slides or PowerPoint, then come back here to practice and present." : "No presentation is waiting. They come about once a year, and you'll be told in good time."));
+      put(...heading("Slides", talks.open.length ? "Make them in Google Slides or PowerPoint, then come back here to practice and present." : null));
+      if (!talks.open.length) put(nothing("slides", "No presentation is waiting. They come about once a year, and you'll be told in good time."));
       if (talks.open.length) put(make("ul", { className: "list" }, talks.open));
       if (talks.past.length) put(make("h3", {}, "Given"), make("ul", { className: "list past" }, talks.past));
     }
@@ -623,7 +625,7 @@
         const facts = publicFacts(run, p);
         const boss = p.job.rank === 4 ? null : run.crew.people.find((q) => (p.job.rank === 3 ? q.job.rank === 4 : q.job.dept === (p.job.dept === "lobby" ? "hr" : p.job.dept) && (p.job.rank === 2 ? q.job.rank === 3 : q.job.rank === 2 && q.job.team === (p.job.dept === "lobby" ? "Office" : p.job.team))));
         put(make("button", { type: "button", className: "link", onclick: () => show("people") }, "← Everyone"), make("div", { className: "profile" }, portrait(p), make("div", {}, make("h2", {}, p.name), make("p", {}, p.job.title))),
-          dataTable([["", ""], ["Team", p.job.team ?? "Leads the department"], ["Works", p.vacant ? "Hasn't started yet" : p.remote ? "From home" : "In the office"], ["Here for", facts.years], [p.job.rank > 2 ? "Total pay, from the filing" : "Pay band for the job", p.job.rank > 2 ? `$${facts.pay}K a year` : `$${Math.floor(facts.pay / 10) * 10}K to $${Math.floor(facts.pay / 10) * 10 + 20}K a year`], ["Reports to", boss?.name ?? "The board"]]),
+          dataTable([["", ""], ["Team", p.job.team ?? "Leads the department"], ["Works", p.vacant ? "Hasn't started yet" : p.remote ? "From home" : "In the office"], ["Here for", facts.years], [p.job.rank > 2 ? "Total pay, from the filing" : "Pay band for the job", p.job.rank > 2 ? `$${facts.total}K a year, $${facts.salary}K of it salary` : `$${facts.low}K to $${facts.high}K a year${facts.bonus >= 0.3 ? ", before commission" : ""}`], ["Reports to", boss?.name ?? "The board"]]),
           spoken(p),
           make("p", { className: "note" }, "What people are like isn't in here. You'd have to meet them."));
         wondering.about(p);
@@ -633,7 +635,7 @@
       const extra = now.headcount - run.crew.people.length - 1; // you're one of them
       put(...heading("People", `${Math.max(now.headcount, run.crew.people.length + 1)} people work here, you among them.${extra > 0 ? ` These ${run.crew.people.length} are on this floor or answer to it, and ${extra} more ${extra === 1 ? "sits" : "sit"} on the floors above.` : ""}`));
       const org = orgPlan.orgAt(now.headcount);
-      if (extra > 0) put(dataTable([["Department", "People"], ...org.departments.map((d) => [d.name, d.size])]));
+      if (extra > 0) put(make("div", { className: "tiles" }, org.departments.map((d) => make("div", {}, make("small", {}, d.name), make("b", {}, String(d.size))))));
       for (const [dept, name] of [["executive", "Executive"], ["cfo", "Finance"], ["coo", "Operations"], ["sales", "Sales & Marketing"], ["hr", "People & Legal"], ["lobby", "Front desk"]])
         put(make("h3", {}, name), make("div", { className: "faces" }, run.crew.people.filter((p) => p.job.dept === dept).sort((a, b) => b.job.rank - a.job.rank).map((p) => make("button", { type: "button", onclick: () => show("people", p.id) }, badge(run, portrait, p.id)))));
     }
@@ -653,7 +655,7 @@
       put(...heading("My record", `${run.career.title()}, on $${run.career.pay()}K a year.`));
       const kept = run.finance?.kept() ?? [];
       if (kept.length) put(make("details", { className: "starting", open: kept.length < 5 }, make("summary", {}, `What ${run.boss.first} has taught you (${kept.length})`), make("dl", {}, kept.flatMap((k) => [make("dt", {}, k.title), make("dd", {}, k.text)]))));
-      if (!state.results.length) return put(make("p", {}, "Nothing here yet. It fills up as your work comes back."));
+      if (!state.results.length) return put(nothing("record", "Nothing here yet. It fills up as your work comes back."));
       const trail = state.trail;
       if (trail.length > 1) put(make("div", { className: "charts" }, dataChart(trail.map((t) => [`Y${Math.ceil(t.n / 4)}Q${((t.n - 1) % 4) + 1}`, t.average]), { title: "Average mark each quarter", range: [0, 100], format: (v) => String(Math.round(v)) })));
       const skills = run.career.skills().filter((s) => s.count);
@@ -668,7 +670,7 @@
 
     let onQuill = null; // how to add to the page, while it's on the screen
     const quills = createQuillPage({
-      run: () => run, helper, put: (...nodes) => put(...nodes), heading, keep, toWork: (key) => show("work", key),
+      run: () => run, helper, put: (...nodes) => put(...nodes), keep, toWork: (key) => show("work", key),
       redraw: (about) => { if (!root.hidden && app === "quill") { shownQuill = about; show("quill"); } },
       showing: () => (!root.hidden && app === "quill" ? onQuill : null),
     });

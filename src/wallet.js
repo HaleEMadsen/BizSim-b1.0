@@ -12,7 +12,7 @@
   const MATCH = { rate: 0.5, upTo: 6 }; // the company adds half of what you put away, up to 6% of pay
   const GAINS = 0.15; // tax on what was made, when something is sold
   // By level: the yearly bonus aimed at, and the shares given with the job, each as a share of salary.
-  const EXTRAS = [{ bonus: 0.05, shares: 0.1 }, { bonus: 0.1, shares: 0.2 }, { bonus: 0.2, shares: 0.5 }];
+  const EXTRAS = [{ bonus: 0.05, shares: 0.1 }, { bonus: 0.1, shares: 0.2 }, { bonus: 0.15, shares: 0.5 }];
   const cents = (value) => Math.round(value * 100) / 100;
   const sum = (list) => list.reduce((a, b) => a + b, 0);
   const climb = (steps, amount) => sum(steps.map(([from, rate], n) => Math.max(0, Math.min(amount, steps[n + 1]?.[0] ?? Infinity) - from) * rate));
