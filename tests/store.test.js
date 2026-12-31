@@ -91,33 +91,26 @@ test("the same from the browser alone, as in a downloaded copy", async () => {
   assert.deepEqual(await store.read("game"), game(9));
 });
 
-for (const [where, connect] of [["on claude.ai", online], ["in the browser", offline]]) test(`going back to a moment, and changing your mind, ${where}`, async () => {
+test("a career comes back only as it was left", async () => {
   browser();
-  connect();
+  const { docs } = online();
   let store = await visit();
   store.start();
   await store.keep("game", game(3));
-  const point = await store.mark(game(3), "Before the vote");
+  const first = store.latest().id;
+  store.start();
   await store.keep("game", game(8));
-  await store.open(point);
+  await store.open(first);
+  assert.equal(store.latest().id, first);
+  // A moment from when there were such things can be seen and thrown away, and that's all.
+  const text = JSON.stringify(game(2));
+  docs.set("data/users/me/lists/saves/p1", { slot: 0, parts: 3, stamp: 9, kind: "point", of: first, name: "Early", about: { when: "month 2" } });
+  for (let n = 0; n < 3; n++) docs.set(`data/users/me/save-p1-0-${n}`, { stamp: 9, text: text.slice(n * 90000, (n + 1) * 90000) });
   store = await visit();
-  assert.equal((await store.read(store.latest().id)).run.month, 3);
-  store.resume(store.latest().id);
-  await store.keep("game", game(4));
-  assert.equal((await store.read(point)).run.month, 3, "playing on doesn't change the save");
-  const before = store.all().find(({ name }) => name === "Before you went back");
-  await store.open(before.id);
-  assert.equal((await store.read(store.latest().id)).run.month, 8);
-  assert.equal((await store.read(before.id)).run.month, 8, "a copy isn't written over by going back to it");
-  const copies = store.all().filter(({ name }) => name === "Before you went back");
-  assert.deepEqual(await Promise.all(copies.map(async ({ id }) => (await store.read(id)).run.month)).then((months) => months.sort()), [4, 8], "and nothing is lost");
-  // The verdict clears the career, but not what was saved of it.
-  await store.keep("game", null);
-  store = await visit();
-  assert.equal(store.latest(), null);
-  assert.equal(store.all().length, 3);
-  await store.open(point);
-  assert.equal((await store.read(store.latest().id)).run.month, 3);
+  assert.deepEqual([store.all().length, store.relics().map(({ name }) => name)], [2, ["Early"]]);
+  await assert.rejects(store.open("p1"), /gone back/);
+  assert.equal(await store.remove("p1"), true);
+  assert.equal((await visit()).relics().length, 0);
 });
 
 test("names and deletions last", async () => {
@@ -127,13 +120,15 @@ test("names and deletions last", async () => {
   store.start();
   await store.keep("game", game(3));
   const { id } = store.latest();
-  const point = await store.mark(game(3), null);
   await store.rename(id, "The good one");
   await store.keep("game", game(4));
-  assert.equal(await store.remove(point), true);
+  store.start();
+  await store.keep("game", game(9));
+  const other = store.latest().id;
+  assert.equal(await store.remove(other), true);
   store = await visit();
   assert.deepEqual(store.all().map(({ name, about }) => [name, about.when]), [["The good one", "month 4"]]);
-  assert.ok(![...docs.keys()].some((path) => path.includes(`save-${point}`)), "nothing is left lying about");
+  assert.ok(![...docs.keys()].some((path) => path.includes(`save-${other}`)), "nothing is left lying about");
 });
 
 test("what was saved while claude.ai was out of reach gets there later", async () => {
@@ -144,14 +139,12 @@ test("what was saved while claude.ai was out of reach gets there later", async (
   await store.keep("game", game(3));
   state.broken = true;
   assert.equal(await store.keep("game", game(5)), true, "the browser has it");
-  const point = await store.mark(game(5), "Offline");
   state.broken = false;
   store = await visit();
   await store.settled();
   browser();
   store = await visit();
   assert.equal((await store.read(store.latest().id)).run.month, 5);
-  assert.equal((await store.read(point)).run.month, 5);
 });
 
 test("a slow connection never costs anybody a career", async () => {
@@ -178,55 +171,78 @@ test("a slow connection never costs anybody a career", async () => {
   assert.equal((await store.read(id)).run.month, 20);
 });
 
+test("the small saves in between stay in the browser until the next real one", async () => {
+  browser();
+  const { docs } = online();
+  let store = await visit();
+  store.start();
+  await store.keep("game", game(3));
+  const before = JSON.stringify([...docs]);
+  assert.equal(await store.keep("game", game(4), { near: true }), true);
+  assert.equal(JSON.stringify([...docs]), before);
+  store = await visit();
+  await store.settled();
+  browser();
+  store = await visit();
+  assert.equal((await store.read(store.latest().id)).run.month, 4);
+});
+
 test("a full browser says so, and keeps what it had", async () => {
   offline();
   browser(250000);
   const store = await visit();
   store.start();
   assert.equal(await store.keep("game", game(3)), true);
-  await store.mark(game(3), "One");
-  await assert.rejects(store.mark(game(3), "Two"), /couldn't be saved/);
-  assert.equal(store.all().length, 2);
-  assert.equal(await store.keep("game", game(3, { more: "x".repeat(90000) })), false);
+  assert.equal(await store.keep("game", game(3, { more: "x".repeat(200000) })), false);
   assert.deepEqual(await store.read(store.latest().id), game(3));
 });
 
-test("a backup brings everything back, and replaces nothing", async () => {
+test("a backup brings back what was lost, and is no way round a bad month", async () => {
   browser();
   online();
   let store = await visit();
+  const counts = async (file) => (({ added, already }) => [added, already])(await store.restore(file));
   store.start();
   await store.keep("game", game(3));
-  const point = await store.mark(game(2), "Early");
-  const file = await store.backup({ seen: ["a"], runs: [] });
-  assert.deepEqual((({ added, already }) => [added, already])(await store.restore(file)), [0, 2]);
-  await store.keep("game", game(9));
   const { id } = store.latest();
-  assert.deepEqual((({ added, already }) => [added, already])(await store.restore(file)), [1, 1]);
+  const early = await store.backup({ seen: ["a"], runs: [] });
+  assert.deepEqual(await counts(early), [0, 1]);
+  await store.keep("game", game(9));
+  assert.deepEqual(await counts(early), [0, 1], "it has been played since");
+  const late = await store.backup({ seen: [], runs: [] });
+  await store.remove(id);
+  assert.deepEqual(await counts(early), [0, 1], "nor by throwing it away first");
+  store = await visit();
+  assert.deepEqual(await counts(early), [0, 1], "nor on another day");
+  assert.deepEqual(await counts(late), [1, 0], "but as it was left, it can come back");
   assert.equal((await store.read(id)).run.month, 9);
-  assert.equal(store.latest().id, id, "the newer one is still the one to go on with");
-  // On a clean computer, all of it.
+  store.resume(id);
+  await store.keep("game", null);
+  offline();
+  store = await visit();
+  assert.deepEqual(await counts(late), [1, 0], "a browser that never heard how it ended can't know");
+  // On a clean computer, all of it. An older copy there gives way to a later one.
   browser();
   online();
   store = await visit();
-  const { added, record } = await store.restore(file);
-  assert.equal(added, 2);
-  assert.deepEqual(record.seen, ["a"]);
-  await store.open(point);
-  assert.equal((await store.read(id)).run.month, 2);
+  assert.deepEqual((await store.restore(early)).record.seen, ["a"]);
+  const old = JSON.parse(late);
+  old.saves[0].stamp = Date.now() + 1000;
+  assert.deepEqual(await counts(JSON.stringify(old)), [1, 0]);
+  assert.equal((await store.read(id)).run.month, 9);
   for (const bad of ["", "null", "{}", '{"app":"BizSim","format":1,"saves":[]}', '{"app":"BizSim","format":1,"saves":[{"id":"x","kind":"career","stamp":1,"data":{}}]}']) await assert.rejects(store.restore(bad), /backup/);
   await assert.rejects(store.restore('{"app":"BizSim","format":2,"saves":[]}'), /newer/);
 });
 
-test("there's a limit to how many moments are kept, but never to going back", async () => {
+test("a finished career can't be brought back in the browser alone either", async () => {
   offline();
   browser();
-  const small = { choices: {}, run: { seed: 1, month: 1, minds: [] } };
-  const store = await visit();
+  let store = await visit();
   store.start();
-  await store.keep("game", small);
-  let id;
-  for (let n = 0; n < 40; n++) id = await store.mark(small, `${n}`);
-  await assert.rejects(store.mark(small, "one more"), /room for 40/);
-  await store.open(id);
+  await store.keep("game", game(3));
+  const file = await store.backup({});
+  await store.keep("game", game(4));
+  await store.keep("game", null);
+  store = await visit();
+  assert.equal((await store.restore(file)).added, 0);
 });

@@ -3,15 +3,15 @@
 // spare, in the browser. A save is written to whichever of two slots isn't in use, and only
 // then pointed to, so a broken connection never leaves half a game.
 //
-// There are two kinds of save. A "career" is a job in progress, which keeps itself. A "point"
-// is a moment of one, kept by hand: playing on from it never changes it. A save is
+// A save is a career, which keeps itself, and only as it is now: nobody gets to play a bad
+// month again. (For a while there were "points" too, moments to go back to. Any that are left
+// can only be thrown away.) A save is
 // { choices, run, warnings, about }, whoever's apprentice it is. The first career is called
 // "game", where the only one used to be, so that games from before there were several go on.
 {
   const PIECE = 90000; // characters in one document
   const KEY = "bizsim";
   const WAIT = 10000; // milliseconds to look for earlier games before carrying on without
-  const POINTS = 40; // how many can be kept by hand
   const FORMAT = 1; // of the backup file
 
   const whole = (data) => Boolean(data?.run && Number.isFinite(data.run.seed) && data.run.month >= 1 && Array.isArray(data.run.minds) && data.choices && typeof data.choices === "object");
@@ -25,6 +25,7 @@
     let opened = 0; // when that career was last kept, before this visit
     let last = 0;
     const heads = new Map(); // every save, by id, without its contents
+    const gone = new Map(); // careers that were thrown away or finished, and when they were last kept
     const slots = {}; // which of its two slots each one is in
 
     /** Later than any other, even if two are kept at once. */
@@ -98,12 +99,12 @@
       return head.data();
     }
 
-    async function push(id, { stamp, data, kind = null, of = null, name = null }) {
+    async function push(id, { stamp, data, last = null, kind = null, of = null, name = null }) {
       const at = 1 - (slots[id] ?? 1);
       const text = data === null ? "" : JSON.stringify(data);
       const parts = Math.ceil(text.length / PIECE);
       for (let n = 0; n < parts; n++) await piece(id, at, n).set({ stamp, text: text.slice(n * PIECE, (n + 1) * PIECE) });
-      await place(id).set({ slot: at, parts, stamp, ...(kind && data ? { kind, of, name, about: describe(data) } : {}) });
+      await place(id).set({ slot: at, parts, stamp, ...(kind && data ? { kind, of, name, about: describe(data) } : {}), ...(last ? { last } : {}) });
       slots[id] = at;
       if (data === null) await sweep(id).catch(() => {});
     }
@@ -141,14 +142,16 @@
     }
 
     /** Write it down everywhere. True once it's safe somewhere; if not, what was there before still counts. */
-    async function put(id, entry) {
+    async function put(id, entry, near = false) {
       const before = heads.get(id);
       const here = local.write(id, entry);
       if (id !== "career") {
-        if (entry.data === null) heads.delete(id);
-        else heads.set(id, headOf(id, entry));
+        if (entry.data === null) {
+          heads.delete(id);
+          gone.set(id, entry.last ?? entry.stamp);
+        } else heads.set(id, headOf(id, entry));
       }
-      if ((await send(id, entry)) || here) return true;
+      if ((near && here) || (await send(id, entry)) || here) return true;
       if (before && heads.get(id)?.stamp === entry.stamp) heads.set(id, before);
       else if (!before) heads.delete(id);
       return false;
@@ -184,6 +187,7 @@
       for (const id of new Set([...found.keys(), ...local.ids()])) {
         const there = found.get(id);
         const here = local.read(id);
+        if (there && !there.parts) gone.set(id, there.last ?? there.stamp);
         if (here && here.stamp > (there?.stamp ?? 0)) {
           if (here.data || there?.parts) send(id, here);
           continue;
@@ -205,6 +209,7 @@
       for (const id of local.ids()) {
         const entry = local.read(id);
         if (entry?.data) heads.set(id, headOf(id, entry));
+        else if (entry) gone.set(id, entry.last ?? entry.stamp);
       }
       let record = local.read("career")?.data ?? null;
       let over = false;
@@ -231,13 +236,13 @@
       return data;
     }
 
-    /** Keep something: "game", which is the career being played, or "career", the record of them all. */
-    function keep(what, data) {
+    /** Keep something: "game", which is the career being played, or "career", the record of them all. `near` is for the many small saves in between: only in the browser, which costs nothing, as long as there's room. */
+    function keep(what, data, { near = false } = {}) {
       if (what === "career") return put("career", { stamp: now(), data });
       if (!active) start();
       const id = active;
-      if (data === null) active = null;
-      return put(id, { stamp: now(), data, kind: "career", of: null, name: heads.get(id)?.name ?? null });
+      if (data === null) return remove(id);
+      return put(id, { stamp: now(), data, kind: "career", of: null, name: heads.get(id)?.name ?? null }, near);
     }
 
     /** What's kept from now on is a new career, and the others stay as they are. */
@@ -252,34 +257,12 @@
       opened = heads.get(id)?.stamp ?? 0;
     }
 
-    /** Set a moment aside, to come back to. */
-    async function mark(data, name, { id = null, of = active } = {}) {
-      if (!id && [...heads.values()].filter(({ kind }) => kind === "point").length >= POINTS) throw new Error(`There's room for ${POINTS} saves. Delete one first.`);
-      const to = id ?? newId("point");
-      if (await put(to, { stamp: now(), data, kind: "point", of, name })) return to;
-      throw new Error("That couldn't be saved. The browser may be out of room. Download a backup to be safe.");
-    }
-
-    /**
-     * Make a save the game to go on with. A career comes back as it was left. A moment takes the
-     * place of the career it came from, which is set aside first, so that nothing is lost.
-     */
+    /** Make a career the one to go on with, just as it was left. */
     async function open(id) {
-      const head = heads.get(id);
+      if (heads.get(id)?.kind !== "career") throw new Error("That can't be gone back to.");
       const data = await read(id);
-      let to = id;
-      if (head.kind === "point") {
-        to = head.of ?? newId("career");
-        if (heads.has(to)) {
-          // The last three such copies are kept, as it takes only one click to go back.
-          const spare = ["", "-2", "-3"].map((n) => `${to}-before${n}`).filter((each) => each !== id);
-          const slot = spare.find((each) => !heads.has(each)) ?? spare.sort((a, b) => heads.get(a).stamp - heads.get(b).stamp)[0];
-          await mark(await read(to), "Before you went back", { id: slot, of: to });
-        }
-      }
-      const name = heads.get(to)?.name ?? null;
-      if (!(await put(to, { stamp: now(), data, kind: "career", of: null, name }))) throw new Error("That couldn't be opened. The browser may be out of room.");
-      active = to;
+      if (!(await put(id, { stamp: now(), data, kind: "career", of: null, name: heads.get(id).name }))) throw new Error("That couldn't be opened. The browser may be out of room.");
+      active = id;
     }
 
     async function rename(id, name) {
@@ -289,13 +272,16 @@
       if (!(await put(id, { stamp: head.stamp, data, kind: head.kind, of: head.of, name: name || null }))) throw new Error("That couldn't be renamed.");
     }
 
-    const remove = (id) => {
+    function remove(id) {
       if (id === active) active = null;
-      return put(id, { stamp: now(), data: null });
-    };
+      return put(id, { stamp: now(), data: null, last: heads.get(id)?.stamp ?? null });
+    }
 
-    /** Every save, the latest first. */
-    const all = () => [...heads.values()].sort((a, b) => b.stamp - a.stamp).map((head) => ({ ...head, playing: head.id === active }));
+    const those = (kind) => [...heads.values()].filter((head) => head.kind === kind).sort((a, b) => b.stamp - a.stamp).map((head) => ({ ...head, playing: head.id === active }));
+    /** Every career, the latest first. */
+    const all = () => those("career");
+    /** Moments kept by hand, from when that was possible. */
+    const relics = () => those("point");
 
     // ---- the backup file
 
@@ -305,7 +291,11 @@
       return JSON.stringify({ app: "BizSim", format: FORMAT, made: new Date().toISOString(), record, saves });
     }
 
-    /** Add what is in a backup to what is here. Nothing here is replaced. Returns { added, already, record }. */
+    /**
+     * Bring back the careers in a backup that aren't here, and those that are further on than here. One that has been
+     * played since stays as it is, even if it was finished or thrown away: a backup is no way round a bad month.
+     * Returns { added, already, record }.
+     */
     async function restore(text) {
       let file = null;
       try {
@@ -315,31 +305,22 @@
       }
       if (file?.app !== "BizSim" || !Array.isArray(file.saves)) throw new Error("That isn't a BizSim backup.");
       if (file.format > FORMAT) throw new Error("That backup is from a newer version of BizSim than this one.");
-      const saves = file.saves.filter((each) => /^[\w-]{1,80}$/.test(each?.id) && each.id !== "career" && ["career", "point"].includes(each.kind) && Number.isFinite(each.stamp) && whole(each.data));
+      const saves = file.saves.filter((each) => /^[\w-]{1,80}$/.test(each?.id) && each.id !== "career" && each.kind === "career" && Number.isFinite(each.stamp) && whole(each.data));
       if (!saves.length) throw new Error("There are no games in that backup.");
       let [added, already] = [0, 0];
-      const moved = new Map(); // careers that had to take a new id
-      for (const { id, kind, of, name, stamp, data } of saves.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "career" ? -1 : 1))) {
-        const here = heads.get(id);
-        const from = typeof of === "string" && /^[\w-]{1,80}$/.test(of) ? of : null;
-        const words = typeof name === "string" ? name.slice(0, 60) : null;
-        // The same moment, or one that was already brought back from this file.
-        if (here?.stamp === stamp || [...heads.values()].some((each) => each.kind === kind && each.stamp === stamp)) {
+      for (const { id, name, stamp, data } of saves.sort((a, b) => a.stamp - b.stamp)) {
+        if (stamp <= (heads.get(id)?.stamp ?? 0) || stamp < (gone.get(id) ?? 0) || id === active) {
           already++;
           continue;
         }
-        const to = here ? newId(kind) : id;
-        if (here && kind === "career") moved.set(id, to);
-        if (!(await put(to, { stamp, data, kind, of: kind === "point" ? moved.get(from) ?? from : null, name: here && kind === "career" ? `${words ?? "Career"} (from a backup)` : words }))) {
-          throw new Error(`There wasn't room for everything: ${added} of ${saves.length} were brought back.`);
-        }
+        if (!(await put(id, { stamp: now(), data, kind: "career", of: null, name: typeof name === "string" ? name.slice(0, 60) : null }))) throw new Error(`There wasn't room for everything: ${added} of ${saves.length} were brought back.`);
         added++;
       }
       const strings = (value) => (Array.isArray(value) ? value.filter((each) => typeof each === "string") : []);
       return { added, already, record: { seen: strings(file.record?.seen), runs: Array.isArray(file.record?.runs) ? file.record.runs : [] } };
     }
 
-    return { load, keep, start, resume, latest, read, mark, open, rename, remove, all, backup, restore, everywhere: () => safe, settled: () => writing ?? Promise.resolve() };
+    return { load, keep, start, resume, latest, read, open, rename, remove, all, relics, backup, restore, everywhere: () => safe, settled: () => writing ?? Promise.resolve() };
   }
 
   globalThis.createStore = createStore;

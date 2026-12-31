@@ -32,16 +32,18 @@
     }
 
     async function chair(run, item, keep) {
-      const chosen = await prepare(run, item);
+      const begun = Boolean(item.now);
+      const chosen = begun ? { people: item.people.map(({ id }) => id) } : await prepare(run, item);
       if (!chosen) return hide();
       effect("door");
       const { line, ponder, ask } = stage(run, run.chairing.titleOf(item), chosen.people);
       const board = make("div", { className: "agenda", "aria-label": "The agenda" });
       root.querySelector(".wall").append(board);
       const draw = () => board.replaceChildren(make("b", {}, `${item.left} minutes left`), make("ol", {}, run.chairing.board(item).map((x) => make("li", { className: x.settled ? "ok" : x.on ? "on" : "" }, x.text, x.settled ? make("small", {}, x.settled.owner ? ` ${x.settled.owner}${x.settled.due ? "" : ", no date"}` : " Nobody's name on it") : null))));
-      let now = run.chairing.begin(item, chosen);
+      let now = begun ? await run.chairing.resume(item) : run.chairing.begin(item, chosen);
       draw();
-      for (let turn = 0; ; turn++) {
+      for (let turn = item.turns; ; turn++) {
+        keep(); // what has been said has been said
         for (const [k, said] of now.lines.entries()) await line(said.who, said.text, { wait: k < now.lines.length - 1 || now.over });
         if (now.over) break;
         if (now.note) root.querySelector(".words").append(make("small", { className: "aside" }, now.note));

@@ -357,22 +357,25 @@
   // ---- the career: the computer, the notebook, the months and the meetings
 
   let lastKept = 0;
+  let lastSent = 0; // to claude.ai, and not only to the browser
   let toKeep = 0;
   let warned = false; // that saving isn't working
   let leaving = false; // for another save: this one has been put away, and mustn't be written over it
   /** Save. Typing asks for it `soon`; everything else happens at once. */
-  function keep(soon = false) {
+  function keep(soon = false, quiet = false, near = false) {
     clearTimeout(toKeep);
     if (!run?.state.month || leaving) return null;
     if (soon) {
-      toKeep = setTimeout(() => keep(), 2500);
+      toKeep = setTimeout(() => keep(false, true), 2500);
       return null;
     }
     lastKept = clock;
-    const written = store.keep("game", snapshot());
+    if (!near) lastSent = clock;
+    const written = store.keep("game", snapshot(), { near });
     written.then((ok) => {
       if (!ok && !warned) say("This game can't be saved in this browser just now. Press K to download a backup.");
       warned = !ok;
+      if (ok && !quiet) saves.blink();
     });
     return written;
   }
@@ -704,10 +707,6 @@
     let saved = null;
     if (asked.resume) try {
       from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
-      if (from?.kind === "point") {
-        await store.open(from.id);
-        from = store.latest();
-      }
       saved = await store.read(from.id);
     } catch {
       offer();
@@ -986,7 +985,7 @@
       if (!desk.typing()) desk.refresh();
       keep();
     });
-    if (clock - lastKept > 60) keep();
+    if (clock - lastKept > 15) keep(false, true, clock - lastSent < 60);
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
     for (const incident of staff.takeIncidents()) run.journal.incident(incident);
@@ -1736,8 +1735,7 @@
     if (start.hidden || leaving || onward) return;
     if (saves.isOpen()) return saves.refresh(); // and the menu when it closes
     const all = store.all();
-    const careers = all.filter(({ kind }) => kind === "career");
-    titleScreen.offer((careers.length ? careers : all).map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
+    titleScreen.offer(all.map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
   }
   addEventListener("resize", titleScreen.resize);
 
