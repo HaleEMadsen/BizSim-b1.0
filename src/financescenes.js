@@ -1,6 +1,5 @@
-// The screens that only the finance career has: a one-on-one across the CFO's desk, something
-// that comes up in the department, and the end of what has been built so far. What happens in
-// them is decided in finance.js.
+// The screens that only the finance career has: a one-on-one across the CFO's desk, and
+// something that comes up in the department. What happens in them is decided in finance.js.
 {
   /** The tools come from scenes.js, which owns the page they're shown on. */
   function createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect }) {
