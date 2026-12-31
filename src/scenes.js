@@ -36,6 +36,8 @@
     const finance = createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect });
     const { reference, advice, motives, ...outside } = createOutsideScenes({ root, show, hide, pressed, stage, portrait, effect });
 
+    const clash = createClashScene({ root, show, hide, pressed, portrait, effect });
+
     /** A new month: the date, the news, and who has come and gone. */
     async function month(run, change) {
       const work = run.open().filter((w) => w.given === change.month);
@@ -43,7 +45,7 @@
       show("card", make("article", {},
         make("p", { className: "over" }, `${run.state.firm} · ${quarterName(change.quarter)}`), make("h2", {}, change.name),
         change.news.length ? make("section", {}, make("h3", {}, "In the papers"), change.news.map((e) => make("p", {}, make("b", {}, `${e.title}. `), e.text))) : null,
-        change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
+        change.departures.length || change.joined || change.occasion ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null, change.occasion ? make("p", {}, `${change.occasion}.`) : null) : null,
         make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") || title.startsWith("One-on-one") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
       root.querySelector("button").focus();
       effect(change.month === 1 ? "paper" : "month");
@@ -331,7 +333,7 @@
       return (await done) === 1;
     }
 
-    return { ...sittings, ...finance, ...outside, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, ...finance, ...outside, clash, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

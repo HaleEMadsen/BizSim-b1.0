@@ -84,6 +84,30 @@ disagreeable and careless may say wild things. The highly strung and careful ask
 Others bargain, cry, go cold, ask why, threaten to talk, or are gracious. No slurs, violence or threats of harm.
 Whoever is let go leaves at the end of the month, and a talk that went badly becomes the talk of the office.
 
+## Small frictions
+
+None of these is a drama, and none falls on the same piece of work as another.
+
+- **Half an instruction.** Some small assignments arrive as a vague line or two. The brief stays hidden until the
+  player asks what it's for, or says back what they think is wanted. The first try can earn full marks and the second fewer;
+  after two the boss writes it all out anyway. The mark counts under Communication, or Judgement in the finance career.
+  How often it happens depends on the boss's style and how organised they are. So does whether they notice by themselves,
+  after four to ten minutes. If they do, it isn't marked. Two months apart at least, nine in a career at most.
+- **A figure that somebody else has.** The brief has a hole in it. The careless forget to send it; the others take a few
+  minutes. A reminder may work, saying why and by when works better, and copying the boss in always works and is remembered.
+  Going to see them works too, unless they can't stand the player. If it still isn't there at the end of the month, the
+  work moves on a month. Trust drops a little only if the player never chased it. Five in a career at most.
+- **"Got a sec?"** In rather more than half of all months, somebody comes by while the computer is open. Who it is and what they want come from
+  their traits: the chatty have a story, the nervous a worry, gossips have gossip, the disorganised want a favour, and the organised may know
+  something useful. Nothing is marked. It moves their regard. Of those told "ten minutes", the outgoing come back. The shy
+  don't, and write later, unless the player goes to see them that month.
+- **Two meetings at once.** Rare: nine months apart at least, four in a career at most, and never in a month with
+  anything bigger in it. The player chooses which to miss and how to say so. The mark counts under Management, or Judgement.
+
+What's going on in the office (`occasions.js`) changes nothing in the marks. About every other month has something: bunting after a
+record quarter, a bake sale, the World Cup when there really was one, pizza and a dark office late in a quarter's last month. There's a notice about it in
+the lobby, and people talk about it. While the company is cutting jobs, there's hardly any.
+
 ## Trouble, and what's in writing
 
 `src/trouble.js` runs it, `src/library/trouble.js` holds the cases, and `src/trail.js` keeps the notes and promises.

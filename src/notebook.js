@@ -77,9 +77,13 @@
       for (const item of run.sidelined.waiting()) nodes.push(make("ul", { className: "list" }, make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(`ease:${item.n}`); } }, make("b", {}, `A favour for ${item.cast.a.name}`), make("small", {}, item.due <= run.state.month ? "This month" : run.ledger.nameOf(item.due)), make("span", {}, `Might know what's behind it: ${run.sidelined.view(item).who.filter((p) => p.here && !p.told).map((p) => p.name).join(", ") || "nobody else"}`)))));
       if (!open.length) nodes.push(make("p", {}, "Nothing. Call it a month from the calendar on your computer, or have a wander."));
       nodes.push(make("ul", { className: "list" }, open.map((w) => {
+        const go = () => { close(); openWork(w.key); };
+        const when = make("small", {}, w.due <= run.state.month ? "This month" : run.ledger.nameOf(w.due));
+        if (run.intent.isVague(w.key)) return make("li", {}, make("button", { type: "button", onclick: go }, make("b", {}, w.title), when, make("span", {}, `Not clear yet. Ask ${run.boss.first} what it's for.`)));
+        const owed = run.waiting.view(w.key);
         const views = Object.keys(run.task(w.key).views ?? {}).filter((dept) => run.headOf(dept) !== run.boss).map((dept) => run.headOf(dept).name);
         const knows = w.kind === "parley" && !w.talks.sit ? run.task(w.key).asks.map((title) => run.holder(title)?.name).filter((name) => name && name !== w.talks.who.name) : [];
-        return make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(w.key); } }, make("b", {}, w.title), make("small", {}, w.due <= run.state.month ? "This month" : run.ledger.nameOf(w.due)), views.length ? make("span", {}, `Has a view: ${views.join(", ")}`) : knows.length ? make("span", {}, `Might know something: ${knows.join(", ")}`) : null, run.task(w.key).clues ? make("span", {}, `${run.task(w.key).dispute ? "Knows how it's counted" : "Worth asking"}: ${run.task(w.key).clues.map(([title]) => run.knower(title)).filter(Boolean).map((p) => p.name).join(", ")}`) : null));
+        return make("li", {}, make("button", { type: "button", onclick: go }, make("b", {}, w.title), when, owed && make("span", {}, `Waiting for a figure from ${owed.p.name}`), views.length ? make("span", {}, `Has a view: ${views.join(", ")}`) : knows.length ? make("span", {}, `Might know something: ${knows.join(", ")}`) : null, run.task(w.key).clues ? make("span", {}, `${run.task(w.key).dispute ? "Knows how it's counted" : "Worth asking"}: ${run.task(w.key).clues.map(([title]) => run.knower(title)).filter(Boolean).map((p) => p.name).join(", ")}`) : null));
       })));
       const owed = run.trail.promises.filter((x) => x.status === "open" && !x.key);
       if (owed.length) nodes.push(make("h3", {}, "You said you would"), ...owed.map((x) => quote({ say: x.text, name: `To ${x.name}`, title: "" })));
