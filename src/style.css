@@ -2358,3 +2358,15 @@ legend {
 #start .shelf {
   flex: 0 1 auto;
 }
+#scene .speech .words {
+  margin-bottom: 8px;
+}
+.room-talk .speech {
+  min-height: min(290px, 42vh);
+}
+#scene .voicebox {
+  margin: 0;
+}
+#scene .mic {
+  margin-top: 8px;
+}

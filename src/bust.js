@@ -207,7 +207,8 @@
     if (look.style === "curly") {
       for (const [x, y, r] of [[29, 32, 8], [35, 21, 9], [47, 16, 9], [59, 17, 9], [69, 25, 9], [74, 38, 7], [25, 43, 7], [44, 24, 6], [57, 25, 6]]) form(oval(x, y, r, r * 0.9), hair, { depth: 3, lit: 1.8 });
     }
-    if (has("messy")) for (const [x, y] of [[36, 13], [57, 10], [68, 15]]) stroke([x, y + 3], [x + 4, y - 3], 1.6, hair[0]);
+    const low = ["cropped", "bun"].includes(look.style) ? 6 : 3; // or it stands up like feathers
+    if (has("messy")) for (const [x, y] of [[36, 13], [57, 10], [68, 15]]) stroke([x, y + 3 + low], [x + 4, y - 3 + low], 1.6, hair[0]);
     if (has("glasses")) for (const x of eyes) {
       const r = oval(x, 48.6, 7, 5.8);
       for (let i = 0; i < r.length; i++) stroke(r[i], r[(i + 1) % r.length], 1, "#2f2320");

@@ -168,6 +168,28 @@ A month or two later it comes back. The able and careful have done it. Others fo
 was theirs, above all if they weren't told by name or no note went round. Some of them blame the player to the CEO. The player can
 send the note as evidence, own the mistake, or deny it, and is believed according to what's in writing.
 
+## Presentations
+
+About once a year, in the second or third quarter, the CEO asks for a presentation to the heads
+of department: usually one a year, now and then two or none. It is due by the end of the next
+month, counts as much as anything in the game, and takes the place of an ordinary assignment.
+The brief names three ideas from the glossary that you must use and be able to explain. They
+are drawn from those you've already met, and whatever you couldn't explain last time is likely
+to come back.
+
+You can make the slides in Google Slides, starting from the game, or bring a PowerPoint or a PDF.
+The game fetches them again just before you go in, shows them on the wall, and sends the first
+eight to Claude as pictures. You can rehearse first, in an empty room, for notes and no marks.
+
+Afterwards three heads each ask something: one wants an idea explained from memory, one goes for
+the weakest step in the argument, and one wants a figure or a consequence. The mark is 55 for the
+argument, 25 for command of the material, 10 for the slides, and 5 each for clarity and brevity.
+How you said it is written up separately: length, pace, padding, a passage said more briefly, and
+how it compares with last time. Words that a microphone misheard don't count.
+
+A surprise or big news may change what's wanted while you're still preparing. A surprise can also
+mean a briefing the same month: two minutes, no slides, two questions. See `src/podium.js`.
+
 ## The CEO's blind spot
 
 Each CEO has one real weakness out of eight (`src/library/flaws.js`), and temperament makes some likelier: dodging conflict, falling

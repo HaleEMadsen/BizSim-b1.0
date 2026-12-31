@@ -34,6 +34,14 @@ saves itself. Press **K** to save a moment you can come back to, switch between 
 download a backup of them all. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
+Meetings, reviews, hard conversations, negotiations and presentations are held face to face.
+In the version on claude.ai, in Chrome, Edge or the Claude desktop app, people speak aloud and
+you can answer aloud: press **Space** to talk, and four seconds of silence end your turn.
+**Voices**, in the corner of the room, changes who sounds like what, or turns them off. You can
+always type instead. About once a year you give a presentation, with slides that you make in
+Google Slides or PowerPoint. There **Space** starts and ends you, and the **left** and **right**
+arrows change the slide. A downloaded copy shows slides from a PDF, and everything is typed.
+
 ## What's where
 
 | Path | What it is |
@@ -61,7 +69,12 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/trail.js`, `src/trailpage.js` | What the player has in writing, and what they've promised |
 | `src/analyst.js`, `src/analystpage.js` | The Chief of Staff's analyst |
 | `src/confidence.js` | How sure the player says they are, and what that's worth |
-| `src/stage.js` | The screen for talking face to face, used by meetings and hard conversations |
+| `src/stage.js` | The screen for talking face to face: who speaks, how they look at you, and your turn to answer, by voice or by hand |
+| `src/rooms.js`, `src/bust.js` | The rooms as seen from your own chair, and the people in them, close up |
+| `src/speech.js` | Voices: which of Claude's four suits whom, and hearing the player |
+| `src/podium.js`, `src/library/capstones.js` | Presentations and briefings: when they come, the questions, the marks |
+| `src/podiumpage.js`, `src/speaking.js`, `src/deck.js` | Their page on the computer, the front of the room, and reading the player's slides |
+| `assets/pdf/` | [pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174, which draws the slides. Apache licence, included |
 | `src/replay.js` | Arguing a decision again after the verdict |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |

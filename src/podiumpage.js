@@ -45,6 +45,7 @@
         say(text, true);
         try {
           await work();
+          say(null);
           fill();
         } catch (error) {
           fill();
