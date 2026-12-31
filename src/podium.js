@@ -7,6 +7,8 @@
   const TALK = { model: "claude-haiku-5-5", modelTier: "quick", effort: "low", cache: false };
   const MARK = { model: "claude-sonnet-5-6", modelTier: "default", effort: "medium", cache: false };
   const PICTURES = 8;
+  // What a CFO would send an apprentice to talk about.
+  const MONEY = ["three-quarters", "growth-engine", "price-rise", "survive", "build-or-buy"];
   const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const read = (text) => JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -35,7 +37,7 @@
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
   /** `state` is plain data in the saved game. The rest is lent by run.js. */
-  function createPodium(state, { ledger, crew, boss, roll, pacing, career, ceo, person, headOf, ask, quarter, situation, post, learnTerms, terms, month, journal }) {
+  function createPodium(state, { ledger, crew, boss, roll, pacing, career, ceo, person, headOf, ask, quarter, situation, post, learnTerms, terms, month, journal, money = false }) {
     state.list ??= [];
     state.grasp ??= {}; // term -> 0, 1 or 2: how well it was explained the last time
     state.years ??= {}; // year -> the months in which it falls due to be asked for
@@ -43,7 +45,8 @@
     const themeOf = (item) => (item.kind === "capstone" ? CAPSTONES.find((c) => c.id === item.theme) : item);
     const titleOf = (item) => (item.kind === "capstone" ? themeOf(item).title : `In two minutes: ${item.title}`);
     const areaOf = (item) => themeOf(item).area;
-    const audience = () => [boss.id, ...["cfo", "coo", "sales", "hr"].map((dept) => headOf(dept).id)];
+    // The CFO is the boss in the finance career, and nobody needs to be in the room twice.
+    const audience = () => [...new Set([boss.id, ...["cfo", "coo", "sales", "hr"].map((dept) => headOf(dept).id)])];
     const minutesOf = (item) => (item.kind === "briefing" ? [0.75, 2] : item.change?.id === "shorter" ? [1.5, 3] : [2.5, 6]);
     const waiting = () => state.list.filter((item) => item.status === "open");
     const briefOf = (item) => {
@@ -53,7 +56,7 @@
 
     // ---- when
 
-    /** Which months of a year have one: usually one, now and then two or none. Never early on. */
+    /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there's only a year of it so far. */
     function monthsOf(year) {
       if (state.years[year]) return state.years[year];
       const d = roll(`podium-${year}`);
@@ -61,7 +64,7 @@
       const start = (year - 1) * 12;
       const early = start + d.int(4, 6);
       const late = start + d.int(7, 8);
-      return (state.years[year] = how < 0.08 ? [] : how < 0.9 ? [d.pick([early, late])] : [early, late]);
+      return (state.years[year] = how < 0.08 && !money ? [] : how < 0.9 ? [d.pick([early, late])] : [early, late]);
     }
 
     /** Is there one in this quarter? Then it can do with one ordinary piece of work fewer. */
@@ -87,7 +90,7 @@
         const d = roll(`capstone-${m}`);
         const weak = career.skills().filter((s) => s.count > 1).sort((a, b) => a.average - b.average)[0]?.area;
         const used = state.list.map((item) => item.theme);
-        const free = CAPSTONES.filter((c) => n >= c.q[0] && n <= c.q[1] && !used.includes(c.id));
+        const free = CAPSTONES.filter((c) => n >= c.q[0] && n <= c.q[1] && !used.includes(c.id) && (!money || MONEY.includes(c.id)));
         const theme = d.weighted(free, (c) => (c.area === weak ? 2 : 1));
         if (theme) {
           const item = { id: state.list.length, kind: "capstone", theme: theme.id, given: m, due: m + 1, status: "open", terms: choose(theme, d), change: null, deck: null };
@@ -99,6 +102,23 @@
       const news = (globalThis.WORLD_EVENTS ?? []).find((e) => e.date === ledger.keyOf(m) && e.size > 1);
       const late = waiting().find((item) => item.kind === "capstone" && item.given < m);
       if (news && late && roll(`podium-news-${m}`).chance(0.45)) alter(late, `the news (${news.title})`, roll(`podium-turn-${m}`));
+      newsflash(m, news);
+    }
+
+    /** Big news, for the finance career, which has no surprises of its own: what does it do to our money? */
+    function newsflash(m, news) {
+      if (!money || !news || quarter() < 2 || waiting().length || state.list.some((item) => item.kind === "briefing" && m - item.given < 6)) return;
+      const hits = Object.values(news.hits).join(" ");
+      const item = {
+        id: state.list.length, kind: "briefing", title: news.title, area: "finance", given: m, due: m, status: "open", terms: news.terms.filter((t) => GLOSSARY[t]).slice(0, 1), change: null, deck: null,
+        brief: `You'll have seen the news. ${news.text}\n\nThe heads have seen it too, and they want to know whether to worry. Go and tell them, in under two minutes and without slides: what has happened, what it does to our money, and what each of them should do about it. "Nothing" is allowed, if you can say why.`,
+        facts: `${news.text} What it means for us: ${hits}`,
+        looks: ["What happened, in the first sentence|happened|this month|this week|yesterday|has|have", "What it does to our money, and through which line|revenue|cost|cash|profit|price|customers|capital|borrow", "How much it matters, honestly|small|little|large|serious|not much|worry|matters", "What they should do, or needn't|you|should|please|nothing|carry on|don't"],
+        ceo: `One sentence of news, one of money, one of instructions. ${hits} Then I'd say how sure I was, because a finance person who's certain about the news is a fortune teller with a payslip.`,
+      };
+      state.list.push(item);
+      learnTerms(item.terms);
+      post({ from: boss.id, subject: `Say a few words: ${news.title}`, kind: "task", podium: item.id, text: item.brief });
     }
 
     /** The job changes while the player is still writing it. Once is enough. */
@@ -149,7 +169,7 @@
 
     const named = (id) => `${person(id).name}, ${person(id).job.title}`;
     const scene = (item) => `A small business software company. ${situation()}
-The CEO's apprentice was asked to present to the heads of department.
+The ${ceo.job ?? "CEO"}'s apprentice was asked to present to the heads of department.
 WHAT WAS ASKED FOR
 ${briefOf(item)}${item.change ? `\nThen it was changed: ${item.change.text}` : ""}
 ${item.facts ? `THE FACTS\n${item.facts}\n` : ""}IDEAS THEY WERE TOLD TO USE AND BE ABLE TO EXPLAIN: ${item.terms.map((t) => `${t} (${GLOSSARY[t]})`).join("; ")}`;
@@ -228,7 +248,7 @@ Answer with one line of JSON: {"say": "..."}` }], TALK);
     function prompt(item, talk, qa, how) {
       const theme = themeOf(item);
       const slides = talk.pages?.length;
-      return `You are ${boss.name}, the CEO, marking a presentation by your apprentice. You are ${ceo.voice}. ${scene(item)}
+      return `You are ${boss.name}, the ${ceo.job ?? "CEO"}, marking a presentation by your apprentice. You are ${ceo.voice}. ${scene(item)}
 
 WHAT YOU THINK YOURSELF
 ${theme.ceo}

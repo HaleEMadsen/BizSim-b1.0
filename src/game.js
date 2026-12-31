@@ -74,8 +74,13 @@
     company.open(choices);
     const seed = saved?.run.seed ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
-    run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null });
+    run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    if (run.finance) {
+      const { at } = rooms.cfo.uses.find(mine);
+      Object.assign(player, { x: at[0], y: at[1], face: "up" });
+      enter("cfo");
+    }
     if (saved) staff.warnings(saved.warnings);
     lastMail = run.state.mail.at(-1)?.id ?? 0;
     for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
@@ -116,11 +121,16 @@
     if (mug) player.mugUntil = clock + 60;
   }
 
+  /** The desk that's the player's own: outside the CEO's door, or the spare one in Finance. */
+  const myRoom = () => (run?.finance ? "cfo" : "executive");
+  const mine = (use) => use.kind === (run?.finance ? "spare-desk" : "my-desk") && rooms[myRoom()].uses.includes(use);
+
   function interact(use) {
     const [ax, ay, w, h] = use.area;
     player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
     if (use.info) openPage(use);
-    else if (use.kind === "my-desk") sitDown();
+    else if (mine(use)) sitDown();
+    else if (use.kind === "my-desk") say("A desk for the CEO's apprentice, with nobody at it. Yours is in Finance, by the printer.");
     else if (use.sit) {
       player.sitting = use;
       use.taken = true; // so no colleague heads for the same seat
@@ -141,9 +151,9 @@
   };
   // Counted when a page is opened, so it is always the company as it stands.
   const staffing = () => ({
-    // One more in the executive office: you.
+    // One more where the player sits.
     departments: Object.entries(NAMES).map(([id, name]) => [
-      name, crew.people.filter((p) => p.job.dept === id).length + (id === "executive" ? 1 : 0),
+      name, crew.people.filter((p) => p.job.dept === id).length + (id === myRoom() ? 1 : 0),
     ]),
     total: Math.max(company.state.headcount, crew.people.length + 1),
     upstairs: Math.max(0, company.state.headcount - crew.people.length - 1),
@@ -211,7 +221,7 @@
     fired.querySelector(".quote").textContent = text;
     fired.querySelector(".reason").textContent = `Reason given: ${reason}.`;
     fired.querySelector(".service").textContent = `Length of service: ${run.state.month} ${run.state.month === 1 ? "month" : "months"}.`;
-    fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
+    fired.querySelector(".signed").textContent = `${by}, ${run.boss.job.title}`;
     desk.close(true);
     notebook.close();
     warroom.close();
@@ -261,13 +271,13 @@
   function officeOf(who) {
     const tip = Math.random() < 0.4 ? run.tipFrom(who) : null;
     const months = run.state.month;
-    const voice = who.job.rank === 4 ? run.blindspot.voice() : "";
+    const voice = who === run.boss ? run.blindspot.voice() : "";
     run.buzz.follow(crew.cases);
     const burning = run.buzz.burning(who);
     return () => ({
       talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
-      standing: run.career.state.level ? `The CEO's former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? "The CEO's new apprentice, who has just started" : `The CEO's apprentice, ${months} months into the job`,
+      standing: run.career.state.level ? `The ${run.ceo.job}'s former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? `The ${run.ceo.job}'s new apprentice, who has just started` : `The ${run.ceo.job}'s apprentice, ${months} months into the job`,
     });
   }
 
@@ -329,7 +339,7 @@
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -342,17 +352,17 @@
 
   /** Straight back to your own desk, from wherever you are. */
   function toDesk(then = null) {
-    const use = rooms.executive.uses.find(({ kind }) => kind === "my-desk");
+    const use = rooms[myRoom()].uses.find(mine);
     if (player.sitting) standUp();
     chat.end();
-    change = { to: "executive", t: 0, done: false, at: use.at, then };
+    change = { to: myRoom(), t: 0, done: false, at: use.at, then };
   }
 
   const notebook = createNotebook({
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item) => toDesk(() => sitDown("work", `podium:${item.id}`)), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item) => toDesk(() => sitDown("work", `podium:${item.id}`)), onOne: (item) => sitWithBoss(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const warroom = createWarroom({
     panel: document.getElementById("warroom"), run: () => run, portrait, places: PLACES_HERE, whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
@@ -451,6 +461,13 @@
     await scenes.word(run, keep);
     canvas.focus();
   }
+  /** Half an hour with the CFO. */
+  async function sitWithBoss(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.oneOnOne(run, item, keep);
+    canvas.focus();
+  }
   async function seeCounsel(item) {
     clearAway();
     if (player.sitting) standUp();
@@ -462,6 +479,8 @@
   async function stopped() {
     const item = run.trouble.pending();
     if (item) await scenes.moment(run, item, keep, google);
+    const odd = run.finance?.pending();
+    if (odd) await scenes.incident(run, odd, keep);
     canvas.focus();
   }
 
@@ -495,10 +514,21 @@
 
   async function nextMonth() {
     const now = run.goOn();
-    if (!now) return theEnd();
+    if (!now) return run.state.phase === "paused" ? rest() : theEnd();
     staff.newRound();
     if (now.departures.length || now.joined) dress();
     await openMonth(now);
+  }
+
+  /** As far as the finance career has been built. The save stays, and so may the player. */
+  async function rest() {
+    if (await scenes.paused(run)) {
+      await keep();
+      return away();
+    }
+    keep();
+    canvas.focus();
+    say("Your work is on your computer. Call it a month from the calendar when you've seen enough.");
   }
 
   async function openMonth(now) {
@@ -525,7 +555,7 @@
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
       const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`)];
-      career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
+      career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
@@ -570,6 +600,7 @@
       }
       await nextMonth();
     }
+    else if (phase === "paused") await rest();
     else if (phase !== "work") await theEnd();
     else if (await shownTheDoor()) {
       await stopped();

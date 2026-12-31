@@ -33,6 +33,7 @@
     const quarterName = (n) => `Year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
 
     const sittings = createSittings({ root, show, hide, pressed, stage, portrait, effect });
+    const finance = createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect });
 
     /** A new month: the date, the news, and who has come and gone. */
     async function month(run, change) {
@@ -42,7 +43,7 @@
         make("p", { className: "over" }, quarterName(change.quarter)), make("h2", {}, change.name),
         change.news.length ? make("section", {}, make("h3", {}, "In the papers"), change.news.map((e) => make("p", {}, make("b", {}, `${e.title}. `), e.text))) : null,
         change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
-        make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
+        make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") || title.startsWith("One-on-one") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
       root.querySelector("button").focus();
       effect(change.month === 1 ? "paper" : "month");
       await done;
@@ -91,7 +92,7 @@
       effect("door");
       for (const { who, text } of plan.lines) await line(who, text);
       for (let asked = 0; asked < 2; asked++) {
-        await line(run.boss.id, asked ? "Anything else?" : "Before we finish: does anybody have a question?", { wait: false });
+        await line(plan.chair ?? run.boss.id, asked ? "Anything else?" : "Before we finish: does anybody have a question?", { wait: false });
         const wanted = await new Promise((resolve) => {
           const box = make("input", { type: "text", maxLength: 300, placeholder: "Your question", "aria-label": "Your question" });
           const to = make("select", { "aria-label": "Whom to ask" }, plan.present.map((id) => make("option", { value: id }, `${run.person(id).name}, ${run.person(id).job.title}`)));
@@ -259,7 +260,7 @@
       const tile = (label, value, note) => make("div", {}, make("small", {}, label), make("b", {}, value), note ? make("small", {}, note) : null);
       const moved = before ? words.average - before.average : 0;
       show("card", make("article", {},
-        make("p", { className: "over" }, quarterName(words.n)), make("h2", {}, promotion ? `Promoted: ${promotion.title}` : warning ? "A formal warning" : words.fired ? "You're fired" : review ? `Your review, year ${words.n / 4}` : "A note from the CEO"),
+        make("p", { className: "over" }, quarterName(words.n)), make("h2", {}, promotion ? `Promoted: ${promotion.title}` : warning ? "A formal warning" : words.fired ? "You're fired" : review ? `Your review, year ${words.n / 4}` : `A note from the ${run.ceo.job}`),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), ...paragraphs(words.note)),
         make("div", { className: "tiles" }, tile("Your average", words.done ? String(words.average) : "Nothing handed in", moved ? `${moved > 0 ? "+" : "\u2212"}${Math.abs(moved)} on last quarter` : ""), tile("Handed in", `${words.done} of ${words.done + words.skipped}`), tile("Company revenue", dollars(q.revenue), `${q.revenue >= q.budget ? "+" : "\u2212"}${percent(Math.abs(q.revenue / q.budget - 1), 1)} on budget`), tile("Net result", dollars(q.net))),
         review ? make("section", { className: "review" }, make("h3", {}, review.overall), make("p", {}, review.summary), make("h4", {}, "What you do well"), make("ul", {}, review.strengths.map((x) => make("li", {}, x))), make("h4", {}, "What to work on"), make("ul", {}, review.improve.map((x) => make("li", {}, x))), make("h4", {}, "With people"), make("p", {}, review.people), review.voices.map((v) => make("blockquote", {}, make("p", {}, v.say), make("footer", {}, `${v.name}, ${v.title}`))), make("h4", {}, "For next year"), make("p", {}, review.goal)) : null, row));
@@ -295,7 +296,7 @@
         make("section", {}, make("h2", {}, "Your five years"), make("div", { className: "tiles" }, tiles.map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
           d.trail.length > 1 ? make("div", { className: "charts" },
             dataChart(d.trail.map((t) => [label(t.n), t.average, `${t.done} handed in`]), { title: "Your average mark, quarter by quarter", range: [0, 100], format: (v) => String(Math.round(v)) }),
-            dataChart(d.trail.map((t) => [label(t.n), t.trust]), { title: "How far the CEO trusted you", range: [0, 100], format: (v) => String(Math.round(v)), mark: d.promotions.map((p) => ({ at: d.trail.findIndex((t) => t.n === p.n), text: "Promoted" })).filter((p) => p.at >= 0) })) : null,
+            dataChart(d.trail.map((t) => [label(t.n), t.trust]), { title: `How far the ${run.ceo.job} trusted you`, range: [0, 100], format: (v) => String(Math.round(v)), mark: d.promotions.map((p) => ({ at: d.trail.findIndex((t) => t.n === p.n), text: "Promoted" })).filter((p) => p.at >= 0) })) : null,
           make("p", { className: "note" }, "Trust follows the work, some way behind. It's the same everywhere."),
           make("h3", {}, "By subject"), bars(d.skills.filter((s) => s.count).map((s) => [s.name, s.average, `${s.count}${s.change === null ? "" : `, ${s.change >= 0 ? "+" : "\u2212"}${Math.abs(s.change)} from early to late`}`]))),
         make("section", { className: "two" }, make("div", {}, make("h2", {}, "To work on: the business"), make("ul", {}, words.technical.map((x) => make("li", {}, x)))), make("div", {}, make("h2", {}, "To work on: people"), make("ul", {}, words.personal.map((x) => make("li", {}, x))))),
@@ -320,7 +321,7 @@
       await done;
     }
 
-    return { ...sittings, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, ...finance, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

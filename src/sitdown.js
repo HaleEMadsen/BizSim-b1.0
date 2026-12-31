@@ -51,7 +51,7 @@ ${s.check ? `THEIR OWN RULES, and how they kept them: ${s.check.list.map((r) => 
       const claude = ask();
       if (!claude) return fallback;
       try {
-        const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company, giving your apprentice (${career.title()}) their yearly review, one to one, across your desk. You are ${voice()}. ${situation()}
+        const { text } = await claude([{ role: "user", content: `You are ${boss.name}, ${boss.job.title} of a small business software company, giving your apprentice (${career.title()}) their yearly review, one to one, across your desk. You are ${voice()}. ${situation()}
 ${facts(s)}
 SO FAR:
 ${s.turns.map((t) => `${t.by === "you" ? "THEM" : "YOU"}: ${t.text}`).join("\n")}

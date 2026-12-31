@@ -4,7 +4,7 @@
 // A workbook is { title, sheets: [{ name, rows, widths, freeze }] }. A cell is a string, a
 // number, null, or { v, f, s }: its value, its formula and one of the STYLES below.
 {
-  const STYLES = ["plain", "title", "head", "note", "int", "share", "total", "usd", "usdTotal", "label", "input", "inputShare", "wrap", "ratio"];
+  const STYLES = ["plain", "title", "head", "note", "int", "share", "total", "usd", "usdTotal", "label", "input", "inputShare", "wrap", "ratio", "inputText", "inputInt", "inputNumber", "inputDecimal"];
   const escape = (text) => String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -23,7 +23,7 @@
       + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("E3EAE0")}${fill("FFF9DB")}</fills>`
       + `<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color auto="1"/></top><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>`
       + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${STYLES.length}">`
-      + [xf(0, 0, 0, 0), xf(0, 1, 0, 0), xf(0, 2, 2, 2, right), xf(0, 3, 0, 0), xf(164, 0, 0, 0), xf(165, 0, 0, 0), xf(164, 2, 0, 1), xf(166, 0, 0, 0), xf(166, 2, 0, 1), xf(0, 2, 0, 0), xf(166, 4, 3, 0), xf(165, 4, 3, 0), xf(0, 0, 0, 0, '<alignment vertical="top" wrapText="1"/>'), xf(167, 0, 0, 0)].join("")
+      + [xf(0, 0, 0, 0), xf(0, 1, 0, 0), xf(0, 2, 2, 2, right), xf(0, 3, 0, 0), xf(164, 0, 0, 0), xf(165, 0, 0, 0), xf(164, 2, 0, 1), xf(166, 0, 0, 0), xf(166, 2, 0, 1), xf(0, 2, 0, 0), xf(166, 4, 3, 0), xf(165, 4, 3, 0), xf(0, 0, 0, 0, '<alignment vertical="top" wrapText="1"/>'), xf(167, 0, 0, 0), xf(0, 4, 3, 0), xf(164, 4, 3, 0), xf(0, 4, 3, 0), xf(2, 4, 3, 0)].join("")
       + `</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   }
 

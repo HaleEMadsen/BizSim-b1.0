@@ -11,11 +11,17 @@
   const AREAS = {
     finance: "Finance and accounting", strategy: "Strategy", market: "Customers and pricing", people: "People",
     management: "Management", law: "Law and ethics", operations: "Operations", communication: "Communication",
+    // And an apprentice in Finance is judged on these.
+    books: "Financial accounting", costs: "Budgets and costs", cash: "Cash and working capital", capital: "Investment and value", conduct: "Judgement and people",
   };
   const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
   const clamp = (value) => Math.max(0, Math.min(100, value));
 
-  function createCareer(ceo, saved = null) {
+  /** What each promotion takes: the quarter from which, the trust, the average over recent work, and how long since the last. */
+  const LADDER = { job: "CEO", levels: LEVELS, bars: [{ from: 5, trust: 63, form: 68, wait: 0 }, { from: 12, trust: 76, form: 76, wait: 6 }], weight: 1 };
+
+  function createCareer(ceo, saved = null, ladder = LADDER) {
+    const { levels, bars, weight } = ladder;
     const state = saved ?? { trust: 44 + ceo.regard * 0.4, level: 0, results: [], warnings: [], promotions: [], moments: [], trail: [], reviews: [], refusals: 0 };
 
     const moment = (n, kind, text) => state.moments.push({ n, kind, text });
@@ -27,12 +33,20 @@
       // Expectations rise with every promotion.
       const expected = 58 + state.level * 5 + ceo.strict;
       const gap = worth - expected;
-      const pull = 0.055 * (0.7 + critical * 0.3) * (gap < 0 ? 1.25 : ceo.trust);
+      const pull = 0.055 * (0.7 + critical * 0.3) * (gap < 0 ? 1.25 : ceo.trust) * weight * (ladder === LADDER ? 1 : 0.7 + size * 0.3);
       state.trust = clamp(state.trust + gap * pull);
       if (worth >= 90 && critical >= 2) moment(n, "good", `"${title}": as good as anyone here could have done.`);
       else if (worth >= 94) moment(n, "good", `"${title}": close to perfect.`);
       else if (worth < 30 && critical >= 2) moment(n, "bad", `"${title}": it mattered, and it went badly.`);
       return worth;
+    }
+
+    /** A second go did better. The record and the trust move by the difference, and no more. */
+    function revise(key, score) {
+      const it = state.results.findLast((r) => r.key === key);
+      if (!it || score <= it.score) return;
+      state.trust = clamp(state.trust + (score - it.score) * 0.055 * (0.7 + it.critical * 0.3) * ceo.trust * weight);
+      it.score = score;
     }
 
     /** Never handed in. Asking to be let off costs less than silence. */
@@ -44,7 +58,12 @@
 
     const inQuarter = (n) => state.results.filter((r) => r.n === n);
     /** The average mark over the last `count` pieces of work, skipped ones counting as nothing. */
-    const form = (count = 12) => mean(state.results.filter((r) => !r.excused).slice(-count).map((r) => r.score));
+    const form = (count = 12) => {
+      const lately = state.results.filter((r) => !r.excused).slice(-count);
+      if (ladder === LADDER) return mean(lately.map((r) => r.score));
+      const heft = lately.reduce((sum, r) => sum + r.size, 0); // two hours' work should count for more than ten minutes'
+      return heft ? lately.reduce((sum, r) => sum + r.score * r.size, 0) / heft : null;
+    };
 
     /**
      * The quarter's over. Returns what the CEO decides: { promotion, warning, fired }. A
@@ -72,11 +91,11 @@
       const settled = n - (last?.n ?? 0);
       const clean = !state.warnings.some((w) => n - w.n < 4);
       const steady = form(14) ?? 0;
-      const bar = state.level === 0 ? { from: 5, trust: 63, form: 68, wait: 0 } : { from: 12, trust: 76, form: 76, wait: 6 };
+      const bar = bars[state.level] ?? bars.at(-1);
       if (state.level < 2 && clean && n >= bar.from && n < 20 && settled >= bar.wait && state.trust >= bar.trust && steady >= bar.form + ceo.strict / 2) {
         state.level++;
         state.pay = null; // the letter's figure, until it has been talked about
-        outcome.promotion = LEVELS[state.level];
+        outcome.promotion = levels[state.level];
         state.promotions.push({ n, title: outcome.promotion.title });
         moment(n, "good", `Promoted to ${outcome.promotion.title}.`);
       }
@@ -97,8 +116,8 @@
     const bar = (n) => Math.max(0, Math.ceil(n / 4) - 1) * 3 + state.level * 3;
 
     return {
-      bar, state, record, skip, closeQuarter, skills, form, inQuarter, moment,
-      title: () => LEVELS[state.level].title, pay: () => state.pay ?? LEVELS[state.level].pay,
+      bar, state, record, revise, skip, closeQuarter, skills, form, inQuarter, moment,
+      title: () => levels[state.level].title, pay: () => state.pay ?? levels[state.level].pay,
     };
   }
 

@@ -6,6 +6,7 @@ A/B test|Showing two versions to similar groups at the same time to see which do
 Access control|Rules about who may see or change what.
 Accessibility|Making something usable by people with disabilities.
 Accountability|One person answers for the result, whoever does the work.
+Accounting equation|What a company owns always equals what it owes plus what belongs to its owners.
 Accounts payable|What we owe suppliers for things already received.
 Accounts receivable|What customers owe us for bills already sent.
 Accrual accounting|Recording income when it's earned and costs when they're incurred, whenever the cash moves.
@@ -15,7 +16,9 @@ Action item|A task with one owner and one date.
 Activation rate|The share of new users who reach the point where the product becomes useful.
 Active listening|Listening to understand, and showing it, before answering.
 Activist investor|An owner who buys a stake in order to push for changes.
+Adjusting entry|An entry at the end of a period that puts income or costs where they belong.
 Agenda|What a meeting is for, in order, sent beforehand.
+Allowance for doubtful accounts|What we expect never to collect from the customers who owe us.
 Americans with Disabilities Act|US law requiring employers and businesses to accommodate disabled people.
 Anchoring|The first number people see pulls every later judgement toward it.
 Apparent authority|When outsiders reasonably believe someone may commit the company, it can be bound by what they say.
@@ -60,7 +63,9 @@ Calibration|How closely stated confidence matches how often one is right.
 Cannibalization|A new product taking sales from an old one of your own.
 Capacity planning|Matching people and machines to the work that will come.
 Capital allocation|Deciding where the company's money goes: growth, purchases, debt or owners.
+Capital asset pricing model|What owners should expect to earn: the safe rate, plus more for how hard the share swings with the market.
 Capital expenditure|Money spent on things that last for years.
+Cash conversion cycle|How many days pass between paying for something and being paid for it.
 Cash flow statement|Where cash came from and went: operations, investing and financing.
 Change control|Checking and recording changes before they go live.
 Change management|Helping people move from an old way of working to a new one.
@@ -117,16 +122,19 @@ Credibility|Being believed, because earlier words came true.
 Crisis communication|Telling people quickly and truthfully what happened and what comes next.
 Cross-selling|Selling existing customers a different product.
 Curb-cut effect|Things made for disabled people often help everyone.
+Current ratio|What can be turned into cash within a year, over what must be paid within a year.
 Customer acquisition cost|Sales and marketing spending divided by the customers it won.
 Customer concentration|How much of revenue rests on a few customers.
 Customer health score|A combined early warning of which customers may leave.
 Customer lifetime value|The profit expected from a customer over the whole relationship.
 Customer retention|Keeping the customers that we already have.
+Cut-off|Making sure that each sale and cost lands in the period it belongs to, and not a day outside it.
 Data breach|Private data seen or taken by someone who shouldn't have it.
 Data governance|Who's responsible for data, its quality and its use.
 Data privacy|People's right to control how data about them is used.
 Data transfer agreement|A contract that lets personal data lawfully cross borders.
 Days sales outstanding|How many days, on average, customers take to pay.
+Debit and credit|The two sides of every entry. Debits add to assets and costs, credits to debts, owners' share and income.
 Debt maturity|When a loan must be repaid.
 Decoy effect|An unattractive third option makes one of the others look better.
 Defence in depth|Several layers of protection, so one failure isn't fatal.
@@ -149,6 +157,7 @@ Disruptive innovation|A simple, cheap entrant that improves until it displaces t
 Diversification|Spreading risk so that no single failure decides everything.
 Divestiture|Selling or closing part of a business.
 Double-loop learning|Questioning the assumptions behind a decision, not only the result.
+Driver-based budget|A budget worked out from a few things that cause the rest, such as customers and prices.
 Dual career ladder|Letting experts advance without becoming managers.
 Dual sourcing|Buying something vital from two suppliers.
 Due diligence|Checking the facts before buying or signing.
@@ -239,6 +248,7 @@ Insider trading|Buying or selling shares on important secret information.
 Integration risk|The danger that a merged company never really joins up.
 Integrative bargaining|Making the deal larger by trading different things, before anybody divides it.
 Intellectual humility|Knowing that you may be wrong, and acting like it.
+Interest cover|How many times over our profit could pay the interest we owe.
 Interest rates|The price of borrowing money.
 Interests, not positions|Asking why somebody wants a thing. What they demand is the position; the reason behind it is the interest.
 Interim management|Someone in charge for a while, until a lasting choice is made.
@@ -246,6 +256,7 @@ Internal and external factors|Strengths and weaknesses are inside. Opportunities
 Internal communication|How a company tells its own people what's going on.
 Internal controls|Checks that prevent and catch errors and theft.
 Internal politics|Who wants what inside a company, and what they'll do to get it.
+Internal rate of return|The yearly rate at which an investment would exactly break even in today's money.
 Intrinsic motivation|Doing something because the work itself is worth it.
 Intrinsic value|What something is worth on its own merits, whatever its price.
 Investment bank|A firm that raises money and arranges purchases for companies, for a fee.
@@ -278,6 +289,7 @@ Macroeconomics|The economy as a whole: growth, prices, jobs and interest.
 Make or buy|Whether to do something yourself or pay another to.
 Management by objectives|Judging people on goals agreed in advance.
 Management layer|A level of bosses between the top and the work.
+Margin of safety|How far sales can fall before we start losing money.
 Marginal analysis|Comparing the next unit's benefit with its cost.
 Marginal benefit|What one more unit adds.
 Marginal cost|What one more unit costs.
@@ -285,6 +297,7 @@ Market cycle|The swing of markets between greed and fear.
 Market entry|How a firm begins in a new country or field.
 Market segmentation|Dividing customers into groups with similar needs.
 Market timing|Trying to buy low and sell high by guessing when.
+Matching principle|Costs belong in the same period as the income they helped to earn.
 Material nonpublic information|Secret facts a reasonable investor would want. You may not trade on them or pass them on.
 Materiality|Whether something's large enough to change a reasonable person's decision.
 Maturity|The date a debt falls due.
@@ -302,6 +315,7 @@ Natural hedge|Earning and spending in the same currency, so changes cancel.
 Negativity bias|Bad news weighing more on us than good.
 Nepotism|Favouring relatives in jobs or contracts.
 Net operating loss|A loss that can be set against future profits to reduce tax.
+Net present value|What an investment adds in today's money, once the wait for each dollar is allowed for.
 Net promoter score|The share who would recommend you, less the share who'd warn others off.
 Net revenue retention|What last year's customers pay now, as a share of what they paid then.
 Network effect|A product becoming more useful as more people use it.
@@ -352,6 +366,7 @@ Post-mortem|Looking back at what happened, to learn from it.
 Pre-mortem|Imagining that a plan has failed, and asking why, before you begin.
 Precedent|An earlier decision that shapes later ones.
 Preferred supplier|One whom you've agreed to use first, in exchange for better terms.
+Prepaid expense|Something paid for and not used up yet, so it's still ours.
 Present value|What future money is worth today.
 Preventive maintenance|Mending things before they break.
 Price anchoring|Showing a high price first so that others seem fair.
@@ -360,6 +375,7 @@ Price elasticity|How strongly sales react when the price changes.
 Price fixing|Rivals agreeing on prices. It's a crime.
 Price tiering|Offering good, better and best at rising prices.
 Price war|Rivals cutting prices in turn until nobody earns.
+Price-volume analysis|Splitting a change in revenue into what came from price and what came from quantity.
 Pricing error|A price published by mistake, which the law may let you correct.
 Primary source|Whoever was there, or the original record.
 Principal-agent problem|When someone acting for you has interests of their own.
@@ -417,6 +433,7 @@ Rule of 40|A software firm's growth rate plus profit margin should reach 40.
 Runway|How many months the cash will last at the present burn.
 Saving face|Leaving someone a way to agree without looking beaten.
 SBI model|Feedback in three steps: situation, behaviour, impact.
+Sensitivity analysis|Changing one assumption at a time to see how much the answer moves.
 SMART goals|Goals that are specific, measurable, achievable, relevant and dated.
 SWOT analysis|Strengths, weaknesses, opportunities and threats.
 Safety drill|Practising an emergency before there is one.
@@ -488,7 +505,9 @@ Tariff|A tax on imports, mostly paid by those who buy them.
 Tax audit|The tax authority checking what you reported.
 Technical debt|Future work created by quick solutions now.
 Technical default|Breaking a loan's rules without missing a payment.
+Terminal value|What a business is worth after the years that we've forecast one by one.
 Theory of constraints|Improve the slowest step. Nothing else matters until you do.
+Three-way match|Paying a bill only when the order, the delivery and the bill all agree.
 Throughput|How much gets finished in a given time.
 Time management|Deciding what deserves your hours.
 Time to productivity|How long before a new person earns their keep.
@@ -503,6 +522,7 @@ Transaction costs|What a deal costs besides its price: searching, haggling, chec
 Transmission mechanism|The steps by which a change in interest rates reaches ordinary life.
 Transparency|Letting people see what's going on, and why.
 Triage|Sorting by urgency when you can't do everything.
+Trial balance|A list of every account, to check that debits and credits come to the same.
 Turnover|The share of staff who leave in a year.
 Two-factor authentication|A password plus a second proof, such as a code.
 Uncertainty|Not knowing the outcome or even the odds.
@@ -525,6 +545,7 @@ Vendor risk|What a supplier's failure would do to you.
 Vesting|Earning shares gradually by staying.
 Viewpoint neutrality|One rule for everyone, whatever their opinion.
 Volatility|How much and how fast a price jumps about.
+Weighted average cost of capital|What a company's money costs, mixing what lenders and owners each expect.
 Whistleblower|Someone who reports wrongdoing from inside.
 White label|A product sold under another company's name.
 Winner's curse|The highest bidder is often the one who overestimated most.
