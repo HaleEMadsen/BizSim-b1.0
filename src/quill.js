@@ -82,13 +82,11 @@
         keep();
         redraw(about);
       };
-      // The threads down the side, and this one's name along the top.
+      // One line along the top: which thread this is. There's nothing to choose from until there's a thread.
       const old = threads.list();
-      const side = make("nav", { className: "threads", "aria-label": "Threads" },
-        make("button", { type: "button", className: "fresh", disabled: !thread, onclick: go(() => threads.begin()) }, "+ New thread"),
-        old.length ? make("ul", {}, old.map((t) => make("li", {}, make("button", { type: "button", className: t === thread ? "on" : "", "aria-current": t === thread ? "true" : null, onclick: go(() => threads.choose(t.id)) }, make("span", {}, t.title), make("small", {}, run.ledger.nameOf(Math.max(1, t.m))))))) : make("p", { className: "note" }, "What you ask is kept here."));
-      const top = make("header", {}, make("h2", {}, thread?.title ?? "New thread"));
-      if (thread && !sure) top.append(make("button", { type: "button", onclick: () => { sure = true; redraw(about); } }, "Delete"));
+      const top = old.length > 0 && make("header", {}, make("select", { "aria-label": "Which thread", onchange: (e) => go(() => (e.target.value ? threads.choose(Number(e.target.value)) : threads.begin()))() },
+        make("option", { value: "", selected: !thread }, "New thread"), old.map((t) => make("option", { value: t.id, selected: t === thread }, `${t.title} (${run.ledger.nameOf(Math.max(1, t.m))})`))));
+      if (thread && !sure) top.append(make("button", { type: "button", onclick: go(() => threads.begin()) }, "New thread"), make("button", { type: "button", onclick: () => { sure = true; redraw(about); } }, "Delete"));
       if (thread && sure) top.append(make("button", { type: "button", className: "sure", onclick: go(() => threads.remove(thread.id)) }, "Delete it for good"), make("button", { type: "button", onclick: go(() => {}) }, "Keep it"));
       const openers = !said.length && make("div", { className: "openers" }, (about ? ABOUT_WORK : OPENERS).map((text) => make("button", { type: "button", onclick: () => ask(text) }, text)));
       if (openers) log.append(openers);
@@ -101,7 +99,9 @@
         trouble.textContent = text;
       };
       const showTray = () => {
+        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
         tray.hidden = !held.length;
+        if (atEnd && said.length) requestAnimationFrame(bottom); // the pictures take their room from the talk above
         tray.replaceChildren(...held.map((item) => make("span", {}, picture(item.url), make("button", { type: "button", "aria-label": "Take this picture out", onclick: () => { held = held.filter((other) => other !== item); showTray(); line.focus(); } }, "×"))));
       };
       async function take(files) {
@@ -152,23 +152,21 @@
       }
 
       const line = make("textarea", {
-        rows: 2, maxLength: 3000, placeholder: "Ask Quill anything, or paste a screenshot", "aria-label": "Ask Quill",
+        rows: 3, maxLength: 3000, placeholder: "Ask Quill anything, or paste a screenshot", "aria-label": "Ask Quill",
         onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } },
         onpaste: (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); take(e.clipboardData.files); } },
       });
       const chooser = make("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true, hidden: true, onchange: () => { take(chooser.files); chooser.value = ""; } });
-      const option = (id, label, title) => make("button", { type: "button", title, "aria-pressed": String(level === id), className: level === id ? "on" : "", onclick(e) { level = id; for (const b of e.target.parentNode.children) { b.className = b === e.target ? "on" : ""; b.setAttribute("aria-pressed", String(b === e.target)); } } }, label);
-      // One box: what's being asked, and under it everything that has to do with asking.
+      // The box keeps its size, and a long question scrolls inside it: the talk above never gets covered.
       const form = make("form", {
         className: "composer", onsubmit(e) {
           e.preventDefault();
           const text = line.value.trim();
           if ((text || held.length) && !waiting.has(thread)) ask(text);
         },
-      }, tray, line, chooser, make("div", { className: "under" },
-        make("button", { type: "button", className: "plain", title: "Show Quill a picture", onclick: () => chooser.click() }, "+ Picture"),
-        make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Quick", "Basic: a quick answer"), option("advanced", "Thinks harder", "Advanced: slower, and better")),
-        make("small", {}, "Enter sends it"), make("button", { type: "submit" }, "Ask")));
+      }, tray, make("div", { className: "asking" }, line, make("button", { type: "submit" }, "Ask")), chooser, make("div", { className: "under" },
+        make("button", { type: "button", className: "link", onclick: () => chooser.click() }, "Add a picture"),
+        make("label", {}, make("input", { type: "checkbox", checked: level === "advanced", onchange: (e) => (level = e.target.checked ? "advanced" : "basic") }), "Think harder (slower)")));
       const whole = make("div", {
         className: "whole",
         ondragover: (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); whole.classList.add("over"); } },
@@ -177,7 +175,7 @@
       }, top,
         about && make("div", { className: "looking" }, make("p", {}, `Quill can see your sheet for "${about.title}", as it stands now. It'll tell you what a line means, why it matters, and roughly where to look. It won't do it for you.`), make("button", { type: "button", onclick: () => toWork(about.key) }, "Back to it")),
         log, trouble, form);
-      put(side, whole);
+      put(whole);
 
       const pending = thread && waiting.has(thread) ? say(`quill-says${waiting.get(thread) ? "" : " thinking"}`, waiting.get(thread)) : null;
       if (said.length) bottom();

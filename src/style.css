@@ -3583,64 +3583,16 @@ legend {
   display: none;
 }
 
-/* ---- Quill: threads down the side, the talk in the middle, and one box to ask in */
+/* ---- Quill: which thread, the talk, and a box to ask in that never changes size */
 .pane.quill {
-  display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
   padding: 0;
   overflow: hidden;
-}
-.quill .threads {
-  min-height: 0;
-  padding: 14px 12px;
-  overflow: auto;
-  border-right: 2px solid #cdb78e;
-  background: #e9dab6;
-}
-.quill .threads ul {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-#desk .quill .threads button {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  padding: 7px 10px;
-  border: 0;
-  background: none;
-  color: #2e1d17;
-  text-align: left;
-}
-#desk .quill .threads li button:hover {
-  background: #dfcb9d;
-}
-#desk .quill .threads li button.on {
-  background: #fff8e2;
-  box-shadow: inset 4px 0 0 #b5622a;
-}
-.quill .threads span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#desk .quill .threads .fresh {
-  border: 2px solid #7a4d33;
-  background: #fff8e2;
-  text-align: center;
-}
-#desk .quill .threads .fresh:disabled {
-  border-color: #cdb78e;
-  background: none;
-  color: #6b422d;
 }
 .quill .whole {
-  --edge: max(24px, calc((100% - 760px) / 2));
+  --edge: max(24px, calc((100% - 960px) / 2));
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 0;
+  height: 100%;
 }
 .quill .whole.over {
   outline: 3px dashed #4f7150;
@@ -3649,27 +3601,23 @@ legend {
 .quill .whole > header {
   display: flex;
   position: static;
+  flex: none;
   gap: 8px;
-  align-items: center;
-  min-height: 52px;
-  padding: 6px 14px 6px 24px;
+  padding: 10px var(--edge);
   border: 0;
   border-bottom: 2px solid #cdb78e;
   background: none;
   pointer-events: auto;
 }
-.quill .whole h2 {
+.quill header select {
   flex: 1;
-  overflow: hidden;
-  font-size: 23px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
 }
 #desk .quill header button,
 #desk .looking button {
   flex: none;
-  min-height: 34px;
-  padding: 2px 12px;
+  min-height: 40px;
+  padding: 2px 14px;
   border-width: 2px;
   background: #e6d6b0;
   color: #2e1d17;
@@ -3680,34 +3628,37 @@ legend {
 }
 .looking {
   display: flex;
+  flex: none;
   gap: 16px;
   align-items: center;
-  padding: 10px 14px 10px 24px;
+  padding: 10px var(--edge);
   border-bottom: 2px solid #b9c6a4;
   background: #e2e6c4;
 }
 #desk .looking p {
-  max-width: none;
   flex: 1;
+  max-width: none;
   margin: 0;
   font-size: 20px;
 }
 .quill .log {
   flex: 1;
   min-height: 0;
-  padding: 22px var(--edge) 10px;
+  padding: 20px var(--edge) 6px;
   overflow: auto;
 }
 .quill .log > div {
   width: fit-content;
-  max-width: min(68ch, 92%);
-  margin: 0 0 16px;
+  max-width: 88%;
+  margin: 0 0 14px;
   padding: 6px 18px 14px;
-  border-radius: 4px;
   background: #fff8e2;
 }
+#desk .quill .log p {
+  max-width: none;
+}
 .quill .log .you-say {
-  max-width: min(56ch, 80%);
+  max-width: 75%;
   margin-left: auto;
   background: #dbe5d3;
 }
@@ -3737,57 +3688,53 @@ legend {
   background: #fff8e2;
 }
 .quill .whole > .note {
-  margin: 0 var(--edge) 8px;
+  flex: none;
+  margin: 6px var(--edge) 0;
 }
 .quill .composer {
-  margin: 4px var(--edge) 20px;
-  border: 2px solid #7a4d33;
-  background: #fff8e2;
+  flex: none;
+  padding: 10px var(--edge) 12px;
 }
-.quill .composer:focus-within {
-  outline: 3px solid #c79a3e;
-  outline-offset: 1px;
+.asking {
+  display: flex;
+  gap: 10px;
 }
-#desk .composer textarea {
-  field-sizing: content;
-  min-height: 62px;
-  max-height: 190px;
-  padding: 11px 16px 4px;
-  border: 0;
-  outline: 0;
-  background: none;
+#desk .asking textarea {
+  flex: 1;
+  min-width: 0;
+  height: 96px;
   resize: none;
+}
+#desk .asking button {
+  flex: none;
+  width: 92px;
 }
 .composer .under {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px 20px;
+  white-space: nowrap;
   align-items: center;
-  padding: 6px 8px 8px;
+  margin-top: 8px;
 }
-.composer .toggle {
-  margin-top: 0;
+#desk .composer .link {
+  margin: 0;
 }
-.composer small {
-  margin-left: auto;
-}
-#desk .composer .under > button {
-  min-height: 36px;
-  padding: 2px 16px;
-  border-width: 2px;
-}
-#desk .composer .under > .plain {
-  border-color: transparent;
-  background: none;
+.composer label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   color: #6b422d;
 }
-#desk .composer .under > .plain:hover {
-  background: #e6d6b0;
+#desk .composer [type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+  margin: 0;
+  accent-color: #31543f;
 }
 .composer .tray {
   display: flex;
   gap: 12px;
-  padding: 14px 16px 0;
+  margin-bottom: 10px;
 }
 .composer .tray[hidden] {
   display: none;
@@ -3812,57 +3759,23 @@ legend {
 }
 @media (max-width: 760px) {
   .pane.quill {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
     padding: 0;
-  }
-  .quill .threads {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 8px;
-    border-right: 0;
-    border-bottom: 2px solid #cdb78e;
-  }
-  .quill .threads ul {
-    display: flex;
-    gap: 6px;
-    margin: 0;
-  }
-  #desk .quill .threads li button {
-    width: 170px;
-  }
-  #desk .quill .threads .fresh {
-    flex: none;
-    width: auto;
-  }
-  .quill .threads small,
-  .composer small {
-    display: none;
   }
   .quill .whole {
     --edge: 12px;
   }
-  .composer .under {
-    gap: 6px;
+  .quill .whole > header {
+    flex-wrap: wrap;
   }
-  #desk .composer .under :is(.plain, .toggle button) {
-    padding: 2px 8px;
+  .quill header select {
+    flex-basis: 100%;
+  }
+  #desk .asking button {
+    width: 64px;
+    padding: 2px;
   }
   .taskbar .clock {
     display: none; /* the desktop's note says what month it is */
-  }
-  .quill .whole > header {
-    padding-left: 12px;
-  }
-  .looking {
-    padding: 8px 12px;
-  }
-  .composer .under > [type="submit"] {
-    margin-left: auto;
-  }
-  .quill .composer {
-    margin-bottom: 12px;
   }
 }
 
