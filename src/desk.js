@@ -1,6 +1,6 @@
-// The computer on the player's desk. Everything to read or hand in is here: post, work, the
-// books, the news, the people, the player's own record, and Quill. It covers the office while
-// it is open, though the clock on a surprise keeps running.
+// The computer on the player's desk: a desktop with an icon for each app, a window for the one
+// that's open, and a bar along the bottom. Everything to read or hand in is here. It covers the
+// office while it is open, though the clock on a surprise keeps running. The pictures are in icons.js.
 {
   const UNITS = { "%": "%", $K: "thousand dollars", $M: "million dollars", $: "dollars", months: "months", weeks: "weeks", days: "days", people: "people", x: "times" };
   const PAY = { 4: [420, 640], 3: [250, 340], 2: [118, 176], 1: [58, 112] };
@@ -27,14 +27,23 @@
    * Open with open(), at an app if one is named.
    */
   function createDesk({ root, run: current, portrait, helper, onHard, onChair, onPodium, onOne, onCounsel, onMonth, onClose, keep, effect, google, onTalks, onOracle, onCrisis }) {
-    let app = "post";
+    let app = "home";
     let viewing = null; // the piece of work or the message open
     let run = null;
     let unfolded = null; // the finished work whose small print is open
+    // The screen: icons on a desktop, one window over them at a time, and a bar along the bottom
+    // with whatever has been opened. `spots` is where each of those was left.
+    let spots = new Map();
+    let spotted = 0; // the month they belong to
     const pane = make("div", { className: "pane", tabIndex: -1 });
-    const side = make("nav", { "aria-label": "Apps" });
+    const home = make("div", { className: "desktop" });
+    const bar = make("div", { className: "titlebar" });
+    const panel = make("section", { className: "window" }, bar, pane);
+    const side = make("nav", { "aria-label": "Open apps" });
     const clock = make("div", { className: "clock" });
-    root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
+    const start = make("button", { type: "button", className: "home", onclick: () => show("home") }, "Desktop");
+    const screen = make("div", { className: "screen" }, home, panel, make("footer", { className: "taskbar" }, start, side, clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")));
+    root.append(screen);
 
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
     const sheets = createSheets({ run: () => run, keep, google, effect, ask: (about) => { shownQuill = about; show("quill"); } });
@@ -46,25 +55,78 @@
     const paper = createTrailPage({ run: () => run, google, keep, show: (name) => show(name) });
     const inbox = createInboxPage({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), badge, keep, effect, actions });
     const wondering = createWondering({ run: () => run, put: (...nodes) => put(...nodes), keep, effect });
+    const money = createWalletPage({ run: () => run, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, effect, facts: (p) => publicFacts(run, p) });
+    // In the order they stand on the desktop, down each column.
     const APPS = [
-      ["post", "Inbox", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["trail", "In writing", () => paper.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
-      ["news", "World news", () => news()], ["people", "People", () => staff()], ["terms", "Glossary", () => terms()], ["record", "My record", () => record()], ["quill", "Quill, the helper", () => quill()],
+      ["post", "Inbox", () => post()], ["work", "Work", () => work()], ["month", "Calendar", () => calendar()], ["files", "Files", () => files.page(viewing, put, heading)], ["books", "The books", () => books()], ["slides", "Slides", () => slides()], ["sales", "Customers", () => customers()], ["people", "People", () => staff()], ["analyst", "Your analyst", () => helped.page(put, heading)], ["quill", "Quill", () => quill()], ["money", "My money", () => money.page(viewing)],
+      ["record", "My record", () => record()], ["news", "World news", () => news()], ["terms", "Glossary", () => terms()], ["trail", "In writing", () => paper.page(put, heading)],
     ];
+    const here = () => APPS.filter(([id]) => (id !== "analyst" || run.analyst.me()) && (id !== "money" || run.wallet));
+    const icon = (id) => appIcon(id, { month: Number(run.ledger.keyOf(run.state.month).slice(5, 7)) });
+    /** What's waiting in an app: a number, or a dot for something new. */
+    function waiting(id) {
+      if (id === "post") return run.unread();
+      if (id === "work") return run.open().length + run.sidelined.waiting().length + run.podium.waiting().length + (run.finance?.waiting().length ?? 0);
+      if (id === "slides") return run.podium.waiting().length;
+      if (id === "analyst") return run.analyst.jobs().filter((job) => job.status === "back").length;
+      return id === "money" && run.wallet.news() ? "$" : 0;
+    }
+    const badgeOf = (id) => { const count = waiting(id); return count ? make("i", { "aria-label": count === "$" ? "You've been paid" : `${count} waiting` }, String(count)) : null; };
 
     function show(name = app, item = null) {
+      const from = app;
+      if (from !== name && from !== "home" && spots.has(from)) spots.set(from, { item: viewing, top: pane.scrollTop });
       app = name;
       viewing = item;
-      const todo = run.open().length + run.sidelined.waiting().length + run.podium.waiting().length + (run.finance?.waiting().length ?? 0);
-      const unread = run.unread();
-      clock.textContent = `${run.state.firm} · ${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
-      side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
-        const count = id === "post" ? unread : id === "work" ? todo : id === "analyst" ? run.analyst.jobs().filter((job) => job.status === "back").length : 0;
-        return make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, onclick: () => show(id) }, label, count ? make("i", {}, String(count)) : null);
-      }));
+      clock.replaceChildren(make("span", {}, run.ledger.nameOf(run.state.month)), make("small", {}, `Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`));
+      const found = here().find(([id]) => id === app);
+      if (!found) app = "home";
+      panel.hidden = app === "home";
+      home.inert = !panel.hidden;
+      start.classList.toggle("on", panel.hidden);
       pane.className = `pane ${app}`;
       pane.replaceChildren();
-      APPS.find(([id]) => id === app)[2]();
+      if (found) {
+        if (!spots.has(app)) spots.set(app, { item: null, top: 0 });
+        bar.replaceChildren(icon(app), make("b", {}, found[1]), make("button", { type: "button", onclick: () => show("home"), "aria-label": "Down to the bar", title: "Down to the bar" }, "\u2013"), make("button", { type: "button", className: "shut", onclick: () => { spots.delete(app); show("home"); }, "aria-label": `Close ${found[1]}`, title: "Close" }, "\u00d7"));
+        found[2]();
+        if (from === "home") panel.animate?.([{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: calm() ? 0 : 110 });
+      }
+      side.replaceChildren(...here().filter(([id]) => spots.has(id)).map(([id, label]) => make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, "aria-label": label, title: label, onclick: () => (id === app ? show(id) : again(id)) }, icon(id), make("span", {}, label), badgeOf(id))));
+      desktop();
       pane.scrollTop = 0;
+      if (!found && from !== "home") (home.querySelector(`[data-app="${from}"]`) ?? home.querySelector("button"))?.focus();
+    }
+    /** An app as it was left. */
+    function again(id) {
+      const { item, top } = spots.get(id);
+      show(id, item);
+      pane.scrollTop = top;
+    }
+    const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let view = ""; // what the wallpaper shows
+    function desktop() {
+      const outside = run.almanac.outside();
+      const now = `${outside.season}/${outside.weather}`;
+      if (view !== now) {
+        view = now;
+        home.querySelector(".wallpaper")?.remove();
+        home.prepend(wallpaper(outside));
+      }
+      const due = run.unfinished();
+      const unread = run.unread();
+      const line = (text, id, item) => make("li", {}, make("button", { type: "button", onclick: () => show(id, item) }, text));
+      const note = make("section", { className: "sticky" }, make("h3", {}, run.ledger.nameOf(run.state.month)),
+        make("ul", {}, unread ? line(`${unread} unread in your inbox`, "post") : null, due.slice(0, 5).map((w) => line(w.title, "work", run.state.work[w.key]?.status === "open" ? w.key : null)), due.length > 5 ? line(`And ${due.length - 5} more`, "work") : null, !due.length ? line("Nothing else is due this month. Call it a month?", "month") : null));
+      const icons = make("div", { className: "icons" }, here().map(([id, label]) => { const button = make("button", { type: "button", onclick: () => show(id) }, make("span", {}, icon(id), badgeOf(id)), label); button.dataset.app = id; return button; }));
+      home.querySelector(".shelf")?.remove();
+      home.append(make("div", { className: "shelf" }, icons, note));
+    }
+    /** One step back: from a window to the desktop, and from there out of the chair. */
+    function stepBack() {
+      if (app === "home") close();
+      else show("home");
     }
     const put = (...nodes) => pane.append(...nodes.flat().filter(Boolean));
     const heading = (text, note) => [make("h2", {}, text), note && make("p", { className: "note" }, note)];
@@ -443,6 +505,14 @@
       put(make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"), make("h2", {}, item.title), ...paragraphs(s.brief), ...outcomeOf(run, portrait, item.result));
     }
 
+    /** What has to be said standing up, and what has been. */
+    function slides() {
+      const talks = standing.list();
+      put(...heading("Slides", talks.open.length ? "Make them in Google Slides or PowerPoint, then come back here to practice and present." : "No presentation is waiting. They come about once a year, and you'll be told in good time."));
+      if (talks.open.length) put(make("ul", { className: "list" }, talks.open));
+      if (talks.past.length) put(make("h3", {}, "Given"), make("ul", { className: "list past" }, talks.past));
+    }
+
     // ---- the calendar
 
     function calendar() {
@@ -607,10 +677,15 @@
     // ---- open and shut
 
     function open(name, item) {
+      const fresh = run !== current();
       run = current();
       root.hidden = false;
-      show(name ?? (run.unread() ? "post" : "work"), item ?? null);
-      if (!pane.contains(document.activeElement)) pane.focus(); // Quill's page is ready to be written on
+      if (fresh || spotted !== run.state.month) spots = new Map();
+      spotted = run.state.month;
+      if (fresh || !name) app = "home";
+      show(name ?? "home", item ?? null);
+      if (!name) home.querySelector(".icons button")?.focus({ focusVisible: false });
+      else if (!pane.contains(document.activeElement)) pane.focus(); // Quill's page is ready to be written on
     }
     function close(quiet = false) {
       root.hidden = true;
@@ -631,9 +706,9 @@
     }
     root.addEventListener("keydown", (e) => {
       e.stopPropagation(); // typing here mustn't walk the apprentice about
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") stepBack();
     });
-    return { open, close, where, back, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); quills.reset(); helper.forget(); } };
+    return { open, close, step: stepBack, where, back, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => { if (root.hidden) return; const top = pane.scrollTop; show(app, viewing); pane.scrollTop = top; }, reset: () => { sheets.reset(); quills.reset(); helper.forget(); money.reset(); } };
   }
 
   /** Look through the post, what people have said about the work, the player's own notes and their conversations. */

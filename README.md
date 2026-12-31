@@ -32,7 +32,10 @@ keeping somebody waiting, or before you break in on someone busy. Mean it, and d
 out. Press **C** to talk to them, or to answer someone who has spoken to you: type in the
 bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the version on
 claude.ai; a downloaded copy only makes small talk, and marks your writing by rule.
-Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
+Press **Enter** at your own desk to sit down at the computer, and **J** for your notebook. It's a desktop, with
+an icon for each app; **Esc** goes back a step, and out of the chair from there.
+**My money** is an app for your own pay: every paycheck with its taxes, what the job is worth in all, what you spend
+and own, and where any job in the building would leave you in thirty years. Nothing at work depends on it. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Press **K** to save a moment you can come back to, switch between careers, or
 download a backup of them all. Click a save, there or on the title screen, and you're in it. You can resign there too, and go straight to the end. Run or hang about, and people notice.
@@ -81,6 +84,9 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/takeaway.js` | One thing to keep and one to fix, for anything marked |
 | `src/quill.js`, `src/skim.js`, `src/places.js` | Quill's threads, skipping what has been read, and the panels on H and F |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
+| `src/icons.js` | The app icons and the farm behind them, drawn in code |
+| `src/wallet.js`, `src/walletpage.js` | The player's own money, and the app that shows it |
+| `src/library/moneyrules.js` | Real federal tax rules and S&P 500 months for 2015 to 2023, and rough costs of living by city. State taxes use 2019's rules throughout |
 | `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
 | `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |
 | `src/trail.js`, `src/trailpage.js` | What the player has in writing, and what they've promised |

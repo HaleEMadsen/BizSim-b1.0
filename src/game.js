@@ -368,15 +368,85 @@
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people, firm: () => run?.state.firm }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: getUp, effect: (kind) => sound.effect(kind),
   });
+  // Getting into the chair and out of it again: { way, use, t, from, chair, then }. While they sit
+  // there the camera leans in, by `lean` from 0 to 1.
+  let seating = null;
+  let lean = 0;
+  const STEP = 0.34; // seconds from beside the desk to the chair
+  const LEAN = 0.38;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  /** Where they stand just before they sit: in front of the chair, behind the desk. */
+  const chairOf = ({ sit: [pose, x, y] }) => [x + (pose === "down" ? 8 : 10), y + 23];
+  function takeSeat(use) {
+    player.sitting = use;
+    use.taken = true;
+    [player.x, player.y] = use.at;
+  }
   function sitDown(app, item) {
     held = [];
     route = null;
     message.hidden = true;
     chat.end();
-    sound.effect("paper");
-    desk.open(app, item);
+    const use = rooms[myRoom()].uses.find(mine);
+    const begin = () => {
+      chat.end();
+      sound.effect("paper");
+      desk.open(app, item);
+    };
+    if (roomId !== myRoom()) return begin();
+    if (still.matches) {
+      takeSeat(use);
+      return begin();
+    }
+    target = null;
+    seating = { way: "down", use, t: 0, from: [player.x, player.y], chair: chairOf(use), then: begin };
+  }
+  /** Push the chair back. Whoever presses a key to walk is on their feet at once. */
+  function getUp() {
+    canvas.focus();
+    if (!player.sitting || !mine(player.sitting)) return;
+    const use = player.sitting;
+    if (still.matches) return leaveSeat();
+    target = null;
+    seating = { way: "up", use, t: 0, from: chairOf(use), chair: use.at };
+  }
+  function leaveSeat() {
+    if (player.sitting) player.sitting.taken = false;
+    player.sitting = null;
+    seating = null;
+  }
+  /** One frame of either. */
+  function moveSeat(dt) {
+    const { way, use, from, chair, then } = seating;
+    seating.t += dt;
+    player.moving = false;
+    if (way === "up" && heldDirection()) {
+      [player.x, player.y] = use.at;
+      return leaveSeat();
+    }
+    const walked = way === "down" ? seating.t / STEP : (seating.t - LEAN) / STEP;
+    if (walked > 0 && walked < 1) {
+      if (player.sitting) {
+        player.sitting.taken = false;
+        player.sitting = null;
+        sound.effect("seat");
+      }
+      const [dx, dy] = [chair[0] - from[0], chair[1] - from[1]];
+      Object.assign(player, { x: from[0] + dx * walked, y: from[1] + dy * walked, moving: true, face: Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down" });
+      player.walked += WALK * dt;
+    } else if (walked >= 1 && way === "up") {
+      [player.x, player.y] = use.at;
+      leaveSeat();
+    } else if (walked >= 1 && !player.sitting) {
+      takeSeat(use);
+      sound.effect("seat");
+    }
+    if (way === "down" && seating.t > STEP + LEAN) {
+      seating = null;
+      then();
+    }
   }
 
   /** Straight back to your own desk, from wherever you are. */
@@ -470,7 +540,8 @@
       pause(true);
     } else if (e.code === "KeyX") {
       const open = shuts();
-      if (open) open.close();
+      if (open === desk) desk.step();
+      else if (open) open.close();
       else if (reading) closePage();
       else if (!scenes.isOpen()) message.hidden = true;
       if (open || reading) stop();
@@ -748,7 +819,7 @@
       closePage();
       return;
     }
-    if (change || task) return;
+    if (change || task || seating) return;
     const colleague = staff.hoverer({ room: roomId, x: player.x, y: player.y });
     if (colleague) {
       say(LINES.hovering());
@@ -781,6 +852,7 @@
   function enter(id, from) {
     roomId = id;
     route = null;
+    if (seating || (player.sitting && run && mine(player.sitting))) leaveSeat();
     task = null;
     chat.end();
     message.hidden = true;
@@ -833,7 +905,7 @@
       return;
     }
     if (desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()) {
-      if (e.code === "Escape") (warroom.isOpen() ? warroom : desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
+      if (e.code === "Escape") { if (desk.isOpen() && !warroom.isOpen()) desk.step(); else (warroom.isOpen() ? warroom : notebook.isOpen() ? notebook : shrine).close(); }
       return;
     }
     running = e.shiftKey;
@@ -931,7 +1003,9 @@
 
   function update(dt) {
     clock += dt;
-    if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
+    // Called away from the computer: they're on their feet by the time anybody looks.
+    if (player.sitting && !seating && !desk.isOpen() && mine(player.sitting)) leaveSeat();
+    if (!message.hidden && clock > message.until && (!player.sitting || desk.isOpen())) message.hidden = true;
     const { sitting } = player;
     Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
@@ -1008,6 +1082,7 @@
       return;
     }
     moveCover(dt);
+    if (seating) return moveSeat(dt);
     player.moving = false;
     const face = heldDirection();
     const distance = (running ? RUN : WALK) * dt;
@@ -1097,6 +1172,15 @@
     };
     view.x = along(room().w, w, player.x);
     view.y = along(room().h, h - bar, player.y - 10) - bar / view.zoom;
+    if (lean > 0) {
+      // Towards the player's own desk, which comes to the middle as it grows.
+      const [x, y] = [player.x, player.y - 14];
+      const ease = lean * lean * (3 - 2 * lean);
+      const [across, down] = [(x - view.x) * view.zoom, (y - view.y) * view.zoom];
+      view.zoom *= 1 + 0.9 * ease;
+      view.x = x - (across + (w / 2 - across) * ease) / view.zoom;
+      view.y = y - (down + (h / 2 - down) * ease) / view.zoom;
+    }
   }
 
   /** Outside the room's walls: the dark timber of the rest of the building. */
@@ -1608,9 +1692,11 @@
   function playerParts() {
     const seat = player.sitting && player.sitting.sit;
     const [pose, x, y, z] = seat || [];
+    const atDesk = seat && mine(player.sitting);
     const parts = seat
       ? [{ y: z, draw: () => drawSeated(player, pose, x, y) }]
-      : [{ y: player.y, draw: () => drawPerson(player) }];
+      : [{ y: seating ? seating.use.sit[3] : player.y, draw: () => drawPerson(player) }]; // behind the desk, on the way to the chair
+    if (atDesk) parts.push({ y: z + (pose === "down" ? 1.5 : 17.5), draw: () => drawWork(player.look, { pose, x, y }, false, true) });
     const head = seat ? [x + 11, y - 1] : [player.x, player.y - 24];
     if (you.greeting) parts.push({ y: 9999, draw: () => drawBubble(...head, "talk") });
     return parts;
@@ -1668,6 +1754,8 @@
     }
     if (!run) return requestAnimationFrame(frame);
     if (fired.hidden && !scenes.isOpen() && !paused) update(dt);
+    const leaning = player.sitting && (seating ? seating.way === "down" : desk.isOpen());
+    lean = still.matches ? 0 : Math.max(0, Math.min(1, lean + ((leaning ? dt : -dt) / LEAN)));
     notebook.update();
     warroom.update();
     shrine.update();
@@ -1751,7 +1839,10 @@
     musicLater();
     await arrive({ resume: true });
     if (run?.seed !== was.seed || run.state.month !== was.month || run.state.phase !== "work") return;
-    if (was.desk) desk.back(was.desk);
+    if (was.desk) {
+      if (roomId === myRoom()) takeSeat(rooms[roomId].uses.find(mine));
+      desk.back(was.desk);
+    }
     say("The game was updated just now. You're where you left off.");
   });
 }
