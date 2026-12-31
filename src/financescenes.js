@@ -13,22 +13,26 @@
       const { finance, boss } = run;
       const talk = finance.begin(item);
       effect("door");
-      const { line, ponder, ask } = stage(run, talk.title, [boss.id]);
+      const room = stage(run, talk.title, [boss.id]);
+      const { line, ponder, ask } = room;
+      const about = `The one-on-one today, "${talk.title}". You asked: ${talk.ask}`;
       for (const text of talk.lines) await line(boss.id, text);
       await line(boss.id, talk.ask, { wait: false });
-      const said = await ask({ placeholder: "Think aloud. It isn't marked. Enter says it", other: "I don't know" });
+      let dodged = null;
+      const said = await ask({ placeholder: "Think aloud. It isn't marked. Enter says it", other: "I don't know", dodge: () => (dodged = run.followup.dodge(boss.id)) });
       ponder(boss.id);
       const { say, view } = await finance.answer(item, said ?? "");
       keep();
-      await line(boss.id, say);
+      await hearOut(room, run, boss.id, dodged ?? say, { about, log: [{ by: "them", text: talk.ask }, { by: "you", text: said ?? "I don't know." }], onSaid: keep });
       await line(boss.id, view);
+      // Their answer stays on the screen, with room under it for the next question.
+      await line(boss.id, "Now you. Ask me anything. About this, about the work, about the job.", { wait: false });
       for (let n = 0; n < talk.most; n++) {
-        await line(boss.id, n ? "Anything else?" : "Now you. Ask me anything. About this, about the work, about the job.", { wait: false });
-        const text = await ask({ placeholder: "Your question. Enter asks it", say: "Ask", other: n ? "That's all. Thank you" : "Nothing today. Thank you", most: 400 });
+        const text = await ask({ placeholder: n ? "Another question, if you have one. Enter asks it" : "Your question. Enter asks it", say: "Ask", other: n ? "That's all. Thank you" : "Nothing today. Thank you", most: 400 });
         if (text === null) break;
         ponder(boss.id);
         const reply = await finance.question(item, text);
-        await line(boss.id, reply.say);
+        await hearOut(room, run, boss.id, reply.say, { about, log: [{ by: "you", text }], stay: !reply.over, onSaid: keep });
         if (reply.over) break;
       }
       const { keep: rule } = finance.close(item);

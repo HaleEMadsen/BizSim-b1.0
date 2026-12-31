@@ -33,11 +33,14 @@
   const mirror = (half) => [...half, ...half.slice().reverse().map(([x, y]) => [100 - x, y])];
   const oval = (cx, cy, rx, ry) => Array.from({ length: 28 }, (_, i) => [cx + rx * Math.cos((i / 14) * Math.PI), cy + ry * Math.sin((i / 14) * Math.PI)]);
 
-  /** `s`: pixels per unit. `pose`: { mouth 0-3, blink, gaze -1..1, down, turn -1..1, mood } */
+  /**
+   * `s`: pixels per unit. `pose`: { mouth 0-3, blink, gaze -1..1, down, turn -1..1, mood, nod }, where
+   * `nod` is how far the head has dipped. With `hand`, it's only the arms, to be laid over the rest.
+   */
   function drawBust(look, s, pose = {}) {
-    const { mouth = 0, blink = false, gaze = 0, down = 0, turn = 0, mood = "calm" } = pose;
+    const { mouth = 0, blink = false, gaze = 0, down = 0, turn = 0, mood = "calm", nod = 0, hand = null, side = 1 } = pose;
     const w = Math.round(100 * s), h = Math.round(125 * s);
-    let lift = 0; // the body is drawn this much higher, so that the neck isn't a giraffe's
+    let lift = -nod; // the body is drawn this much higher, so that the neck isn't a giraffe's
     const grid = new Array(w * h).fill(null);
     const inside = (pts) => {
       const m = new Uint8Array(w * h);
@@ -85,6 +88,11 @@
     const woman = look.woman;
     const f = turn * 4; // how far the features slide when the head turns
 
+    if (hand) {
+      drawArms(hand);
+      return inked();
+    }
+
     // Behind the head.
     if (look.style === "long") form(curve([[50, 13], [72, 20], [79, 42], [80, 70], [84, 92], [70, 99], [30, 99], [16, 92], [20, 70], [21, 42], [28, 20]]), hair, { depth: 7 });
     if (look.style === "bob") form(curve([[50, 13], [73, 20], [80, 42], [79, 66], [70, 73], [30, 73], [21, 66], [20, 42], [27, 20]]), hair, { depth: 7 });
@@ -120,7 +128,7 @@
       for (let i = 1; i < 4; i++) stroke(l[i], l[i + 1], 0.9, coat[1]);
     }
 
-    lift = 0;
+    lift = -nod;
 
     // The head.
     const jaw = woman ? 0 : 2;
@@ -217,18 +225,59 @@
     }
     if (has("glasses")) stroke([eyes[0] + 7, 47.4], [eyes[1] - 7, 47.4], 1, "#2f2320", head);
 
-    // An ink line round the lot.
-    const canvas = document.createElement("canvas");
-    Object.assign(canvas, { width: w + 2, height: h });
-    const ctx = canvas.getContext("2d");
-    const image = ctx.createImageData(w + 2, h);
-    const full = (x, y) => x >= 0 && y >= 0 && x < w && y < h && grid[y * w + x];
-    for (let y = 0; y < h; y++) for (let x = -1; x <= w; x++) {
-      const c = full(x, y) || (full(x - 1, y) || full(x + 1, y) || full(x, y - 1) || full(x, y + 1) ? INK : null);
-      if (c) image.data.set([...hex(c), 255], (y * (w + 2) + x + 1) * 4);
+    return inked();
+
+    /** One hand or two: open, both, point, chin or clasp. */
+    function drawArms(kind) {
+      const flip = (points, k) => (k > 0 ? points : points.map(([x, y]) => [100 - x, y]));
+      const line = (a, b, t, c, k) => stroke(...flip([a, b], k), t, c);
+      const raised = (k, pointing) => {
+        form(flip([[80, 126], [99, 126], [94, 101], [81, 99]], k), coat, { depth: 4 });
+        flat(flip([[80.5, 101], [94, 103], [93.5, 98.5], [81.5, 96.5]], k), "#f3e9cd");
+        const tips = pointing ? [[84, 75]] : [[79, 79.5], [84, 76], [89, 76.5], [94, 80]];
+        for (const [n, tip] of tips.entries()) {
+          const root = pointing ? [85, 89] : [83 + n * 2.7, 88];
+          line(root, tip, 4.6, INK, k);
+          line(root, tip, 3, skin[0], k);
+        }
+        line([83, 93], [77.5, 87], 4.6, INK, k);
+        line([83, 93], [77.5, 87], 3, skin[0], k);
+        form(flip(oval(87, 91.5, 6.6, 6.4), k), [skin[0], skin[1], skin[2]], { depth: 2.5, lit: 1 });
+        if (pointing) for (const x of [87, 90]) line([x, 87], [x, 91], 0.8, skin[3], k);
+      };
+      if (kind === "open" || kind === "point") raised(side, kind === "point");
+      else if (kind === "both") for (const k of [-1, 1]) raised(k, false);
+      else if (kind === "chin") {
+        form(flip([[60, 126], [82, 126], [69, 93], [58, 90]], side), coat, { depth: 4 });
+        flat(flip([[57, 92], [69, 95], [67.5, 90], [58, 87.5]], side), "#f3e9cd");
+        line([64, 80], [69, 66], 4.6, INK, side);
+        line([64, 80], [69, 66], 3, skin[0], side);
+        form(flip(oval(61, 82, 7.4, 6), side), [skin[0], skin[1], skin[2]], { depth: 2.5, lit: 1 });
+        for (const x of [57, 60.5]) line([x, 79], [x + 0.6, 84], 0.8, skin[3], side);
+      } else {
+        for (const k of [-1, 1]) {
+          form(flip([[72, 126], [92, 126], [64, 98], [57, 106]], k), coat, { depth: 4 });
+          flat(flip([[64.5, 97], [57, 105.5], [54.5, 103], [61.5, 95]], k), "#f3e9cd");
+        }
+        form(oval(50, 97, 9.5, 6.6), [skin[0], skin[1], skin[2]], { depth: 2.5, lit: 1 });
+        for (const x of [45, 48.3, 51.7, 55]) stroke([x, 92.5], [x + 0.8, 98.5], 0.9, skin[3]);
+      }
     }
-    ctx.putImageData(image, 0, 0);
-    return canvas;
+
+    /** With an ink line round the lot. */
+    function inked() {
+      const canvas = document.createElement("canvas");
+      Object.assign(canvas, { width: w + 2, height: h });
+      const ctx = canvas.getContext("2d");
+      const image = ctx.createImageData(w + 2, h);
+      const full = (x, y) => x >= 0 && y >= 0 && x < w && y < h && grid[y * w + x];
+      for (let y = 0; y < h; y++) for (let x = -1; x <= w; x++) {
+        const c = full(x, y) || (full(x - 1, y) || full(x + 1, y) || full(x, y - 1) || full(x, y + 1) ? INK : null);
+        if (c) image.data.set([...hex(c), 255], (y * (w + 2) + x + 1) * 4);
+      }
+      ctx.putImageData(image, 0, 0);
+      return canvas;
+    }
   }
   globalThis.drawBust = drawBust;
 }

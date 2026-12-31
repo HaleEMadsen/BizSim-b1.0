@@ -147,7 +147,7 @@
       stage.ponder(n ? qa[n - 1].who : boss.id);
       const q = await podium.question(item, talk, qa);
       await stage.line(q.who, q.text, { wait: false });
-      qa.push({ ...q, answer: (await stage.ask({ placeholder: "Your answer. Enter says it", most: 900, other: "I don't know" })) ?? "I don't know." });
+      qa.push({ ...q, answer: (await stage.ask({ placeholder: "Your answer. Enter says it", most: 900, other: "I don't know", dodge: () => run.followup.dodge(q.who) })) ?? "I don't know." });
       keep();
     }
     stage.ponder(boss.id);
@@ -157,7 +157,7 @@
     delete item.answered;
     keep();
     if (result.score >= 65) effect("quarter");
-    await stage.line(boss.id, result.remark);
+    await hearOut(stage, run, boss.id, result.remark, { about: `Their presentation, "${podium.titleOf(item)}", which has just finished`, onSaid: keep });
     return true;
   }
 

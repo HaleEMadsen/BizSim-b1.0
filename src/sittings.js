@@ -130,22 +130,27 @@
       if (at === "talk") {
         effect("door");
         const s = sitdown.script();
-        const { line, ask, ponder } = stage(run, `${boss.first}'s desk. Your review, year ${n / 4}`, [boss.id]);
+        const room = stage(run, `${boss.first}'s desk. Your review, year ${n / 4}`, [boss.id]);
+        const { line, ask, ponder } = room;
+        const about = `Their yearly review: ${s.goal}`;
         await line(boss.id, s.open);
         await line(boss.id, s.ask, { wait: false });
-        const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours" });
+        const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours", dodge: () => run.followup.dodge(boss.id) });
         ponder(boss.id);
-        await line(boss.id, (await sitdown.own(mine ?? "")).say);
+        await hearOut(room, run, boss.id, (await sitdown.own(mine ?? "")).say, { about, log: [{ by: "you", text: mine ?? "(nothing)" }] });
         for (const text of s.lines) await line(boss.id, text);
         if (s.rules) await line(boss.id, s.rules);
         await line(boss.id, s.goal);
+        let asked = false; // did they end on a question of their own?
         for (let turn = 0; turn < sitdown.most; turn++) {
           if (!turn) await line(boss.id, "That's my side of it. What do you say?", { wait: false });
-          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", other: turn ? "That's all" : "Nothing to add" });
+          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", other: turn ? "That's all" : "Nothing to add", dodge: asked ? () => run.followup.dodge(boss.id) : null });
           if (text === null) break;
           ponder(boss.id);
           const { say, over } = await sitdown.reply(text);
-          await line(boss.id, say, { wait: over });
+          asked = asksBack(say);
+          if (over) await hearOut(room, run, boss.id, say, { about, log: [{ by: "you", text }] });
+          else await line(boss.id, say, { wait: false });
           if (over) break;
         }
         // The one time in the year when it's asked for. Asking and wanting aren't the same.

@@ -91,20 +91,21 @@
 
     async function meeting(run, keep) {
       const plan = run.meeting();
-      const { line, ponder, ask, put, mic, space } = stage(run, plan.title, plan.present);
+      const room = stage(run, plan.title, plan.present);
+      const { line, ponder, ask, put, mic, space } = room;
 
       effect("door");
       for (const { who, text } of plan.lines) await line(who, text);
+      await line(plan.chair ?? run.boss.id, "Before we finish: does anybody have a question?", { wait: false });
       for (let asked = 0; asked < 2; asked++) {
-        await line(plan.chair ?? run.boss.id, asked ? "Anything else?" : "Before we finish: does anybody have a question?", { wait: false });
         const wanted = await new Promise((resolve) => {
-          const box = make("input", { type: "text", maxLength: 300, placeholder: "Your question", "aria-label": "Your question" });
+          const box = make("input", { type: "text", maxLength: 300, placeholder: asked ? "Another question, if you have one" : "Your question", "aria-label": "Your question" });
           const to = make("select", { "aria-label": "Whom to ask" }, plan.present.map((id) => make("option", { value: id }, `${run.person(id).name}, ${run.person(id).job.title}`)));
           const done = (it) => {
             speech.cancel();
             resolve(it);
           };
-          const form = make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) done({ id: Number(to.value), text: box.value.trim().slice(0, 700) }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => done(null) }, "No questions"));
+          const form = make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) done({ id: Number(to.value), text: box.value.trim().slice(0, 700) }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => done(null) }, asked ? "No more questions" : "No questions"));
           const it = mic(box, { send: () => form.requestSubmit() });
           put(it.node, form);
           space(it);
@@ -113,15 +114,15 @@
         if (!wanted) break;
         ponder(wanted.id);
         const { say } = await run.question(plan, wanted.id, wanted.text);
-        await line(wanted.id, say);
+        await hearOut(room, run, wanted.id, say, { about: plan.title, log: [{ by: "you", text: wanted.text }], stay: !asked });
       }
       const { question } = plan;
       await line(question.by, `${question.by === run.boss.id ? "And you, at the end of the table." : "I'd like to hear from the apprentice."} ${question.text}`, { wait: false });
-      const answer = (await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900 })) ?? "";
+      const answer = (await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900, other: null, dodge: () => run.followup.dodge(question.by) })) ?? "";
       ponder(question.by);
       const result = await run.speak(plan, answer);
       keep();
-      await line(question.by, result.reaction);
+      await hearOut(room, run, question.by, result.reaction, { about: `${plan.title}. You asked: ${question.text}`, log: [{ by: "you", text: answer || "(nothing)" }] });
       const [row, done] = pressed("Leave the room");
       show("card", make("article", {}, make("p", { className: "over" }, plan.title), make("h2", {}, "On the way out"), make("div", { className: `mark ${result.score >= 65 ? "good" : result.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(Math.round(result.score))), make("span", {}, result.silent ? "You said nothing" : "Your answer")),
         twoThings(result.silent ? { keep: "", fix: "Say one thing next time, however small. Silence is remembered." } : takeaway({ written: result })), make("h3", {}, "What they were after"), make("p", {}, result.ceo),
@@ -174,7 +175,7 @@
         const scene = await run.hard.watch(item);
         for (const { who, text } of scene.before) await line(who, text);
         await line(scene.cue.who, scene.cue.text, { wait: false });
-        const text = await ask({ placeholder: "They're looking at you. Enter says it", most: 400 });
+        const text = await ask({ placeholder: "They're looking at you. Enter says it", most: 400, other: null, dodge: () => run.followup.dodge(scene.cue.who) });
         ponder(b.who);
         out = await run.hard.aside(item, text ?? "");
         for (const { who, text: words } of out.after) await line(who, words);

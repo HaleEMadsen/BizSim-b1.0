@@ -160,7 +160,8 @@
       now.log.push([1, text]);
       ponder();
       reveal(now.hearing ? null : tells?.of(now.person.who, "thinking"));
-      const { say: line, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
+      const { say: answer, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
+      const line = over && !failed ? settled(answer) : answer; // a last word isn't a question nobody can answer
       if (!offence && !slip && !now.hearing && !topic) onSaid(now.person.who, text);
       if (told || tip) onTold(now.person.who, { told, tip, line });
       // Walking off before they answer doesn't unsay it.
