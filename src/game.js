@@ -205,7 +205,7 @@
     page.replaceChildren();
     add(page, "h2", heading);
     page.classList.toggle("wide", Boolean(chart));
-    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title());
+    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title(), run.boss);
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
