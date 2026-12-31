@@ -443,8 +443,11 @@ main:has(#page.wide:not([hidden])) #hud {
   color: #a5512f;
   font-style: italic;
 }
-.lately ul {
+#page .lately h3,
+#page .lately ul {
   margin: 0;
+}
+.lately ul {
   padding: 0;
   font-size: 17px;
   list-style: none;

@@ -131,7 +131,7 @@
     interrupting: (how) => pick(INTERRUPTING[how]),
     running: ({ temper }) => pick(RUNNING[temper]),
     // The fire alarm, and being counted on the grass.
-    alarm: (outside) => (outside ? "The fire alarm. You\u2019re in the yard already, which is either luck or experience." : "The fire alarm! Leave everything. Go through the lobby and out by the front door, into the yard. F shows the way, and Shift runs."),
+    alarm: (outside) => (outside ? "The fire alarm. You\u2019re in the yard already, which is either luck or experience." : "The fire alarm! Leave everything. Go through the lobby and out by the front door, into the yard. Hold Shift to run."),
     alarmed: (phase) => (phase === "back" ? "Everybody\u2019s on the way back in. Give them a minute." : pick(["Not now. The bell\u2019s going.", "\u201cOutside! We can talk outside!\u201d", "\u201cIs it a drill? It\u2019s a drill. Is it a drill?\u201d"])),
     counted: (how, { who, seconds, all }) => ({
       quick: `${who.name} ticks you off the list first. \u201c${Math.round(seconds)} seconds. Remember this one, everybody.\u201d Everyone\u2019s out after ${all}.`,

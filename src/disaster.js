@@ -13,7 +13,7 @@
       const hit = d.chance(ODDS.disaster.chance);
       const n = d.int(...ODDS.disaster.quarters);
       // A game that was begun before there were disasters may still have one to come.
-      Object.assign(state, { n: hit && n * 3 - 2 > run.month() + 3 ? n : null, status: "coming", sent: 0, answer: null });
+      Object.assign(state, { n: hit && (!run.month() || n * 3 - 2 > run.month() + 3) ? n : null, status: "coming", sent: 0, answer: null });
     }
     const m = state.n ? state.n * 3 - 2 : null;
     if (m) ledger.strike({ n: state.n });

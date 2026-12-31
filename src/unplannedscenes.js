@@ -31,17 +31,17 @@
       hide();
     }
 
-    /** The morning after, a page at a time, and then a folding table in the yard. */
+    /** The morning after, a page at a time, and then the one dry room. */
     async function calamity(run, keep) {
       const s = run.disaster.scene();
       effect("alarm");
       for (const [n, text] of s.pages.entries()) {
-        const [row, on] = pressed(n < s.pages.length - 1 ? "Go on" : "Go out to the yard");
+        const [row, on] = pressed(n < s.pages.length - 1 ? "Go on" : "Go to the one dry room");
         card(s.over, n ? "" : s.title, make("p", { className: "lead" }, text), row);
         focus();
         await on;
       }
-      const { line, put } = stage(run, "A folding table in the yard, nine in the morning", s.present);
+      const { line, put } = stage(run, "The one dry room, nine in the morning", s.present);
       for (const { who, text } of s.lines) await line(who, text);
       await line(s.ask.who, s.ask.text, { wait: false });
       const pick = await new Promise((resolve) => {

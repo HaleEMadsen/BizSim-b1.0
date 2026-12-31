@@ -43,7 +43,7 @@
     },
   ];
 
-  /** Around a folding table in the yard, two hours later. [who, words] */
+  /** Around the table in the one dry room, a few hours later. [who, words] */
   globalThis.DISASTER_TABLE = {
     lines: (x) => [
       ["hr", "Everybody's accounted for. I've rung all of them. Two cried, and one asked whether the deadline still stood."],
@@ -98,8 +98,8 @@
       pick: [["A tested copy in another place, and insurance for what we couldn't survive", 3, "Pay to survive it, not to not notice it."], ["Everything double: we've seen what it costs", 1, "We'd be ready for the last disaster, and too poor for the next."], ["Nothing: it's one in a hundred years", 0, "So was the last one. The river hasn't read the statistics."], ["The insurance alone", 1, "It pays for the building. Nobody insures nineteen days of somebody else's work."]],
       looks: ["how likely times how bad|likel|chance|probab|risk|odds|expected", "what we couldn't survive|surviv|ruin|fatal|worst|afford", "testing the backup|test|practi|drill|backup|copy|recover"],
       views: { coo: "It isn't the copy that costs money. It's knowing that the copy works.", cfo: "I can pay for one big thing or five small ones. I'd like to know which of them keeps me awake.", sales: "Customers ask about it now, in the first meeting. There's a right answer, and it isn't 'trust us'.", hr: "Practise it. People remembered the stairwell because we'd made them stand in it." },
-      ceo: "There are two sorts of loss: the ones that hurt and the ones that finish you. Pay for the second and live with the first. So: a copy in another state, started up from cold every Monday, and insurance for the building. Not two of everything. We could've had that for the price of a printer, and I'd been told so. I had it on a list.",
-      teach: ["Expected value", "Risk management"], basis: "invented" },
+      ceo: "There are two sorts of risk: the ones that hurt and the ones that finish you. Pay for the second and live with the first. So: a copy in another state, started up from cold every Monday, and insurance for whatever would ruin us. Not two of everything. We could've had that for the price of a printer, and I'd been told so. I had it on a list.",
+      teach: ["Expected value", "Risk of ruin"], basis: "invented" },
     { area: P, place: 2, title: "Those who stayed",
       brief: (x) => `There are ${x.c.heads} of us now. Some of those who stayed did three people's jobs for a year. Others kept their heads down and did one, a bit slowly. There's money for something, though not for much. Do I give everybody the same, reward the ones who carried us, or keep it for the rainy day we've just had?`,
       pick: [["Something small for everyone, and something real for those who carried it, with the reason said aloud", 3, "People can bear unequal. What they can't bear is unexplained."], ["The same for all: we were in it together", 1, "It's kind, and three people will notice what it says about their year."], ["Nothing yet. They have jobs, after all", 0, "They'll have them elsewhere by spring."], ["A bonus for the heads, who'll share it out as they see fit", 0, "It'll be seen as fit to keep."]],
