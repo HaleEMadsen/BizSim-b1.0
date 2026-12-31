@@ -581,8 +581,10 @@ test("the more neurotic, the sooner they come, the sharper they are and the less
       const [x, y] = rooms.hr.exits[0].arrive;
       const player = { room: "hr", x: x + 30, y: y + 20, face: "down", moving: false };
       let came = false;
+      const saw = new Set(); // anybody who called in on HR, and may have gone home again
       for (let t = 0; t < 55; t += 0.1) {
         staff.update(0.1, player);
+        for (const p of staff.inRoom("hr")) saw.add(p);
         if (!came && staff.visitor()) seen.wait += t;
         came ||= Boolean(staff.visitor());
         const said = staff.takeRemark();
@@ -592,7 +594,7 @@ test("the more neurotic, the sooner they come, the sharper they are and the less
         seen.temper += staff.visitor().mood?.kind === "irritated" ? 1 : 0;
       }
       seen.regard += Math.min(...staff.people.map((p) => p.who.regard - before.get(p)));
-      assert.ok(staff.people.filter((p) => p.home.room === "cfo" && p.room === "cfo").every((p) => p.who.regard === before.get(p)));
+      assert.ok(staff.people.filter((p) => p.home.room === "cfo" && !saw.has(p)).every((p) => p.who.regard === before.get(p)));
     }
     return { ...seen, temper: seen.temper / seen.remarks };
   };
