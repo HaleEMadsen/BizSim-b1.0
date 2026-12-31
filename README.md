@@ -64,6 +64,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/finbooks.js` | The six large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
 | `src/formula.js`, `src/sheet.js`, `src/sheets.js` | The spreadsheet inside the game: working out formulas, the grid, and tying it to a real Google Sheet |
 | `src/financescenes.js` | The screens for one-on-ones and incidents, and the end of the first year |
+| `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
+| `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
+| `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
 | `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
 | `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |

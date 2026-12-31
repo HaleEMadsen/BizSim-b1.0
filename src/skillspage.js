@@ -24,7 +24,7 @@
     part("Got right since", lessons.filter((x) => x.state === "once"), (x) => `${missed(x)} Then right in ${mark(x.since.at(-1))}, ${when(x.since.at(-1).n)}. Once could be luck.`);
     part("Learned", lessons.filter((x) => x.state === "learned"), (x) => `${missed(x)} Right ${x.since.length} times since.`);
 
-    if (study.length) nodes.push(make("h3", {}, "Worth an evening outside the game"), make("ul", { className: "ideas" }, study.map((x) => make("li", {}, make("b", {}, x.name), x.clep && make("p", {}, `For the CLEP exam in ${x.clep[0]}. It comes under "${x.clep[1]}".`), make("p", {}, `${x.read}${/[.!?]$/.test(x.read) ? "" : "."}`)))), make("p", { className: "note" }, "OpenStax textbooks are free, at openstax.org."));
+    if (study.length) nodes.push(make("h3", {}, "Worth an evening outside the game"), make("ul", { className: "ideas" }, study.map((x) => make("li", {}, make("b", {}, x.name), x.clep && make("p", {}, `For the CLEP exam in ${x.clep[0]}. It comes under this part of it: ${x.clep[1]}.`), make("p", {}, `${x.read}${/[.!?]$/.test(x.read) ? "" : "."}`)))), make("p", { className: "note" }, "OpenStax textbooks are free, at openstax.org."));
     nodes.push(make("p", { className: "note" }, "All by the standards of your first year, so that you can compare. The marks get harder."));
     return nodes;
   }
