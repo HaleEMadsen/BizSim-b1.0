@@ -102,7 +102,7 @@
         const cast = intrigue.cast(crew, dice);
         if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4 || p === spare) || busy.has(cast.a.id)) continue;
         state.used.push(intrigue.id);
-        state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])) });
+        state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])), names: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, { name: p.name, first: p.first }])) });
         return;
       }
     }
@@ -139,7 +139,26 @@
       return seen;
     }
 
-    return { state, add, whoIs, routine, spread, forget, known, vacate, plots, head, ceo };
+    /**
+     * For the debrief: every drama so far, told from outside. `left` holds the ids of those who've
+     * gone, since an older save doesn't say who sat at that desk when it happened.
+     */
+    function reveal(left = []) {
+      return state.plots.filter((plot) => plot.stage && (plot.names || !Object.values(plot.cast).some((id) => left.includes(id)))).map((plot) => {
+        const cast = plot.names ?? castOf(plot);
+        const { stages } = INTRIGUES.find((i) => i.id === plot.id);
+        const lines = stages.slice(0, plot.stage).flatMap((stage) => {
+          const told = (stage.tell ?? []).map(([who, text]) => ({ who, text: text(cast) }));
+          const outside = told.filter(({ text }) => !/\byou(r|rs|rself)?\b/i.test(text));
+          const inside = outside.length ? [] : told.filter(({ who }) => cast[who]).slice(0, 1);
+          return [...outside.map(({ text }) => text), ...inside.map(({ who, text }) => `What ${cast[who].name} knew: \u201c${text}\u201d`), ...(stage.leaves ? [`${cast[stage.leaves].name} left.`] : [])];
+        });
+        const end = !plot.over ? "It was still going on at the end." : plot.stage < stages.length ? "It went no further, because somebody in it left." : null;
+        return { id: plot.id, names: [...new Set(Object.values(cast).slice(0, 2).map(({ name }) => name))], text: [...new Set(lines), ...(end ? [end] : [])].join(" ") };
+      });
+    }
+
+    return { state, add, whoIs, routine, spread, forget, known, vacate, plots, reveal, head, ceo };
   }
 
   globalThis.createKnowledge = createKnowledge;

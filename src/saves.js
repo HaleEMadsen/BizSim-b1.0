@@ -1,5 +1,5 @@
 // The saved games: every career in progress and every moment kept by hand, with the backup
-// file. It opens from the title screen, and with K in the office.
+// file. It opens from the title screen, and with K in the office, where one can also resign.
 {
   /** What a list says about a game, from the game itself. Nothing here may give away how it ends. */
   function aboutGame({ choices, run, about }) {
@@ -7,7 +7,7 @@
       track: choices?.role ?? "ceo",
       when: createLedger(run.history).nameOf(run.month),
       year: Math.ceil(run.month / 12),
-      over: ["over", "fired"].includes(run.phase),
+      over: ["over", "fired", "resigned"].includes(run.phase),
       boss: about?.boss ?? null,
     };
   }
@@ -40,7 +40,7 @@
    * save has been made the one to go on with, `onLeave` to go back to the title screen, and
    * `record` reads or, given one, adds to what earlier careers used up.
    */
-  function createSaves({ panel, button, store, playing: office, game, flush, record, onAsk, onOpen, onClose, onPlay, onLeave, onChange }) {
+  function createSaves({ panel, button, store, playing: office, game, flush, record, onAsk, onOpen, onClose, onPlay, onLeave, onResign, onChange }) {
     let busy = false;
     let asking = null; // the save whose name is being changed, or that's about to be deleted: { id, what }
     let notice = null; // { text, bad }
@@ -111,7 +111,7 @@
       asking = what;
       notice = null;
       fill();
-      (panel.querySelector("li input") ?? panel.querySelector("li p + .row button") ?? panel).focus();
+      (panel.querySelector(".resigning button:last-child") ?? panel.querySelector("li input") ?? panel.querySelector("li p + .row button") ?? panel).focus();
       panel.querySelector("li input")?.select();
     }
 
@@ -160,6 +160,10 @@
         make("h3", {}, "Backup"),
         make("p", {}, store.everywhere() ? "Your saves are on your claude.ai account. A backup is a copy of all of them, in one file." : "Your saves are only in this browser just now. A backup is a copy of all of them, in one file."),
         make("div", { className: "row" }, saves.length ? press("Download a backup", download) : null, press("Restore from a backup", () => file.click()), file),
+        office() && make("h3", {}, "Resign"),
+        office() && (asking?.what === "resign"
+          ? make("div", {}, make("p", {}, "This ends the career for good, today. You go straight to the debrief, where everything is revealed. If you might want it back, save this moment first."), make("div", { className: "row resigning" }, press("Hand in your notice", () => { asking = null; close(); onResign(); }, { className: "danger" }), press("Cancel", () => ask(null))))
+          : make("div", {}, make("p", {}, "End the run now, and get your results as if you'd finished."), make("div", { className: "row" }, press("Resign", () => ask({ what: "resign" }))))),
         office() && make("div", { className: "row" }, press("Leave for the title screen", () => act("Saving", async () => { await flush(); onLeave(); }))),
       ].filter(Boolean));
       panel.scrollTop = top;

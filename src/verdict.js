@@ -1,4 +1,4 @@
-// The end of a run, whether after five years or at the door: how it went, what people made of
+// The end of a run, whether after five years, at the door or by resigning: how it went, what people made of
 // you, what to work on, and what was really happening. The marks and moments come straight
 // from the record. Claude, where there is one, reads the lot and says what the pattern is.
 {
@@ -6,12 +6,16 @@
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
 
   /** Where a career like this one would go next. Taken from trust, form and rank together. */
-  function standing(career, fired, parting, extra = 0) {
+  function standing(career, fired, parting, extra = 0, left = null) {
     const { trust, level } = career.state;
     const form = career.form(200) ?? 0;
     if (parting) return ["Parted by mutual consent", `It's what the letter says. ${parting.reason} You left with ${parting.terms.weeks} weeks' pay. Most people who last have been through it once, and the useful part is that you'll see it coming next time.`];
     if (fired) return ["Shown the door", "Everybody has one job that ended badly. The useful part is being able to say why."];
     const score = trust * 0.45 + form * 0.4 + level * 9 + extra;
+    if (left) {
+      const heading = !left.done ? "You'd handed nothing in, so nobody can say where it was heading." : score > 88 ? "You left as the one they'd have rung first." : score > 74 ? "You were on your way to a department of your own." : score > 60 ? "They'd have kept you, and given you harder things." : score > 46 ? "It was promising, and not yet proved." : "It hadn't come together yet.";
+      return ["Resigned", `You went of your own accord, after ${left.months === 1 ? "one month" : `${left.months} months`}. ${heading}`];
+    }
     if (score > 88) return ["The one they'd ring first", "If this company needed someone to run a part of it tomorrow, your name would be said before the meeting began."];
     if (score > 74) return ["Ready for a department", "You'd be given people to look after, a budget, and somebody watching you closely for six months."];
     if (score > 60) return ["A trusted pair of hands", "They'd keep you, and give you harder things. You're asked for advice, and it's usually taken."];
@@ -34,9 +38,10 @@
     const regards = crew.people.map((p) => p.regard);
     const fired = state.phase === "fired";
     const rules = run.lessons.reckoning();
-    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points);
+    const resigned = state.phase === "resigned";
+    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points, resigned ? { months: state.month, done: done.length } : null);
     return {
-      rank, meaning, parting: state.parting && !run.dismissed ? { ...state.parting, signs: run.sidelined.state.ends.at(-1).signs } : null, fired: fired || Boolean(run.dismissed), title: career.title(), trust: Math.round(career.state.trust), months: state.month,
+      rank, meaning, parting: state.parting && !run.dismissed ? { ...state.parting, signs: run.sidelined.state.ends.at(-1).signs } : null, fired: fired || Boolean(run.dismissed), resigned, title: career.title(), trust: Math.round(career.state.trust), months: state.month,
       average: Math.round(mean(done.map((r) => r.score))), done: done.length, skipped: results.filter((r) => r.skipped && !r.excused).length, excused: results.filter((r) => r.excused).length,
       best: done.slice().sort((a, b) => b.score - a.score || b.critical - a.critical).slice(0, 3), worst: done.slice().sort((a, b) => a.score - b.score).slice(0, 3),
       skills: career.skills(), trail: career.state.trail, moments: career.state.moments, promotions: career.state.promotions, reviews: career.state.reviews,
@@ -59,6 +64,7 @@
   function lessons(d) {
     const technical = [];
     const personal = [];
+    if (!d.done) return { technical: ["Nothing was handed in, so there's nothing to go by. Next time, finish one piece of work before you judge the job, or yourself."], personal: ["Ask one person one question in the first week. It's the cheapest thing you can do here."] };
     const known = d.skills.filter((s) => s.count > 1).sort((a, b) => a.average - b.average);
     if (known[0]) technical.push(`${known[0].name} was your weakest subject, at ${known[0].average} on average over ${known[0].count} pieces of work.${known[0].change > 8 ? " It was improving, though." : ""}`);
     if (d.sums && d.sums.right < 75) technical.push(`You got ${d.sums.right}% of the sums right. Most mistakes in business arithmetic are about what to divide by, so say it in words before you type it.`);
@@ -78,7 +84,7 @@
   /** The verdict: { data, words }. `words` are the CEO's, or the record's without Claude. */
   async function finalVerdict(run) {
     const data = gather(run);
-    const words = { by: "record", letter: `${data.months >= 60 ? "Five years." : `${data.months} months.`} You handed in ${data.done} pieces of work, and they averaged ${data.average} out of 100. ${data.meaning}`, pattern: "", ...lessons(data), next: [] };
+    const words = { by: "record", letter: `${data.months >= 60 ? "Five years." : data.months === 1 ? "One month." : `${data.months} months.`} ${data.done ? `You handed in ${data.done === 1 ? "one piece of work, and it was marked" : `${data.done} pieces of work, and they averaged`} ${data.average} out of 100.` : "You never handed anything in."} ${data.resigned ? data.meaning.slice(data.meaning.indexOf(". ") + 2) : data.meaning}`, pattern: "", ...lessons(data), next: [] };
     const claude = run.ask?.();
     if (claude) {
       try {
@@ -86,7 +92,7 @@
           const w = run.state.work[r.key]?.result?.written;
           return `${r.title} (${AREAS[r.area]}, quarter ${r.n}): ${Math.round(r.score)}${w?.better ? `. Could be better: ${w.better}` : ""}`;
         };
-        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, ${run.boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.
+        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, ${run.boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : data.resigned ? "resigning early, of their own accord. Say what you make of the timing, without sulking" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.
 
 THE RECORD (marks out of 100)
 Rank reached: ${data.title}. Overall: ${data.rank}. Average ${data.average} over ${data.done} pieces of work, ${data.skipped} never handed in.

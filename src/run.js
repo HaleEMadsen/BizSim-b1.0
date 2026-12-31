@@ -1153,9 +1153,17 @@ Answer with one line of JSON and nothing else:
       return out;
     }
 
+    /** The player has had enough. It ends the run where it stands, as being fired does. */
+    function resign() {
+      if (!state.month || ["over", "fired", "resigned"].includes(state.phase)) return false;
+      state.phase = "resigned";
+      career.moment(quarter(), "note", `You resigned, in ${ledger.nameOf(state.month)}.`);
+      return true;
+    }
+
     /** On to the next month, or to the end. */
     function goOn() {
-      if (state.phase === "fired") return null;
+      if (["fired", "resigned"].includes(state.phase)) return null;
       if (last()) {
         state.phase = "over";
         return null;
@@ -1204,7 +1212,7 @@ Answer with one line of JSON and nothing else:
       dealings, finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
-      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, ambitions, aftermath, inbox, outside, exit,
+      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

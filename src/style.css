@@ -1542,7 +1542,9 @@ legend {
   background: #f3e9cd;
 }
 #scene.verdict article {
+  box-sizing: border-box;
   width: min(1060px, 100%);
+  min-width: 0;
 }
 #scene .story,
 #scene details {
@@ -2150,6 +2152,16 @@ legend {
 }
 .replay textarea {
   margin-top: 10px;
+}
+.sealed summary {
+  font-size: 26px;
+}
+.asking form input {
+  flex: 1;
+  min-width: 0;
+}
+.asking .mine {
+  margin-top: 18px;
 }
 #scene details > select {
   width: 100%;

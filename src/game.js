@@ -402,7 +402,7 @@
     },
     onOpen: () => { if (start.hidden) { clearAway(); shrine.close(); } },
     onClose: () => (start.hidden ? canvas.focus() : offer()),
-    onPlay: away, onLeave: away, onChange: () => offer(),
+    onResign: resign, onPlay: away, onLeave: away, onChange: () => offer(),
   });
   const places = createPlaces({
     panel: document.getElementById("places"), rooms, visited: () => run.state.visited, here: () => roomId, go: goTo,
@@ -640,6 +640,16 @@
     return staying;
   }
 
+  /** The player has asked to go, and has been asked if they're sure. Straight to the last page. */
+  async function resign() {
+    if (!run.resign()) return;
+    clearAway();
+    shrine.close();
+    keep();
+    sound.effect("door");
+    await theEnd();
+  }
+
   /** The verdict, and then another go. */
   async function theEnd() {
     if (!run.state.verdict && run.exit.due()) await scenes.leaving(run, keep);
@@ -652,7 +662,16 @@
       store.keep("career", career);
       keep();
     }
-    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1), createReplay({ oracle: createOracle({ ask: () => chat.claude() }) }));
+    const oracle = createOracle({ ask: () => chat.claude() });
+    // This page may be opened again after other careers have ended, so this one isn't always the last.
+    const { rank, months, average } = run.state.verdict.data;
+    const own = career.runs.findLastIndex((r) => r.history === run.ledger.history && r.rank === rank && r.months === months && r.average === average);
+    const earlier = career.runs.filter((_, n) => n !== own);
+    const kept = await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, earlier, createReplay({ oracle }), createDebriefPage({ oracle, keep: () => keep() }));
+    if (kept) {
+      await keep();
+      return away();
+    }
     clearTimeout(toKeep);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
