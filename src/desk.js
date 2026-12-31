@@ -56,7 +56,7 @@
       viewing = item;
       const todo = run.open().length + run.sidelined.waiting().length + run.podium.waiting().length + (run.finance?.waiting().length ?? 0);
       const unread = run.unread();
-      clock.textContent = `${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
+      clock.textContent = `${run.state.firm} · ${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
       side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
         const count = id === "post" ? unread : id === "work" ? todo : id === "analyst" ? run.analyst.jobs().filter((job) => job.status === "back").length : 0;
         return make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, onclick: () => show(id) }, label, count ? make("i", {}, String(count)) : null);

@@ -29,6 +29,16 @@
   // Which history each outlook on the title screen follows. The figures are in ledger.js.
   const HISTORIES = { bear: "cautionary-tale", base: "plodder", bull: "winner" };
 
+  // What the company is called in a game. Invented, and drawn from the seed alone: the same name can
+  // turn up over any of the three histories, so it gives nothing away about which one this is.
+  const FRONTS = ["Bracken", "Thistle", "Larch", "Tallow", "Wren", "Harrow", "Marl", "Pewter", "Fallow", "Quill", "Sorrel", "Hazel", "Ember", "Alder", "Bram", "Cinder", "Dun", "Fen", "Gorse", "Heron", "Kestrel", "Linden", "Moss", "Otter", "Rook", "Sedge", "Teasel", "Umber", "Yarrow", "Flint"];
+  const ENDS = ["mere", "wick", "combe", "garth", "stead", "worth", "holm", "march", "croft", "bourne", "fell", "gate", "low", "ridge"];
+  const KINDS = ["", "", "Software", "Systems", "& Co."];
+  function firmName(seed) {
+    const d = createDice(createRandom(seedFrom(seed, "firm")));
+    return [d.pick(FRONTS) + d.pick(ENDS), d.pick(KINDS)].filter(Boolean).join(" ");
+  }
+
   function createCompany(start = START) {
     const state = structuredClone(start);
     const isGroup = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -129,5 +139,5 @@
     return { state, open, showMonth, ledger: () => ledger, update, closeMonth, moveCard, income, position, quarters };
   }
 
-  Object.assign(globalThis, { createCompany, HISTORIES });
+  Object.assign(globalThis, { createCompany, firmName, HISTORIES });
 }

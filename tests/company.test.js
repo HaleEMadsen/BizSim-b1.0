@@ -2,6 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
+require("../src/rng.js");
+require("../src/epilogue.js");
 require("../assets/ledger.js");
 require("../src/world.js");
 require("../src/ledger.js");
@@ -164,4 +166,12 @@ test("the untidiest, busiest person still has a desk, and the game still starts"
   const owners = seats.map((seat) => ({ room: "cfo", seat, care: 0, load: () => 100 }));
   const desks = createDesks(owners, () => 0.999);
   for (const seat of seats) assert.ok(desks.fullness(seat) <= 1.1);
+});
+
+test("the company's name is invented, varies, and says nothing of which history it is", () => {
+  const names = Array.from({ length: 400 }, (_, seed) => firmName(seed * 7919));
+  assert.ok(new Set(names).size > 250);
+  assert.equal(firmName(7919), names[1], "the same game keeps its name");
+  assert.equal(firmName.length, 1, "it is drawn from the seed and nothing else");
+  for (const { name } of Object.values(EPILOGUE)) assert.ok(!names.some((each) => new RegExp(name, "i").test(each)));
 });
