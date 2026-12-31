@@ -8,7 +8,7 @@
   async function playHaggle({ stage, table, keep, effect = () => {}, practice = false }) {
     const { state: s, kase, them } = table;
     const { env } = s;
-    const { worthOf, figuresIn } = talkParts;
+    const { worthOf, figuresIn } = tableParts;
     let price = ""; // what's typed and not yet said, kept from one turn to the next
     let extras = [];
     let open = false;

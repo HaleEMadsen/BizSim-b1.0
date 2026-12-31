@@ -157,16 +157,16 @@
     const outcomeLine = (work, r) => {
       const { env, sit, who } = work.talks;
       const kase = caseOf(work.id);
-      if (r.deal) return `They agreed ${talkParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : `The limit you had set was ${figureOf(env.limit)}. ${r.broke ? "Counting what was thrown in, that is BEYOND the limit." : "It's within the limit."}`}`;
-      return `There's no deal with ${who.name}. ${{ stormed: "They walked out, feeling insulted.", refused: "They turned down the final offer and left.", left: `The apprentice got up and left. The last thing on the table was ${talkParts.describe(kase, env, sit.ask)}.`, absent: "The apprentice never turned up." }[r.kind]}`;
+      if (r.deal) return `They agreed ${tableParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : `The limit you had set was ${figureOf(env.limit)}. ${r.broke ? "Counting what was thrown in, that is BEYOND the limit." : "It's within the limit."}`}`;
+      return `There's no deal with ${who.name}. ${{ stormed: "They walked out, feeling insulted.", refused: "They turned down the final offer and left.", left: `The apprentice got up and left. The last thing on the table was ${tableParts.describe(kase, env, sit.ask)}.`, absent: "The apprentice never turned up." }[r.kind]}`;
     };
 
     /** The same, said to the player. */
     function yourLine(work, r) {
       const { env, sit, who } = work.talks;
       const kase = caseOf(work.id);
-      if (r.deal) return `You agreed ${talkParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : r.broke ? `Counting what you threw in, that's past the CEO's limit of ${figureOf(env.limit)}.` : `The CEO's limit was ${figureOf(env.limit)}, and you kept to it.`}`;
-      return `There's no deal with ${who.name}. ${{ stormed: "They walked out, insulted.", refused: "They turned down your final offer and left.", left: `You got up and left. The last thing on the table was ${talkParts.describe(kase, env, sit.ask)}.`, absent: "You never turned up." }[r.kind]}`;
+      if (r.deal) return `You agreed ${tableParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : r.broke ? `Counting what you threw in, that's past the CEO's limit of ${figureOf(env.limit)}.` : `The CEO's limit was ${figureOf(env.limit)}, and you kept to it.`}`;
+      return `There's no deal with ${who.name}. ${{ stormed: "They walked out, insulted.", refused: "They turned down your final offer and left.", left: `You got up and left. The last thing on the table was ${tableParts.describe(kase, env, sit.ask)}.`, absent: "You never turned up." }[r.kind]}`;
     }
 
     function conclude(work, r, marked, text) {

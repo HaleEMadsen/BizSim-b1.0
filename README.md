@@ -37,7 +37,8 @@ Press **Enter** at your own desk to use the computer, and **J** for your noteboo
 ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Press **K** to save a moment you can come back to, switch between careers, or
 download a backup of them all. Run or hang about, and people notice.
-The note in the top right corner, or **M**, turns the sound off and on.
+**H** lists the keys, **P** pauses, **F** takes you to a room you've already been in, and **X**
+closes whatever's open. The note in the top right corner, or **M**, turns the sound off and on.
 
 Meetings, reviews, hard conversations, negotiations and presentations are held face to face.
 In the version on claude.ai, in Chrome, Edge or the Claude desktop app, people speak aloud and
@@ -75,6 +76,10 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
 | `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
+| `src/tells.js`, `src/routines.js`, `src/smalltalk.js` | The movements before the words, daily habits and what it means when they break, and small talk that remembers. Their lists are in `src/library/` |
+| `src/almanac.js`, `src/decor.js` | How the office ages: seasons, birthdays, empty desks, good years, and the player's own desk |
+| `src/takeaway.js` | One thing to keep and one to fix, for anything marked |
+| `src/quill.js`, `src/skim.js`, `src/places.js` | Quill's threads, skipping what has been read, and the panels on H and F |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
 | `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
 | `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |

@@ -11,12 +11,12 @@
   function crisisReport(run, portrait, r) {
     const part = (state, ...nodes) => make("div", { className: `part ${state}` }, nodes);
     return [
-      make("div", { className: `mark ${grade(r.score)}` }, make("strong", {}, String(r.score)), make("span", {}, `${span(r.clock)} from the first word to the last${r.late ? ". It was too long" : ""}`)),
+      make("div", { className: `mark ${grade(r.score)}` }, make("strong", {}, String(r.score)), make("span", {}, `${span(r.clock)} from the first word to the last${r.late ? ". It was too long" : ""}`)), twoThings(takeaway({ written: r.written })),
       make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), make("p", {}, r.reaction), make("p", {}, r.ceo)),
       make("section", {}, make("h3", {}, "By the evening"), r.echo.map(([who, text]) => make("p", {}, make("b", {}, `${who}: `), text)), r.bites.length ? make("p", {}, make("b", {}, "What came back: "), r.bites.join(" ")) : null),
       make("section", {}, make("h3", {}, "What you were told, and what was so"), make("div", { className: "parts" }, r.facts.map((f) => part(f.mark >= 0.7 ? "right" : f.mark >= 0.35 ? "nearly" : "wrong", make("b", {}, f.first), !f.right && !f.asked ? make("p", {}, make("b", {}, "In fact: "), f.truth) : null, make("p", {}, `${WORDS[f.stance]}. ${f.note}`))))),
       make("section", {}, make("h3", {}, "What you decided"), make("div", { className: "parts" }, r.picks.map((p) => part(p.points === 3 ? "right" : p.points ? "nearly" : "wrong", make("b", {}, `${p.title}: ${p.text}`), make("p", {}, p.why), p.points < 3 ? make("p", {}, `I'd have picked: ${p.best}.`) : null)))),
-      make("section", {}, make("h3", {}, "What went out in the CEO's name"), make("blockquote", {}, ...paragraphs(r.text || "Nothing.")), r.written.remark ? make("p", {}, r.written.remark) : null, r.written.strong ? make("p", {}, make("b", {}, "Best in it: "), r.written.strong) : null, r.written.better ? make("p", {}, make("b", {}, "To improve: "), r.written.better) : null,
+      make("section", {}, make("h3", {}, "What went out in the CEO's name"), make("blockquote", {}, ...paragraphs(r.text || "Nothing.")), r.written.remark ? make("p", {}, r.written.remark) : null,
         r.written.by === "skim" ? make("p", { className: "note" }, "The words were only checked for what they should mention, because Claude wasn't there to judge them.") : null),
       make("section", {}, make("h3", {}, "How it had happened"), make("p", {}, r.cause)),
       r.real ? make("section", { className: "view" }, make("h3", {}, "In real life"), make("p", {}, r.real)) : null,

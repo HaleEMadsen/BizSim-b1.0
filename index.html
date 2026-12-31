@@ -38,6 +38,7 @@
       </section>
       <section id="chat" aria-label="Conversation" hidden>
         <header><span class="who"></span><button type="button" class="leave" aria-label="End conversation" title="End conversation (Esc)">×</button></header>
+        <p class="tell" aria-live="polite" hidden></p>
         <p class="words" aria-live="polite"></p>
         <form>
           <input type="text" maxlength="240" autocomplete="off" aria-label="Say something" placeholder="Say something. Esc to leave" />
@@ -49,6 +50,8 @@
       <aside id="warroom" tabindex="-1" aria-label="The crisis" hidden></aside>
       <aside id="oracle" tabindex="-1" aria-label="The Oracle" hidden></aside>
       <aside id="saves" tabindex="-1" aria-label="Saved games" hidden></aside>
+      <aside id="places" tabindex="-1" aria-label="Keys" hidden></aside>
+      <div id="paused" role="status" hidden><b>Paused</b><span>P goes on</span></div>
       <section id="desk" aria-label="Your computer" hidden></section>
       <section id="scene" tabindex="-1" hidden></section>
       <p id="message" role="status" hidden></p>
@@ -106,6 +109,9 @@
     <script src="src/library/finance-ideas.js"></script>
     <script src="src/library/finance-work.js"></script>
     <script src="src/library/finance-office.js"></script>
+    <script src="src/library/mannerisms.js"></script>
+    <script src="src/library/routines.js"></script>
+    <script src="src/library/lives.js"></script>
     <script src="src/orgplan.js"></script>
     <script src="src/zip.js"></script>
     <script src="src/papers.js"></script>
@@ -141,13 +147,20 @@
     <script src="src/mentoring.js"></script>
     <script src="src/master.js"></script>
     <script src="src/skills.js"></script>
+    <script src="src/tells.js"></script>
+    <script src="src/routines.js"></script>
+    <script src="src/smalltalk.js"></script>
+    <script src="src/almanac.js"></script>
     <script src="src/run.js"></script>
     <script src="src/epilogue.js"></script>
     <script src="src/verdict.js"></script>
     <script src="src/store.js"></script>
     <script src="src/dom.js"></script>
     <script src="src/saves.js"></script>
+    <script src="src/skim.js"></script>
+    <script src="src/takeaway.js"></script>
     <script src="src/helper.js"></script>
+    <script src="src/quill.js"></script>
     <script src="src/google.js"></script>
     <script src="src/files.js"></script>
     <script src="src/deck.js"></script>
@@ -176,6 +189,8 @@
     <script src="src/privately.js"></script>
     <script src="src/scenes.js"></script>
     <script src="src/chat.js"></script>
+    <script src="src/decor.js"></script>
+    <script src="src/places.js"></script>
     <script src="src/title.js"></script>
     <script src="src/game.js"></script>
   </body>

@@ -163,8 +163,16 @@
       words.classList.remove("thinking");
       words.textContent = "";
       speech.quiet();
-      const aloud = speech.willSpeak();
       phase = "idle";
+      // Read before? Then it's there at once, and there's a way on to whatever's new.
+      const known = Skim.seen(text);
+      if (!known || !wait) Skim.run(false);
+      if (Skim.running()) {
+        words.textContent = text;
+        keys(null);
+        return Promise.resolve();
+      }
+      const aloud = speech.willSpeak();
       return new Promise((resolve) => {
         let at = 0;
         let timer = 0;
@@ -187,7 +195,7 @@
           if (over || more.firstChild) return undefined;
           const next = make("button", { type: "button", className: "next", onclick: go }, "▼");
           next.setAttribute("aria-label", "Next");
-          more.replaceChildren(next);
+          more.replaceChildren(next, ...(known ? [make("button", { type: "button", className: "skip", onclick: () => { Skim.run(true); leave(); } }, "Skip what I've read")] : []));
           return next.focus();
         };
         const go = () => (at < text.length ? finish() : leave());
@@ -213,6 +221,7 @@
         });
         words.parentNode.onclick = (e) => (at < text.length && !e.target.closest("button") ? finish() : null);
         root.focus();
+        if (known) finish();
         if (!aloud) return write(2);
         const late = setTimeout(() => write(2), 5000); // a voice that doesn't come isn't waited for
         speech.say(person(id), text, () => write(0.55)).then((said) => {
@@ -238,6 +247,7 @@
 
     function ponder(id) {
       saying++;
+      Skim.run(false);
       speech.quiet();
       face(id);
       phase = "thinking";
@@ -264,6 +274,7 @@
      * or null if they press the other button, `other`.
      */
     function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", most = 700, patience, hint } = {}) {
+      Skim.run(false);
       return new Promise((resolve) => {
         const done = (text) => {
           speech.cancel();
