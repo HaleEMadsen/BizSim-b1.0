@@ -36,7 +36,7 @@ claude.ai; a downloaded copy only makes small talk, and marks your writing by ru
 Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Press **K** to save a moment you can come back to, switch between careers, or
-download a backup of them all. Run or hang about, and people notice.
+download a backup of them all. You can resign there too, and go straight to the end. Run or hang about, and people notice.
 **H** lists the keys, **P** pauses, **F** takes you to a room you've already been in, and **X**
 closes whatever's open. The note in the top right corner, or **M**, turns the sound off and on.
 
@@ -94,6 +94,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/podiumpage.js`, `src/speaking.js`, `src/deck.js` | Their page on the computer, the front of the room, and reading the player's slides |
 | `assets/pdf/` | [pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174, which draws the slides. Apache licence, included |
 | `src/replay.js` | Arguing a decision again after the verdict |
+| `src/debrief.js`, `src/debriefpage.js` | The sealed file, with everything that was hidden, and questions to the Oracle once a run is over |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |
