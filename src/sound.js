@@ -1,5 +1,5 @@
 // All the sound, made on the spot with Web Audio: a slow coffee shop trio, the hum of
-// the room you are in, and a few small effects. There are no audio files.
+// the room you are in, other people's conversations, and small effects. There are no audio files.
 {
   const BEAT = 60 / 76; // seconds
   const BAR = BEAT * 4;
@@ -116,6 +116,7 @@
   function createSound() {
     let ctx = null;
     let band, master, music, tone, murmur;
+    let local = null; // everything that belongs to the room the player is in
     let muted = false;
     let room = "executive";
     let nextBar = 0;
@@ -183,6 +184,7 @@
         nextBar += BAR;
       }
       while (nextSmall < now + 0.2) nextSmall = smallSounds(Math.max(nextSmall, now));
+      babble(now);
     }
 
     /** Keyboards, the fire, a cup set down: whatever this room has. Returns when to look again. */
@@ -193,12 +195,14 @@
       if (fire && Math.random() < 0.5)
         band.hiss(at, { freq: 900 + Math.random() * 2500, q: 2, level: 0.01 + Math.random() * 0.03, length: 0.03, to: master });
       if (room === "break" && Math.random() < 0.012) clink(at);
+      if (room === "break" && Math.random() < 0.008) // the tap has needed a washer for years
+        band.tone(at, { freq: 900, bend: 1500, level: 0.01, length: 0.05, to: master });
       return at + 0.07 + Math.random() * 0.12;
     }
 
-    function clink(at) {
+    function clink(at, to = master) {
       for (const freq of [2637, 3951])
-        band.tone(at, { freq, level: 0.012, length: 0.25, to: master });
+        band.tone(at, { freq, level: 0.012, length: 0.25, to });
     }
 
     function enter(id) {
@@ -206,61 +210,185 @@
       if (!ctx) return;
       const { music: level, bright, murmur: voices } = ROOMS[id];
       const now = ctx.currentTime;
+      const before = local;
+      before?.gain.setTargetAtTime(0, now, 0.06);
+      setTimeout(() => before?.disconnect(), 1000);
+      local = ctx.createGain();
+      local.connect(master);
+      talkers = [];
       music.gain.setTargetAtTime(level * 1.9, now, 0.4);
       tone.frequency.setTargetAtTime(bright, now, 0.4);
       murmur.gain.setTargetAtTime(voices, now, 0.4);
     }
 
     const EFFECTS = {
-      door(at) {
-        band.hiss(at, { freq: 260, q: 1, level: 0.12, length: 0.16, to: master });
-        band.tone(at + 0.07, { freq: 130, bend: 80, level: 0.08, length: 0.12, to: master });
+      // The latch, a breath of hinge, and the door meeting its frame.
+      door(at, to) {
+        band.hiss(at, { freq: 2100, q: 4, level: 0.05, length: 0.03, to });
+        band.tone(at + 0.03, { type: "triangle", freq: 310, bend: 390, level: 0.006, attack: 0.08, length: 0.24, to });
+        band.hiss(at + 0.05, { freq: 420, q: 0.8, level: 0.025, attack: 0.12, length: 0.3, to });
+        band.hiss(at + 0.36, { freq: 240, q: 1, level: 0.11, length: 0.14, to });
+        band.tone(at + 0.37, { freq: 125, bend: 78, level: 0.07, length: 0.13, to });
+        band.hiss(at + 0.4, { freq: 1700, q: 4, level: 0.03, length: 0.03, to });
       },
-      slide(at) {
-        band.hiss(at, { freq: 180, q: 0.9, level: 0.1, attack: 0.08, length: 0.4, to: master });
+      slide(at, to) {
+        band.hiss(at, { freq: 180, q: 0.9, level: 0.1, attack: 0.08, length: 0.4, to });
       },
-      hello(at) {
-        band.tone(at, { type: "triangle", freq: 330, bend: 392, level: 0.035, attack: 0.02, length: 0.12, to: master });
-        band.tone(at + 0.13, { type: "triangle", freq: 392, bend: 330, level: 0.03, attack: 0.02, length: 0.16, to: master });
+      hello(at, to) {
+        band.tone(at, { type: "triangle", freq: 330, bend: 392, level: 0.035, attack: 0.02, length: 0.12, to });
+        band.tone(at + 0.13, { type: "triangle", freq: 392, bend: 330, level: 0.03, attack: 0.02, length: 0.16, to });
       },
-      bump(at) {
-        band.hiss(at, { freq: 200, q: 1, level: 0.16, length: 0.09, to: master });
+      bump(at, to) {
+        band.hiss(at, { freq: 200, q: 1, level: 0.16, length: 0.09, to });
       },
-      step(at) {
-        band.hiss(at, { freq: 420, q: 1.4, level: 0.028, length: 0.05, to: master });
+      step(at, to) {
+        band.hiss(at, { freq: 420, q: 1.4, level: 0.028, length: 0.05, to });
       },
-      coffee(at) {
-        band.hiss(at, { freq: 1500, level: 0.035, attack: 0.6, length: 4.6, to: master });
-        band.tone(at, { type: "triangle", freq: 98, level: 0.03, attack: 0.3, length: 4.4, to: master });
+      // A mug set down, the machine grumbling, and the last drips.
+      coffee(at, to) {
+        clink(at, to);
+        band.hiss(at + 0.3, { freq: 1500, level: 0.035, attack: 0.6, length: 4.3, to });
+        band.tone(at + 0.3, { type: "triangle", freq: 98, level: 0.03, attack: 0.3, length: 4.1, to });
+        for (const wait of [4.3, 4.62, 5.1]) band.tone(at + wait, { freq: 820, bend: 1350, level: 0.014, length: 0.06, to });
       },
-      sink(at) {
-        band.hiss(at, { freq: 3000, q: 0.5, level: 0.035, attack: 0.2, length: 3.8, to: master });
+      sink(at, to) {
+        band.hiss(at, { freq: 3000, q: 0.5, level: 0.035, attack: 0.2, length: 3.8, to });
       },
-      microwave(at) {
-        band.tone(at, { type: "triangle", freq: 120, level: 0.05, attack: 0.1, length: 5.8, to: master });
-        for (const wait of [0, 0.35]) band.tone(at + 5.9 + wait, { freq: 1760, level: 0.03, length: 0.25, to: master });
+      microwave(at, to) {
+        band.hiss(at, { freq: 700, q: 1.5, level: 0.05, length: 0.06, to });
+        band.tone(at, { type: "triangle", freq: 120, level: 0.05, attack: 0.1, length: 5.8, to });
+        for (const wait of [0, 0.35]) band.tone(at + 5.9 + wait, { freq: 1760, level: 0.03, length: 0.25, to });
       },
-      print(at) {
-        band.hiss(at, { freq: 900, q: 2, level: 0.022, attack: 0.1, length: 0.9, to: master });
-        for (let n = 0; n < 4; n++) band.tone(at + n * 0.2, { type: "square", freq: n % 2 ? 150 : 170, level: 0.005, length: 0.12, to: master });
+      // The seal gives, a bottle or two shifts, and it shuts again.
+      fridge(at, to) {
+        band.hiss(at, { freq: 650, q: 1.2, level: 0.06, attack: 0.02, length: 0.12, to });
+        band.tone(at + 0.1, { type: "triangle", freq: 100, level: 0.02, attack: 0.3, length: 2.6, to });
+        for (const [wait, freq] of [[1.1, 1870], [1.24, 2240]]) band.tone(at + wait, { freq, level: 0.008, length: 0.12, to });
+        band.hiss(at + 2.7, { freq: 190, q: 1, level: 0.1, length: 0.16, to });
       },
-      jam(at) {
-        band.hiss(at, { freq: 500, q: 1.5, level: 0.05, length: 0.3, to: master });
-        for (const wait of [0.35, 0.65]) band.tone(at + wait, { type: "square", freq: 740, level: 0.012, length: 0.16, to: master });
+      // A drawer on its runners.
+      cabinet(at, to) {
+        band.hiss(at, { freq: 950, q: 1.6, level: 0.08, attack: 0.16, length: 0.32, to });
+        band.hiss(at + 0.32, { freq: 330, q: 1.2, level: 0.16, length: 0.08, to });
       },
-      paper(at) {
-        band.hiss(at, { freq: 4200, q: 0.7, level: 0.03, attack: 0.03, length: 0.18, to: master });
+      seat(at, to) {
+        band.hiss(at, { freq: 300, q: 0.8, level: 0.2, attack: 0.05, length: 0.26, to });
+        band.tone(at + 0.09, { type: "triangle", freq: 205, bend: 165, level: 0.007, attack: 0.03, length: 0.16, to });
       },
-      sneeze(at) {
-        band.hiss(at, { freq: 1300, q: 1, level: 0.06, attack: 0.08, length: 0.28, to: master });
+      stool(at, to) {
+        band.hiss(at, { freq: 560, q: 5, level: 0.3, attack: 0.05, length: 0.2, to });
+        band.hiss(at + 0.24, { freq: 260, q: 1, level: 0.2, length: 0.07, to });
       },
-      gas(at) {
-        band.tone(at, { type: "sawtooth", freq: 92, bend: 58, level: 0.02, attack: 0.02, length: 0.45, to: master });
+      gong(at, to) {
+        for (const [freq, level, length] of [[110, 0.09, 4], [163, 0.045, 3], [241, 0.03, 2.2], [367, 0.014, 1.2]])
+          band.tone(at, { freq, bend: freq * 0.985, level, attack: 0.012, length, to });
+      },
+      print(at, to) {
+        band.hiss(at, { freq: 900, q: 2, level: 0.022, attack: 0.1, length: 0.9, to });
+        for (let n = 0; n < 4; n++) band.tone(at + n * 0.2, { type: "square", freq: n % 2 ? 150 : 170, level: 0.005, length: 0.12, to });
+      },
+      jam(at, to) {
+        band.hiss(at, { freq: 500, q: 1.5, level: 0.05, length: 0.3, to });
+        for (const wait of [0.35, 0.65]) band.tone(at + wait, { type: "square", freq: 740, level: 0.012, length: 0.16, to });
+      },
+      paper(at, to) {
+        band.hiss(at, { freq: 4200, q: 0.7, level: 0.03, attack: 0.03, length: 0.18, to });
+      },
+      sneeze(at, to) {
+        band.hiss(at, { freq: 1300, q: 1, level: 0.06, attack: 0.08, length: 0.28, to });
+      },
+      gas(at, to) {
+        band.tone(at, { type: "sawtooth", freq: 92, bend: 58, level: 0.02, attack: 0.02, length: 0.45, to });
+      },
+      // Something written has gone: a rising breath, and a small note at the end of it.
+      sent(at, to) {
+        for (const [wait, freq] of [[0, 900], [0.07, 1700], [0.14, 3000]])
+          band.hiss(at + wait, { freq, q: 1.3, level: 0.055, attack: 0.05, length: 0.17, to });
+        band.tone(at + 0.24, { freq: midi(84), level: 0.04, attack: 0.01, length: 0.35, to });
+      },
+      // Something has arrived.
+      mail(at, to) {
+        for (const [wait, note] of [[0, 81], [0.12, 77]]) band.tone(at + wait, { freq: midi(note), level: 0.04, attack: 0.01, length: 0.4, to });
+      },
+      // Time moving on, in the band's own key: three notes for a month, more for a quarter,
+      // and a proper cadence for a promotion.
+      month: (at, to) => rise(at, to, [65, 69, 72], 0.13),
+      quarter: (at, to) => rise(at, to, [60, 65, 69, 72, 77], 0.12, [41, 53]),
+      promotion(at, to) {
+        rise(at, to, [58, 62, 65, 70], 0.09, [46]);
+        rise(at + 0.62, to, [65, 69, 72, 77, 81], 0.09, [41, 53]);
       },
     };
 
-    function effect(name) {
-      if (ctx?.state === "running" && EFFECTS[name]) EFFECTS[name](ctx.currentTime + 0.01);
+    /** Notes climbing one after another and left to ring, over a bass if there is one. */
+    function rise(at, to, notes, gap, bass = []) {
+      notes.forEach((note, n) => {
+        const last = n === notes.length - 1;
+        band.tone(at + n * gap, { freq: midi(note), level: 0.05, attack: 0.008, length: last ? 1.9 : 1.2, to });
+        band.tone(at + n * gap, { freq: midi(note) * 2.001, level: 0.012, length: 0.6, to });
+      });
+      for (const note of bass) band.tone(at, { type: "triangle", freq: midi(note), level: 0.05, attack: 0.03, length: 1.8, to });
+    }
+
+    /** Somewhere in the room: quieter with distance, and to one side. Silenced on leaving it. */
+    function placed({ gain = 1, pan = 0 }) {
+      const level = ctx.createGain();
+      level.gain.value = gain;
+      if (!ctx.createStereoPanner) return level.connect(local), level;
+      const side = ctx.createStereoPanner();
+      side.pan.value = pan;
+      level.connect(side).connect(local);
+      return level;
+    }
+
+    /** Play an effect. With a `place` ({ gain, pan }), it comes from there and not from the player. */
+    function effect(name, place = null) {
+      if (ctx?.state === "running" && EFFECTS[name]) EFFECTS[name](ctx.currentTime + 0.01, place ? placed(place) : master);
+    }
+
+    // ---- other people's conversations
+
+    const VOICES = 3; // more at once is only noise
+    let talkers = []; // who is speaking just now: { id, gain, pan, low }
+    let heardAt = -1;
+    const voices = new Map(); // id -> when their next syllable is due
+
+    /**
+     * Who the player can hear talking at this moment, from earshot.js. It has to be said again
+     * and again: when the office stops, as it does behind a meeting, so do the voices.
+     */
+    function chatter(list) {
+      if (!ctx) return;
+      talkers = list.slice().sort((a, b) => b.gain - a.gain).slice(0, VOICES);
+      heardAt = ctx.currentTime;
+    }
+
+    function babble(now) {
+      if (now - heardAt > 0.4) talkers = [];
+      for (const id of voices.keys()) if (!talkers.some((t) => t.id === id)) voices.delete(id);
+      for (const who of talkers) {
+        let due = Math.max(voices.get(who.id) ?? 0, now + 0.02);
+        while (due < now + 0.25) due = syllable(due, who);
+        voices.set(who.id, due);
+      }
+    }
+
+    /** A voice through a wall: the pitch and the rhythm of speech, and none of the words. */
+    function syllable(at, { id, gain, pan, low }) {
+      const pitch = (low ? 105 : 180) * (1 + ((id * 37) % 11) / 40) * (0.9 + Math.random() * 0.25);
+      const length = 0.14 + Math.random() * 0.16;
+      const mouth = ctx.createBiquadFilter();
+      const wall = ctx.createBiquadFilter();
+      mouth.type = "bandpass";
+      mouth.Q.value = 1.6;
+      mouth.frequency.setValueAtTime(300 + Math.random() * 350, at);
+      mouth.frequency.linearRampToValueAtTime(300 + Math.random() * 450, at + length);
+      wall.type = "lowpass";
+      wall.frequency.value = 750;
+      mouth.connect(wall).connect(placed({ gain, pan }));
+      band.tone(at, { type: "sawtooth", freq: pitch, bend: pitch * (0.86 + Math.random() * 0.2), level: 0.26, attack: 0.04, length, to: mouth });
+      // Now and then a breath, or the end of a sentence.
+      return at + length + (Math.random() < 0.16 ? 0.25 + Math.random() * 0.4 : 0.02 + Math.random() * 0.05);
     }
 
     function toggle() {
@@ -274,7 +402,7 @@
       return muted;
     }
 
-    return { start, enter, effect, toggle, isMuted: () => muted };
+    return { start, enter, effect, chatter, toggle, isMuted: () => muted };
   }
 
   Object.assign(globalThis, { createSound, createBand, SONG_BAR: BAR });

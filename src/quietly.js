@@ -57,6 +57,7 @@
         status.hidden = false;
         status.className = "alert thinking";
         status.textContent = "You read it through once more, and send it";
+        effect("sent");
         await r.sidelined.answer(item.n, draft.pick, draft.text.trim());
         drafts.delete(item.n);
         keep();

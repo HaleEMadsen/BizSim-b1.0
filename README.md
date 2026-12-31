@@ -82,7 +82,8 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/printing.js` | The office printers: queues, jams and rushes |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
-| `src/sound.js` | The music, room noise and effects, all generated; no audio files |
+| `src/sound.js` | The music, room noise, voices and effects, all generated; no audio files |
+| `src/earshot.js` | What you overhear: doors, the break room appliances and distant conversations, by how near they are |
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |
 | `src/boards.js` | The pages you can read on boards, cabinets and shelves |
 | `src/orgchart.js` | The org chart in the lobby |

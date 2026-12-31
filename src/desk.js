@@ -220,7 +220,7 @@
           if (mine !== run) return;
         }
         status.textContent = `${run.boss.first} is reading it`;
-        effect("paper");
+        effect("sent");
         if (t.board) draft.text = t.board.filter((q) => draft.board?.[q.id]?.trim()).map((q) => `Asked: ${q.text}\nThe CEO should say: ${draft.board[q.id].trim()}`).join("\n\n");
         await run.submit(key, { ...draft, paper });
         delete item.draft;
@@ -287,6 +287,7 @@
           e.target.disabled = true;
           const answer = run.negotiate(item.key, what);
           if (!answer) return;
+          effect("sent");
           reply(ask, answer.say);
           keep();
           if (what === "off" && answer.granted) setTimeout(() => app === "work" && viewing === item.key && show("work"), 2200);
@@ -298,6 +299,7 @@
           e.preventDefault();
           const text = line.value.trim();
           if (!text || line.disabled) return;
+          effect("sent");
           line.value = "";
           line.disabled = true;
           const wait = make("p", { className: "thinking" }, `${run.boss.first} is writing`);
