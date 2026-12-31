@@ -75,6 +75,7 @@
       const bar = state.level === 0 ? { from: 5, trust: 63, form: 68, wait: 0 } : { from: 12, trust: 76, form: 76, wait: 6 };
       if (state.level < 2 && clean && n >= bar.from && n < 20 && settled >= bar.wait && state.trust >= bar.trust && steady >= bar.form + ceo.strict / 2) {
         state.level++;
+        state.pay = null; // the letter's figure, until it has been talked about
         outcome.promotion = LEVELS[state.level];
         state.promotions.push({ n, title: outcome.promotion.title });
         moment(n, "good", `Promoted to ${outcome.promotion.title}.`);
@@ -94,7 +95,7 @@
 
     return {
       state, record, skip, closeQuarter, skills, form, inQuarter, moment,
-      title: () => LEVELS[state.level].title, pay: () => LEVELS[state.level].pay,
+      title: () => LEVELS[state.level].title, pay: () => state.pay ?? LEVELS[state.level].pay,
     };
   }
 

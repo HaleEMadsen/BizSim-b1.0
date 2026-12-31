@@ -30,7 +30,7 @@ The player can ask two questions, and is always asked one.
 
 ## Assignments
 
-There are 60 story decisions (20 for each history), 141 general assignments and 31 surprises.
+There are 60 story decisions (20 for each history), 151 general assignments and 31 surprises.
 A quarter has one story, two to six general ones and, usually, one surprise. A general assignment
 is picked by how well it suits the company's position that month, by what has been set lately,
 and by what earlier runs have used. Two runs of the same history share just under half of their
@@ -42,6 +42,87 @@ reasoning against what the CEO would look for; without Claude, the words are che
 same points and the page says that it's only that.
 
 `tests/library.test.js` checks that the best choice can't be told by its length. It could, once.
+
+Ten of them are quarrels over figures: two departments give different numbers for what sounds like the
+same thing. Usually both are right and count something different. Somebody junior on each side knows
+how it's counted, and the notebook says who. There is never more than one in a quarter.
+
+Some assignments ask how sure the player is, or what they're assuming. Which ones do is written down in
+`src/confidence.js`, with how much could have been known: some have an answer on the page, some need
+judgement, and some nobody could be certain of. Being right counts, and so does being no surer than the
+question allows. On a murky one, humility earns more than a lucky certainty. It moves the mark by up to 7 points.
+The record shows how sure they were against how often they were right.
+
+Before the yearly meeting the CEO asks what the board will want to know. The player answers three of six likely
+questions. The board asks three, of which some were on the list.
+
+## Hard conversations
+
+There are 13, about seven in a full run, in months that `src/pacing.js` deals out along with every other drama. The first is
+always to sit in on: the CEO, HR, Customer Success or somebody's own boss does the talking, and in the end the person
+turns to the player and says something that needs an answer. From the second level the player may be asked to hold
+one. The decision is made and never changes. What's marked is how it was said.
+
+How people take it follows from their character (`src/library/tempers.js`). There are nine ways. The highly strung,
+disagreeable and careless may say wild things. The highly strung and careful ask for it in writing and mention a lawyer.
+Others bargain, cry, go cold, ask why, threaten to talk, or are gracious. No slurs, violence or threats of harm.
+Whoever is let go leaves at the end of the month, and a talk that went badly becomes the talk of the office.
+
+## Trouble, and what's in writing
+
+`src/trouble.js` runs it, `src/library/trouble.js` holds the cases, and `src/trail.js` keeps the notes and promises.
+All of it comes in the months that `src/pacing.js` deals out.
+
+- **Moments.** Something odd happens at the start of a month: an accusation in the corridor, or a senior who says that there's
+  no need to write this down. The player answers, and may put it in writing. About two in three come back one to three
+  months later as a complaint or a scandal, and the lawyer asks four questions. A dated note with facts in it nearly always
+  settles it. An insult in a note is read aloud. With no note it's word against word. An innocent player is found at fault only
+  with nothing or worse on paper, a poor interview, and bad luck. `tests/trouble.test.js` holds this to those odds.
+- **Two sides.** Two people, two stories, one bystander, and somebody who knows and won't say. The CEO wants advice. What had
+  happened comes out three to nine months later, if whoever knows likes the player or is honest, or on leaving. Otherwise the
+  verdict tells.
+- **Pressure.** A head of department wants a number tidied before the board sees it. Comply, refuse, stall or report. Each has a
+  price, and a line in writing changes most of them.
+- **Afterwards.** When somebody is let go, the player writes the message to the staff. A bad one costs a second resignation
+  and a poor review of the company.
+
+A note is kept, sent to the person as an email, or written as a real Google Doc, which is read when the lawyer asks for it.
+Notes can't be changed afterwards. Promises are noticed in conversation ("I'll find out about..."), and so is making good on
+them. One that's forgotten costs regard, and that person stops helping until it's put right.
+
+## The analyst
+
+Only the Chief of Staff has one. The player briefs them on an assignment, waits a minute or two, and gets a draft with
+mistakes in it or without. That depends on how able and careful they are, on the brief (what for, what's wanted,
+where to look, what to watch for, what to do when stuck) and on what they've been taught. Whether they own up to doubts depends
+on their honesty. A draft can go back once. The mark is the player's. Afterwards the page shows what was caught and
+missed, and the player chooses whether to teach, credit, blame or say nothing.
+
+## A decision taken again
+
+At the end of the verdict there's one closed line. Open it, and the player can pick a big decision and argue for the road
+not taken. The Oracle judges the case. It changes nothing.
+
+## Negotiations
+
+About every second quarter from the second, something has to be haggled over: a star with another offer, a
+customer who wants 30% off, the landlord, a supplier, somebody who says we owe them. There are 15, and each promotion brings one more,
+about the player's own pay. They take the place of an ordinary assignment. Only a star who may leave counts as a drama in `src/pacing.js`.
+
+Everything is settled before anybody sits down. The CEO sets a limit. The other side has a figure they won't go past, a
+fallback, two bluffs, and one thing they want besides money, picked from three. In about 60 of 100 the figure alone can
+do it; in 26 only a trade can; in 14 nothing can, and leaving is right. Two colleagues know part of it.
+
+Words are free, and only a formal offer binds. How fast they give ground depends on the player's own steps, good reasons, a bluff politely
+questioned, and their character; patience runs out. They can't be talked past their figure, whoever plays them. Claude Haiku gives them their
+words and says whether a reason was good or a remark rude; if it names a better figure than it was given, a written line takes its place.
+
+The mark is 55% the deal, measured against the best there was, 20% conduct and 25% how well the player explains it to the
+CEO. If the result was bad but conduct and account were good, up to half the gap to 72 is forgiven, and so is much of the blame. Breaking the limit binds the company
+and costs trust. A star who isn't kept leaves the next month. The company's results don't move.
+
+Afterwards the envelope is opened. It's the one time that the Oracle is told what somebody kept back. It gets the plan, the whole talk,
+the envelope, what the player says they were thinking, and how earlier negotiations went. Any negotiation can be had again for practice, with new figures.
 
 ## Papers, and Google
 
@@ -99,6 +180,11 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | --- | --- | --- |
 | Conversations, questions in meetings, writing to the CEO | Haiku | Each line |
 | Marking written answers | Sonnet | Once per assignment |
+| The other side in a negotiation | Haiku | Each line |
+| Hard conversations: the scene, when sitting in | Sonnet | Once each |
+| Hard conversations: what the person says back | Haiku | Each line |
+| Answers to the lawyer, marked | Sonnet | Once each |
+| The analyst's draft, in words | Haiku | Once per draft |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
 | The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |

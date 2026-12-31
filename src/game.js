@@ -54,7 +54,7 @@
   /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
   function dress() {
     const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
-    Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors].map(look)]));
+    Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors, ...run.outsiders()].map(look)]));
   }
 
   /** Start a career, or go on with a saved one. */
@@ -223,6 +223,7 @@
     launch: ({ person, ...rest }) =>
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
     topics: (who) => run.topics(who),
+    onSaid: (who, text) => run.trail.heard(who, text),
     onTold(who, { told, tip, line }) {
       const topic = told && run.topics(who).find(({ key }) => key === told);
       if (topic) {
@@ -300,9 +301,11 @@
   }
   addEventListener("pagehide", () => keep());
 
+  const google = createGoogle();
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
-    google: createGoogle(), keep, onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
+    google, keep, onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -325,7 +328,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onReport: () => keep(), onClose: () => canvas.focus(),
+    onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const shrine = createShrine({
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
@@ -353,6 +356,39 @@
 
   const scenes = createScenes({ root: document.getElementById("scene"), portrait, effect: (kind) => sound.effect(kind) });
 
+  /** Into the room for a negotiation, and back to its page on the computer. */
+  async function intoTalks(key, practice) {
+    desk.close();
+    const mine = run;
+    const table = practice ? run.parley.practise(key) : run.parley.sit(key);
+    await scenes.haggle(run, table, { keep, practice });
+    if (mine !== run) return;
+    keep();
+    sitDown("work", key);
+  }
+
+  /** Into the small meeting room, for something that nobody looks forward to. */
+  async function sitIn(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.hard(run, item, keep);
+    canvas.focus();
+  }
+
+  async function seeCounsel(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.counsel(run, item, keep, google);
+    canvas.focus();
+  }
+
+  /** Somebody stops you before you've sat down. */
+  async function stopped() {
+    const item = run.trouble.pending();
+    if (item) await scenes.moment(run, item, keep, google);
+    canvas.focus();
+  }
+
   async function endMonth() {
     chat.end();
     const { meeting } = run.endMonth();
@@ -377,14 +413,14 @@
     const now = run.goOn();
     if (!now) return theEnd();
     staff.newRound();
-    if (now.departures.length) dress();
+    if (now.departures.length || now.joined) dress();
     await openMonth(now);
   }
 
   async function openMonth(now) {
     keep();
     await scenes.month(run, now);
-    canvas.focus();
+    await stopped();
     if (now.month === 1) say("Your computer is on your desk. Press Enter beside it. J is your notebook.");
   }
 
@@ -394,12 +430,12 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.state.usedSurprises.map((id) => `!${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.state.usedSurprises.map((id) => `!${id}`)];
       career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
-    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1));
+    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1), createReplay({ oracle: createOracle({ ask: () => chat.claude() }) }));
     clearTimeout(toKeep);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
@@ -426,7 +462,10 @@
     else if (phase === "meeting") await closeQuarter();
     else if (phase === "closing") await nextMonth();
     else if (phase !== "work") await theEnd();
-    else say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    else {
+      await stopped();
+      say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
+    }
   }
 
   /** Chairs are entered from the side, so from the back it takes a few steps. */
@@ -630,6 +669,12 @@
       desk.refresh();
     } else if (urgent === "minute") say("One minute left to report back.");
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    run.analyst.tick(dt)?.then((job) => {
+      if (!job) return;
+      say(`${run.analyst.me().first} has sent you a draft.`);
+      if (!desk.typing()) desk.refresh();
+      keep();
+    });
     if (clock - lastKept > 60) keep();
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);

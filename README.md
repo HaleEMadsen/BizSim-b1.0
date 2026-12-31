@@ -6,7 +6,7 @@ You are the CEO's apprentice for five years: 60 months in 20 quarters, at your o
 CEO sends you what is really on their mind. You work it out, ask around, decide, and say why.
 Some of it needs a spreadsheet: the company's workbooks and reports go back to the year before
 you came, and in the version on claude.ai you can copy them to your own Google Drive, work on
-them there, and hand the real file in. There are meetings, surprises, reviews, perhaps a promotion, and a verdict that tells you
+them there, and hand the real file in. There are meetings, negotiations, surprises, reviews, perhaps a promotion, and a verdict that tells you
 which real company you were in. [How the five years work](docs/rounds.md) (spoilers).
 
 It all happens in a walkable office. You can explore the
@@ -55,8 +55,17 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
+| `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
+| `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |
+| `src/trail.js`, `src/trailpage.js` | What the player has in writing, and what they've promised |
+| `src/analyst.js`, `src/analystpage.js` | The Chief of Staff's analyst |
+| `src/confidence.js` | How sure the player says they are, and what that's worth |
+| `src/stage.js` | The screen for talking face to face, used by meetings and hard conversations |
+| `src/replay.js` | Arguing a decision again after the verdict |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
+| `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |
+| `src/parley.js`, `src/bargain.js`, `src/haggle.js` | When negotiations come up and what follows from them, their pages on the computer, and the table itself |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
 | `src/store.js`, `src/dom.js`, `src/rng.js` | Saving, page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |
