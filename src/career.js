@@ -26,10 +26,10 @@
 
     const moment = (n, kind, text) => state.moments.push({ n, kind, text });
 
-    /** Something handed in and marked. `late` in months. */
-    function record({ key, title, area, score, critical = 1, late = 0, n, surprise = false, size = 1 }) {
+    /** Something handed in and marked. `late` in months. `plain` is the mark by first-year standards. */
+    function record({ key, title, area, score, critical = 1, late = 0, n, surprise = false, size = 1, plain = null }) {
       const worth = Math.max(0, score - late * 8);
-      state.results.push({ key, title, area, score: worth, n, critical, late, surprise, size });
+      state.results.push({ key, title, area, score: worth, n, critical, late, surprise, size, ...(plain !== null && plain !== score ? { plain: Math.max(0, plain - late * 8) } : {}) });
       // Expectations rise with every promotion.
       const expected = 58 + state.level * 5 + ceo.strict;
       const gap = worth - expected;
@@ -112,8 +112,11 @@
       });
     }
 
+    /** How much more is expected of the reasoning than on the first day, in points: see harden() in judge.js. */
+    const bar = (n) => Math.max(0, Math.ceil(n / 4) - 1) * 3 + state.level * 3;
+
     return {
-      state, record, revise, skip, closeQuarter, skills, form, inQuarter, moment,
+      bar, state, record, revise, skip, closeQuarter, skills, form, inQuarter, moment,
       title: () => levels[state.level].title, pay: () => state.pay ?? levels[state.level].pay,
     };
   }

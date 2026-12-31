@@ -1192,6 +1192,66 @@ legend {
   padding: 2px 16px 14px;
   background: #e2e6c4;
 }
+.help {
+  margin: 14px 0;
+  padding: 10px 16px 14px;
+  border-left: 4px solid #31543f;
+  background: #e2e6c4;
+}
+.help summary {
+  cursor: pointer;
+}
+.echo {
+  margin: 14px 0;
+  padding: 2px 16px 14px;
+  border: 2px solid #84412c;
+  background: #fff8e2;
+}
+.master {
+  margin-top: 18px;
+}
+.beside,
+.gaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.beside > div {
+  padding: 2px 16px 14px;
+  border: 2px solid #cdb78e;
+}
+.beside > .theirs {
+  background: #fff8e2;
+}
+.gaps > div {
+  padding-top: 4px;
+  border-top: 2px solid #cdb78e;
+}
+.skills,
+.ideas {
+  padding: 0;
+  list-style: none;
+}
+.skills li,
+.ideas li {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid #cdb78e;
+}
+.skills li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.skills i {
+  font-style: normal;
+  white-space: nowrap;
+}
+.skills .up i {
+  color: #31543f;
+}
+.skills .down i {
+  color: #84412c;
+}
 .ticks {
   padding: 0;
   list-style: none;
@@ -2424,8 +2484,7 @@ legend {
 .starting summary {
   cursor: pointer;
 }
-.starting,
-.master {
+.starting {
   margin: 14px 0;
   padding: 10px 16px;
   border: 2px solid #cdb78e;

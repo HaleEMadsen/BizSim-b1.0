@@ -9,6 +9,7 @@
   function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onWord, onCounsel, onCrisis, onOne, onReport, onClose }) {
     let run = null;
     let deciding = false;
+    let page = "today";
     let shown = "";
 
     const isOpen = () => !book.hidden;
@@ -40,6 +41,7 @@
       run = current();
       if (!run) return;
       deciding = false;
+      page = "today";
       book.hidden = false;
       fill();
       book.focus();
@@ -50,7 +52,16 @@
       return make("li", {}, faceBadge(run, portrait, p.id, `${p.job.title}. ${note ? `${note} ` : ""}${at ? `Now in ${WHERE[at]}.` : "Not in the office."}`));
     };
 
+    /** Turn to a page, and start at the top of it. */
+    function turn(to) {
+      page = to;
+      fill();
+      book.scrollTop = 0;
+      book.focus();
+    }
+
     function fill() {
+      if (page === "skills") return book.replaceChildren(...skillsPage(run, { onBack: () => turn("today"), onClose: close }));
       const s = run.surprise();
       const nodes = [make("header", {}, make("h2", {}, "Notebook"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×"))];
       const crisis = run.crises.view();
@@ -78,7 +89,7 @@
       const rules = run.lessons.latest();
       if (rules.length) nodes.push(make("h3", {}, "Your own rules"), make("ol", {}, rules.map((r) => make("li", {}, r.text))));
       const word = run.blindspot.mayAsk() && run.state.month > 2;
-      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk"), word ? make("button", { type: "button", onclick: () => { close(); onWord(); } }, `Ask ${run.boss.first} for a private word`) : null));
+      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => turn("skills") }, "How you're getting on"), make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk"), word ? make("button", { type: "button", onclick: () => { close(); onWord(); } }, `Ask ${run.boss.first} for a private word`) : null));
       nodes.push(make("p", { className: "note" }, "Near a colleague, press C to talk. If there's something they'd know about, you'll see it to click on."));
       book.replaceChildren(...nodes);
     }

@@ -12,7 +12,7 @@
   // Which big piece may come in which quarter.
   const BIG = { 1: ["close", "cash13"], 2: ["variance", "cash13"], 3: ["invest", "value"], 4: ["plan"] };
 
-  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, voice }) {
+  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice }) {
     state.ones ??= []; // { k, m, status, words, moved }
     state.incidents ??= []; // { id, m, who, status, way }
     const { people } = crew;
@@ -38,7 +38,9 @@
       const small = FINANCE_WORK.filter((t) => !t.book && n >= t.q[0] && n <= t.q[1]);
       const areas = {};
       for (const id of state.done) { const { area } = FINANCE_WORK.find((t) => t.id === id); areas[area] = (areas[area] || 0) + 1; }
-      const draw = () => d.weighted(small.filter((t) => !known(t.id) && !t.first), (t) => fresh(t) * 0.45 ** (areas[t.area] || 0));
+      // What went wrong before comes back in other clothes, and with only a year, not too late.
+      const owed = overdue(n + 1);
+      const draw = () => d.weighted(small.filter((t) => !known(t.id) && !t.first), (t) => fresh(t) * 0.45 ** (areas[t.area] || 0) * (t.concepts.some((id) => owed.includes(id)) ? 12 : 1));
       const next = [...small.filter((t) => t.first && !known(t.id))];
       const months = n === 1 ? [1, 1, 3] : n === 4 ? [first, first + 1] : [first, first + 1, first + 2];
       for (const month of months) {

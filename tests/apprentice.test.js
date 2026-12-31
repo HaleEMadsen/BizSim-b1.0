@@ -4,9 +4,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "finance", "run", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents", "finance-work", "finance-office"]) require(`../src/library/${name}.js`);
-const { createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS } = globalThis;
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "recall", "mentoring", "master", "skills", "finance", "run", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents", "concepts", "finance-ideas", "finance-work", "finance-office"]) require(`../src/library/${name}.js`);
+const { createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf } = globalThis;
 
 const bad = /undefined|NaN|null|\[object|Infinity|\{boss\}/;
 const CASES = [["bear", 5], ["base", 6], ["bull", 7], ["base", 81], ["bull", 82]];
@@ -150,7 +150,7 @@ test("a second go that's never finished leaves the first as it was, and the mont
   const again = start({ seed: 10, saved: JSON.parse(JSON.stringify(run.save())) });
   for (const r of [run, again]) {
     r.endMonth();
-    assert.deepEqual(r.state.work[one.key].result, first);
+    assert.deepEqual({ ...r.state.work[one.key].result, echo: null }, { ...first, echo: null });
     assert.equal(r.state.work[one.key].status, "done");
     assert.equal(r.sealed(one.key), false);
     if (two) assert.equal(r.sealed(two.key), false);
@@ -198,4 +198,35 @@ test("the CFO is asked as the CFO, and never told to give the answer to somebody
   assert.equal(result.written.fixes[0].where, "B9");
   assert.ok(prompts.every((p) => !/, CEO of a small/.test(p)));
   assert.ok(prompts.some((p) => /CFO of a small|Chief Financial Officer/.test(p)));
+});
+
+test("everything in finance practises an idea that exists, and each idea turns up more than once", () => {
+  const count = {};
+  for (const t of [...FINANCE_WORK, ...ONE_ON_ONES, ...FINANCE_INCIDENTS]) {
+    assert.ok(t.concepts.length, t.id);
+    for (const id of t.concepts) {
+      const idea = CONCEPTS[id];
+      assert.ok(idea?.name && idea.idea && idea.hint && idea.example && idea.read, `${t.id}: ${id}`);
+      count[id] = (count[id] || 0) + 1;
+    }
+  }
+  for (const id of ["the-right-month", "two-sides", "a-dollar-later", "worth-is-future-cash", "built-on-drivers", "big-enough-to-matter"]) assert.ok(count[id], id);
+});
+
+test("a lesson counts once the mark is final, comes with help, and shows on the skills page", async () => {
+  const run = start({ seed: 31 });
+  run.begin();
+  const [one, two] = run.open();
+  assert.equal(run.help(one.key).kind, "example");
+  await run.submit(one.key, answer(run, one.key, false));
+  assert.equal(Object.keys(run.recall.ideas).length, 0, "not while there's a second go to come");
+  run.reveal(one.key);
+  assert.equal(Object.keys(run.recall.ideas).length, 1);
+  assert.equal((await run.master(one.key)).by, "book");
+  await run.submit(two.key, answer(run, two.key, false));
+  run.redo(two.key);
+  await run.submit(two.key, answer(run, two.key, true));
+  assert.equal(Object.keys(run.recall.ideas).length, 1, "got right the second time, so there's nothing to bring back");
+  assert.ok(skillsOf(run).areas.length);
+  assert.ok(skillsOf(run).study.every((s) => s.clep === null && s.read));
 });
