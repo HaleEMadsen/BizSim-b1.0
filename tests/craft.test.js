@@ -224,6 +224,29 @@ test("the player's rules are held up to the record, and weigh a little", async (
   for (const r of list) assert.ok(!bad.test(`${r.text} ${r.why}`));
 });
 
+test("a meeting that was broken off goes on where it was, or is marked as it stood", async () => {
+  const run = start(4);
+  const item = occasion(run, "release");
+  run.chairing.begin(item, right(run, AGENDAS.find((a) => a.id === "release")));
+  const now = await run.chairing.turn(item, "Hello everybody. Nice weather.");
+  const copy = () => {
+    const again = start(4, { saved: JSON.parse(JSON.stringify(run.save())) });
+    return [again, again.chairing.waiting().find((x) => x.id === item.id)];
+  };
+  const [again, same] = copy();
+  assert.deepEqual((await again.chairing.resume(same)).lines, now.lines);
+  same.lines.push({ who: "you", text: "Right." });
+  same.turns++;
+  await again.chairing.resume(same);
+  assert.equal(same.turns, 2);
+  again.chairing.finish(same);
+  assert.ok(!again.chairing.waiting().includes(same));
+  const [late, left] = copy();
+  late.chairing.miss(left);
+  assert.equal(left.status, "held-done");
+  assert.ok(late.career.state.results.some((r) => r.key === `chair-${item.id}` && !r.skipped));
+});
+
 test("the yearly review is a talk, survives a reload, and ends with new rules", async () => {
   const run = start(9);
   run.state.month = 12;
