@@ -898,7 +898,12 @@ blockquote footer {
   color: #6b422d;
   font-size: 19px;
 }
+blockquote .you::before {
+  display: none;
+}
 blockquote .you {
+  margin-left: 0;
+  border: 0;
   color: #6b422d;
 }
 .list,
@@ -3379,6 +3384,41 @@ legend {
 .replies .you {
   outline: 0;
   border: 0 !important;
+}
+
+/* The small frictions of a day: a figure that somebody owes, a clash, a colleague at your elbow */
+.owing {
+  margin: 14px 0;
+  padding: 10px 16px 14px;
+  border: 2px dashed #84412c;
+}
+.owing h3 {
+  margin-top: 0;
+}
+.owing .row {
+  flex-wrap: wrap;
+}
+.invited {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 14px;
+}
+.elbow {
+  position: absolute;
+  z-index: 6;
+  right: 26px;
+  bottom: 84px;
+  width: min(440px, calc(100% - 52px));
+  padding: 12px 16px 14px;
+  border: 4px solid #2e1d17;
+  background: #fff8e2;
+  color: #2e1d17;
+}
+.elbow p {
+  margin: 10px 0;
+}
+.elbow .row {
+  flex-wrap: wrap;
 }
 
 /* the player's own money */

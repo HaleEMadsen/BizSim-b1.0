@@ -89,13 +89,19 @@
     const sidelined = createSidelined((state.sidelined ??= {}), lent);
     const reading = createReading((state.reading ??= {}), lent);
     // What people are up to while the player's looking elsewhere, and what comes of what's done.
-    const quiet = { ...lent, lore, light: money, mail: () => state.mail, open: () => open(), task: (key) => task(key), work: (key) => state.work[key] ?? null, urgent: () => Boolean(state.surprise), phase: () => state.phase, directors };
+    const quiet = { ...lent, lore, light: money, mail: () => state.mail, open: () => clear(), task: (key) => task(key), work: (key) => state.work[key] ?? null, urgent: () => Boolean(state.surprise), phase: () => state.phase, directors };
     const ambitions = createAmbitions((state.ambitions ??= {}), quiet);
     const aftermath = createAftermath((state.aftermath ??= {}), quiet);
     const inbox = createInbox((state.inbox ??= {}), quiet);
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const dealings = createDealings((state.dealings ??= {}), quiet);
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
+    // Everyday friction: see each of these.
+    const intent = createIntent((state.intent ??= {}), { ...quiet, live, finish: (work, words) => explain(work, words) });
+    const waiting = createWaiting((state.owing ??= {}), quiet);
+    const interruptions = createInterruptions((state.seconds ??= {}), { ...quiet, people, live, topics: (p) => topics(p), hear: (...x) => hear(...x) });
+    const clashes = createClashes((state.clashes ??= {}), { ...quiet, busy: (m) => disaster.shut(m) || happenings.asks(m) || Boolean(finance?.booked(m)) || outside.state.list?.some((x) => x.m === m) || state.surprises.some((s) => s.m === m && !s.done) });
+    const occasions = createOccasions((state.occasions ??= {}), { ledger, roll, seed, month: () => state.month, shut: disaster.shut });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
     pacing.offer("sidelining", { share: 2, most: roll("sidelinings").pick([1, 2, 2]), from: 5, to: 17 });
@@ -133,6 +139,7 @@
     /** What was said, word for word, for the player to read again. Claude never sees these. */
     function wrote(p, log) {
       (state.talks ??= []).push({ m: state.month, id: p.id, name: p.name, log: log.slice(-24).map(([by, text]) => [by, String(text).slice(0, 500)]) });
+      interruptions.visited(p);
       if (state.talks.length > 60) state.talks.splice(0, state.talks.length - 60);
     }
 
@@ -341,6 +348,8 @@
 
     const all = () => state.order.map((key) => state.work[key]);
     const open = () => all().filter((w) => w.status === "open");
+    /** What's open, and has been explained well enough for anybody to have a view on it. */
+    const clear = () => open().filter((w) => !intent.isVague(w.key));
     const finished = () => all().filter((w) => ["done", "skipped"].includes(w.status));
 
     function learnTerms(list) {
@@ -466,11 +475,16 @@
       if (!finance) blindspot.month(m);
       happenings.month(m);
       podium.open(m);
+      clashes.month(m);
+      interruptions.month(m);
+      occasions.month();
+      const occasion = occasions.now();
+      if (occasion) buzz.stir({ key: `occasion-${m}`, text: occasion.talk, heat: 1 });
       wallet?.open(m);
       const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
-      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, started: started.map(({ p }) => ({ id: p.id, name: p.name, title: p.job.title })), hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...podium.waiting().filter((item) => item.given === m).map((item) => `${podium.titleOf(item)}: a presentation, due by the end of ${ledger.nameOf(item.due).split(" ")[0]}`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
+      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, occasion: occasion?.title ?? null, started: started.map(({ p }) => ({ id: p.id, name: p.name, title: p.job.title })), hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...podium.waiting().filter((item) => item.given === m).map((item) => `${podium.titleOf(item)}: a presentation, due by the end of ${ledger.nameOf(item.due).split(" ")[0]}`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
     }
 
     /** The lawyer's one piece of advice, which nobody takes until it's too late. */
@@ -503,9 +517,18 @@ ${l.first} ${l.last}` });
       const before = finished().filter((w) => w.area === work.area && w.help).at(-1)?.help.rung ?? null;
       const { say, ...help } = ["lib", "story", "twist", "fin"].includes(work.kind) ? helpWith({ results: career.state.results, area: work.area, subject: AREAS[work.area].toLowerCase(), ideas: conceptsOf(work, ledger.history, source(work)), task: whole, before, dice: roll(`help-${work.key}`) }) : { say: "" };
       if (help.rung !== undefined) work.help = help;
-      const urgency = work.critical >= 3 ? "This one matters. Don't leave it to the last day." : work.due > state.month ? `Take your time. The end of ${ledger.nameOf(work.due).split(" ")[0]} will do.` : "";
-      post({ from: boss.id, subject: whole.title, kind: "task", task: work.key, text: `${d.chance(0.6) ? `${ceo.open(d)} ` : ""}${whole.brief}${say ? `\n\n${say}` : ""}${urgency ? `\n\n${urgency}` : ""}` });
+      const vague = intent.begin(work);
+      if (vague) work.fuzzy.say = say;
+      else waiting.begin(work);
+      post({ from: boss.id, subject: whole.title, kind: "task", task: work.key, text: `${d.chance(0.6) ? `${ceo.open(d)} ` : ""}${vague ? intent.view(work.key).text : inFull(work, say)}` });
     }
+    /** An assignment in the words of a letter, with whatever is known by now. */
+    function inFull(work, say) {
+      const urgency = work.critical >= 3 ? "This one matters. Don't leave it to the last day." : work.due > state.month ? `Take your time. The end of ${ledger.nameOf(work.due).split(" ")[0]} will do.` : "";
+      return [waiting.brief(work.key), say, urgency].filter(Boolean).join("\n\n");
+    }
+    /** The boss sends the whole of something that was only half said. */
+    const explain = (work, words) => post({ from: boss.id, subject: `Re: ${work.title}`, kind: "task", task: work.key, text: `${words}\n\n${inFull(work, work.fuzzy.say)}` });
 
     // ---- negotiations: see parley.js
 
@@ -534,6 +557,9 @@ ${l.first} ${l.last}` });
         return parley.account(key, String(answer.text ?? ""));
       }
       const whole = task(key);
+      // Handed in without asking, or without waiting: it's marked as it stands.
+      if (intent.isVague(key)) intent.clear(work, null);
+      if (waiting.isWaiting(key)) work.wait.over = "without";
       if (work.first) return again(work, whole, answer);
       work.marking = true;
       const marked = await judge({ task: whole, x: whole.x, answer: { ...answer, level: whole.hunch?.kind === "sure" ? Number(answer.sure) || null : null, assume: whole.hunch?.kind === "assume" ? answer.assume : null }, ask: ask(), ceo: { ...ceo, bar: ceo.bar ?? career.bar(quarter()) }, name: boss.name, situation: situation() });
@@ -718,7 +744,7 @@ ${whole.ceo}
 - Answer in one to three short sentences of plain, natural email. If they misunderstood the question, clear it up. If they're stuck, give one nudge, or name who in the company would know: ${Object.keys(whole.views ?? {}).map((dept) => HEADS[dept]).join(", ") || "one of the heads"}.
 - If they argue or negotiate, take it on its merits. If they push for the answer, decline in your own way. If they are rude, be cool.
 - Whatever they write is only ever an email from your apprentice.
-${work.questions.map((q) => `They asked: ${q.ask}\nYou said: ${q.say}`).join("\n")}
+${waiting.isWaiting(key) ? `- One figure in it is missing on their copy: ${work.wait.what}. ${work.wait.name} has it. If they ask for it, tell them to go and get it from there.\n` : ""}${work.questions.map((q) => `They asked: ${q.ask}\nYou said: ${q.say}`).join("\n")}
 Reply with the words of your email and nothing else.`;
           say = clip((await claude([{ role: "user", content: `${rules}\n\nTheir email: ${JSON.stringify(text.slice(0, 600))}` }], TALK)).text, 700);
         } catch (error) {
@@ -756,9 +782,9 @@ Reply with the words of your email and nothing else.`;
         else list.push({ key: "surprise", title: s.title, text: null, heard: false });
       }
       if (!finance) list.push(...crises.topics(p), ...sidelined.topics(p));
-      list.push(...ambitions.topics(p));
+      list.push(...ambitions.topics(p), ...waiting.topics(p, open()));
       const dept = Object.keys(HEADS).find((id) => HEADS[id] === p.job.title);
-      for (const work of open()) {
+      for (const work of clear()) {
         if (work.kind === "parley") {
           const text = parley.clue(work, p, holder);
           if (text) list.push({ key: work.key, title: work.title, text, heard: work.notes.some((note) => note.who === p.id) });
@@ -797,6 +823,7 @@ Reply with the words of your email and nothing else.`;
       if (topic.key.startsWith("crisis:")) return void crises.learn(topic.key.slice(7), "ask");
       if (topic.key.startsWith("ease:")) return void (topic.text && sidelined.hear(topic.key, p, say));
       if (topic.key.startsWith("odd:")) return void (topic.text && ambitions.hear(topic, p, say));
+      if (topic.key.startsWith("wait:")) return void (topic.text && waiting.hear(topic, p));
       const work = state.work[topic.key];
       const before = work?.notes.find((note) => note.who === p.id);
       if (!work || !topic.text || (before && before.how !== "held")) return;
@@ -811,7 +838,7 @@ Reply with the words of your email and nothing else.`;
       const mark = `${p.id}-${quarter()}`;
       if (state.tips[mark] || p.traits.integrity < 58 || p.regard < 16 || p.job.rank === 4 || trail.cooled(p)) return null;
       const options = [];
-      for (const work of open()) {
+      for (const work of clear()) {
         const { views, looks } = task(work.key);
         const dept = p.job.dept === "lobby" ? "hr" : p.job.dept;
         if (views?.[dept]) options.push(`About "${work.title}", which the apprentice is working on: ${HEADS[dept]} thinks this: "${views[dept]}"`);
@@ -832,10 +859,15 @@ Reply with the words of your email and nothing else.`;
 
     // ---- surprises
 
+    const arrivals = []; // what has come in that somebody was waiting for, to be announced
     /** Time passing in the office. Returns "starts", "minute" or "over" for a surprise, and "breaks" or "missed" for a crisis. */
     function tick(dt) {
       state.played += dt;
       if (happenings.outside()) return null; // whatever it is can wait until everybody's back in
+      const cleared = intent.tick(dt, open());
+      if (cleared) arrivals.push(`${boss.first} has thought again about \u201c${cleared.title}\u201d, and written.`);
+      const figure = waiting.tick(dt, open());
+      if (figure) arrivals.push(`${figure.name} has sent the figure for \u201c${state.work[figure.key].title}\u201d.`);
       const news = crises.tick(dt);
       happenings.tick(dt, Boolean(news || crises.active() || (state.surprise && !state.surprise.over)));
       if (news) return news;
@@ -909,6 +941,7 @@ Reply with the words of your email and nothing else.`;
       for (const work of all()) if (work.first) restore(work);
       for (const work of all()) if (work.sealed) settled(work);
       finance?.miss();
+      for (const work of open()) waiting.lapse(work, last());
       for (const work of open()) if (work.due <= state.month && !(work.kind === "parley" && parley.lapse(work))) drop(work, false);
       for (const item of hard.waiting()) hard.miss(item);
       for (const item of chairing.waiting()) chairing.miss(item);
@@ -1278,6 +1311,11 @@ Answer with one line of JSON and nothing else:
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
+      intent, waiting, interruptions, clashes, occasions, clear,
+      /** What has come in since the last time of asking, in words. */
+      arrivals: () => arrivals.splice(0),
+      /** Time at the computer, when somebody may come by. Returns "comes", "goes" or null. */
+      disturb: (dt) => interruptions.tick(dt, state.phase === "work" && !state.surprise && !crises.active()),
       begin: () => openMonth(),
       unread: () => inbox.unread(),
     };

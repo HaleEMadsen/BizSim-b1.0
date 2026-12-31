@@ -22,6 +22,9 @@
     /** Does something odd happen this month? For those who'd rather not have two things at once. */
     const busy = (m) => state.list.some((item) => item.m === m) || state.drills.some((item) => item.m === m);
 
+    /** Does it want the player's time? A drill does, and so does a question. */
+    const asks = (m) => state.drills.some((item) => item.m === m) || state.list.some((item) => item.m === m && caseOf(item).ask);
+
     function month(m) {
       Object.assign(state, { post: [], sight: null, drill: null }); // whatever was left of last month
       const quiet = run.shut(m) || pacing.has("handover", m);
@@ -128,7 +131,7 @@
     /** Everybody's outside, and nothing else can begin. */
     const outside = () => state.drill?.status === "sounding";
 
-    return { state, month, tick, busy, sight, alarm, sound, outside, counted, pending, scene, answer };
+    return { state, month, tick, busy, asks, sight, alarm, sound, outside, counted, pending, scene, answer };
   }
 
   globalThis.createHappenings = createHappenings;

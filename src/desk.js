@@ -54,6 +54,7 @@
     const standing = createPodiumPage({ run: () => run, portrait, google, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, onPodium: (item, how) => onPodium(item, how) });
     const paper = createTrailPage({ run: () => run, google, keep, show: (name) => show(name) });
     const inbox = createInboxPage({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), badge, keep, effect, actions });
+    const friction = createFrictionPage({ root, run: () => run ?? current(), portrait, badge, show: (name, item) => !root.hidden && show(name, item), keep, effect });
     const wondering = createWondering({ run: () => run, put: (...nodes) => put(...nodes), keep, effect });
     const money = createWalletPage({ run: () => run, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, effect, facts: (p) => publicFacts(run, p) });
     // In the order they stand on the desktop, down each column.
@@ -137,8 +138,9 @@
     /** What a message about something else offers to do about it. */
     function actions(open) {
       const whole = open.task && run.task(open.task);
-      if (whole?.table) put(dataTable(whole.table));
-      if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
+      const vague = open.task && run.intent.isVague(open.task);
+      if (whole?.table && !vague) put(dataTable(whole.table));
+      if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, vague ? `Ask ${run.boss.first} about it` : run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
       if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
       if (open.kind === "sign") quietly.sign(open);
       if (open.kind === "ease") put(make("button", { type: "button", onclick: () => show("work", `ease:${open.ease}`) }, run.sidelined.state.cases[open.ease].status === "open" ? "Decide what to do" : "Go through it again"));
@@ -191,7 +193,7 @@
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
       if (run.crises.view()) put(make("section", { className: "brief" }, make("h3", {}, run.crises.view().title), make("p", {}, "It's going on now, and it won't wait."), make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file")));
       put(make("ul", { className: "list" }, quietly.list(true), talks.open, open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
-        make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.first ? make("i", {}, "Second go") : item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
+        make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.first ? make("i", {}, "Second go") : run.intent.isVague(item.key) ? make("i", {}, "Not clear yet") : run.waiting.isWaiting(item.key) ? make("i", {}, "Waiting") : item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
       const past = run.finished().slice().reverse();
       const days = run.crises.state.past.map((r, k) => make("li", {}, make("button", { type: "button", onclick: () => show("work", `crisis:${k}`) }, make("b", {}, r.title), make("span", {}, "A crisis"), make("small", {}, run.ledger.nameOf(r.m)), make("i", { className: "done" }, String(r.score)))));
       const favours = quietly.list(false);
@@ -213,13 +215,15 @@
       if (item.kind === "parley") return bargain.page(item);
       const t = run.task(key);
       if (item.status !== "open") return marked(item, t);
+      if (run.intent.isVague(key)) return put(make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"), make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}`), friction.vague(item));
+      const waits = run.waiting.isWaiting(key);
       const draft = (item.draft ??= { calc: [], pick: null, rank: t.pile?.slice() ?? null, split: [], spot: [], text: "" });
       const save = () => keep(true);
       put(
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? ` · The ${run.ceo.job} says that this one matters` : ""}`),
-        make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(t.brief)), t.table && dataTable(t.table),
-        item.first && secondGo(item), helping(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), helped.panel(key),
+        make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(run.waiting.brief(key))), friction.waiting(item), t.table && dataTable(t.table),
+        item.first && secondGo(item), helping(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), !waits && helped.panel(key),
       );
       if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
@@ -688,6 +692,7 @@
       else if (!pane.contains(document.activeElement)) pane.focus(); // Quill's page is ready to be written on
     }
     function close(quiet = false) {
+      if (!root.hidden) friction.leave();
       root.hidden = true;
       if (!quiet) onClose();
     }
@@ -708,7 +713,7 @@
       e.stopPropagation(); // typing here mustn't walk the apprentice about
       if (e.key === "Escape") stepBack();
     });
-    return { open, close, step: stepBack, where, back, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => { if (root.hidden) return; const top = pane.scrollTop; show(app, viewing); pane.scrollTop = top; }, reset: () => { sheets.reset(); quills.reset(); helper.forget(); money.reset(); } };
+    return { open, close, step: stepBack, where, back, tick: friction.tick, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => { if (root.hidden) return; const top = pane.scrollTop; show(app, viewing); pane.scrollTop = top; }, reset: () => { sheets.reset(); quills.reset(); helper.forget(); money.reset(); } };
   }
 
   /** Look through the post, what people have said about the work, the player's own notes and their conversations. */

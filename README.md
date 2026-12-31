@@ -85,6 +85,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
 | `src/tells.js`, `src/routines.js`, `src/smalltalk.js` | The movements before the words, daily habits and what it means when they break, and small talk that remembers. Their lists are in `src/library/` |
+| `src/intent.js`, `src/waiting.js`, `src/interruptions.js`, `src/clashes.js`, `src/frictionpage.js` | The small frictions of a day: a boss who wasn't clear, a figure that somebody else has, a colleague who only wants a second, and two meetings at once. Their words are in `src/library/friction.js` |
+| `src/occasions.js`, `src/festoons.js` | What's going on in the office this month, and how it's drawn: bunting, balloons, pizza at the end of a quarter. The list is in `src/library/occasions.js` |
 | `src/almanac.js`, `src/decor.js` | How the office ages: seasons, birthdays, empty desks, good years, and the player's own desk |
 | `src/takeaway.js` | One thing to keep and one to fix, for anything marked |
 | `src/quill.js`, `src/skim.js`, `src/places.js` | Quill's threads, skipping what has been read, and the panels on H and F |

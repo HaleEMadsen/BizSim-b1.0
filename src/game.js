@@ -35,6 +35,7 @@
   // ---- the player
 
   rooms.executive.uses.push(FIRST_FRAME);
+  rooms.lobby.uses.push(NOTICE_BOARD);
 
   const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
   let roomId = "executive";
@@ -141,7 +142,7 @@
   let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-  const usable = (use) => (use.info || FURNITURE[use.kind] || isCurio(use)) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
+  const usable = (use) => (use === NOTICE_BOARD ? Boolean(run.occasions.now()) : use.info || FURNITURE[use.kind] || isCurio(use)) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
@@ -151,6 +152,7 @@
   }
 
   function finish(use) {
+    if (use === NOTICE_BOARD) return say(run.occasions.now().note);
     if (isCurio(use)) {
       const found = curios.look(use, you, clock);
       if (typeof found === "string") say(found);
@@ -686,6 +688,8 @@
     if (odd) await scenes.incident(run, odd, keep);
     const silly = run.happenings.pending();
     if (silly) await scenes.happening(run, silly, keep);
+    const both = run.clashes.pending();
+    if (both) await scenes.clash(run, both, keep);
     canvas.focus();
   }
 
@@ -1069,6 +1073,14 @@
     } else if (urgent === "missed") warroom.missed();
     else if (urgent === "minute") say("One minute left to report back.");
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    const arrived = run.arrivals();
+    if (arrived.length) {
+      say(arrived.at(-1));
+      if (!desk.typing()) desk.refresh();
+      keep();
+    }
+    if (run.occasions.tick(dt) === "late") say("It's dark outside, and hardly anybody has gone home. Somebody has ordered pizza.");
+    if (desk.isOpen()) desk.tick(dt);
     run.analyst.tick(dt)?.then((job) => {
       if (!job) return;
       say(`${run.analyst.me().first} has sent you a draft.`);
@@ -1517,14 +1529,24 @@
     }));
   }
 
+  /** Where something can stand on the end of a desk. */
+  const cornerOf = ({ pose, x, y, z }) => (pose === "right" ? { x: x + 27, y: y + 22, z: z + 17.6 } : pose === "left" ? { x: x - 18, y: y + 22, z: z + 17.6 } : { x: x + 24, y: y + 21, z: z + 1.6 });
+  /** Somebody's birthday: balloons on their desk. */
+  function balloonsIn(id) {
+    const born = run.almanac.birthday();
+    const home = born && staff.people.find((p) => p.who === born)?.home;
+    if (!home?.seat || home.room !== id) return null;
+    const { x, y, z } = cornerOf(home.seat);
+    return { x: x + 3, y: y + 8, z: z + 0.1 };
+  }
+
   let boxes = null; // by room: where somebody's things are in a cardboard box this month
   /** A box on each desk that has lately emptied: a newcomer's own, and those that nobody will fill. */
   function boxesIn(id) {
     if (!boxes) {
       boxes = {};
       const { cut, fresh } = run.almanac.empty();
-      const spot = ({ pose, x, y, z }) => (pose === "right" ? { x: x + 27, y: y + 22, z: z + 17.6 } : pose === "left" ? { x: x - 18, y: y + 22, z: z + 17.6 } : { x: x + 24, y: y + 21, z: z + 1.6 });
-      const put = (at, seat) => (boxes[at] ??= []).push(spot(seat));
+      const put = (at, seat) => (boxes[at] ??= []).push(cornerOf(seat));
       for (const p of staff.people) if (fresh.includes(p.who.id) && p.home.seat.role !== "receptionist") put(p.home.room, p.home.seat);
       const taken = new Set(staff.people.map((p) => p.home.seat));
       const bare = Object.entries(rooms).flatMap(([at, { seats, uses }]) => seats.filter((seat) => !taken.has(seat) && !uses.some((use) => mine(use) && use.area[0] === seat.area[0] && use.area[1] === seat.area[1])).map((seat) => [at, seat]));
@@ -1797,6 +1819,7 @@
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
       ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
+      ...festoonParts(ctx, { roomId, room: room(), clock, occasion: run.occasions.now(), dusk: run.occasions.dusk(), desk: balloonsIn(roomId) }),
       ...boardParts(ctx, room(), company),
       ...critterParts(ctx, { roomId, room: room(), clock, sight: run.happenings.sight(), damage: run.disaster.damage(), alarm: staff.drill() === "out", player, outside: run.almanac.outside() }),
       ...room().fronts.map((f, n) => {
