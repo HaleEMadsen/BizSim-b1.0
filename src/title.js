@@ -316,7 +316,7 @@
       menu.replaceChildren(
         make("h2", { textContent: "You’re hired" }),
         make("p", { textContent: `You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour.${earlier ? " The job you have now will be forgotten." : ""}` }),
-        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, E excuse me, C starts a chat. Your work is on the computer at your desk." }),
+        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, C starts a chat, E begs pardon. O asks the Oracle how you did. Your work is on the computer at your desk." }),
         go, back,
       );
       go.focus();

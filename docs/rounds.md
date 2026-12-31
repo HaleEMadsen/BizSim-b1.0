@@ -86,8 +86,12 @@ who likes the player may, once a quarter, take them aside with something useful.
 
 ## Quill
 
-The assistant on the computer. Basic is Claude Haiku and Advanced is Claude Sonnet. It isn't
-told anything about the company, and is asked to teach the method and not hand over the answer.
+The assistant on the computer. Basic is Claude Haiku and Advanced is Claude Sonnet. It is a
+candid realist with a respect for rank and old-fashioned manners, and not a party man. It knows
+the org chart and how a subscription business makes money, and nothing else about the company.
+When something is missing it hints at what kind of thing, and says why it matters. It explains
+the cause behind its advice, and teaches the method instead of handing over the answer. It can
+look at pictures: up to three at a time, pasted, dropped in or picked.
 
 ## What Claude does
 
@@ -95,6 +99,7 @@ told anything about the company, and is asked to teach the method and not hand o
 | --- | --- | --- |
 | Conversations, questions in meetings, writing to the CEO | Haiku | Each line |
 | Marking written answers | Sonnet | Once per assignment |
+| The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
 | The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |
 

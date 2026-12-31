@@ -126,8 +126,10 @@
           const [subject, text, from] = stage.mail(cast);
           Object.assign(event, { mail: { subject, text, from: from === "hr" ? head("hr").id : cast[from].id } });
         }
+        const [open] = (stage.tell || []).filter(([who]) => who === "all");
+        if (open) event.open = { key: `${plot.id}-${plot.stage}`, text: open[1](cast), about: Object.values(plot.cast) };
         if (stage.leaves) event.leaves = cast[stage.leaves].id;
-        if (event.mail || event.leaves !== undefined) seen.push(event);
+        if (event.mail || event.leaves !== undefined || event.open) seen.push(event);
         plot.stage++;
         const next = intrigue.stages[plot.stage];
         if (next) plot.due = m + next.after;

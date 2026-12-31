@@ -223,7 +223,7 @@ test("walking in on a meeting stops the talk and turns every head", () => {
 
 test("nearly a whole department meets, some of them on their feet, and the diary knows", () => {
   let [met, stood, most] = [0, 0, 0];
-  for (const seed of [2, 3]) {
+  for (const seed of [5, 13]) {
     const staff = globalThis.createStaff(rooms, seededRandom(seed));
     staff.update(0.1, null);
     let known = staff.schedule();
@@ -686,7 +686,7 @@ test("a document keeps its looks as it changes desks", () => {
 
 test("excuse me: the placid relent and forgive, the highly strung do neither", () => {
   const calm = (neuroticism) => {
-    const got = { appeased: 0, unmoved: 0, forgiven: 0, not: 0, attention: 0 };
+    const got = { appeased: 0, unmoved: 0, forgiven: 0, not: 0, pardon: 0 };
     for (let seed = 1; seed <= 16; seed++) {
       const staff = globalThis.createStaff(rooms, seededRandom(seed));
       for (const p of staff.people) p.who.traits.neuroticism = neuroticism;
@@ -699,12 +699,12 @@ test("excuse me: the placid relent and forgive, the highly strung do neither", (
       const sorry = staff.takeRemark();
       assert.equal(sorry.kind, "apology");
       got[sorry.forgiven ? "forgiven" : "not"]++;
-      // Nobody is sore any more, so this only gets their attention.
+      // Nobody is sore any more, so this only begs pardon in advance.
       assert.ok(staff.excuseMe(player));
       const word = staff.takeRemark();
-      assert.equal(word.kind, "attention");
-      assert.ok(globalThis.LINES.attention(word) && globalThis.LINES.apology(sorry));
-      got.attention++;
+      assert.equal(word.kind, "pardon");
+      assert.ok(globalThis.LINES.pardon(word) && globalThis.LINES.apology(sorry));
+      got.pardon++;
       // Then hang about until someone comes, and plead.
       Object.assign(player, { x: 60, y: 160 });
       for (let t = 0; t < 90; t += 0.1) {

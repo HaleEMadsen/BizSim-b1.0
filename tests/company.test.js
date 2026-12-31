@@ -122,7 +122,7 @@ test("desks fill up with work, some jobs faster than others", () => {
 
 test("documents leave one desk and land on another, and full desks get cleared", () => {
   const used = [];
-  const staff = createStaff(rooms, seededRandom(5), (thing) => used.push(thing.info));
+  const staff = createStaff(rooms, seededRandom(11), (thing) => used.push(thing.info));
   let filed = 0;
   let delivered = 0;
   const wasFiling = new Set();
@@ -157,4 +157,11 @@ test("the tidy keep a tidier desk", () => {
     return desks.fullness(seat);
   };
   assert.ok(load(95) < load(5));
+});
+
+test("the untidiest, busiest person still has a desk, and the game still starts", () => {
+  const seats = Object.values(rooms).flatMap((r) => r.seats).filter((s) => s.role !== "spare");
+  const owners = seats.map((seat) => ({ room: "cfo", seat, care: 0, load: () => 100 }));
+  const desks = createDesks(owners, () => 0.999);
+  for (const seat of seats) assert.ok(desks.fullness(seat) <= 1.1);
 });

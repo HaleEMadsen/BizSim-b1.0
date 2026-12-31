@@ -12,8 +12,9 @@
 
   /**
    * `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. `topics(who)` is what they could be asked about, and `onTold`
-   * hears it when they have been. `staff()` is everyone in the office, who change with each game. */
-  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {} }) {
+   * hears it when they have been. `journal()` keeps what passed, for the Oracle, and `setting(p)` says
+   * where they are and what they were doing. `staff()` is everyone in the office, who change with each game. */
+  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, journal = () => null, setting = () => ({}) }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
     const form = bubble.querySelector("form");
@@ -55,11 +56,12 @@
     /** `start` comes from manners.js: who answered, what they said and how long they'll stay. */
     function open(start) {
       if (talk) end();
-      const { who, line, patience, spare, hearing } = start;
+      const { who, line, patience, spare, hearing, began = null } = start;
+      journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, ...setting(who) });
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;
-      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, ask: () => ask }), hearing, verdict: null, asked: new Set() };
+      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, began, ask: () => ask }), hearing, verdict: null, asked: new Set() };
       show(line, !talk.live);
       box.value = "";
       if (talk.live) box.focus();
@@ -81,12 +83,16 @@
       if (talk !== now) return;
       waiting = false;
       warn(failed);
+      journal()?.heard(say, now.person.mood?.kind, { grave: 2, seen: "The CEO had come to deal with a complaint about you." });
       show(say, false);
     }
 
     function end() {
       if (!talk) return;
-      const { person, live, talk: held, hearing, verdict } = talk;
+      const { person, live, talk: held, hearing, verdict, over, cut } = talk;
+      if (!live) journal()?.end("They wouldn't talk to you.");
+      else if (hearing) journal()?.end({ let_off: "The CEO let you off.", warning: "The CEO gave you a formal warning.", fired: "The CEO fired you." }[verdict] ?? "You walked out before the CEO had finished.");
+      else journal()?.end(cut ?? (over ? "They ended it." : waiting ? "You left before they had answered." : "You ended it."));
       talk = null;
       waiting = false;
       closing = 0;
@@ -101,10 +107,12 @@
       onEnd();
     }
 
-    /** They have had enough, whatever you were typing. */
-    function cutOff(line) {
+    /** They have had enough, or are wanted elsewhere, whatever you were typing. `why` is for the record. */
+    function cutOff(line, why = "They broke it off.") {
       if (!talk) return;
-      talk.cut = true;
+      talk.cut = why;
+      waiting = false;
+      journal()?.heard(line, talk.person.mood?.kind);
       show(line, true);
       document.getElementById("game").focus();
     }
@@ -127,14 +135,21 @@
       const now = talk;
       box.value = "";
       notice.hidden = true;
+      journal()?.said(text);
       ponder();
-      const { say: line, end: over, failed, offence, slip, verdict, told, tip } = await now.talk.reply(text, topic);
+      const { say: line, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
       if (told || tip) onTold(now.person.who, { told, tip, line });
       // Walking off before they answer doesn't unsay it.
       if (offence && !now.hearing) staff().accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
       if (slip && !now.hearing) staff().slip(now.person, slip, player());
       if (talk !== now || now.cut) return; // it ended in the meantime
+      staff().show(now.person, offence ? -9 : slip ? Math.min(-3, feel) : feel);
+      now.over = over;
+      journal()?.heard(line, now.person.mood?.kind, {
+        grave: offence || slip?.manner === "creepy" ? 2 : slip ? 1 : 0,
+        seen: offence || slip ? `What you said was plainly taken badly${(offence ?? slip).gist ? `: ${(offence ?? slip).gist}` : ""}.` : null,
+      });
       waiting = false;
       now.verdict = verdict;
       warn(NO_USE.includes(failed) ? "not_granted" : failed);
@@ -157,7 +172,7 @@
         end();
         return;
       }
-      if (talk.live && !talk.person.withPlayer) {
+      if (talk.live && !talk.cut && !talk.person.withPlayer) {
         end(); // called away
         return;
       }

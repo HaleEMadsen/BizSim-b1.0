@@ -1,9 +1,9 @@
-// What each person looks like, from who they are: sex, age and race, how good-looking
+// What each person looks like, from who they are: sex, age, race and build, how good-looking
 // they are and how well they look after themselves. The characters are drawn once in
 // stand-in colours (tools/art/kit.py) and dressed here at the start of every game.
 {
   const HAIRSTYLES = ["short", "long", "bob", "bun", "bald", "curly", "cropped"];
-  const FEATURES = ["messy", "aged", "stubble", "beard", "lovely", "handsome", "plain", "glasses"];
+  const FEATURES = ["messy", "aged", "stubble", "beard", "lovely", "handsome", "plain", "glasses", "heavy"];
 
   // Main colour and shade.
   const HAIR = {
@@ -26,14 +26,14 @@
   /** The apprentice looks the same every time. */
   const PLAYER = {
     hair: "brown", style: "short", features: [], skin: "white", coat: "mustard", legs: "navy",
-    shirt: "#4f7150", lips: "#5b2b20", skirt: false, untidy: false,
+    shirt: "#4f7150", lips: "#5b2b20", skirt: false, untidy: false, heavy: false,
   };
 
-  function lookOf({ sex, age, race, job, traits }, random = Math.random) {
+  function lookOf({ sex, age, race, job, traits, heavy = false }, random = Math.random) {
     const pick = (list) => list[Math.floor(random() * list.length)];
     const { beauty, conscientiousness: care } = traits;
     const woman = sex === "woman";
-    const features = [];
+    const features = heavy ? ["heavy"] : []; // first, so that a beard goes over the chin
 
     let hair = race === "white" ? pick(["brown", "brown", "blond", "blond", "red", "dark"]) : "dark";
     if (age === "old" ? random() < 0.85 : age === "middle-aged" && !woman && random() < 0.15) hair = "grey";
@@ -61,6 +61,7 @@
       lips: woman ? "#a03a34" : "#5b2b20",
       skirt: woman && random() < 0.4,
       untidy: care < 38,
+      heavy,
     };
   }
 
@@ -79,10 +80,10 @@
    * in order, laid out across like the sheet it came from.
    */
   function dressEveryone(sheets, looks) {
-    const outfit = (look) => [look.skirt * 1 + look.untidy * 2];
+    const outfit = (look) => [look.skirt * 1 + look.untidy * 2 + look.heavy * 4];
     const rows = {
-      people: [4, outfit],
-      seated: [4, outfit],
+      people: [8, outfit],
+      seated: [8, outfit],
       carry: [1, () => [0]],
       heads: [HAIRSTYLES.length + FEATURES.length, (look) => [
         HAIRSTYLES.indexOf(look.style),

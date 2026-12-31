@@ -62,6 +62,8 @@ Quotas for the whole company, drawn afresh each game:
 - **Sex:** 50–70% men, the rest women.
 - **Age:** 20–30% young, 50–60% middle-aged, the rest old. C-suite and VPs are never young.
 - **Race:** 70–90% white, the rest black or brown.
+- **Build:** 15% overweight, which is 7 of 46. An old colleague is about three times as likely
+  to be as a young one *(chosen)*. It takes 10 off their beauty, and shows in the sprite.
 
 Within the quotas, jobs lean:
 
@@ -241,8 +243,11 @@ off first and they come after you, into any room. Walk off again, or keep out of
 40 seconds, and they go straight to their own boss.
 
 **Too close.** Stand on top of someone and they mind. Across a desk is a proper distance;
-beside the chair is not. A woman takes it for harassment after about 7 seconds, a man for
-squaring up after about 13, and only if you are facing him, right up close. The time
+beside the chair is not. A woman takes it for harassment after about 4.5 seconds, a man for
+squaring up after about 10, and only if you are facing him. That is for being right up close:
+within about 30 of them, where a chair's width is 30 and across a desk is 55 or more. At an
+arm's length, up to about 42, the touchy may say something once, and nothing follows: no
+warning, no report, and nobody breaks off. The time
 shrinks with neuroticism, a poor opinion of you and, for women, youth, and grows with
 agreeableness *(all chosen)*. A woman also minds being stared at from
 further off: she takes it that you are checking her out. A look comes first, then a scowl,
@@ -258,18 +263,51 @@ passes the next report up instead. When it reaches the
 CEO there is a hearing (section 9), usually ending in a warning the first time and the sack
 the second. It is a case like any other, so those involved remember it, and word that you
 are a pervert gets round.
-A man who agreed to a chat and thinks well of you doesn't mind you close. A woman puts up
-with it for twice as long, says so, and then breaks off. The arrow keys still walk while the
+A man who agreed to a chat and thinks well of you minds only if you are almost on top of him.
+A woman puts up with it for half as long again, says so, and then breaks off. The arrow keys still walk while the
 line is empty, so you can step back. E can win back a warning.
 
 **The sack.** The CEO warns you once: for staying put after being let go, or for walking
 off twice. Ignore that and you are fired, which ends the game.
 
-**Excuse me.** E apologises to whoever you have just walked into, pleads with whoever has
-come to complain, and otherwise gets the nearest person's attention. The chance that a
-complainer lets you off falls in a straight line from 95% for the least neurotic to nothing
-at the middle of the scale; from there up they stay and push. Forgiveness for a bump falls
-the same way, and each further bump makes it less likely. 
+**Excuse me.** E is for saving face, and only G is for getting attention. Bump into somebody,
+crowd them, break in on them, hold up a meeting or keep them waiting, and it costs a little
+regard at once. For the next 25 seconds they are owed an apology, and a small E floats over
+them. An apology that is accepted wins back 80% of what was lost, and one that isn't 20%.
+Within 5 seconds, standing still and facing them, works best *(chosen)*. The highly strung
+forgive less, someone who already likes the player forgives more, and each further apology in
+five minutes counts for less. A roomful that was held up hears one apology between them.
+
+With nothing to forgive, E is "pardon me", and the polite way to break in on somebody busy:
+for 15 seconds they are more willing to talk. A third time within a minute is merely odd. With
+somebody who has come to complain it is a plea. The chance that they let it go falls in a
+straight line from 95% for the least neurotic to nothing at the middle of the scale.
+
+**Waiting their turn.** Nobody joins in when the player is talking to the person they came to
+see. They stand off a little and wait. How long depends on their temperament: the calm and
+agreeable wait several times as long as the highly strung. Halfway through they look over, at
+80% they look cross, and then they leave and think less of the player, the neurotic most.
+Whoever has waited a while is owed an apology. Somebody senior to the person the player is
+talking to cuts in three times in ten, and so does anyone with a complaint for a supervisor.
+
+**Speaking first.** Now and then somebody near the player says something first, and waits 11
+seconds for an answer (C). It is about twelve times as likely if one of the player's open
+assignments touches their work. The outgoing do it more, as do those who like the player, and
+the busy less. Nobody does it twice in seven minutes. Walking on without a word is noticed.
+
+**The talk of the office.** Small news goes from friend to friend. Big news everybody has heard:
+a departure, a scandal that comes out, job cuts, a headline, and above all what happens to the
+player, such as a promotion, a formal warning, an accusation, or a triumph or a silence in a
+big meeting. It stays the talk of the office for one, two or four months by how big it was, and
+fades. Whoever the player talks to has a view of it. Unasked, somebody of middling gossip brings
+up big news about the player in up to about seven talks in ten, and other big news in four, the
+nosy and outgoing more. Each says it once. Now and then somebody walks up to say it *(chosen)*.
+
+**The Oracle.** It keeps a record of what a bystander would have seen and heard: words, faces,
+who was kept waiting, who walked off. It is told nothing about traits, regard or private
+opinions, and says so if asked. It also looks at finished work: whom the player asked first,
+what they asked Quill, and what they handed in. It never speaks first. Its button gets an
+exclamation mark when something has gone badly.
 
 ### Meetings
 

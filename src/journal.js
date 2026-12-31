@@ -1,0 +1,81 @@
+// What the player has been seen to do: every conversation, and every slip in plain sight. It
+// holds only what somebody standing there would have noticed, such as words, faces and who
+// walked off, and never a trait, an opinion or a score. The Oracle reads from it: see oracle.js.
+{
+  const KEPT = 30; // things remembered
+  const FACES = { happy: "a smile", laugh: "laughter", upset: "a hurt look", irritated: "an irritated look", startled: "a startled look" };
+
+  /** `state` is plain data in the saved game. `now()` is the month. */
+  function createJournal(state, now) {
+    state.next ??= 1;
+    state.entries ??= [];
+    const { entries } = state;
+    let talk = null; // the conversation going on
+
+    function add(entry) {
+      entries.push({ id: state.next++, m: now(), grave: 0, seen: [], read: false, reading: null, ...entry });
+      if (entries.length > KEPT) entries.splice(0, entries.length - KEPT);
+      return entries.at(-1);
+    }
+    const face = (mood) => FACES[mood] ?? "";
+    const nameOf = (who) => (who ? { name: who.name, title: who.job.title } : null);
+
+    /** Somebody has answered the player, or turned them away. */
+    function begin({ who, line, mood, room, doing, first, refused }) {
+      talk = {
+        kind: refused ? "refused" : "talk", who: nameOf(who), room, lines: [{ by: "them", text: line, face: face(mood) }], grave: 0,
+        seen: [first ? `${who.name} spoke first.` : `You went up to ${who.name}, who was ${doing}.`],
+      };
+    }
+    function said(text) {
+      talk?.lines.push({ by: "you", text: text.slice(0, 240) });
+    }
+    function heard(text, mood, { grave = 0, seen = null } = {}) {
+      if (!talk) return;
+      talk.lines.push({ by: "them", text, face: face(mood) });
+      talk.grave = Math.max(talk.grave, grave);
+      if (seen) talk.seen.push(seen);
+    }
+
+    /** It is over. Returns the entry, or null if nothing passed that is worth keeping. */
+    function end(how) {
+      if (!talk) return null;
+      const { lines, ...rest } = talk;
+      talk = null;
+      const yours = lines.filter((line) => line.by === "you");
+      if (!yours.length && !rest.grave) return null;
+      const short = lines.slice(1).filter((line) => line.by === "them" && line.text.split(/\s+/).length < 6).length;
+      const cross = lines.filter((line) => line.by === "them" && /irritated|hurt/.test(line.face)).length;
+      if (short > 2) rest.seen.push(`They gave you ${short} very short answers.`);
+      if (how) rest.seen.push(how);
+      return add({ ...rest, lines: lines.slice(-24), grave: Math.max(rest.grave, cross > 1 ? 1 : 0), short, cross });
+    }
+
+    /** Things seen outside a conversation, or during one. Repeats run together. */
+    function incident({ kind, who, text, grave }) {
+      if (talk) {
+        talk.seen.push(text);
+        talk.grave = Math.max(talk.grave, grave);
+        return null;
+      }
+      const last = entries.at(-1);
+      if (last?.kind === "incident" && last.tag === kind && last.who?.name === who?.name && last.m === now() && last.seen.length < 6 && !last.reading) {
+        last.seen.push(text);
+        if (grave > last.grave) last.read = false;
+        last.grave = Math.max(last.grave, grave);
+        return last;
+      }
+      return add({ kind: "incident", tag: kind, who: nameOf(who), room: null, lines: [], seen: [text], grave });
+    }
+
+    return {
+      begin, said, heard, end, incident, entries,
+      /** The latest thing that went badly and hasn't been looked at. */
+      flagged: () => entries.findLast((entry) => entry.grave && !entry.read) ?? null,
+      settle: () => entries.forEach((entry) => (entry.read = true)),
+      talking: () => Boolean(talk),
+    };
+  }
+
+  globalThis.createJournal = createJournal;
+}

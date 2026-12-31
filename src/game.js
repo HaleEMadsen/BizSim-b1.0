@@ -202,6 +202,7 @@
     fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
     desk.close(true);
     notebook.close();
+    shrine.close();
     fired.hidden = false;
     run.dismissed = true;
     run.state.phase = "fired";
@@ -235,13 +236,21 @@
       canvas.focus();
       keep();
     },
+    journal: () => run?.journal ?? null,
+    setting(p) {
+      const { room, doing } = sceneOf(staff, p, staff.now());
+      return { room: talkParts.PLACES[room], doing: doing.replace(/\byour\b/g, "their") };
+    },
   });
   /** What the round system adds to somebody's side of a conversation: see talk.js. */
   function officeOf(who) {
     const tip = Math.random() < 0.4 ? run.tipFrom(who) : null;
     const months = run.state.month;
     const voice = who.job.rank === 4 ? run.ceo.voice : "";
+    run.buzz.follow(crew.cases);
+    const burning = run.buzz.burning(who);
     return () => ({
+      talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
       standing: run.career.state.level ? `The CEO's former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? "The CEO's new apprentice, who has just started" : `The CEO's apprentice, ${months} months into the job`,
     });
@@ -259,6 +268,7 @@
   }
   function talkTo(start) {
     desk.close(true);
+    shrine.close();
     notebook.close();
     held = [];
     route = null;
@@ -291,7 +301,7 @@
   addEventListener("pagehide", () => keep());
 
   const desk = createDesk({
-    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude() }),
+    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     google: createGoogle(), keep, onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
@@ -317,8 +327,22 @@
     openWork: (key) => toDesk(() => sitDown("work", key)),
     onReport: () => keep(), onClose: () => canvas.focus(),
   });
+  const shrine = createShrine({
+    button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
+    keep, onOpen: clearAway, onClose: () => canvas.focus(),
+  });
+  /** Put down whatever is in hand, to look at something else. */
+  function clearAway() {
+    held = [];
+    route = null;
+    closePage();
+    chat.end();
+    notebook.close();
+    message.hidden = true;
+  }
   function openNotebook() {
     if (change || scenes.isOpen() || desk.isOpen()) return;
+    shrine.close();
     held = [];
     route = null;
     closePage();
@@ -435,13 +459,11 @@
     else if (target) interact(target);
   }
 
-  /** "Excuse me": an apology, a plea, or a way to be noticed. See manners.js. */
+  /** "Pardon me": an apology, a plea, or a polite way to break in. See manners.js. */
   function excuseMe() {
-    const colleague = staff.hoverer(you);
-    if (!colleague) return staff.excuseMe(you);
-    say(LINES.hovering());
-    staff.brushOff(colleague);
-    return colleague;
+    const to = staff.excuseMe(you);
+    if (!to) say("Nobody is near enough to beg pardon of.");
+    return to;
   }
 
   /** Say something to whoever is nearest, with a nod in their direction. */
@@ -500,8 +522,8 @@
   addEventListener("keydown", (e) => {
     if (!fired.hidden) return;
     if (scenes.isOpen()) return scenes.key(e);
-    if (desk.isOpen() || notebook.isOpen()) {
-      if (e.code === "Escape") (desk.isOpen() ? desk : notebook).close();
+    if (desk.isOpen() || notebook.isOpen() || shrine.isOpen()) {
+      if (e.code === "Escape") (desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
       return;
     }
     running = e.shiftKey;
@@ -520,6 +542,11 @@
     if (e.code === "KeyJ" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       openNotebook();
+      return;
+    }
+    if (e.code === "KeyO" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !change) {
+      e.preventDefault();
+      shrine.open();
       return;
     }
     const words = { KeyG: (you) => staff.greet(you), KeyE: excuseMe }[e.code];
@@ -573,13 +600,19 @@
     return hits.sort((a, b) => b.area[1] - a.area[1])[0];
   }
 
+  /** Something on the player's list that this person knows about and hasn't been asked. */
+  const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard) ?? null;
+
+  /** Something the whole office is talking about, about the player, which this person hasn't mentioned. */
+  const talkOf = (who) => run.buzz.heardBy(who).find((topic) => topic.you && !topic.raised.includes(who.id)) ?? null;
+
   // ---- each frame
 
   function update(dt) {
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen()), running });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -599,11 +632,21 @@
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
     if (clock - lastKept > 60) keep();
     if (disturbed) say(LINES.interrupting(disturbed));
-    const remark = staff.takeRemark();
+    run.buzz.follow(crew.cases);
+    for (const incident of staff.takeIncidents()) run.journal.incident(incident);
+    const notice = staff.takeNotice();
+    if (notice?.kind === "cut-in") {
+      if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
+    } else if (notice && notice.who) say(LINES[notice.kind](notice));
+    let remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
     if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
       chat.cutOff(remark.text.slice(1, -1));
       return;
+    }
+    if (remark?.kind === "fussing") {
+      if (!chat.active() || chat.person().who.name === remark.from) say(remark.text);
+      remark = null; // and that is all: nobody breaks off over it
     }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
@@ -694,6 +737,8 @@
 
   // The canvas covers the whole window, in device pixels. `view` is where the camera
   // is: the room point at its top left corner, and CSS pixels per art pixel.
+  const hud = document.getElementById("hud");
+  const HUD_WIDTH = 190; // CSS pixels it needs on each side of the room
   const view = { x: 0, y: 0, zoom: 1, dpr: 1 };
 
   function aim() {
@@ -701,13 +746,19 @@
     const h = canvas.clientHeight;
     const whole = Math.min(w / room().w, h / room().h);
     view.zoom = Math.min(LARGEST, Math.max(whole, SMALLEST));
+    // The date, the Oracle and so on go beside the room if there's space, and otherwise in a
+    // bar above it. They never cover the walls, where half the things worth reading hang.
+    const beside = (w - room().w * view.zoom) / 2 >= HUD_WIDTH;
+    if (hud.classList.contains("beside") !== beside) hud.classList.toggle("beside", beside);
+    const bar = beside ? 0 : hud.offsetHeight;
+    if (bar) view.zoom = Math.min(LARGEST, Math.max(Math.min(w / room().w, (h - bar) / room().h), SMALLEST));
     const along = (size, screen, focus) => {
       const seen = screen / view.zoom;
       if (seen >= size) return (size - seen) / 2; // room to spare: centre it
       return Math.min(size - seen, Math.max(0, focus - seen / 2));
     };
     view.x = along(room().w, w, player.x);
-    view.y = along(room().h, h, player.y - 10);
+    view.y = along(room().h, h - bar, player.y - 10) - bar / view.zoom;
   }
 
   /** Outside the room's walls: the dark timber of the rest of the building. */
@@ -1041,6 +1092,13 @@
       ctx.fillRect(left + 7, top + 7, 2, 1);
       return;
     }
+    if (kind === "wait") {
+      dot("#2e1d17", left + 5, top + 2, 5, 5); // a clock, and they are watching it
+      dot("#f3e9cd", left + 6, top + 3, 3, 3);
+      dot("#84402a", left + 7, top + 3, 1, 2);
+      if (Math.floor(clock * 2) % 2) dot("#84402a", left + 8, top + 4);
+      return;
+    }
     // Someone with something on their mind hesitates; everyone else rattles on.
     ctx.fillStyle = kind === "wants" ? "#84402a" : "#38543c";
     const dots = kind === "wants" ? Math.floor(clock * 1.2) % 4 : 1 + (Math.floor(clock * 4) % 3);
@@ -1075,6 +1133,17 @@
     ctx.fillRect(x + 9, y + 2, 1, 4);
     ctx.fillRect(x + 4, y + 5, 6, 1);
     ctx.fillRect(x + 5, y + 4, 1, 3);
+  }
+
+  /** An E over somebody who is owed an apology, for as long as it would still do any good. */
+  function drawLetter(x, y) {
+    const left = Math.round(x) - 5;
+    const top = Math.max(2, Math.round(y)) + (Math.floor(clock * 2) % 2);
+    dot("#2e1d17", left, top, 11, 12);
+    dot("#8c6424", left + 1, top + 1, 9, 10);
+    dot("#eccf7c", left + 1, top + 1, 9, 8);
+    dot("#2e1d17", left + 3, top + 2, 1, 6);
+    for (const row of [2, 4, 7]) dot("#2e1d17", left + 4, top + row, row === 4 ? 2 : 3, 1);
   }
 
   // ---- furniture in use: a few quiet pixels, nothing that shakes
@@ -1222,6 +1291,8 @@
     things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
     if (target && start.hidden) drawKey(target);
     if (task) drawTask();
+    const owed = !chat.person() && start.hidden && staff.owed(you);
+    if (owed) drawLetter(owed.x, owed.y - 46);
     ctx.restore();
     if (change) {
       // Fade in four flat steps, to keep the 16-bit look.
@@ -1243,6 +1314,7 @@
     if (!run) return requestAnimationFrame(frame);
     if (fired.hidden && !scenes.isOpen()) update(dt);
     notebook.update();
+    shrine.update();
     draw();
     const [x, y] = headOfPartner;
     chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);

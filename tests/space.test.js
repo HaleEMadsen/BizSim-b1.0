@@ -146,6 +146,33 @@ test("walking about and waiting at the printer offend nobody", () => {
   assert.equal(complaints, 0);
 });
 
+test("at an arm's length there may be a remark, and never a warning or a report", () => {
+  let [remarks, tried] = [0, 0];
+  for (const seed of Array.from({ length: 16 }, (_, n) => n + 1)) for (const talking of [true, false]) {
+    const staff = globalThis.createStaff(rooms, seededRandom(seed));
+    const p = staff.people.find((q) => q.home.seat.rank === 1 && q.home.room !== "lobby" && q.seated === q.home.seat && !q.plan.length && !q.talk);
+    Object.assign(p.who, { sex: "woman", age: "young", regard: 0, busyness: 5 });
+    Object.assign(p.who.traits, { neuroticism: 90, agreeableness: 40, extraversion: 80 });
+    const player = { room: p.room, x: p.x + 38, y: p.y, face: talking ? "left" : "down", moving: false, using: talking };
+    if (talking && !(staff.startChat(player)?.patience && p.withPlayer)) continue;
+    tried++;
+    let said = 0;
+    for (let t = 0; t < 45; t += 0.1) {
+      staff.update(0.1, player);
+      if (!p.seated || Math.hypot(p.x - player.x, p.y - player.y) < 37) break; // they got up and came closer
+      assert.ok(!p.close);
+      const remark = staff.takeRemark();
+      if (remark?.from !== p.who.name) continue;
+      assert.equal(remark.kind, "fussing");
+      said++;
+    }
+    assert.ok(said < 2 && !p.warnings && !p.report && !p.file);
+    remarks += said;
+  }
+  console.log(`${remarks} remarks in ${tried} tries`);
+  assert.ok(remarks > 0 && remarks < tried * 0.7);
+});
+
 test("chat to a woman from too close and she says so, then breaks it off", () => {
   let cut = 0;
   for (const seed of SEEDS.slice(0, 5)) {
@@ -167,7 +194,7 @@ test("chat to a woman from too close and she says so, then breaks it off", () =>
     };
     assert.ok([null, Infinity].includes(chat(54, 25)), "from a proper distance it is fine");
     const t = chat(26, 40);
-    if (t > 8 && t < 40) cut++;
+    if (t > 4 && t < 20) cut++;
     assert.ok(!p.report, "and it isn't reported the first time");
   }
   assert.ok(cut >= 3, `${cut}`);

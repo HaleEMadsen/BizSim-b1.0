@@ -36,11 +36,19 @@
     };
     const live = createDice(Math.random); // for what needn't be repeatable
     // Whoever has come since the start is remembered as they were, not rolled again.
-    for (const { id, now } of state.left) Object.assign(crew.replace(person(id), createRandom(id)), structuredClone(now));
+    for (const { id, now } of state.left) Object.assign(crew.replace(person(id), createRandom(id)), { heavy: false }, structuredClone(now));
     const lore = createKnowledge({ crew, dice: live, saved: state.knowledge });
     state.knowledge = lore.state;
     const career = createCareer(ceo, state.career);
     state.career = career.state;
+    const journal = createJournal((state.journal ??= {}), () => state.month);
+    const buzz = createBuzz((state.buzz ??= {}), () => state.month);
+    state.helped ??= [];
+    /** What the player asked Quill, which says something about how they work. */
+    function askedQuill(text) {
+      state.helped.push({ m: state.month, text: text.slice(0, 160) });
+      if (state.helped.length > 15) state.helped.shift();
+    }
 
     const quarter = () => ledger.quarterOf(Math.max(1, state.month));
     const last = () => state.month >= ledger.months;
@@ -197,11 +205,12 @@
       const note = { id, n: state.month, name, title: gone.job.title, why };
       lore.vacate(gone);
       crew.replace(gone, createRandom(seedFrom(seed, `hire-${state.month}-${id}`)));
-      const { sex, age, race, first, last, name: called, traits, politics } = gone;
+      const { sex, age, race, heavy, first, last, name: called, traits, politics } = gone;
       for (const other of state.left) if (other.id === id) other.now = {};
-      state.left.push({ ...note, now: structuredClone({ sex, age, race, first, last, name: called, traits, politics }) });
+      state.left.push({ ...note, now: structuredClone({ sex, age, race, heavy, first, last, name: called, traits, politics }) });
       const day = lore.whoIs(gone.job.team ? `team:${gone.job.team}` : "heads").filter((p) => p !== gone);
       lore.add({ m: state.month, text: `${name} has left. ${gone.name} has taken over as ${gone.job.title}.`, knowers: day });
+      buzz.stir({ key: `left-${state.month}-${id}`, text: `${name}, the ${note.title}, has left${why === "plot" ? ", and not quietly" : ""}. ${gone.name} has the job now.`, heat: gone.job.rank > 2 ? 3 : gone.job.rank > 1 || why === "plot" ? 2 : 1, about: [id] });
       return { ...note, successor: gone.name };
     }
 
@@ -221,6 +230,7 @@
       for (let k = 0; k < 2; k++) lore.spread();
       const departures = [];
       for (const event of lore.plots(m, n)) {
+        if (event.open) buzz.stir({ ...event.open, heat: 2 });
         if (event.mail) post({ ...event.mail, kind: "news" });
         if (event.leaves !== undefined) departures.push(depart(event.leaves, "plot"));
       }
@@ -235,6 +245,8 @@
       const news = eventsIn(m);
       for (const event of news) learnTerms(event.terms);
       if (news.some((e) => e.size > 1)) lore.add({ m, text: `In the news: ${news.find((e) => e.size > 1).title}. Everybody's talking about it.`, knowers: people });
+      for (const event of news) if (event.size > 1) buzz.stir({ key: `news-${event.date}-${event.title}`, text: `In the news: ${event.title}.`, heat: event.size > 2 ? 2 : 1 });
+      if (starts && n > 1 && ledger.facts(m).cutting && !ledger.facts(m - 3).cutting) buzz.stir({ key: `cuts-${n}`, text: "The company is getting smaller. People have been let go, and everybody wonders who's next.", heat: 3 });
 
       if (m === 1) welcome();
       for (const work of all()) if (work.status === "later" && work.given <= m) deliver(work, d);
@@ -247,7 +259,7 @@
     function welcome() {
       post({
         from: boss.id, subject: "Your first day", kind: "note",
-        text: `${{ mentor: "Welcome. I'm glad you're here.", coach: "You made it! Good.", professor: "Welcome. You'll find that most of what matters here isn't written down.", operator: "You're here. Good.", showman: "Here you are at last! I've told everyone about you. Some of it's true.", hawk: "You're on time. Keep it up." }[ceo.style]}\n\nHere's how it works. I send you things I'm really thinking about. You tell me what you'd do, and why. I'll decide what the company does, so you can't break anything but your own reputation. I read everything.\n\nThere's a computer on your desk with the books, the news and the people in it. There's an assistant on it called Quill, who's good at explaining things and knows nothing about us. For that, get up and ask. The people out there know things that the numbers don't.\n\nEvery third month we all sit down together. Each year the board comes too.\n\nWork at your own pace. Now and then I'll need something quickly, and you'll know, because I'll say so. If you can't manage something, tell me. I mind silence more than I mind a no.\n\n${boss.first}`,
+        text: `${{ mentor: "Welcome. I'm glad you're here.", coach: "You made it! Good.", professor: "Welcome. You'll find that most of what matters here isn't written down.", operator: "You're here. Good.", showman: "Here you are at last! I've told everyone about you. Some of it's true.", hawk: "You're on time. Keep it up." }[ceo.style]}\n\nHere's how it works. I send you things I'm really thinking about. You tell me what you'd do, and why. I'll decide what the company does, so you can't break anything but your own reputation. I read everything.\n\nThere's a computer on your desk with the books, the news and the people in it. There's an assistant on it called Quill, who's good at explaining things and has a low opinion of most of them. It knows our org chart and little else about us. For that, get up and ask. The people out there know things that the numbers don't.\n\nEvery third month we all sit down together. Each year the board comes too.\n\nWork at your own pace. Now and then I'll need something quickly, and you'll know, because I'll say so. If you can't manage something, tell me. I mind silence more than I mind a no.\n\n${boss.first}`,
       });
       post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", text: `Welcome. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
     }
@@ -567,6 +579,8 @@ Reply with the words of your email and nothing else.`;
         crew.think(people[id], lift);
         if (score >= 80 || score < 30) crew.learn(people[id], score >= 80 ? "They spoke up in the big meeting, and it was good." : "They were asked something in the big meeting and had little to say.", null, 0, false, score >= 80 ? 3 : -2);
       }
+      if (plan.annual ? score >= 80 || score < 35 : score >= 88 || score < 25)
+        buzz.stir({ key: `spoke-${n}`, text: `The apprentice was put on the spot in the ${plan.title.toLowerCase()}, and ${score > 50 ? "gave a very good answer" : silent ? "said nothing at all" : "made a poor show of it"}.`, heat: plan.annual ? 2 : 1, you: true });
       state.meetings.push({ n, title: plan.title, by: by.name, question: question.text, answer: silent ? "" : text.slice(0, 900), score, reaction, ceo: question.ceo });
       if (plan.annual && score >= 85) career.moment(n, "good", `You answered ${by.name} in front of the whole board, and answered well.`);
       return { score, reaction, silent, ceo: question.ceo, better: marked.written.better, failed: marked.failed };
@@ -623,7 +637,9 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
           crew.think(p, Math.max(-5, Math.min(4, p.regard / 14 - Math.max(0, envy))));
         }
         lore.add({ m: state.month, text: `The apprentice has been made ${title}.`, knowers: people });
+        buzz.stir({ key: `promoted-${n}`, text: `The apprentice has been made ${title}. Some think that it's deserved, and some think that it's early.`, heat: 3, you: true });
       }
+      if (outcome.warning) buzz.stir({ key: `warned-${n}`, text: "The apprentice has had a formal warning from the CEO, for leaving most of the quarter's work undone.", heat: 2, you: true });
       if (annual) words.review = await review(n);
       else await aside(n);
       return words;
@@ -785,7 +801,7 @@ Answer with one line of JSON and nothing else:
     if (state.month) company.showMonth(state.month);
 
     return {
-      state, seed, ask, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
+      state, seed, ask, journal, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),

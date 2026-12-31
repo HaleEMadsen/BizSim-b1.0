@@ -108,6 +108,7 @@
     const puffs = []; // sneezes and worse
     const tosses = []; // paper balls in the air
     const oddities = {}; // how often each has happened
+    const notices = []; // things the player should see that don't end a conversation
 
     function newcomer(id, seat, who) {
       return {
@@ -131,7 +132,8 @@
         hurry: false,
         quietUntil: 0, // no more passing hellos before this
         withPlayer: false, // in conversation with the player: see chat.js
-        bubble: false, // false, "talk", "hurry" or "wants"
+        waiting: false, // standing by until the player has finished with somebody
+        bubble: false, // false, "talk", "hurry", "wants" or "wait"
         fidget: null, // a passing gesture or glance: { kind, seconds }
         nextFidget: between(2, 60),
         nextHabit: null, // a gesture they have a particular reason to make next
@@ -550,6 +552,7 @@
      */
     function disturb(player, how, here = meeting.members.filter(attending)) {
       interrupted = how;
+      manners.noted("meeting", null, `You ${{ entered: "walked in on", stayed: "stayed in the room during", spoke: "talked to somebody in the middle of" }[how]} the ${meeting.title}, and everyone stopped and looked at you.`, how === "entered" && !meeting.disturbed ? 0 : 1);
       meeting.quiet = how === "stayed" ? between(1.5, 2.5) : between(3.5, 5);
       meeting.stare = between(8, 14);
       const worse = Math.min(2.5, 1 + meeting.disturbed * 0.4);
@@ -557,7 +560,10 @@
       for (const p of here) {
         lookAt(p, player, meeting.quiet - between(0, 1.2));
         const temper = Math.max(0.3, 1 + (off(p, "neuroticism") - off(p, "agreeableness")) * 0.5);
+        manners.wrong(p, "meeting");
+        const before = p.who.regard;
         crew.think(p.who, -RUDENESS[how] * worse * temper);
+        p.hurtCost += before - p.who.regard;
         crew.learn(p.who, `They interrupted the ${meeting.title}${meeting.dept ? "" : ", of all things"}.`, null, 0, false, -2);
         if (random() < 0.12 * temper * worse) feel(p, "irritated", between(4, 8));
       }
@@ -810,7 +816,7 @@
     /** One person looks up at whoever sits opposite. If they look back, it may lead somewhere. */
     function lookAcross(player) {
       const free = people.filter(
-        (p) => p.seated && !p.talk && !p.nap && !p.busy && !p.gaze && !p.plan[0]?.meeting,
+        (p) => p.seated && !p.talk && !p.nap && !p.busy && !p.gaze && !p.withPlayer && !p.plan[0]?.meeting,
       );
       if (!free.length) return;
       const a = pick(free);
@@ -832,7 +838,7 @@
         if ((look.wait -= dt) > 0) continue;
         if (!look.held) lookAt(b, a, 2);
         look.held += dt;
-        const broken = a.gaze?.at !== b || b.gaze?.at !== a || a.talk || b.talk;
+        const broken = a.gaze?.at !== b || b.gaze?.at !== a || a.talk || b.talk || a.withPlayer || b.withPlayer;
         if (!broken && look.held < 1.1) continue;
         look.over = true;
         if (broken) continue;
@@ -1332,7 +1338,7 @@
     /** People who have settled near each other strike up a chat, on a break most of all. */
     function chatter() {
       const busy = (p) => p.plan[0].huddle || p.plan[0].confront || (meeting?.phase === "on" && p.plan[0].meeting === meeting);
-      const free = people.filter((p) => loitering(p) && !p.talk && !busy(p));
+      const free = people.filter((p) => loitering(p) && !p.talk && !p.withPlayer && !p.waiting && !busy(p));
       for (const a of free) {
         if (a.talk) continue;
         const b = free.find(
@@ -1348,7 +1354,7 @@
 
     /** A word as two people pass: a hello, a chat on the way, or a rushed aside. */
     function passing() {
-      const open = (p) => !p.talk && p.quietUntil <= clock && !p.plan[0]?.getUp;
+      const open = (p) => !p.talk && !p.withPlayer && !p.waiting && p.quietUntil <= clock && !p.plan[0]?.getUp;
       for (const a of people) {
         if (!a.moving || !open(a)) continue;
         for (const b of people) {
@@ -1404,7 +1410,7 @@
           if (p.pause <= 0) p.wants = false;
           continue;
         }
-        if (near > 40 || !p.moving || p.hurry || p.talk || p.plan[0]?.getUp) continue;
+        if (near > 40 || !p.moving || p.hurry || p.talk || p.plan[0]?.getUp || player.using) continue;
         if (clock - p.sawPlayer < 100) continue;
         p.sawPlayer = clock;
         p.response = null;
@@ -1844,8 +1850,80 @@
       return runErrand(who, step, dt, player);
     }
 
+    /** Where to stand for a turn with someone: in sight of them, and out of the player's way. */
+    function waitingSpot(who, friend, player) {
+      const room = rooms[who.room];
+      const clear = ([x, y]) =>
+        isFree(room, x, y) && Math.hypot(x - player.x, y - player.y) > 40 &&
+        !people.some((p) => p !== who && p.room === who.room && onFloor(p) && Math.hypot(p.x - x, p.y - y) < 24);
+      const away = Math.hypot(who.x - friend.x, who.y - friend.y);
+      if (away > 55 && away < 100 && clear([who.x, who.y])) return [who.x, who.y];
+      const spots = [62, 78, 96].flatMap((far) => COMPASS.map((_, n) => {
+        const angle = (n / COMPASS.length) * Math.PI * 2;
+        return [Math.round(friend.x + Math.cos(angle) * far), Math.round(friend.y + Math.sin(angle) * far * 0.8)];
+      })).filter(clear);
+      const far = ([x, y]) => Math.hypot(x - who.x, y - who.y);
+      return spots.sort((a, b) => far(a) - far(b)).find(([x, y]) => findPath(room, who, { x, y }, 12)) ?? [who.x, who.y];
+    }
+
+    /**
+     * The player is talking to whoever `who` has come to see, so they stand by for a turn. How
+     * long depends on who they are, and they think less of the player if it runs out. Now and
+     * then somebody senior cuts in instead, and so does anyone with a matter for a supervisor.
+     */
+    function waitTurn(who, step, dt, player) {
+      const { friend } = step;
+      if (step.oversee) return (step.over = true); // the boss will watch them work another time
+      const turn = (step.turn ??= { waited: 0, stage: 0, limit: manners.patienceInLine(who), cuts: step.fetched || (rankOf(who) > 2 && rankOf(who) > rankOf(friend) && random() < 0.3) });
+      Object.assign(step, { there: false, path: null });
+      if (turn.cuts && friend !== manners.visitor()) {
+        if (Math.hypot(who.x - friend.x, who.y - friend.y) > 130) return walkTo(who, turn, step.stop, dt, player) && false;
+        Object.assign(friend, { withPlayer: false, pause: 0 });
+        lookAt(friend, who, 2);
+        notices.push({ kind: "cut-in", who: who.who, friend: friend.who, urgent: Boolean(step.fetched) });
+        return false;
+      }
+      turn.at ??= waitingSpot(who, friend, player);
+      if (!turn.there) {
+        turn.there = walkTo(who, turn, turn.at, dt, player);
+        return false;
+      }
+      who.waiting = true;
+      who.face = faceTo(who, friend);
+      turn.waited += dt;
+      const share = turn.waited / turn.limit;
+      if (share > 0.5 && turn.stage === 0) {
+        turn.stage = 1;
+        lookAt(who, player, 2.5);
+        if (off(who, "neuroticism") > 0) feel(who, "irritated");
+        notices.push({ kind: "queueing", who: who.who, friend: friend.who });
+      } else if (share > 0.8 && turn.stage === 1) {
+        turn.stage = 2;
+        lookAt(who, player, 2.5);
+        feel(who, "irritated");
+      }
+      if (share < 1) return false;
+      manners.gaveUp(who, friend);
+      notices.push({ kind: "gave-up", who: who.who, friend: friend.who });
+      if (step.invites) step.invites.members = step.invites.members.filter((p) => p !== friend);
+      who.waiting = false;
+      return (step.over = true);
+    }
+
     function runErrand(who, step, dt, player) {
+      if (step.friend?.withPlayer && player && !step.over) return waitTurn(who, step, dt, player);
+      if (step.turn && !step.turn.served) {
+        // Their turn at last. If it took a while, an apology wouldn't come amiss.
+        step.turn.served = true;
+        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting");
+      }
       if (!step.there) {
+        // With the player still planted there, they have their word from where they stood.
+        if (step.turn?.there && player?.room === who.room && Math.hypot(player.x - step.stop[0], player.y - step.stop[1]) < 34) {
+          step.path = null;
+          step.there = true;
+          return false;
+        }
         step.there = walkTo(who, step, step.stop, dt, player);
         return false;
       }
@@ -1998,6 +2076,7 @@
         if (p.hello > 0) p.bubble = "talk";
         if (p.rushed > 0) p.bubble = "hurry";
         if (p.wants) p.bubble = "wants";
+        if (p.waiting && p.plan[0]?.turn?.stage) p.bubble = "wait";
       }
       if (meeting?.phase === "on" && meeting.speaker) meeting.speaker.bubble = "talk";
       for (const { phase, speaker } of huddles) if (phase === "on" && speaker) speaker.bubble = "talk";
@@ -2061,6 +2140,7 @@
       for (const who of people) {
         if (who.withPlayer) manners.attendTo(who, player);
         who.moving = false;
+        who.waiting = false;
         who.rested += dt;
         who.chatting = Math.max(0, who.chatting - dt);
         who.squeeze = Math.max(0, (who.squeeze || 0) - dt);
@@ -2121,7 +2201,11 @@
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: (player) => speakUp(player, manners.greet(player)), excuseMe: (player) => speakUp(player, manners.excuseMe(player)), schedule, startChat(player, matters) {
+      greet: (player) => speakUp(player, manners.greet(player)), excuseMe(player) {
+        // Begging a meeting's pardon doesn't hold it up again. Asking for it unprompted does.
+        const { to, apology } = manners.excuseMe(player);
+        return apology ? to : speakUp(player, to);
+      }, owed: manners.owed, show: manners.show, takeIncidents: manners.takeIncidents, takeNotice: () => notices.shift() ?? null, schedule, startChat(player, matters) {
         const chat = manners.startChat(player, matters);
         speakUp(player, chat?.who);
         return chat;

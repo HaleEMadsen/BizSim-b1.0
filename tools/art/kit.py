@@ -1320,7 +1320,7 @@ def cut_hair(style, art):
 
 
 # What sets one face apart from the next, laid over any of the haircuts.
-FEATURES = ["messy", "aged", "stubble", "beard", "lovely", "handsome", "plain", "glasses"]
+FEATURES = ["messy", "aged", "stubble", "beard", "lovely", "handsome", "plain", "glasses", "heavy"]
 
 
 def add_feature(name, grid, eyes):
@@ -1339,6 +1339,14 @@ def add_feature(name, grid, eyes):
                     grid[top + row - 1][x] = "k"
         return
     if not eyes:
+        return
+    if name == "heavy":  # full in the jaw, with a second chin under it
+        jaw = [x for x in range(17) if grid[top + 11][x] in "sS"]
+        left, right = min(jaw) - 1, max(jaw) + 1
+        for x in range(left, right + 1):
+            put(x, 11, "s" if left < x < right else "S", "sSkaA")
+            if left < x < right:
+                grid[top + 12][x] = "S"
         return
     middle = sum(eyes) // len(eyes)
     both = len(eyes) > 1
@@ -1425,11 +1433,45 @@ def head_sheet():
     return cutout(w * len(EXPRESSIONS) * len(heads), h * (len(HAIRSTYLES) + len(FEATURES)), draw)
 
 
-# What people wear below the collar: in a skirt or not, turned out neatly or not.
-OUTFITS = [(False, False), (True, False), (False, True), (True, True)]
+# What people wear below the collar: in a skirt or not, turned out neatly or not. Then all
+# of it again, let out for the heavily built.
+OUTFITS = [(skirt, untidy, heavy) for heavy in (False, True) for untidy in (False, True) for skirt in (False, True)]
 
 
-def dress(rows, skirt, untidy):
+def let_out(rows, side, first=HEAD):
+    """The same figure with more of them: wider from the chest down, most at the belt."""
+    out = list(rows)
+    size = len(rows[0])
+    for n in range(first + 1, len(rows)):
+        row = rows[n]
+        inked = [i for i, c in enumerate(row) if c not in ". "]
+        if not inked:
+            continue
+        left, right = inked[0], inked[-1]
+        legs = n > 18
+        if side:  # the belly goes out in front, which is to the left
+            front, back = (0, 0) if n > 19 else (1, 0) if n == first + 1 or n == 19 else (2, 1)
+            split = left + 1
+            fill = "n" if legs else "w"  # shirt, and never a wider tie
+        else:
+            front = back = 1 if n < first + 3 or legs else 2
+            split = left + (3 if not legs and n > first + 3 else 1)
+            fill = "n" if legs else "c"
+        front = min(front, left)
+        back = min(back, size - 1 - right)
+        if legs and not side:
+            # Each leg is thicker, on the outside.
+            body = row[left] + row[left + 1] * front + row[left + 1 : right] + row[right - 1] * back + row[right]
+        elif side:
+            body = row[left] + fill * front + row[left + 1 : right] + row[right - 1] * back + row[right]
+        else:
+            other = right - (split - left)
+            body = row[left : split + 1] + fill * front + row[split + 1 : other] + fill * back + row[other : right + 1]
+        out[n] = row[: left - front] + body + row[right + back + 1 :]
+    return out
+
+
+def dress(rows, skirt, untidy, heavy=False, side=False):
     """A figure from the collar down, in one of the OUTFITS."""
     rows = bald_body(rows)
     if skirt and len(rows) > 22:
@@ -1437,7 +1479,7 @@ def dress(rows, skirt, untidy):
         rows[20:22] = [r.replace("n", "s").replace("N", "S") for r in rows[20:22]]
     if untidy:  # a shirt tail out, a tie gone sideways
         rows = [r.replace("CCCCC", "CwwCC").replace("wwrww", "wrwww").replace("wwrrww", "wrrwww") for r in rows]
-    return rows
+    return let_out(rows, side) if heavy else rows
 
 
 def walk_sheet():
@@ -1448,7 +1490,7 @@ def walk_sheet():
         for n, outfit in enumerate(OUTFITS):
             for p, (art, facing, mirror) in enumerate(POSES):
                 for phase in range(3):
-                    rows = step_frame(dress(rows_of(art, False), *outfit), facing, phase)
+                    rows = step_frame(dress(rows_of(art, False), *outfit, facing == "side"), facing, phase)
                     rows = [r[::-1] if mirror else r for r in rows]
                     sprite((p * 3 + phase) * w, n * h, "\n" + "\n".join(rows), FIGURE)
 
@@ -1474,10 +1516,10 @@ def typing_arm(x, y, face, key, frame):
     rect(m(22 + out, 3), y + 18 + down, 3, 2, key["s"])
 
 
-def writing_arms(x, y, key, frame):
+def writing_arms(x, y, key, frame, wide=0):
     """Both arms from the shoulders down to the desk. The writing hand crosses the page."""
     across, down = ((0, 0), (1, 0), (2, 1), (-1, 0), (0, 1))[frame]
-    for left, hand, drop in ((1, 2, 0), (11, 10 + across, down)):
+    for left, hand, drop in ((1 - wide, 2, 0), (11 + wide, 10 + across, down)):
         rect(x + left - 1, y + 17, 6, 7, "ink")
         rect(x + left, y + 17, 4, 6, key["c"])
         rect(x + hand - 1, y + 21, 6, 6 + drop, "ink")
@@ -1616,20 +1658,23 @@ def seat_sheet():
     key = FIGURE
 
     def draw():
-        for n, (skirt, untidy) in enumerate(OUTFITS):
+        for n, (skirt, untidy, heavy) in enumerate(OUTFITS):
             y = n * h
             for col, face in enumerate(("left", "right")):
-                sit_side(col * w + 4, y, face, key, skirt)
-            front = dress(SEATED.strip("\n").split("\n"), skirt, untidy)
-            sprite(2 * w + 4, y, "\n" + "\n".join(front), key)
+                sit_side(col * w + 4, y, face, key, skirt, heavy)
+            front = [f"..{r}.." for r in SEATED.strip("\n").split("\n")]
+            front = dress(front, skirt, untidy, heavy)
+            sprite(2 * w + 2, y, "\n" + "\n".join(front), key)
             back = bald_body(rows_of(BACK, False))[:19]
+            if heavy:
+                back = let_out(back, False)
             sprite(3 * w + 4, y, "\n" + "\n".join(back), key)
             for frame in range(ARM_FRAMES):
                 for face in ("left", "right"):
                     col = SEAT_COLUMNS["arms"][face] + frame
                     typing_arm(col * w + 4, y, face, key, frame)
                 col = SEAT_COLUMNS["arms"]["down"] + frame
-                writing_arms(col * w + 4, y, key, frame)
+                writing_arms(col * w + 4, y, key, frame, 2 if heavy else 0)
             for kind, frames in GESTURES.items():
                 for pose in ("left", "right", "down"):
                     for frame in range(frames):
@@ -1983,10 +2028,12 @@ def office_chair(x, y, face):
     rect(m(3, 1), y + 15, 1, 1, "br1")
 
 
-def sit_side(x, y, face, key, skirt=False):
+def sit_side(x, y, face, key, skirt=False, heavy=False):
     """Headless person sitting side-on; x and y match office_chair()."""
     m = mx(x, 22, face)
     rows = bald_body(rows_of(SIDE, False))[:19]
+    if heavy:
+        rows = let_out(rows, True)
     if face == "right":
         rows = [r[::-1] for r in rows]
     sprite(m(4, 15), y, "\n" + "\n".join(rows), key)
