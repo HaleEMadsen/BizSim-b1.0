@@ -73,8 +73,9 @@ async function year(run, { well = true, until = Infinity, each = async () => {} 
         assert.ok(line.text && !bad.test(line.text) && !/\bCEO\b/.test(line.text), `${visitor.id}: ${line.text}`);
         assert.ok(run.person(line.who), `${visitor.id}: somebody says it`);
       }
-      const ways = FINANCE_OUTSIDE.find((c) => c.id === visitor.id).pick;
-      const out = await run.outside.answer(visitor, ways ? { pick: ways.findIndex((p) => p[1] === (well ? 3 : 0)) } : { text: well ? "The customers haven't paid yet, and the oven was paid at once. I'd ask each of the big ones, try it small first, and tell the bank before anything goes wrong." : "" });
+      const caller = FINANCE_OUTSIDE.find((c) => c.id === visitor.id);
+      const ways = caller.pick;
+      const out = await run.outside.answer(visitor, ways ? { pick: ways.findIndex((p) => p[1] === (well ? 3 : 0)) } : { text: well ? `${caller.ceo} ${caller.looks.map((l) => l.split("|")[1]).join(" ")}` : "" });
       assert.ok(out.score >= 0 && out.score <= 100);
       report.visits = (report.visits ?? 0) + 1;
     }
