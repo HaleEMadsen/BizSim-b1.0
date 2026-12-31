@@ -56,6 +56,22 @@ The record shows how sure they were against how often they were right.
 Before the yearly meeting the CEO asks what the board will want to know. The player answers three of six likely
 questions. The board asks three, of which some were on the list.
 
+## Making it stick
+
+- **Old lessons in disguise.** `src/library/concepts.js` names 39 ideas and says which assignments turn on them, whatever
+  they seem to be about. An idea counts as missed under 60, by first-year standards. Three quarters later (two, if it's missed again) an assignment that turns
+  on it takes the place of an ordinary one, from another subject if possible, and never more than one a quarter. Nothing says so until it's marked.
+  Right twice, in different quarters, and it's settled. Story decisions and surprises count too, though they come when they come.
+- **Mentors who back off.** In a subject that's new, whoever knows it best works through an example about something else entirely. After a couple
+  of decent pieces it's a hint, and then nothing but a date. It goes by subject and by marks, not by the calendar, and poor work brings the notes back.
+- **An excellent answer.** Once work is marked, a button has Claude write what an excellent apprentice would have handed in, with the same figures,
+  and say where the two part. It's written once and kept.
+- **Harder marking.** From the second year, good written reasoning earns 3 points less each year, and 3 less for each promotion: an 85 in the first year is a 70
+  from a Chief of Staff in the fourth. The best and the worst lose less. Sums and choices are marked as ever. The page shows both marks. The
+  numbers are `bar` in `src/career.js` and `harden` in `src/judge.js`.
+- **How you're getting on**, in the notebook (J). By subject and by kind of thinking, what's improving or stuck and which work shows it,
+  the lessons still owed, and up to three things to read, tied to the CLEP exams with Management first. All of it is by first-year standards.
+
 ## Hard conversations
 
 There are 13, about seven in a full run, in months that `src/pacing.js` deals out along with every other drama. The first is
@@ -252,6 +268,7 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | The player's own rules, checked | Sonnet | Once a year |
 | The statement in a crisis, a favour refused or granted, a private opinion: marked | Sonnet | Once each |
 | The analyst's draft, in words | Haiku | Once per draft |
+| An excellent answer beside the player's, when asked | Sonnet | Once per assignment |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
 | The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |
