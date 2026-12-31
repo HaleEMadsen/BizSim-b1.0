@@ -604,23 +604,12 @@
 
   async function nextMonth() {
     const now = run.goOn();
-    if (!now) return run.state.phase === "paused" ? rest() : theEnd();
+    if (!now) return theEnd();
     staff.newRound();
     boxes = null;
     if (now.departures.length || now.joined) dress();
     store.keep("career", (career = { ...career, read: Skim.save() }));
     await openMonth(now);
-  }
-
-  /** As far as the finance career has been built. The save stays, and so may the player. */
-  async function rest() {
-    if (await scenes.paused(run)) {
-      await keep();
-      return away();
-    }
-    keep();
-    canvas.focus();
-    say("Your work is on your computer. Call it a month from the calendar when you've seen enough.");
   }
 
   async function openMonth(now) {
@@ -712,7 +701,7 @@
       }
       await nextMonth();
     }
-    else if (phase === "paused") await rest();
+    else if (phase === "paused") await nextMonth(); // the finance career used to stop after its first year
     else if (phase !== "work") await theEnd();
     else if (await shownTheDoor()) {
       await stopped();

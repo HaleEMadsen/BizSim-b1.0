@@ -63,24 +63,7 @@
       hide();
     }
 
-    /** As far as the finance career goes for now. Resolves to true if they want the title screen. */
-    async function paused(run) {
-      const { career, boss, finance } = run;
-      const [row, done] = pressed("Look back over my work", "Leave it for now");
-      const works = run.finished().filter((w) => w.result).sort((a, b) => b.result.score - a.result.score);
-      const review = career.state.reviews.at(-1);
-      show("card", make("article", {}, make("p", { className: "over" }, "The end of year one"), make("h2", {}, career.title()),
-        make("section", { className: "brief" }, faceBadge(run, portrait, boss.id), make("p", {}, career.state.level ? "You came here to learn how the money works, and you know more of it than half the people who approve it. Next year the questions get wider: not what happened, but what's going to, and who has to change their plans because of it. Go home. Come back when I've cleared you a bigger desk." : "A year. You're not where I'd hoped, and I'm not worried, because you know what you got wrong. We go again in January. Go home."), review ? make("p", {}, make("b", {}, "For next year: "), review.goal) : null),
-        make("p", {}, "The FP&A Manager's stage isn't built yet. Your save is kept exactly here, and your career goes on from this month when it is."),
-        make("div", { className: "tiles" }, [["Average mark", String(Math.round(career.form(200) ?? 0))], ["Handed in", String(works.length)], ["Trust", String(Math.round(career.state.trust))], ["One-on-ones", String(finance.kept().length)]].map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
-        works.length > 1 ? make("p", {}, make("b", {}, "Your best: "), `${works[0].title}, ${works[0].result.score}. `, make("b", {}, "Worth doing again: "), `${works.at(-1).title}, ${works.at(-1).result.score}.`) : null, row));
-      focus();
-      const chosen = await done;
-      hide();
-      return chosen === 1;
-    }
-
-    return { oneOnOne, incident, paused };
+    return { oneOnOne, incident };
   }
 
   globalThis.createFinanceScenes = createFinanceScenes;

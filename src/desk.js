@@ -97,7 +97,7 @@
       const box = make("div", { className: "choices" });
       const { blame } = item;
       if (blame?.open) box.append(...run.chairing.answers(item).map(([how, text]) => make("button", { type: "button", onclick: () => { run.chairing.answer(item, how); keep(); show("post", viewing); } }, text)));
-      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: "You sent the CEO your note.", own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
+      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: `You sent the ${run.ceo.job} your note.`, own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
       else if (item.status === "missed") box.append(make("p", { className: "note" }, "You never held it."));
       return box;
     }

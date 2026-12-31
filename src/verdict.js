@@ -5,8 +5,18 @@
   const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
 
+  // Where a finance career of five years ends, and from which score. The player came to learn what
+  // the owner of a business should know, so that's what it says.
+  const FINANCE_ENDS = [
+    [88, "The next one in the chair", "When the present CFO gets up, nobody will look round the room for long. You could also walk out of here and run the money of a business of your own, and know what you were signing."],
+    [74, "Ready to run the money", "You'd be given the books of a smaller company, and the keys to its bank account. You'd ring your old CFO about twice in the first year."],
+    [60, "Safe with a spreadsheet", "They'd keep you, and gladly. You can say what happened and mostly what will. The next step is to say what should."],
+    [46, "Promising, not yet proved", "You can follow the money when somebody shows you where it went in. If you had your own business tomorrow, you'd want a good accountant, and you'd know what to ask them. That's worth a lot more than it sounds."],
+    [-Infinity, "Still learning the trade", "You sat with the numbers for five years, and that's more than most owners ever do. Go back to three of them: cash, margin, and what a customer's worth. The rest is decoration."],
+  ];
+
   /** Where a career like this one would go next. Taken from trust, form and rank together. */
-  function standing(career, fired, parting, extra = 0, left = null) {
+  function standing(career, fired, parting, extra = 0, left = null, finance = false) {
     const { trust, level } = career.state;
     const form = career.form(200) ?? 0;
     if (parting) return ["Parted by mutual consent", `It's what the letter says. ${parting.reason} You left with ${parting.terms.weeks} weeks' pay. Most people who last have been through it once, and the useful part is that you'll see it coming next time.`];
@@ -16,6 +26,7 @@
       const heading = !left.done ? "You'd handed nothing in, so nobody can say where it was heading." : score > 88 ? "You left as the one they'd have rung first." : score > 74 ? "You were on your way to a department of your own." : score > 60 ? "They'd have kept you, and given you harder things." : score > 46 ? "It was promising, and not yet proved." : "It hadn't come together yet.";
       return ["Resigned", `You went of your own accord, after ${left.months === 1 ? "one month" : `${left.months} months`}. ${heading}`];
     }
+    if (finance) return FINANCE_ENDS.find(([from]) => score > from).slice(1);
     if (score > 88) return ["The one they'd ring first", "If this company needed someone to run a part of it tomorrow, your name would be said before the meeting began."];
     if (score > 74) return ["Ready for a department", "You'd be given people to look after, a budget, and somebody watching you closely for six months."];
     if (score > 60) return ["A trusted pair of hands", "They'd keep you, and give you harder things. You're asked for advice, and it's usually taken."];
@@ -39,7 +50,7 @@
     const fired = state.phase === "fired";
     const rules = run.lessons.reckoning();
     const resigned = state.phase === "resigned";
-    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points, resigned ? { months: state.month, done: done.length } : null);
+    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points, resigned ? { months: state.month, done: done.length } : null, Boolean(run.finance));
     return {
       rank, meaning, parting: state.parting && !run.dismissed ? { ...state.parting, signs: run.sidelined.state.ends.at(-1).signs } : null, fired: fired || Boolean(run.dismissed), resigned, title: career.title(), trust: Math.round(career.state.trust), months: state.month,
       average: Math.round(mean(done.map((r) => r.score))), done: done.length, skipped: results.filter((r) => r.skipped && !r.excused).length, excused: results.filter((r) => r.excused).length,
@@ -92,7 +103,7 @@
           const w = run.state.work[r.key]?.result?.written;
           return `${r.title} (${AREAS[r.area]}, quarter ${r.n}): ${Math.round(r.score)}${w?.better ? `. Could be better: ${w.better}` : ""}`;
         };
-        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, ${run.boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : data.resigned ? "resigning early, of their own accord. Say what you make of the timing, without sulking" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.
+        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, ${run.boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : data.resigned ? "resigning early, of their own accord. Say what you make of the timing, without sulking" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.${run.finance ? ` They've spent the whole of it in your Finance department, as your own apprentice, across your desk. They want the finance that the owner of a business needs, and not an accountant's certificate, so say what you'd trust them to do with a business and a bank account of their own, and what you wouldn't yet. You talked in private ${run.finance.kept().length} times. Among the things you told them: ${run.finance.kept().slice(-6).map((k) => `"${k.text}"`).join(" ")}` : ""}
 
 THE RECORD (marks out of 100)
 Rank reached: ${data.title}. Overall: ${data.rank}. Average ${data.average} over ${data.done} pieces of work, ${data.skipped} never handed in.

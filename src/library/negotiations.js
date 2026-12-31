@@ -270,6 +270,17 @@
     ours: "The letter as it stands. It's a decent letter.",
     lesson: "Nobody has ever thought less of someone for asking well. Asking well means a number, a reason that's about the work and not about your rent, and then silence. Those who apologize while asking get the apology accepted.", teach: ["Compensation", "Anchoring", "BATNA"] };
 
+  // The same talk, when it's the CFO who has to find the money.
+  globalThis.OWN_PAY_CFO = { ...OWN_PAY, area: "conduct",
+    trades: OWN_PAY.trades.map((t) => ({ ...t, ...({
+      review: { clue: "The CFO never minds paying for results. It's paying for promises that they can't stand." },
+      scope: { plain: "If you took the insurance and the leases off my hands, for good, I could defend a better number to the CEO. And to myself.", clue: "The insurance renewals ruin the CFO's spring every year. They'd pay to be rid of them. You didn't hear that from me." },
+      quiet: { clue: "After the last raise in Finance, three people were at the CFO's door by noon. It's the talk that they dread." },
+    }[t.id] ?? {}) })),
+    bluffs: [["The budget's closed.", "It's the CFO's own budget, and they'd left some room for exactly this."], ["I've never moved on a letter before.", "They'd moved twice."]],
+    clues: [["HR Lead", "fallback"], ["Controller", "key"]],
+    lesson: "You of all people ought to ask well. You know what the job's worth, what it'd cost me to replace you, and what I've left in the budget. A number, a reason that's about the work, and then silence. Whoever fills the silence pays for it." };
+
   globalThis.FIRMS = {
     customer: ["Harrow & Pike Logistics", "Bluewater Clinics", "Fenwick Tools", "Corley Foods", "Redbank Insurance", "Alder Home Loans"],
     prospect: ["Meridian Air", "Grand Union Hotels", "Halcyon Motors", "Northstar Bank", "Bellwether Foods"],

@@ -8,7 +8,7 @@
   const MARK = { model: "claude-sonnet-5-6", modelTier: "default", effort: "medium", cache: false };
   const PICTURES = 8;
   // What a CFO would send an apprentice to talk about.
-  const MONEY = ["three-quarters", "growth-engine", "price-rise", "survive", "build-or-buy"];
+  const MONEY = ["three-quarters", "growth-engine", "price-rise", "survive", "build-or-buy", "risk-map", "what-we-stop"];
   const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const read = (text) => JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -56,7 +56,7 @@
 
     // ---- when
 
-    /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there's only a year of it so far. */
+    /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there are no surprises there. */
     function monthsOf(year) {
       if (state.years[year]) return state.years[year];
       const d = roll(`podium-${year}`);

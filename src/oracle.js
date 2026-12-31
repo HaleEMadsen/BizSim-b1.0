@@ -34,6 +34,9 @@ Rules of judgement:
   }
 
   /** A finished piece of work: what was asked, how they went about it, and how it was received. */
+  /** In the finance career the player works for the CFO. */
+  const voiceFor = (run) => (run.finance ? VOICE.replace("an apprentice to the CEO of", "a finance apprentice to the CFO of") : VOICE);
+
   function retellWork(run, item) {
     const { result, answer } = item;
     if (item.kind === "surprise") {
@@ -47,14 +50,14 @@ How it turned out: ${result.why}`;
     const missed = views.filter((p) => !item.notes.some((n) => n.who === p.id));
     const helped = (run.state.helped ?? []).filter((h) => h.m >= item.given && h.m <= item.done);
     return `A piece of work: "${item.title}".
-WHAT THE CEO ASKED: ${t.brief}
+WHAT THE ${run.ceo.job} ASKED: ${t.brief}
 ${t.write || t.ask || ""}
 WHOM THEY ASKED FIRST: ${item.notes.map((n) => `${n.name} (${n.title})`).join(", ") || "nobody"}. ${missed.length ? `The notebook said that these had a view, and they weren't asked: ${missed.map((p) => `${p.name} (${p.job.title})`).join(", ")}.` : ""}
-QUESTIONS PUT TO THE CEO: ${item.questions.map((q) => JSON.stringify(q.ask)).join("; ") || "none"}.${item.extended ? " They asked for more time and got it." : ""}
+QUESTIONS PUT TO THE ${run.ceo.job}: ${item.questions.map((q) => JSON.stringify(q.ask)).join("; ") || "none"}.${item.extended ? " They asked for more time and got it." : ""}
 WHAT THEY ASKED QUILL, THE COMPUTER ASSISTANT, AROUND THEN: ${helped.map((h) => JSON.stringify(h.text)).join("; ") || "nothing"}.
 WHAT THEY HANDED IN: ${JSON.stringify(answer?.text ?? "")}
-${result.parts.map((p) => (p.kind === "calc" ? `Sum, ${p.label}: they said ${p.given}, it was ${p.right}.` : p.kind === "pick" ? `They chose "${p.given}". The CEO would have chosen "${p.right}".` : p.note)).join("\n")}
-HOW THE CEO TOOK IT: ${result.reaction} ${result.written.remark}
+${result.parts.map((p) => (p.kind === "calc" ? `Sum, ${p.label}: they said ${p.given}, it was ${p.right}.` : p.kind === "pick" ? `They chose "${p.given}". The ${run.ceo.job} would have chosen "${p.right}".` : p.note)).join("\n")}
+HOW THE ${run.ceo.job} TOOK IT: ${result.reaction} ${result.written.remark}
 WHAT GOOD ANSWERS TEND TO MENTION: ${result.written.found.map((f) => `${f.label}${f.ok ? " (they did)" : " (they didn't)"}`).join("; ")}`;
   }
 
@@ -63,15 +66,15 @@ The player ${m.answer ? `answered: ${JSON.stringify(m.answer)}` : "said nothing"
 ${m.by} replied: ${JSON.stringify(m.reaction)}`;
 
   /** A negotiation, with the envelope open: the one time the Oracle is told what somebody kept back. */
-  function retellParley(item, earlier = []) {
+  function retellParley(item, earlier = [], chief = "CEO") {
     const { talks } = item;
     const { env, sit, result: r, prep } = talks;
     const kase = caseOf(item.id);
     const deal = (d) => (d ? tableParts.describe(kase, env, d) : "none");
     const lines = sit.lines.map((l, n) => `${n + 1}. ${l.by === "you" ? "PLAYER" : "THEM"}: ${l.text ? JSON.stringify(l.text) : l.took ? "(took what was on the table)" : l.left ? "(got up and left)" : "(no words)"}${l.by === "you" && l.offer && !l.took ? ` [OFFER: ${deal(l.offer)}${l.final ? ", called final" : ""}]` : ""}${l.ask ? ` [now asking: ${deal(l.ask)}]` : ""}${l.face && l.face !== "calm" ? ` [looked ${l.face}]` : ""}`);
-    const own = kase.own ? "The player was asking the CEO for better pay after a promotion. What the letter said is the least they'd get." : `The CEO's limit, counting the cost of anything thrown in: ${figureOf(env.limit)}.`;
+    const own = kase.own ? "The player was asking the boss for better pay after a promotion. What the letter said is the least they'd get." : `The ${chief}'s limit, counting the cost of anything thrown in: ${figureOf(env.limit)}.`;
     return `A NEGOTIATION${item.practice ? " (a rehearsal; nothing hung on it)" : ""}: "${item.title}", with ${talks.who.name}, ${talks.who.title}${talks.firm ? ` of ${talks.firm}` : ""}. The figure: ${kase.term}. The player wants it ${env.side > 0 ? "HIGH" : "LOW"}.
-THE CEO'S BRIEF: ${talks.brief}
+THE ${chief}'S BRIEF: ${talks.brief}
 ${own}
 THE PLAYER'S PLAN, written beforehand. Target: ${JSON.stringify(prep.target || "nothing")}. If there's no deal: ${JSON.stringify(prep.fallback || "nothing")}. What they guessed the other side really wanted: ${JSON.stringify(prep.guess || "nothing")}.
 WHAT COLLEAGUES TOLD THEM BEFOREHAND: ${(item.notes ?? []).map((n) => `${n.name} (${n.title}): ${JSON.stringify(n.text)}`).join(" ") || "they asked nobody"}.
@@ -86,8 +89,8 @@ THE ENVELOPE, opened afterwards, which the player couldn't see at the time
 - Not true, though they said or might have said it: ${env.bluffs.map((b, n) => `"${b.say}" (${b.so} ${sit.bluffed.includes(n) ? "They did say it" : "They didn't use it"})`).join(" ")}
 - ${r.possible ? `The best deal there was: ${deal(bestDeal(env))}.` : "There was NO deal to be had within the limit. Leaving was right."}
 
-HOW IT CAME OUT: ${r.deal ? `a deal at ${deal(r.deal)}. ${r.broke ? "It broke the CEO's limit." : `${figureOf(r.left)} better was possible.`}` : `no deal (${{ stormed: "they walked out, insulted", refused: "they refused a final offer", left: "the player left" }[r.kind]}).`}
-${item.answer?.text ? `WHAT THE PLAYER TOLD THE CEO AFTERWARDS: ${JSON.stringify(item.answer.text)}\n` : ""}${talks.thoughts ? `WHAT THE PLAYER ADDS ABOUT THEIR THINKING: ${JSON.stringify(talks.thoughts)}\n` : ""}${earlier.length ? `EARLIER NEGOTIATIONS OF THEIRS: ${earlier.map(({ title, talks: { result: x } }) => `"${title}": ${x.deal ? `a deal${x.capture === null ? "" : `, with ${Math.round(Math.max(0, x.capture) * 100)}% of what there was to get`}` : "no deal"}${x.points.filter((p) => !p.good).length ? ` (${x.points.filter((p) => !p.good).map((p) => p.what).join(" ")})` : ""}`).join(". ")}.` : ""}`;
+HOW IT CAME OUT: ${r.deal ? `a deal at ${deal(r.deal)}. ${r.broke ? `It broke the ${chief}'s limit.` : `${figureOf(r.left)} better was possible.`}` : `no deal (${{ stormed: "they walked out, insulted", refused: "they refused a final offer", left: "the player left" }[r.kind]}).`}
+${item.answer?.text ? `WHAT THE PLAYER TOLD THE ${chief} AFTERWARDS: ${JSON.stringify(item.answer.text)}\n` : ""}${talks.thoughts ? `WHAT THE PLAYER ADDS ABOUT THEIR THINKING: ${JSON.stringify(talks.thoughts)}\n` : ""}${earlier.length ? `EARLIER NEGOTIATIONS OF THEIRS: ${earlier.map(({ title, talks: { result: x } }) => `"${title}": ${x.deal ? `a deal${x.capture === null ? "" : `, with ${Math.round(Math.max(0, x.capture) * 100)}% of what there was to get`}` : "no deal"}${x.points.filter((p) => !p.good).length ? ` (${x.points.filter((p) => !p.good).map((p) => p.what).join(" ")})` : ""}`).join(". ")}.` : ""}`;
   }
   const PARLEY = `This is an after-action review of a negotiation. The person across the table is one whose secrets you ARE told this time, because the game has opened their envelope: use it. Teach from the difference between what the player believed and what was so.
 Go by the numbered lines. Quote the player's own words that moved the figure, or cost them, and say what each did to the other side. Where something went wrong, write out the exact sentence that they could have said at that moment. Judge: what they prepared, who named a figure first and how extreme it was, whether they asked before they argued, whether they traded or merely gave, what they did with silence, pressure and bluffs, whether they noticed the signals about what was really wanted, and whether they knew when to stop. Give credit for a sound decision that turned out badly, and none for luck. If the same habit shows up in earlier negotiations, say so.
@@ -136,7 +139,7 @@ HOW THE CEO SEES IT: ${r.ceo}`;
   function retellReplay(run, { work, mine, rival, text }) {
     const t = run.task(work.key);
     return `Years ago the player had to decide this: "${work.title}".
-WHAT THE CEO ASKED: ${t.brief}
+WHAT THE ${run.ceo.job} ASKED: ${t.brief}
 WHAT THEY CHOSE THEN: "${mine}"
 THE OTHER WAY, WHICH THEY ARE NOW ARGUING FOR AS AN EXERCISE: "${rival[0]}"
 WHAT CAN HONESTLY BE SAID OF THAT WAY: ${rival[2]}
@@ -195,7 +198,7 @@ WHAT A GOOD CASE HERE TENDS TO MENTION: ${(t.looks ?? []).map((look) => look.spl
     else awkward.push({ what: "You asked nobody.", why: "You worked from the page alone. Whoever has to live with a decision usually knows why the obvious answer fails.", instead: "The notebook (J) says who has a view. Ask one of them before you write." });
     if (result.written?.strong) good.push({ what: result.written.strong, why: "It was the strongest part of the case, so next time lead with it." });
     const missed = (result.written?.found ?? []).filter((f) => !f.ok);
-    if (missed.length) awkward.push({ what: `You left out: ${missed.slice(0, 3).map((f) => f.label).join("; ")}.`, why: "The CEO weighs a recommendation by what it admits could go wrong as much as by what it promises.", instead: "Before handing in, ask what somebody who disagreed would say, and answer it in a line." });
+    if (missed.length) awkward.push({ what: `You left out: ${missed.slice(0, 3).map((f) => f.label).join("; ")}.`, why: `The ${run.ceo.job} weighs a recommendation by what it admits could go wrong as much as by what it promises.`, instead: "Before handing in, ask what somebody who disagreed would say, and answer it in a line." });
     const wrong = (result.parts ?? []).filter((p) => p.kind === "calc" && p.score < 0.95);
     if (wrong.length) awkward.push({ what: `A sum went wrong: ${wrong[0].label}.`, why: "One bad figure makes a reader doubt the good ones.", instead: "Work it out a second way, or check that the size is plausible." });
     return { verdict: result.score >= 65 ? "Sound work, soundly done." : result.score >= 42 ? "Passable. The method needs more attention than the answer." : "It fell short, and mostly before you began to write.", good, awkward, lesson: awkward[0]?.instead ?? "Keep doing it this way." };
@@ -269,11 +272,11 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
 
   /** `ask()` is Claude, or null. */
   function createOracle({ ask }) {
-    async function consult(story, method, fallback, most = 3) {
+    async function consult(run, story, method, fallback, most = 3) {
       const claude = ask();
       if (!claude) return { ...fallback(), by: "rule", note: SAID.absent };
       try {
-        const { text } = await claude([{ role: "user", content: `${VOICE}\n\n${method}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
+        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
         return { ...tidy(read(text), most), by: "claude", note: "" };
       } catch (error) {
         return { ...fallback(), by: "rule", note: SAID[error?.code] || "The Oracle lost its thread, so this is only the obvious. Ask again in a moment." };
@@ -282,15 +285,15 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
 
     /** What to make of one thing: { kind: "entry" | "work" | "meeting", item }. */
     function judge(run, { kind, item }) {
-      if (kind === "parley") return consult(retellParley(item, earlierTalks(run, item)), PARLEY, () => plainlyParley(item), 5);
-      if (kind === "crisis") return consult(retellCrisis(item), "Judge how they handled a crisis: whether they told what was checked from what was merely said, whom they asked, what they said in public and what they kept in, how fast, and whether they went after causes or culprits. Quote their own statement, and write out the better sentence where one was needed.", () => plainlyCrisis(item));
-      if (kind === "work") return consult(retellWork(run, item), "Judge the METHOD as much as the result: whom they consulted and whom they didn't, what they asked, how they reasoned, whether they faced the cost and the other side of it, how they put it to this reader. Then what to do differently next time.", () => plainlyWork(run, item));
-      if (kind === "replay") return consult(retellReplay(run, item), "This is an exercise in seeing the other side, so don't mark them down for having chosen differently then. Judge the CASE: does it say what that way gains, what it costs, and what would have to be true for it to be right? Would it have persuaded a hard-headed CEO at that time, knowing only what was known then? Say honestly whether the other way was better or worse than the one they took.", () => plainlyReplay(run, item));
-      if (kind === "meeting") return consult(retellMeeting(item), "Judge how they carried themselves when put on the spot in front of their seniors: brevity, honesty about what they didn't know, respect for who was in the room, and whether they answered what was asked.", () => ({
+      if (kind === "parley") return consult(run, retellParley(item, earlierTalks(run, item), run.ceo?.job), PARLEY, () => plainlyParley(item), 5);
+      if (kind === "crisis") return consult(run, retellCrisis(item), "Judge how they handled a crisis: whether they told what was checked from what was merely said, whom they asked, what they said in public and what they kept in, how fast, and whether they went after causes or culprits. Quote their own statement, and write out the better sentence where one was needed.", () => plainlyCrisis(item));
+      if (kind === "work") return consult(run, retellWork(run, item), "Judge the METHOD as much as the result: whom they consulted and whom they didn't, what they asked, how they reasoned, whether they faced the cost and the other side of it, how they put it to this reader. Then what to do differently next time.", () => plainlyWork(run, item));
+      if (kind === "replay") return consult(run, retellReplay(run, item), "This is an exercise in seeing the other side, so don't mark them down for having chosen differently then. Judge the CASE: does it say what that way gains, what it costs, and what would have to be true for it to be right? Would it have persuaded a hard-headed CEO at that time, knowing only what was known then? Say honestly whether the other way was better or worse than the one they took.", () => plainlyReplay(run, item));
+      if (kind === "meeting") return consult(run, retellMeeting(item), "Judge how they carried themselves when put on the spot in front of their seniors: brevity, honesty about what they didn't know, respect for who was in the room, and whether they answered what was asked.", () => ({
         verdict: item.answer ? "You spoke, which is more than most apprentices do." : "You said nothing, and the room noticed.", good: item.answer ? [{ what: "You answered on the spot.", why: "A room forgives a rough answer sooner than a blank face." }] : [],
         awkward: item.answer ? [] : [{ what: "You let the question fall.", why: "Silence leaves other people to decide what it meant.", instead: "Say what you do know in one sentence, and when you'll have the rest." }], lesson: "Have one thing ready to say before you walk in.",
       }));
-      return consult(retell(item), "Judge how they came across: timing, tact, respect for rank and for other people's time, curiosity, and whether they noticed the signals they were given.", () => plainly(item));
+      return consult(run, retell(item), "Judge how they came across: timing, tact, respect for rank and for other people's time, curiosity, and whether they noticed the signals they were given.", () => plainly(item));
     }
 
     /** The negotiations before this one, for habits. */
@@ -300,7 +303,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
     /** What they do again and again. `items` are the latest, oldest first. */
     function pattern(run, items) {
       const story = items.map(({ kind, item }, n) => `${n + 1}. ${storyOf(run, { kind, item }).slice(0, ["parley", "crisis"].includes(kind) ? 5000 : 1800)}`).join("\n\n");
-      return consult(story, "These are the player's most recent dealings, oldest first. Look for HABITS that show up more than once, good and bad, both with people and in how they work. Don't go through them one at a time.", () => {
+      return consult(run, story, "These are the player's most recent dealings, oldest first. Look for HABITS that show up more than once, good and bad, both with people and in how they work. Don't go through them one at a time.", () => {
         const all = items.map(({ kind, item }) => (kind === "crisis" ? plainlyCrisis(item) : kind === "parley" ? plainlyParley(item) : kind === "work" ? plainlyWork(run, item) : kind === "entry" ? plainly(item) : { good: [], awkward: [] }));
         const often = (key) => {
           const counts = new Map();
@@ -317,7 +320,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       const claude = ask();
       if (!claude) return { say: SAID.absent, failed: "absent" };
       const story = kind === "pattern" ? "The player's recent dealings, taken together." : storyOf(run, { kind, item });
-      const opening = `${VOICE}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
+      const opening = `${voiceFor(run)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
       try {
         const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-7)], { ...MODEL, onText });
         return { say: text.trim(), failed: null };
