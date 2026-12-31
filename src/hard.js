@@ -173,7 +173,7 @@ Answer with one line of JSON and nothing else:
 The scene so far:
 ${item.lines.map((line) => `${line.who === item.who ? w.first : crew.people[line.who]?.first ?? "Someone"}: ${line.text}`).join("\n")}
 
-The CEO's apprentice, who was only there to watch, answers: ${JSON.stringify(text.slice(0, 500))}
+The CEO's apprentice, who was only there to watch, answers: ${JSON.stringify(text.slice(0, 1600))}
 Write what ${w.first} says back, in character: one or two short sentences. If the apprentice was brief and decent, it takes a little of the edge off. If they were glib, clumsy or cruel, it shows. The words alone.` }], QUICK).then((r) => clip(r.text, 320).replace(/^["\u201c](.*)["\u201d]$/, "$1")).catch(() => "");
         [marked, answer] = await Promise.all([
           judge({ task: { ...HARD_ASIDE, brief: `${settle(h.decided, w)} You had asked your apprentice to sit in on the conversation and watch. ${w.first} turned to them and said: "${item.lines.at(-1).text}"` }, x: {}, answer: { text }, ask: ask(), ceo, name: boss.name, situation: situation() }),
@@ -184,7 +184,7 @@ Write what ${w.first} says back, in character: one or two short sentences. If th
       const decent = !silent && marked.written.by === "skim" && SOFT.test(text) && !RASH.test(text) && text.length < 220;
       const score = silent ? 58 : rude ? Math.min(marked.score, 20) : decent ? Math.max(marked.score, 74) : marked.score;
       const after = [{ who: item.who, text: inTheirWords(answer, w.p) }, { who: item.by, text: settle(h.close, w) }, { who: item.who, text: inTheirWords(t.says.exit[0], w.p) }];
-      item.lines.push(...(silent ? [] : [{ who: "you", text: text.slice(0, 500) }]), ...after);
+      item.lines.push(...(silent ? [] : [{ who: "you", text: text.slice(0, 1600) }]), ...after);
       return { after, ...finish(item, { score, silent, marked }) };
     }
 
@@ -201,7 +201,7 @@ Write what ${w.first} says back, in character: one or two short sentences. If th
     /** The player has spoken. Resolves to { text, mood, done }. */
     async function reply(item, text) {
       const [h, w, t] = [caseOf(item), setting(item), temperament(item)];
-      item.lines.push({ who: "you", text: text.slice(0, 700) });
+      item.lines.push({ who: "you", text: text.slice(0, 1600) });
       const mine = item.lines.filter((line) => line.who === "you").map((line) => line.text);
       const last = mine.length >= MOST;
       const claude = ask();

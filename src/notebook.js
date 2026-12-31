@@ -6,7 +6,7 @@
   const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
-  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onWord, onCounsel, onCrisis, onReport, onClose }) {
+  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onPodium, onWord, onCounsel, onCrisis, onReport, onClose }) {
     let run = null;
     let deciding = false;
     let shown = "";
@@ -26,7 +26,7 @@
       const todo = run.open().length;
       const urgent = run.state.surprise;
       const crisis = Boolean(run.crises.view());
-      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length + run.chairing.waiting().length;
+      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length + run.chairing.waiting().length + run.podium.waiting().length;
       const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${crisis}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
       if (text === shown) return;
       shown = text;
@@ -59,6 +59,7 @@
       for (const item of run.trouble.called()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month. Bring what you've got in writing."), make("button", { type: "button", onclick: () => { close(); onCounsel(item); } }, "Go and see them")));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
       for (const item of run.chairing.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "It's your meeting to run, this month."), make("button", { type: "button", onclick: () => { close(); onChair(item); } }, "Plan it and hold it")));
+      for (const item of run.podium.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.podium.titleOf(item)), make("p", {}, item.kind === "briefing" ? "The heads are waiting to be told what happened, this month." : `A presentation to the heads, ${item.due <= run.state.month ? "this month" : `by the end of ${run.ledger.nameOf(item.due)}`}.`), make("button", { type: "button", onclick: () => { close(); onPodium(item); } }, item.kind === "briefing" ? "Get ready" : "Work on it")));
       const open = run.open();
       nodes.push(make("h3", {}, "To do"));
       for (const item of run.sidelined.waiting()) nodes.push(make("ul", { className: "list" }, make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(`ease:${item.n}`); } }, make("b", {}, `A favour for ${item.cast.a.name}`), make("small", {}, item.due <= run.state.month ? "This month" : run.ledger.nameOf(item.due)), make("span", {}, `Might know what's behind it: ${run.sidelined.view(item).who.filter((p) => p.here && !p.told).map((p) => p.name).join(", ") || "nobody else"}`)))));
@@ -99,7 +100,7 @@
       const result = run.report(n);
       deciding = false;
       onReport(result);
-      book.replaceChildren(make("header", {}, make("h2", {}, title), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×")), ...outcomeOf(run, portrait, result), make("button", { type: "button", onclick: close }, "Back to work"));
+      book.replaceChildren(...[make("header", {}, make("h2", {}, title), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×")), ...outcomeOf(run, portrait, result), result.briefing ? make("p", { className: "alert" }, "It isn't over: the heads want to be told what happened. There's a briefing in your post, for this month.") : null, make("button", { type: "button", onclick: close }, "Back to work")].filter(Boolean));
       book.scrollTop = 0;
       book.focus();
     }

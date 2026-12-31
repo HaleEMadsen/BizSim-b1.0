@@ -3,8 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, finalVerdict, CRISES, CRISIS_TURNS, CRISIS_CALLS, CRISIS_AMENDS, EASINGS, EASING_ASKS, EASING_COURSES, SIGNS, SIGN_REPLIES, UNDERCURRENTS, READING_ASKS, GLOSSARY, JOBS } = globalThis;
 const { crisis, drama, after } = require("./play.js");
 
@@ -156,7 +156,7 @@ test("a private opinion is remembered, and sometimes it gets out", async () => {
       leaked += item.leaks ? 1 : 0;
       if (item.result) (right ? good : bad_).push(item.result.score);
     }
-    for (const { reading, text } of run.state.mail) if (reading !== undefined) clean(text, "reading");
+    for (const { reading, text } of run.state.mail) if (reading !== undefined) clean(text, "reading", "podium");
   }
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   console.log(`${(asked / 16).toFixed(1)} private questions a run, ${leaked} of ${asked} got out; right ${Math.round(mean(good))}, wrong ${Math.round(mean(bad_))}`);
@@ -258,7 +258,7 @@ test("Claude is asked properly, and isn't told to give anything away", async () 
   const result = await crisis(run);
   assert.equal(result.written.by, "claude");
   assert.match(prompts.at(-1), /stated? as certain/);
-  run.state.pacing.events.push({ n: 1, m: 1, kind: "sidelining" });
+  run.state.pacing.events.push({ n: 1, m: 1, kind: "sidelining", "capstones" });
   run.sidelined.plan(1);
   await run.sidelined.answer(0, 1, "Let's say it to their face, because it will come out later.");
   const { a } = run.state.sidelined.cases[0].cast;

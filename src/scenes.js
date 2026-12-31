@@ -2,7 +2,7 @@
 // CEO's note at the end of a quarter, and the final verdict. Each fills the screen, and gives
 // it back with a promise that settles when the player moves on.
 {
-  function createScenes({ root, portrait, effect }) {
+  function createScenes({ root, portrait, look, speech, effect }) {
     let onKey = null;
 
     root.addEventListener("keydown", (e) => {
@@ -21,6 +21,7 @@
       root.hidden = true;
       root.replaceChildren();
       onKey = null;
+      speech?.quiet();
     };
     /** A button, and a promise for when it's pressed. */
     function pressed(...labels) {
@@ -28,7 +29,7 @@
       const done = new Promise((resolve) => (press = resolve));
       return [make("div", { className: "row" }, labels.map((label, n) => make("button", { type: "button", onclick: () => press(n) }, label))), done];
     }
-    const stage = (run, title, present) => createStage({ root, show, keys: (handler) => (onKey = handler), person: run.person, portrait, title, present });
+    const stage = (run, title, present, kind = present.length > 2 ? "table" : present.length === 1 && present[0] === run.boss.id ? "office" : "small") => createStage({ root, show, keys: (handler) => (onKey = handler), person: run.person, look, speech, title, present, kind });
     const quarterName = (n) => `Year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
 
     const sittings = createSittings({ root, show, hide, pressed, stage, portrait, effect });
@@ -85,7 +86,7 @@
 
     async function meeting(run, keep) {
       const plan = run.meeting();
-      const { line, ponder, ask, put } = stage(run, plan.title, plan.present);
+      const { line, ponder, ask, put, mic, space } = stage(run, plan.title, plan.present);
 
       effect("door");
       for (const { who, text } of plan.lines) await line(who, text);
@@ -94,8 +95,15 @@
         const wanted = await new Promise((resolve) => {
           const box = make("input", { type: "text", maxLength: 300, placeholder: "Your question", "aria-label": "Your question" });
           const to = make("select", { "aria-label": "Whom to ask" }, plan.present.map((id) => make("option", { value: id }, `${run.person(id).name}, ${run.person(id).job.title}`)));
-          put(make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) resolve({ id: Number(to.value), text: box.value.trim() }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => resolve(null) }, "No questions")));
-          box.focus();
+          const done = (it) => {
+            speech.cancel();
+            resolve(it);
+          };
+          const form = make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); if (box.value.trim()) done({ id: Number(to.value), text: box.value.trim().slice(0, 700) }); } }, to, box, make("button", { type: "submit" }, "Ask"), make("button", { type: "button", onclick: () => done(null) }, "No questions"));
+          const it = mic(box, { send: () => form.requestSubmit() });
+          put(it.node, form);
+          space(it);
+          it.focus();
         });
         if (!wanted) break;
         ponder(wanted.id);
@@ -115,6 +123,14 @@
         plan.board ? make("section", {}, make("h3", {}, plan.board.hits === 3 ? "They asked all three that you'd prepared" : `Of the board's three questions, you'd prepared ${plan.board.hits || "none"}`), make("ul", { className: "ticks" }, plan.board.asked.map((q) => make("li", { className: q.ready ? "ok" : "" }, q.text))), plan.board.hits && !plan.board.used ? make("p", {}, `${run.boss.first} looked at your notes, and put them away again.`) : null) : null, row));
       root.querySelector("button").focus();
       await done;
+    }
+
+    // ---- a presentation: see speaking.js
+
+    async function present(run, item, how) {
+      effect("door");
+      await playPodium({ stage: stage(run, how.rehearse ? "The conference room, empty" : run.podium.titleOf(item), how.rehearse ? [(run.analyst.me() ?? run.headOf("coo")).id] : run.podium.audience(), "talk"), run, item, ...how, speech, effect });
+      hide();
     }
 
     // ---- a hard conversation
@@ -304,7 +320,7 @@
       await done;
     }
 
-    return { ...sittings, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;

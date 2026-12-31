@@ -148,7 +148,7 @@
       const a = caseOf(item);
       const d = roll(`chair-turn-${item.id}-${item.turns}`);
       item.turns++;
-      item.lines.push({ who: "you", text: text.slice(0, 500) });
+      item.lines.push({ who: "you", text: text.slice(0, 1600) });
       let did = skim(item, text);
       const here = alive(item);
       const claude = ask();
