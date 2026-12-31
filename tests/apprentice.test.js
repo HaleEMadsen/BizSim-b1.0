@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
 for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "trade", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
-const { createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf, FINANCE_AGENDAS, FINANCE_MEETING, NEGOTIATIONS, finalVerdict } = globalThis;
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
+const { FINANCE_OUTSIDE, FINANCE_AFTER, createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf, FINANCE_AGENDAS, FINANCE_MEETING, NEGOTIATIONS, finalVerdict } = globalThis;
 
 const { presentations } = require("./play.js");
 const { haggle } = require("./talks.js");
@@ -64,6 +64,20 @@ async function year(run, { well = true, until = Infinity, each = async () => {} 
       const out = run.finance.settle(item, best < 0 ? 0 : best);
       assert.ok(out.lesson && out.after);
       report.ways++;
+    }
+    const visitor = run.outside.pending();
+    if (visitor) {
+      assert.ok(!item, "nobody comes in a month when something's up in the department");
+      const s = run.outside.scene(visitor);
+      for (const line of [...s.lines, s.ask]) {
+        assert.ok(line.text && !bad.test(line.text) && !/\bCEO\b/.test(line.text), `${visitor.id}: ${line.text}`);
+        assert.ok(run.person(line.who), `${visitor.id}: somebody says it`);
+      }
+      const caller = FINANCE_OUTSIDE.find((c) => c.id === visitor.id);
+      const ways = caller.pick;
+      const out = await run.outside.answer(visitor, ways ? { pick: ways.findIndex((p) => p[1] === (well ? 3 : 0)) } : { text: well ? `${caller.ceo} ${caller.looks.map((l) => l.split("|")[1]).join(" ")}` : "" });
+      assert.ok(out.score >= 0 && out.score <= 100);
+      report.visits = (report.visits ?? 0) + 1;
     }
     while (run.finance.waiting().length && well) {
       const [one] = run.finance.waiting();
@@ -337,4 +351,64 @@ test("the meetings a finance manager runs are about people and words that exist"
     for (const t of a.teach) assert.ok(GLOSSARY[t], t);
   }
   for (const a of FINANCE_MEETING.asks) for (const look of a.looks) new RegExp(look.split("|").slice(1).join("|"), "i");
+});
+
+test("everybody who calls on the CFO, and everything that comes of the work, is about words and people that exist", () => {
+  const run = start();
+  for (const c of FINANCE_OUTSIDE) {
+    for (const term of c.terms) assert.ok(GLOSSARY[term], `${c.id}: ${term}`);
+    assert.ok(["books", "costs", "cash", "capital", "conduct"].includes(c.area), c.id);
+    if (c.pick) assert.equal(c.pick.filter((p) => p[1] === 3).length, 1, c.id);
+    else for (const look of c.looks) for (const pattern of look.split("|").slice(1)) new RegExp(pattern, "i");
+    for (const m of [4, 20, 40, 60]) {
+      const x = { o: "Ann", x: "Bob", hr: "Cid", c: run.ledger.facts(m), $: globalThis.dollars };
+      for (const text of [c.place(x), c.after(x), c.ceo, ...c.lines(x).map(([, words]) => words)]) assert.ok(text && !bad.test(text) && !text.includes("\u2014"), `${c.id}: ${text}`);
+    }
+  }
+  for (const [id, story] of Object.entries(FINANCE_AFTER)) {
+    const task = FINANCE_WORK.find((t) => t.id === id);
+    assert.ok(task, id);
+    assert.ok(run.holder(story.who), `${id}: ${story.who}`);
+    assert.ok(task.pick || story.did, `${id}: says what was done`);
+    assert.ok(story.well && story.badly, id);
+  }
+});
+
+test("a finance career has visitors, advice that comes back, and a letter at the end", async () => {
+  const sums = { visits: 0, advice: 0, asked: 0 };
+  for (const [outlook, seed] of CASES) {
+    const run = start({ seed, outlook });
+    const { visits = 0 } = await year(run, {
+      each(r) {
+        for (const item of r.state.mail) if (item.m === r.state.month && item.kind === "trade") r.outside.reply(item.trade, "watch");
+      },
+    });
+    sums.visits += visits;
+    sums.asked += run.outside.state.trade.filter((x) => x.ask).length;
+    for (const x of run.aftermath.all()) {
+      sums.advice++;
+      for (const text of [x.told, ...x.why, x.lesson]) assert.ok(text && !bad.test(text) && !text.includes("\u201c\u201d"), `${x.title}: ${text}`);
+      assert.equal(run.state.work[x.key].result.after, x.k);
+      if (process.env.SHOW) console.log(`${x.title} [${x.how}] ${x.told}\n   ${x.why.join("\n   ")}\n   = ${x.lesson}`);
+    }
+    assert.ok(run.exit.due());
+    run.exit.begin();
+    for (const q of run.exit.questions()) assert.ok(run.exit.answer(q.id, q.who ? q.who[0]?.[0] ?? null : "Fewer meetings, and somebody who writes down what was agreed in them."), q.id);
+    const letter = await run.exit.reference();
+    assert.ok(/Chief Financial Officer/.test(letter.text) && !bad.test(letter.text) && !/CEO/.test(letter.text + letter.means), letter.text);
+    if (process.env.SHOW) console.log(letter.text);
+    run.exit.finish();
+    assert.ok(!run.exit.due());
+  }
+  if (process.env.SHOW) console.log(sums);
+  assert.ok(sums.visits >= 12 && sums.visits <= 30, `${sums.visits} visits in five careers`);
+  assert.ok(sums.advice >= 10 && sums.advice <= 30, `${sums.advice} pieces of advice came back in five careers`);
+  assert.ok(sums.asked >= 10);
+});
+
+test("nothing comes of a piece of work until its mark is final", async () => {
+  const run = start({ seed: 3 });
+  await year(run, { until: 60, each(r) {
+    for (const x of r.aftermath.state.list) assert.ok(!r.state.work[x.key].sealed && !r.state.work[x.key].first, x.title);
+  } });
 });
