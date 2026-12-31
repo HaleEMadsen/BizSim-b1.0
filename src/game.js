@@ -803,6 +803,7 @@
       from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
       saved = await store.read(from.id);
     } catch {
+      sound.overture(true);
       offer();
       return titleScreen.trouble("That game can’t be reached just now. Try again in a moment.");
     }
@@ -817,6 +818,7 @@
       begin(asked.outlook === "surprise" ? { ...asked, outlook: open[Math.floor(Math.random() * open.length)] } : asked);
     }
     start.hidden = true;
+    sound.overture(false);
     canvas.focus();
     const { phase } = run.state;
     if (!saved) await openMonth(run.begin());
@@ -927,7 +929,7 @@
   }
   soundButton.addEventListener("click", () => {
     switchSound();
-    canvas.focus();
+    if (start.hidden) canvas.focus();
   });
   showSound();
 
@@ -1878,14 +1880,29 @@
   // The game was started by a click, which is when a browser lets the music begin.
   const titleScreen = createTitle({
     screen: start,
-    onLeave: () => sound.start(),
+    onLeave: () => {
+      sound.start();
+      sound.overture(false);
+    },
     onStart: (asked) => start.hidden || arrive(asked),
     onSaves: () => saves.open(),
   });
-  /** A browser only lets music begin once something is pressed. */
+  /** A browser only lets music begin once something is pressed. A finger counts when it's lifted. */
   function musicLater() {
-    for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
+    for (const kind of ["pointerdown", "pointerup", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
   }
+  if (!onward) {
+    // Some browsers let a page that's often visited play at once. The rest wait for the first click.
+    sound.overture(true);
+    sound.start();
+    musicLater();
+  }
+  // Every button there answers, those in the list of saves too, and a saved game more than the rest.
+  addEventListener("click", (e) => {
+    const button = !start.hidden && e.target.closest?.("#start button, #saves button");
+    if (!button) return;
+    sound.press(button.matches(".games .on, .load, .go") ? "file" : button.matches(".back") ? "back" : button.matches("[aria-disabled=true]") ? "locked" : "choose");
+  }, { capture: true });
   const loaded = store.load().then((record) => {
     if (record) career = record;
     Skim.load(career.read);

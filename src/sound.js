@@ -121,6 +121,8 @@
     let muted = false;
     let hushed = false; // while somebody is speaking to the player's face
     let settled = false; // at their own desk, where other people's talk doesn't reach them
+    let titled = false; // on the title screen, which has music of its own: see theme.js
+    let theme, curtain; // that music, and what it's faded in and out with
     let room = "executive";
     let nextBar = 0;
     let barNumber = 0;
@@ -131,9 +133,10 @@
       // Storage can be off; the choice then lasts until the page closes.
     }
 
-    /** Browsers only allow sound after a click or key press, so this runs on Start. */
+    /** Browsers mostly allow sound only after a click or key press, so this is called on those too. */
     function start() {
       const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (ctx?.state === "suspended" && !document.hidden) ctx.resume();
       if (ctx || !Context) return;
       ctx = new Context();
       master = ctx.createGain();
@@ -170,6 +173,7 @@
       }
       murmur.connect(master);
       nextBar = ctx.currentTime + 0.3;
+      if (titled) raise();
       enter(room);
       setInterval(keepPlaying, 150);
       document.addEventListener("visibilitychange", () => {
@@ -182,12 +186,44 @@
       if (ctx.state !== "running") return;
       const now = ctx.currentTime;
       if (nextBar < now) nextBar = now + 0.05; // the tab was asleep
+      while (titled && nextBar < now + 0.6) {
+        theme.bar(nextBar, barNumber++);
+        nextBar += THEME.BAR;
+      }
+      if (titled) return;
       while (nextBar < now + 0.6) {
         band.bar(nextBar, barNumber++);
         nextBar += BAR;
       }
       while (nextSmall < now + 0.2) nextSmall = smallSounds(Math.max(nextSmall, now));
       babble(now);
+    }
+
+    /** The curtain goes up on the title music. */
+    function raise() {
+      if (!theme) {
+        curtain = ctx.createGain();
+        curtain.gain.value = 0;
+        curtain.connect(master);
+        theme = createTheme(ctx, curtain, band);
+      }
+      barNumber = 0;
+      nextBar = ctx.currentTime + 0.1;
+      curtain.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+    }
+
+    /** Whether the player is on the title screen. On the way in, one kind of music gives way to the other. */
+    function overture(on) {
+      if (titled === on) return;
+      titled = on;
+      if (!ctx) return;
+      if (on) raise();
+      else {
+        curtain?.gain.setTargetAtTime(0, ctx.currentTime, 0.65);
+        barNumber = 0;
+        nextBar = ctx.currentTime + 1.8;
+      }
+      enter(room);
     }
 
     /** The fire, a cup set down: whatever this room has. Returns when to look again. */
@@ -217,9 +253,9 @@
       local = ctx.createGain();
       local.connect(master);
       talkers = [];
-      music.gain.setTargetAtTime(level * 1.9, now, 0.4);
+      music.gain.setTargetAtTime(titled ? 0 : level * 1.9, now, 0.4);
       tone.frequency.setTargetAtTime(bright, now, 0.4);
-      murmur.gain.setTargetAtTime(settled ? 0 : voices, now, 0.4);
+      murmur.gain.setTargetAtTime(settled || titled ? 0 : voices, now, 0.4);
     }
 
     /** The player is at their own desk, or has got up from it. */
@@ -230,6 +266,28 @@
     }
 
     const EFFECTS = {
+      // On the title screen. A small latch and a note, higher going on than going back.
+      choose(at, to) {
+        band.hiss(at, { freq: 1500, q: 2, level: 0.05, attack: 0.002, length: 0.03, to });
+        band.tone(at + 0.01, { freq: 587.3, level: 0.05, length: 0.5, to });
+        band.tone(at + 0.07, { freq: 880, level: 0.035, length: 0.7, to });
+      },
+      back(at, to) {
+        band.hiss(at, { freq: 1100, q: 2, level: 0.05, attack: 0.002, length: 0.03, to });
+        band.tone(at + 0.01, { freq: 587.3, level: 0.045, length: 0.35, to });
+        band.tone(at + 0.07, { freq: 440, level: 0.04, length: 0.6, to });
+      },
+      // Not open yet: a handle that doesn't turn.
+      locked(at, to) {
+        for (const wait of [0, 0.09]) band.hiss(at + wait, { freq: 480, q: 1.5, level: 0.45, attack: 0.002, length: 0.05, to });
+      },
+      // A file comes out of the drawer and lands on the desk, and three bells say that it's yours.
+      file(at, to) {
+        band.hiss(at, { freq: 2600, q: 0.7, level: 0.03, attack: 0.09, length: 0.18, to });
+        band.hiss(at + 0.16, { freq: 260, q: 0.9, level: 0.2, length: 0.13, to });
+        band.tone(at + 0.16, { freq: 110, bend: 62, level: 0.18, length: 0.5, to });
+        [587.3, 880, 1174.7].forEach((freq, n) => band.tone(at + 0.2 + n * 0.11, { freq, level: 0.05 - n * 0.008, length: 1.3, to }));
+      },
       // The latch, a breath of hinge, and the door meeting its frame.
       door(at, to) {
         band.hiss(at, { freq: 2100, q: 4, level: 0.05, length: 0.03, to });
@@ -420,7 +478,7 @@
     // How loud each is beside the rest. What tells you something is plain to hear, what you do a
     // hundred times a day hardly is, and nothing of anybody else's is louder than your own.
     const MIX = {
-      step: 0.65, paper: 0.8, door: 0.8, open: 1.5, shut: 0.8, typing: 3.4, phone: 1.7, ticker: 2, globe: 2.6, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
+      file: 0.55, step: 0.65, paper: 0.8, door: 0.8, open: 1.5, shut: 0.8, typing: 3.4, phone: 1.7, ticker: 2, globe: 2.6, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
       print: 0.75, jam: 0.9, gas: 0.8, sneeze: 0.9, hello: 0.9, sent: 0.85, mail: 1.15, month: 0.95, quarter: 1, promotion: 1.1, gong: 0.9,
     };
     let trims = null; // the gain for each, made when it's first needed
@@ -504,7 +562,14 @@
       return muted;
     }
 
-    return { start, enter, settle, effect, chatter, toggle, hush, isMuted: () => muted };
+    /** As `effect`, for the very first click as well, which may come before the browser has let any sound out. */
+    function press(name) {
+      if (!ctx || ctx.state === "running") return effect(name);
+      const asked = Date.now();
+      ctx.resume()?.then(() => Date.now() - asked < 400 && effect(name));
+    }
+
+    return { start, enter, overture, press, settle, effect, chatter, toggle, hush, isMuted: () => muted };
   }
 
   Object.assign(globalThis, { createSound, createBand, SONG_BAR: BAR });
