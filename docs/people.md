@@ -328,7 +328,25 @@ talking to cuts in three times in ten, and so does anyone with a complaint for a
 **Speaking first.** Now and then somebody near the player says something first, and waits 11
 seconds for an answer (C). It is about twelve times as likely if one of the player's open
 assignments touches their work. The outgoing do it more, as do those who like the player, and
-the busy less. Nobody does it twice in seven minutes. Walking on without a word is noticed.
+the busy less. Nobody does it twice in seven minutes. In the break room, once the player has been
+there 20 seconds, somebody sociable speaks up about once in five minutes *(chosen)*, and may have
+gossip to pass on. The heads and the CEO seldom do it for a new apprentice, and more as the
+player rises. At the player's own desk only work is reason enough. E excuses you, and costs
+nothing. Saying nothing, or walking on, costs regard, and the touchy remember it.
+
+**Carrying on.** For two and a half minutes after a chat both sides know that they've just
+spoken. Somebody who is too busy for strangers still takes one more question, and a second, and
+says politely at the third that they must get on. That doesn't hold if it ended badly. A friendly
+greeting is good for a short word for 40 seconds, and busy people don't smile at you first and
+refuse you afterwards *(chosen)*.
+
+**Overhearing.** Now and then two colleagues on a break fall to gossiping: about once in ten
+minutes that the player spends in the break room, and rarely elsewhere *(chosen)*. Within 64
+pixels every word is plain, and up to 112 there are scraps. Nearly half of it is idle. Some is
+rumour, and false. Feuds, alliances and what they know from their work are true. How near the
+player may come depends on how far they trust them and how much it matters. Too near, and they
+change the subject. After the third time, word gets round that the player listens in. They stop
+at once if whoever it's about walks in. What was heard to the end is in the notebook.
 
 **The talk of the office.** Small news goes from friend to friend. Big news everybody has heard:
 a departure, a scandal that comes out, job cuts, a headline, and above all what happens to the
@@ -390,6 +408,32 @@ about. What they learned then travels by gossip.
 End it with Escape, the × or by clicking elsewhere. They may end it first. Claude is only
 there in the claude.ai version, on the player's own account; elsewhere, or if it fails,
 people fall back on small talk.
+
+### What they know about the work
+
+Everybody knows their own job. `src/library/trades.js` has an entry for each of the 29 titles, in the first person: what
+their days are, three or four things on the desk this month, what the job has taught them, and what gets in the way.
+People who share a title divide the work: each developer has a part of the software, and each account executive has the
+accounts that carry their name in the customer workbook. `src/knowhow.js` fills in the month's real figures, so what
+somebody tells you agrees with the books.
+
+They also know what the company sells and to whom, who runs each department and team, and whom to send you to. In their
+own department they know everybody by name. What we sell is the same in all three histories, so it's no clue.
+
+| | |
+| --- | --- |
+| Able (competence over 62) | Knows all of it, and why |
+| Middling | Three of the four things that the job teaches |
+| Weak (under 38) | Two of them. Shaky on reasons, says so, and names somebody who'd know |
+| New, under three months | Knows the trade but not yet the place or most of the names |
+| Can't stand you | Won't say |
+
+A question about the work gets a real answer first, up to three sentences, and the character afterwards. Gossip still
+comes out one thing at a time. Nobody may invent a figure, a customer or a colleague. Without Claude, `answer()` picks
+the fitting line from the same material, or sends you to the right person.
+
+Somebody who hardly knows a colleague (under 0.25 in section 6) has no view of their work. They may have taken to them or
+against them, or have heard one thing from somebody, and they say that that's all it is.
 
 ### Saying something terrible
 

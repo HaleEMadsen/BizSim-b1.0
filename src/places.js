@@ -3,7 +3,7 @@
 // screen unasked. X, Escape or the same key again closes either.
 {
   const KEYS = [
-    ["WASD", "Walk, or click"], ["Shift", "Hurry"], ["Enter", "Use a thing"], ["C", "Talk"], ["G", "Say hello"], ["E", "Beg pardon"],
+    ["WASD", "Walk, or click"], ["Shift", "Hurry"], ["Enter", "Use a thing"], ["C", "Talk"], ["G", "Say hello"], ["E", "Beg pardon, or excuse yourself"],
     ["J", "Notebook"], ["F", "Go to a room"], ["O", "Oracle"], ["K", "Saved games"], ["P", "Pause"], ["M", "Sound"], ["X", "Close it"], ["H", "This list"],
   ];
   const SEEN = ["executive", "lobby", "conference", "break", "cfo", "coo", "sales", "hr"];

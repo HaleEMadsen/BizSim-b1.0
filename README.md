@@ -29,7 +29,8 @@ hurry, or click where you want to go. Walk into a doorway to change rooms. When 
 small key floats over something (a seat, a chart, the coffee machine), press **Enter**.
 Press **G** to greet whoever is nearest, and **E** to beg their pardon: after a bump, after
 keeping somebody waiting, or before you break in on someone busy. Mean it, and don't wear it
-out. Press **C** to talk to them, or to answer someone who has spoken to you: type in the
+out. If somebody has started on you and you haven't time, **E** excuses you, and nobody minds.
+Press **C** to talk to them, or to answer someone who has spoken to you: type in the
 bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the version on
 claude.ai; a downloaded copy only makes small talk, and marks your writing by rule.
 Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
@@ -60,6 +61,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/nature.js`, `src/dealings.js` | What traits do to how people talk, write, meet and help, and who takes the credit afterwards |
 | `src/staff.js` | What colleagues do: work, get up, take breaks, chat, meet, react to rank |
 | `src/manners.js` | How they take to you: greetings, apologies, speaking first, and patience with loiterers and queues |
+| `src/whispers.js`, `src/library/gossip.js` | Colleagues gossiping on a break, what you catch of it, and when they stop |
 | `src/repute.js` | What people think and hear about you |
 | `src/talk.js` | Conversations: what Claude is told about a character, and what comes of the answer |
 | `src/run.js` | One playthrough: what lands on your desk and when, what becomes of it, saving |
@@ -69,6 +71,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/workbooks.js`, `src/reports.js`, `src/zip.js` | The spreadsheets, the heads' reports, and turning a workbook into an Excel file |
 | `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
+| `src/knowhow.js`, `src/library/trades.js` | What each colleague knows from their job: the work, this month's figures, what we sell, and who does what |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
 | `src/finance.js`, `src/library/finance-work*.js`, `src/library/finance-office*.js`, `src/library/finance-outside.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents, visitors and staff meetings, what came of the player's advice, the briefs, and the ideas under them |
 | `src/finbooks*.js`, `src/bookmaker.js` | The eighteen large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
@@ -124,9 +127,10 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
 | `src/sound.js` | The music, room noise, voices and effects, all generated; no audio files |
-| `src/earshot.js` | What you overhear: doors, the break room appliances and distant conversations, by how near they are |
+| `src/earshot.js` | What you overhear: doors, the break room appliances, stray keyboards and telephones, and distant conversations, by how near they are |
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |
 | `src/boards.js` | The pages you can read on boards, cabinets and shelves |
+| `src/curios.js` | The furniture that repays a closer look, and the furniture that doesn't |
 | `src/orgchart.js` | The org chart in the lobby |
 | `src/orgplan.js` | How the org chart changes with headcount, from 30 people to 200. For the rounds to use, never shown to the player |
 | `src/furniture.js` | Seats, appliances and curiosities, and what they say |

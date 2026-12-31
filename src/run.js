@@ -49,6 +49,7 @@
     for (const { id, now } of state.left) Object.assign(crew.replace(person(id), createRandom(id)), { heavy: false }, structuredClone(now));
     const lore = createKnowledge({ crew, dice: live, saved: state.knowledge, spare: boss });
     state.knowledge = lore.state;
+    const knowhow = createKnowhow({ crew, company, state: () => state, seed, papers: () => papers() });
     const career = createCareer(ceo, state.career, money ? CFO_LADDER : undefined);
     state.career = career.state;
     const journal = createJournal((state.journal ??= {}), () => state.month);
@@ -357,7 +358,7 @@
       for (const other of state.left) if (other.id === id) other.now = {};
       state.left.push({ ...note, now: structuredClone({ sex, age, race, heavy, first, last, name: called, traits, politics }) });
       const day = lore.whoIs(gone.job.team ? `team:${gone.job.team}` : "heads").filter((p) => p !== gone);
-      lore.add({ m: state.month, text: `${name} has left. ${gone.name} has taken over as ${gone.job.title}.`, knowers: day });
+      lore.add({ m: state.month, text: `${name} has left. ${gone.name} has taken over as ${gone.job.title}.`, knowers: day, about: [gone.id] });
       buzz.stir({ key: `left-${state.month}-${id}`, text: `${name}, the ${note.title}, has left${why === "plot" ? ", and not quietly" : ""}. ${gone.name} has the job now.`, heat: gone.job.rank > 2 ? 3 : gone.job.rank > 1 || why === "plot" ? 2 : 1, about: [id] });
       return { ...note, successor: gone.name };
     }
@@ -986,7 +987,7 @@ Your nature: ${Nature.describe(who)}. It shows in how long you talk, how kindly,
 What has been said so far:
 ${plan.lines.map((line) => `${person(line.who).name}: ${line.text}`).join("\n")}
 ${view ? `Your own view on "${stories[quarter() - 1].title}": ${view}` : ""}
-What you know from your work:\n${id < people.length ? lore.known(who, 5).filter((f) => f.secret < 1).map((f) => `- ${f.text}`).join("\n") : "- Only what the board has been told."}
+${id < people.length ? `${knowhow.brief(who).work}\n` : ""}What you know from your work:\n${id < people.length ? lore.known(who, 5).filter((f) => f.secret < 1).map((f) => `- ${f.text}`).join("\n") : "- Only what the board has been told."}
 
 The ${ceo.job}'s apprentice asks you, in front of everyone: ${JSON.stringify(text.slice(0, 700))}
 Answer as this person would, aloud: one to three short sentences, frank, specific and natural. If it isn't your subject, say whose it is. Don't invent figures. Reply with the words alone.` }], TALK);
@@ -1244,7 +1245,7 @@ Answer with one line of JSON and nothing else:
     }
 
     return {
-      dealings, finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
+      dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
       hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, resign, ambitions, aftermath, inbox, outside, exit,
