@@ -61,8 +61,9 @@ async function play(run, { well = () => true, skip = () => false, each = () => {
       await after(run, well(run));
       const outcome = await run.closeQuarter();
       report.outcomes.push(outcome);
-      // Not counting what an old favour or an old opinion turned out to be worth.
-      report.counts.push(run.career.inQuarter(outcome.n).filter((r) => !/^(ease|reading)-/.test(r.key)).length);
+      // Not counting what an old favour or an old opinion turned out to be worth, nor the
+      // second mark on a presentation, for how it was said.
+      report.counts.push(run.career.inQuarter(outcome.n).filter((r) => !/^(ease|reading)-|-said$/.test(r.key)).length);
       assert.ok(outcome.note && !bad.test(outcome.note));
       if (outcome.fired) break;
     }
