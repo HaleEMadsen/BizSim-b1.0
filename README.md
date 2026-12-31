@@ -94,6 +94,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/icons.js` | The app icons and the farm behind them, drawn in code |
 | `src/wallet.js`, `src/walletpage.js` | The player's own money, and the app that shows it |
 | `src/library/moneyrules.js` | Real federal tax rules and S&P 500 months for 2015 to 2023, and rough costs of living by city. State taxes use 2019's rules throughout |
+| `src/library/salaries.js` | What every job pays, from published 2018 figures for firms like this one. Bonuses and shares are guesses |
 | `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
 | `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |
 | `src/trail.js`, `src/trailpage.js` | What the player has in writing, and what they've promised |

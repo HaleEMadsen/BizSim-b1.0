@@ -7,8 +7,6 @@
   const short = (value) => (Math.abs(value) < 500 ? "$0" : Math.abs(value) >= 1e6 ? `${value < 0 ? "\u2212" : ""}$${(Math.abs(value) / 1e6).toFixed(1).replace(".0", "")}M` : `${value < 0 ? "\u2212" : ""}$${Math.round(Math.abs(value) / 1000)}K`);
   const TABS = [["now", "Where I stand"], ["slips", "Paychecks"], ["comp", "Total comp"], ["life", "How I live"], ["if", "What if?"]];
   const COLOURS = ["#2b6cb0", "#b5622a"];
-  // How a job's total pay splits, by rank, for the jobs that aren't the player's: salary, bonus, shares.
-  const SPLIT = { 1: [0.93, 0.05, 0.02], 2: [0.84, 0.1, 0.06], 3: [0.6, 0.18, 0.22], 4: [0.42, 0.2, 0.38] };
 
   /** Up to two lines over the years, with one pointer for both. `series` is [{ name, rows: [{ year, worth }] }]. */
   function chart(series, title) {
@@ -215,9 +213,8 @@
       const mine = wallet.levels.map(({ title, pay }, level) => ({ id: `me-${level}`, name: title, salary: pay * 1000, bonus: WALLET.EXTRAS[level].bonus, shares: WALLET.EXTRAS[level].shares / 4 }));
       const theirs = new Map();
       for (const p of run.crew.people) if (!theirs.has(p.job.title)) {
-        const total = facts(p).pay * 1000;
-        const [salary, bonus, shares] = SPLIT[p.job.rank];
-        theirs.set(p.job.title, { id: p.job.title, name: p.job.title, rank: p.job.rank, salary: Math.round((total * salary) / 1000) * 1000, bonus: bonus / salary, shares: shares / salary });
+        const { salary, bonus, shares } = facts(p);
+        theirs.set(p.job.title, { id: p.job.title, name: p.job.title, salary: salary * 1000, bonus, shares });
       }
       return { mine, theirs: [...theirs.values()].sort((a, b) => b.salary - a.salary) };
     }

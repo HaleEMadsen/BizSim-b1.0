@@ -6,6 +6,10 @@
   const KEPT = 30; // messages in each
   const hello = (run) => `I'm Quill. I know the org chart, how a subscription business makes its money, and a fair amount about why sensible people do foolish things. I know nothing of what goes on in here until you tell me or show me. ${run.finance ? `Ask me what anything means and why anybody cares, and I'll go on for as long as you like. The sums are yours. ${run.boss.first} had a word with me.` : "Ask, and I'll give you the reason along with the answer."}`;
 
+  // Something to press for whoever is looking at an empty page.
+  const OPENERS = ["How does a business like this one make its money?", "What do I say in a meeting when I don't know the answer?", "How do I tell my boss that I was wrong?"];
+  const ABOUT_WORK = ["What is this asking me to do, in plain words?", "Why would anybody in a business do this?", "Where should I start?"];
+
   /** The threads themselves, over plain data in the saved game. */
   function createThreads(state) {
     state.next ??= 1;
@@ -38,10 +42,10 @@
   }
 
   /**
-   * `put` adds to the page and `heading` makes its title: see desk.js. `redraw(about)` draws it
+   * `put` adds to the page: see desk.js. `redraw(about)` draws it
    * again, and `showing()` is what page() returned if it's still on the screen.
    */
-  function createQuillPage({ run: current, helper, put, heading, keep, redraw, showing, toWork }) {
+  function createQuillPage({ run: current, helper, put, keep, redraw, showing, toWork }) {
     let level = "basic";
     let sure = false; // whether they've been asked if they mean it
     const waiting = new Map(); // answers on their way, by thread, so that turning the page loses nothing
@@ -69,7 +73,7 @@
       const picture = (url) => make("img", { src: url, alt: "The picture you showed Quill", onload: () => bottom() });
       const say = (who, text, urls = []) => log.appendChild(make("div", { className: who }, ...urls.map(picture), ...(text ? paragraphs(text) : [])));
       const bottom = () => (log.scrollTop = log.scrollHeight);
-      if (!said.length) say("quill-says", hello(run));
+      if (!said.length && !about) say("quill-says", hello(run));
       for (const entry of said) say(entry.who, entry.text, (pictures.get(entry) ?? []).map((item) => item.url));
 
       const go = (what) => () => {
@@ -78,13 +82,16 @@
         keep();
         redraw(about);
       };
-      const list = threads.list();
-      const bar = make("div", { className: "threads" });
-      if (list.length) bar.append(make("select", { "aria-label": "Which thread", onchange: (e) => go(() => (e.target.value ? threads.choose(Number(e.target.value)) : threads.begin()))() },
-        make("option", { value: "", selected: !thread }, "A new thread"), list.map((t) => make("option", { value: t.id, selected: t === thread }, `${t.title} (${run.ledger.nameOf(Math.max(1, t.m))})`))));
-      if (thread) bar.append(make("button", { type: "button", onclick: go(() => threads.begin()) }, "New thread"));
-      if (thread && !sure) bar.append(make("button", { type: "button", onclick: () => { sure = true; redraw(about); } }, "Delete"));
-      if (thread && sure) bar.append(make("button", { type: "button", className: "sure", onclick: go(() => threads.remove(thread.id)) }, "Delete it for good"), make("button", { type: "button", onclick: go(() => {}) }, "Keep it"));
+      // The threads down the side, and this one's name along the top.
+      const old = threads.list();
+      const side = make("nav", { className: "threads", "aria-label": "Threads" },
+        make("button", { type: "button", className: "fresh", disabled: !thread, onclick: go(() => threads.begin()) }, "+ New thread"),
+        old.length ? make("ul", {}, old.map((t) => make("li", {}, make("button", { type: "button", className: t === thread ? "on" : "", "aria-current": t === thread ? "true" : null, onclick: go(() => threads.choose(t.id)) }, make("span", {}, t.title), make("small", {}, run.ledger.nameOf(Math.max(1, t.m))))))) : make("p", { className: "note" }, "What you ask is kept here."));
+      const top = make("header", {}, make("h2", {}, thread?.title ?? "New thread"));
+      if (thread && !sure) top.append(make("button", { type: "button", onclick: () => { sure = true; redraw(about); } }, "Delete"));
+      if (thread && sure) top.append(make("button", { type: "button", className: "sure", onclick: go(() => threads.remove(thread.id)) }, "Delete it for good"), make("button", { type: "button", onclick: go(() => {}) }, "Keep it"));
+      const openers = !said.length && make("div", { className: "openers" }, (about ? ABOUT_WORK : OPENERS).map((text) => make("button", { type: "button", onclick: () => ask(text) }, text)));
+      if (openers) log.append(openers);
 
       let held = []; // pictures about to be sent: { blob, url }
       const tray = make("div", { className: "tray", hidden: true });
@@ -145,31 +152,36 @@
       }
 
       const line = make("textarea", {
-        rows: 2, maxLength: 3000, placeholder: "Ask Quill. Enter sends it. You can paste a screenshot too", "aria-label": "Ask Quill",
+        rows: 2, maxLength: 3000, placeholder: "Ask Quill anything, or paste a screenshot", "aria-label": "Ask Quill",
         onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } },
         onpaste: (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); take(e.clipboardData.files); } },
       });
       const chooser = make("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true, hidden: true, onchange: () => { take(chooser.files); chooser.value = ""; } });
+      const option = (id, label, title) => make("button", { type: "button", title, "aria-pressed": String(level === id), className: level === id ? "on" : "", onclick(e) { level = id; for (const b of e.target.parentNode.children) { b.className = b === e.target ? "on" : ""; b.setAttribute("aria-pressed", String(b === e.target)); } } }, label);
+      // One box: what's being asked, and under it everything that has to do with asking.
       const form = make("form", {
-        className: "row", onsubmit(e) {
+        className: "composer", onsubmit(e) {
           e.preventDefault();
           const text = line.value.trim();
           if ((text || held.length) && !waiting.has(thread)) ask(text);
         },
-      }, line, chooser, make("button", { type: "button", className: "show", title: "Show Quill a picture", onclick: () => chooser.click() }, "Picture"), make("button", { type: "submit" }, "Ask"));
-      const option = (id, label) => make("button", { type: "button", "aria-pressed": String(level === id), className: level === id ? "on" : "", onclick(e) { level = id; for (const b of e.target.parentNode.children) { b.className = b === e.target ? "on" : ""; b.setAttribute("aria-pressed", String(b === e.target)); } } }, label);
+      }, tray, line, chooser, make("div", { className: "under" },
+        make("button", { type: "button", className: "plain", title: "Show Quill a picture", onclick: () => chooser.click() }, "+ Picture"),
+        make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Quick", "Basic: a quick answer"), option("advanced", "Thinks harder", "Advanced: slower, and better")),
+        make("small", {}, "Enter sends it"), make("button", { type: "submit" }, "Ask")));
       const whole = make("div", {
         className: "whole",
         ondragover: (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); whole.classList.add("over"); } },
         ondragleave: () => whole.classList.remove("over"),
         ondrop: (e) => { e.preventDefault(); whole.classList.remove("over"); take(e.dataTransfer.files); },
-      }, log, tray, trouble, form);
-      if (about) put(make("button", { type: "button", className: "link", onclick: () => toWork(about.key) }, `← Back to "${about.title}"`));
-      put(...heading("Quill", about ? `Quill can see your sheet for "${about.title}", as it stands now. It'll tell you what a line means, why it matters, and roughly where to look. It won't do it for you.` : null), make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Basic: quick"), option("advanced", "Advanced: thinks harder")), bar, whole);
+      }, top,
+        about && make("div", { className: "looking" }, make("p", {}, `Quill can see your sheet for "${about.title}", as it stands now. It'll tell you what a line means, why it matters, and roughly where to look. It won't do it for you.`), make("button", { type: "button", onclick: () => toWork(about.key) }, "Back to it")),
+        log, trouble, form);
+      put(side, whole);
 
       const pending = thread && waiting.has(thread) ? say(`quill-says${waiting.get(thread) ? "" : " thinking"}`, waiting.get(thread)) : null;
-      bottom();
-      requestAnimationFrame(bottom); // once the page has settled to its size
+      if (said.length) bottom();
+      if (said.length) requestAnimationFrame(bottom); // once the page has settled to its size
       line.focus({ preventScroll: true });
       /** More of an answer. Follow it only if they're reading the end of it. */
       return (home, text, over = false) => {
