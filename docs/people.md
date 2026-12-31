@@ -391,6 +391,32 @@ End it with Escape, the × or by clicking elsewhere. They may end it first. Clau
 there in the claude.ai version, on the player's own account; elsewhere, or if it fails,
 people fall back on small talk.
 
+### What they know about the work
+
+Everybody knows their own job. `src/library/trades.js` has an entry for each of the 29 titles, in the first person: what
+their days are, three or four things on the desk this month, what the job has taught them, and what gets in the way.
+People who share a title divide the work: each developer has a part of the software, and each account executive has the
+accounts that carry their name in the customer workbook. `src/knowhow.js` fills in the month's real figures, so what
+somebody tells you agrees with the books.
+
+They also know what the company sells and to whom, who runs each department and team, and whom to send you to. In their
+own department they know everybody by name. What we sell is the same in all three histories, so it's no clue.
+
+| | |
+| --- | --- |
+| Able (competence over 62) | Knows all of it, and why |
+| Middling | Three of the four things that the job teaches |
+| Weak (under 38) | Two of them. Shaky on reasons, says so, and names somebody who'd know |
+| New, under three months | Knows the trade but not yet the place or most of the names |
+| Can't stand you | Won't say |
+
+A question about the work gets a real answer first, up to three sentences, and the character afterwards. Gossip still
+comes out one thing at a time. Nobody may invent a figure, a customer or a colleague. Without Claude, `answer()` picks
+the fitting line from the same material, or sends you to the right person.
+
+Somebody who hardly knows a colleague (under 0.25 in section 6) has no view of their work. They may have taken to them or
+against them, or have heard one thing from somebody, and they say that that's all it is.
+
 ### Saying something terrible
 
 Claude marks each thing you say for offence, from 0 to 3, through the character's own eyes.
