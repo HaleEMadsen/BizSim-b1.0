@@ -1,0 +1,1072 @@
+// The walkable office: draws the current room, moves the player and lets them use
+// the furniture. Room art and data come from assets/data.js; the staff look after
+// themselves in staff.js.
+{
+  const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind } = World;
+  const { rooms, cell: CELL, headCell: HEAD_CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
+  // The camera holds still with the whole room in view. Only in a window too small
+  // for that (below this many screen pixels per art pixel) does it follow you.
+  const SMALLEST = 1.4;
+  const LARGEST = 4.6; // so the closet still feels like a closet
+  const WALK = 55; // pixels per second
+  const RUN = 98;
+  const FADE = 0.16; // seconds
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const title = document.getElementById("room");
+  const soundButton = document.getElementById("sound");
+  const start = document.getElementById("start");
+  const fired = document.getElementById("fired");
+  const message = document.getElementById("message");
+
+  const images = {};
+  function load(name, src = `assets/${name}.png`) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve((images[name] = img));
+      img.onerror = () => reject(new Error(`Could not load assets/${name}.png`));
+      img.src = src;
+    });
+  }
+
+  // ---- the player
+
+  const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
+  let roomId = "executive";
+  let bumped = null; // who the player has just walked into
+  let route = null; // where a click or tap is taking the player
+  let change = null; // the fade between two rooms
+  let clock = 0;
+  let lastStep = 0;
+  const room = () => rooms[roomId];
+
+  const sound = createSound();
+  // The player as colleagues see them: the same object throughout, so they can watch it.
+  const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
+  const company = createCompany();
+  const crew = createPeople();
+  const looks = [PLAYER_LOOK, ...crew.people.map((who) => lookOf(who))]; // one row of art each
+  const staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+  for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
+
+  function playerBlocked(x, y) {
+    if (!isFree(room(), x, y)) return true;
+    const now = feet(player.x, player.y);
+    const next = feet(x, y);
+    // Someone already standing on you never traps you: only new contact blocks.
+    const hit = staff.inRoom(roomId).find((s) => {
+      if (s.seated) return false; // the chair is in the way already
+      const them = feet(s.x, s.y);
+      return overlap(next, them) && !overlap(now, them);
+    });
+    if (hit) bumped = hit;
+    return Boolean(hit);
+  }
+
+  // ---- using furniture
+
+  let target = null; // what Enter would work on now
+  let task = null; // an appliance at work
+
+  const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
+  const usable = (use) => (use.info || FURNITURE[use.kind]) && !(use.sit && isTaken(use));
+
+  function say(text) {
+    message.textContent = text;
+    message.hidden = false;
+    message.until = clock + 4 + text.length / 25;
+  }
+
+  function finish(use) {
+    const { say: words, mug } = FURNITURE[use.kind];
+    say(words(use.kind === "printer" && staff.printer(roomId)));
+    if (mug) player.mugUntil = clock + 60;
+  }
+
+  function interact(use) {
+    const [ax, ay, w, h] = use.area;
+    player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
+    if (use.info) openPage(use);
+    else if (use.sit) {
+      player.sitting = use;
+      use.taken = true; // so no colleague heads for the same seat
+      finish(use);
+    } else if (FURNITURE[use.kind].seconds) {
+      task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
+      sound.effect(use.kind);
+      message.hidden = true;
+    } else finish(use);
+  }
+
+  // ---- reading
+
+  const NAMES = {
+    executive: "Executive", lobby: "Reception", cfo: "Finance", coo: "Operations",
+    sales: "Sales & Marketing", hr: "People & Legal",
+  };
+  // Counted when a page is opened, so it is always the company as it stands.
+  const staffing = () => ({
+    // One more in the executive office: you.
+    departments: Object.entries(NAMES).map(([id, name]) => [
+      name, crew.people.filter((p) => p.job.dept === id).length + (id === "executive" ? 1 : 0),
+    ]),
+    total: crew.people.length + 1,
+    remote: crew.people.filter((p) => p.remote).length,
+  });
+  const page = document.getElementById("page");
+  const opened = new Map(); // how often each thing has been read, so shelves have more to say
+  let reading = null;
+
+  /** A small picture of someone's face, or of the player's without one. */
+  function portrait(who) {
+    const look = who ? who.id + 1 : 0;
+    const [w, h] = HEAD_CELL;
+    const face = document.createElement("canvas");
+    const [wide, high] = [w, h + 3];
+    Object.assign(face, { width: wide, height: high, className: "face" });
+    const pen = face.getContext("2d");
+    const front = POSES.indexOf("down") * 3;
+    pen.drawImage(images.people, front * CELL[0], look * CELL[1], w, high - BIZSIM.headroom, 0, BIZSIM.headroom, w, high - BIZSIM.headroom);
+    pen.drawImage(images.heads, HEADS.indexOf("down") * w, look * h, w, h, 0, 0, w, h);
+    return face;
+  }
+
+  /** Show what a board, cabinet or shelf says, as things stand now. */
+  function openPage(use) {
+    const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
+    opened.set(use, turn + 1);
+    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing());
+    const add = (parent, tag, text = "") => {
+      const node = parent.appendChild(document.createElement(tag));
+      node.textContent = text;
+      return node;
+    };
+    page.replaceChildren();
+    add(page, "h2", heading);
+    page.classList.toggle("wide", Boolean(chart));
+    if (chart) drawOrgChart(page, crew.people, portrait);
+    if (rows) {
+      const list = add(page, "dl");
+      for (const [label, value] of rows) {
+        add(list, "dt", label);
+        add(list, "dd", value);
+      }
+    }
+    if (note) add(page, "p", note);
+    if (term) {
+      const box = add(page, "p");
+      box.className = "term";
+      add(box, "strong", `${term[0]}. `);
+      box.append(term[1]);
+    }
+    page.hidden = false;
+    page.scrollTop = 0;
+    message.hidden = true;
+    reading = use;
+    sound.effect("paper");
+  }
+
+  /** The end. A letter, and the offer of another company to disappoint. */
+  function dismissal({ text, by, reason }) {
+    closePage();
+    message.hidden = true;
+    held = [];
+    route = null;
+    const minutes = Math.max(1, Math.round(clock / 60));
+    fired.querySelector(".quote").textContent = text;
+    fired.querySelector(".reason").textContent = `Reason given: ${reason}.`;
+    fired.querySelector(".service").textContent = `Length of service: ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
+    fired.hidden = false;
+    fired.querySelector("button").focus();
+    sound.effect("door");
+  }
+  fired.querySelector("button").addEventListener("click", () => location.reload());
+
+  /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
+  const chat = createChat({
+    staff,
+    player: () => you,
+    launch: ({ person, ...rest }) =>
+      createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, ...rest }),
+    onEnd: () => canvas.focus(),
+  });
+  function startChat() {
+    if (change || reading || task) return;
+    const start = staff.startChat(you);
+    if (!start) {
+      say("Nobody is close enough to talk to.");
+      return;
+    }
+    sound.effect("hello");
+    talkTo(start);
+  }
+  function talkTo(start) {
+    held = [];
+    route = null;
+    message.hidden = true;
+    chat.open(start);
+    player.head = null;
+    if (!player.sitting) player.face = World.facingOf(you, start.who);
+  }
+
+  function closePage() {
+    page.hidden = true;
+    reading = null;
+  }
+
+  /** Chairs are entered from the side, so from the back it takes a few steps. */
+  function walkRound(use) {
+    const [x, y] = use.at;
+    const path = findPath(room(), player, { x, y }, 12);
+    if (path) route = { path, use, waited: 0 };
+  }
+
+  function standUp() {
+    player.sitting.taken = false;
+    player.sitting = null;
+    message.hidden = true;
+  }
+
+  function pressEnter() {
+    if (reading) {
+      closePage();
+      return;
+    }
+    if (change || task) return;
+    const colleague = staff.hoverer({ room: roomId, x: player.x, y: player.y });
+    if (colleague) {
+      say(LINES.hovering());
+      staff.brushOff(colleague);
+      return;
+    }
+    if (player.sitting) standUp();
+    else if (target && behind(target, player.x, player.y)) walkRound(target);
+    else if (target) interact(target);
+  }
+
+  /** "Excuse me": an apology, a plea, or a way to be noticed. See manners.js. */
+  function excuseMe() {
+    const colleague = staff.hoverer(you);
+    if (!colleague) return staff.excuseMe(you);
+    say(LINES.hovering());
+    staff.brushOff(colleague);
+    return colleague;
+  }
+
+  /** Say something to whoever is nearest, with a nod in their direction. */
+  function speak(words) {
+    if (change || reading || you.greeting) return;
+    const to = words(you);
+    you.greeting = 1.1;
+    sound.effect("hello");
+    if (to) player.head = World.headTurn(player.sitting ? player.sitting.sit[0] : player.face, you, to);
+  }
+
+  // ---- rooms
+
+  function enter(id, from) {
+    roomId = id;
+    route = null;
+    task = null;
+    chat.end();
+    message.hidden = true;
+    if (from) Object.assign(player, arrival(room(), from));
+    title.textContent = room().title;
+    sound.enter(id);
+    if (from) sound.effect("door");
+  }
+
+  // ---- input
+
+  const KEYS = {
+    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right",
+  };
+  let held = []; // directions being pressed, latest last
+  let running = false;
+
+  /** One of eight directions; of two opposite keys, the latest wins. */
+  function heldDirection() {
+    const latest = (a, b) => held.findLast((face) => face === a || face === b);
+    return [latest("up", "down"), latest("left", "right")].filter(Boolean).join("-");
+  }
+
+  function showSound() {
+    const muted = sound.isMuted();
+    soundButton.classList.toggle("off", muted);
+    soundButton.setAttribute("aria-pressed", String(!muted));
+  }
+  function switchSound() {
+    sound.toggle();
+    showSound();
+  }
+  soundButton.addEventListener("click", () => {
+    switchSound();
+    canvas.focus();
+  });
+  showSound();
+
+  addEventListener("keydown", (e) => {
+    if (!fired.hidden) return;
+    running = e.shiftKey;
+    if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
+    if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) pressEnter();
+      return;
+    }
+    if (e.code === "Escape" && reading) closePage();
+    if (e.code === "KeyC" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault(); // or the C ends up in the box
+      startChat();
+      return;
+    }
+    const words = { KeyG: staff.greet, KeyE: excuseMe }[e.code];
+    if (words && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speak(words);
+    const face = KEYS[e.code];
+    if (face && chat.person() && !chat.active()) chat.end();
+    if (!face || !start.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    route = null;
+    task = null;
+    closePage();
+    if (!held.includes(face)) held.push(face);
+  });
+  addEventListener("keyup", (e) => {
+    running = e.shiftKey;
+    held = held.filter((face) => face !== KEYS[e.code]);
+  });
+  addEventListener("blur", () => {
+    held = [];
+    running = false;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (change || !fired.hidden) return;
+    if (reading) {
+      closePage();
+      return;
+    }
+    const box = canvas.getBoundingClientRect();
+    const x = (e.clientX - box.left) / view.zoom + view.x;
+    const y = (e.clientY - box.top) / view.zoom + view.y;
+    task = null;
+    chat.end();
+    const exit = room().exits.find((r) => inside(x, y, r.hit));
+    if (player.sitting) standUp();
+    const use = !exit && useAt(x, y);
+    const [tx, ty] = exit ? exit.arrive : use ? use.at : [x, y];
+    const path = findPath(room(), player, { x: tx, y: ty });
+    route = path && { path, exit, use, waited: 0 };
+  });
+
+  /** The furniture drawn at a clicked point, frontmost first. */
+  function useAt(x, y) {
+    const hits = room().uses.filter(usable).filter((use) => {
+      const front = room().fronts[use.front];
+      if (inside(x, y, use.area)) return true;
+      if (use.sit) return false;
+      if (front) return inside(x, y, [front.x, front.y, front.w, front.h]);
+      return inside(x, y, [use.area[0], use.area[1] - 24, use.area[2], use.area[3] + 24]);
+    });
+    return hits.sort((a, b) => b.area[1] - a.area[1])[0];
+  }
+
+  // ---- each frame
+
+  function update(dt) {
+    clock += dt;
+    if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
+    const { sitting } = player;
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active()), running });
+    if (sitting) {
+      const [pose, x, y] = sitting.sit;
+      Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
+    } else Object.assign(you, { x: player.x, y: player.y, face: player.face, pose: null });
+    staff.update(dt, you);
+    for (const puff of staff.puffs)
+      if (puff.age <= dt && puff.room === roomId) sound.effect(puff.kind);
+    const heard = staff.printer(roomId)?.takeSound();
+    if (heard) sound.effect(heard);
+    const disturbed = staff.takeInterruption();
+    if (disturbed) say(LINES.interrupting(disturbed));
+    const remark = staff.takeRemark();
+    // Somebody has cut in, or they have walked off without a word.
+    if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
+      chat.cutOff(remark.text.slice(1, -1));
+      return;
+    }
+    if (chat.active() && (remark || chat.person().moving)) chat.end();
+    if (remark?.kind === "fired") dismissal(remark);
+    else if (remark?.kind === "hearing") talkTo(remark);
+    else if (remark) say(remark.text || LINES[remark.kind](remark));
+    you.greeting = Math.max(0, (you.greeting || 0) - dt);
+    player.nod = you.greeting ? you.greeting / 1.5 : 0;
+    if (!you.greeting) player.head = null;
+    if (change) {
+      change.t += dt;
+      if (change.t >= FADE && !change.done) {
+        change.done = true;
+        enter(change.to, roomId);
+      }
+      if (change.t >= FADE * 2) change = null;
+      return;
+    }
+    moveCover(dt);
+    player.moving = false;
+    const face = heldDirection();
+    const distance = (running ? RUN : WALK) * dt;
+    if (face && player.sitting) standUp();
+    bumped = null;
+    if (face) {
+      walk(player, face, distance, playerBlocked);
+    } else if (route) {
+      // With a colleague in the way, give them a moment to move, then go round.
+      const arrived = follow(player, route.path, distance, playerBlocked);
+      if (arrived && route.exit) walk(player, route.exit.face, distance, playerBlocked);
+      if (bumped && route.waited > 0.4 && !route.around && !arrived) {
+        const others = staff.inRoom(roomId).filter((s) => !s.seated).map((s) => feet(s.x, s.y));
+        const path = findPath(room(), player, route.path.at(-1), 12, others);
+        if (path) Object.assign(route, { path, around: true, waited: 0 });
+      }
+      if (!player.moving) route.waited += dt;
+      if (arrived && route.use) {
+        if (isTaken(route.use)) say("Someone got there first.");
+        else interact(route.use);
+        route = null;
+      } else if ((arrived && !route.exit) || route.waited > 1.5) route = null;
+    }
+    if (bumped && !player.moving && staff.bump(bumped, you)) sound.effect("bump");
+    if (player.moving && Math.floor(player.walked / 15) !== lastStep) {
+      lastStep = Math.floor(player.walked / 15);
+      sound.effect("step");
+    }
+    const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
+    if (exit) change = { to: exit.to, t: 0, done: false };
+    if (task && (task.done += dt) >= task.seconds) {
+      finish(task.use);
+      task = null;
+    }
+    const idle = !player.sitting && !change && !task && !reading;
+    target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
+  }
+
+  // The furniture hiding a way out, if this room has any: how far it has slid open, 0 to 1.
+  let cover = null;
+
+  function moveCover(dt) {
+    const exit = room().exits.find((e) => e.cover !== undefined);
+    if (!exit) {
+      cover = null;
+      return;
+    }
+    if (cover?.room !== roomId) cover = { room: roomId, n: exit.cover, open: 0 };
+    const [x, y] = exit.arrive;
+    const close = (p) => Math.abs(p.x - x) < 16 && p.y < y + 14;
+    // It gives way to anyone who walks up to it, and shuts behind whoever came out.
+    const wanted =
+      (close(player) && (player.moving ? player.face.includes("up") : cover.open > 0.5)) ||
+      staff.inRoom(roomId).some((p) => close(p) && !p.seated && (p.plan[0]?.exit === exit.to || p.moving));
+    const before = cover.open;
+    cover.open = Math.max(0, Math.min(1, cover.open + (wanted ? 5 : -2.5) * dt));
+    if (!before && cover.open) sound.effect("slide");
+  }
+
+  /** Which way to turn to look at something `dx`, `dy` away and `h` tall. */
+  function facing(dx, dy, h) {
+    if (Math.abs(dy) > h / 2) return dy > 0 ? "down" : "up";
+    return dx > 0 ? "right" : "left";
+  }
+
+  // The canvas covers the whole window, in device pixels. `view` is where the camera
+  // is: the room point at its top left corner, and CSS pixels per art pixel.
+  const view = { x: 0, y: 0, zoom: 1, dpr: 1 };
+
+  function aim() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const whole = Math.min(w / room().w, h / room().h);
+    view.zoom = Math.min(LARGEST, Math.max(whole, SMALLEST));
+    const along = (size, screen, focus) => {
+      const seen = screen / view.zoom;
+      if (seen >= size) return (size - seen) / 2; // room to spare: centre it
+      return Math.min(size - seen, Math.max(0, focus - seen / 2));
+    };
+    view.x = along(room().w, w, player.x);
+    view.y = along(room().h, h, player.y - 10);
+  }
+
+  /** Outside the room's walls: the dark timber of the rest of the building. */
+  function drawSurround() {
+    const left = Math.floor(view.x);
+    const top = Math.floor(view.y);
+    const right = view.x + canvas.clientWidth / view.zoom;
+    const bottom = view.y + canvas.clientHeight / view.zoom;
+    ctx.fillStyle = "#452a1f";
+    ctx.fillRect(left, top, right - left + 1, bottom - top + 1);
+    for (let y = Math.floor(top / 8) * 8; y < bottom; y += 8) {
+      ctx.fillStyle = "#3a2219";
+      ctx.fillRect(left, y + 7, right - left + 1, 1);
+      const shift = ((((y / 8) % 4) + 4) % 4) * 17;
+      for (let x = Math.floor((left - shift) / 64) * 64 + shift; x < right; x += 64)
+        ctx.fillRect(x, y, 1, 7);
+    }
+  }
+
+  // Column order of the walking sheet in assets/figures.js, as listed in tools/art/kit.py.
+  const POSES = [
+    "down", "up", "left", "right", "down-left", "down-right", "up-left", "up-right",
+  ];
+  // The sheet of heads adds one more, bent over a desk, and has the lot in each expression.
+  const HEADS = [...POSES, "desk"];
+  const EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"];
+
+  function drawPerson(who) {
+    const [w, h] = CELL;
+    const phase = who.moving ? [1, 0, 2, 0][Math.floor(who.walked / 7) % 4] : 0;
+    const x = Math.round(who.x) - 8;
+    const y = Math.round(who.y) - 23;
+    ctx.fillStyle = "rgba(46, 29, 23, 0.28)";
+    ctx.fillRect(x + 3, y + 22, 12, 3);
+    const col = POSES.indexOf(who.face) * 3 + phase;
+    const hop = who.dance > 0 ? Math.floor(clock * 5) % 2 : 0;
+    const top = y - (phase ? 1 : 0) - hop;
+    ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
+    drawHead(who, who.face, who.face, x, top);
+    const cup = who.mugUntil > clock || who.cup;
+    if (cup && !who.face.startsWith("up")) drawMug(x + 6, y + 15, who.cup?.left === 0);
+  }
+
+  /**
+   * The head, hair and all, over a body that is drawn without one. `ahead` is the head
+   * to draw when it isn't turned.
+   */
+  function drawHead(who, body, ahead, x, y) {
+    const [w, h] = HEAD_CELL;
+    const asleep = who.nap > 0;
+    const blink = asleep || (clock + who.look * 0.73) % 4.3 < 0.13;
+    const face = blink ? "shut" : who.mood?.kind || "plain";
+    const pose = HEADS.indexOf((!asleep && who.head) || ahead);
+    const column = pose + EXPRESSIONS.indexOf(face) * HEADS.length;
+    const [dx, dy] = headOffset(who, body);
+    ctx.drawImage(images.heads, column * w, who.look * h, w, h, x + dx, y + dy - BIZSIM.headroom, w, h);
+  }
+
+  /** Heads hang when someone is upset, drop when they doze and jerk when they sneeze. */
+  function headOffset(who, face) {
+    const ahead = face.includes("left") ? -1 : face.includes("right") ? 1 : 0;
+    if (who.nap > 0) return [ahead * 3, 5 + (Math.floor(clock * 0.7) % 2)];
+    if (who.sneeze > 0) return [ahead * 2, 3];
+    if (who.stumble > 0) return [ahead * 3, 4];
+    if (who.mood?.kind === "upset") return [ahead, 2];
+    if (who.nod > 0) return [0, Math.floor(who.nod * 6) % 2];
+    if (who.mood?.kind === "laugh") return [0, Math.floor(clock * 7) % 2];
+    return [0, 0];
+  }
+
+  /** Someone walking with a document. From behind, only its edge shows. */
+  function drawCarrying(who) {
+    const [w, h] = CARRY_CELL;
+    const away = who.face.startsWith("up");
+    const lift = who.moving && Math.floor(who.walked / 7) % 2 === 0 ? 1 : 0;
+    if (!away) drawPerson(who);
+    ctx.drawImage(
+      images.carry, POSES.indexOf(who.face) * w, who.look * h, w, h,
+      Math.round(who.x) - 12, Math.round(who.y) - 23 - lift, w, h,
+    );
+    if (away) drawPerson(who);
+  }
+
+  function drawMug(x, y, empty = false) {
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x - 1, y - 1, 6, 6);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(x, y, 4, 4);
+    ctx.fillStyle = empty ? "#cdb78e" : "#5b2b20";
+    ctx.fillRect(x, y, 4, 1);
+    if (empty) return;
+    ctx.fillStyle = "rgba(243, 233, 205, 0.7)";
+    const drift = Math.floor(clock * 3) % 3;
+    ctx.fillRect(x + 1 + (drift % 2), y - 3 - drift, 1, 2);
+  }
+
+  // Columns of the seated sheet, by what is drawn and then which way they sit.
+  const COLUMNS = BIZSIM.seatColumns;
+  const FRAME_RATE = { scratch: 6, phone: 1.5, read: 0.4, sip: 0.9, stretch: 1.5 };
+  function drawSeatArt(look, column, x, y) {
+    const [w, h] = SEAT_CELL;
+    ctx.drawImage(images.seated, column * w, look * h, w, h, Math.round(x) - 4, Math.round(y), w, h);
+  }
+
+  /** Someone sitting down: the body, then a head that can turn, hang or nod off. */
+  function drawSeated(who, pose, x, y) {
+    const [w, h] = SEAT_CELL;
+    const left = Math.round(x) - 4;
+    const top = Math.round(y);
+    ctx.drawImage(images.seated, COLUMNS.body[pose] * w, who.look * h, w, h, left, top, w, h);
+    const nudge = { left: 2, right: 3, down: 0, up: -1 }[pose];
+    drawHead(who, pose, pose === "down" ? "desk" : pose, Math.round(x) + nudge, top);
+  }
+
+  function drawWork(look, seat, resting, diligent) {
+    // Two slow waves out of step give each person their own bursts and pauses.
+    const busy = diligent || Math.sin(clock * 0.37 + look * 2.1) + Math.sin(clock * 0.23 + look) > -0.3;
+    const frame = busy && !resting ? workFrame(look, seat.pose) : 0;
+    drawSeatArt(look, COLUMNS.arms[seat.pose] + frame, seat.x, seat.y);
+  }
+
+  /** Which of the working positions the hands are in: never a steady to and fro. */
+  function workFrame(look, pose) {
+    const noise = (n) => Math.abs(Math.sin((n + 1) * 12.9898 + look * 78.233) * 43758.5453) % 1;
+    if (pose === "down") {
+      // A line of writing: across the page, a short think, then back to the start.
+      const beat = Math.floor(clock * 2.6 + look * 1.7);
+      return [3, 0, 4, 1, 2, 2, noise(Math.floor(beat / 8)) < 0.5 ? 2 : 0, 0][beat % 8];
+    }
+    // Typing comes in phrases of about a second and a half, each at its own speed.
+    const time = clock + look * 0.61;
+    const phrase = Math.floor(time / 1.5);
+    const pace = noise(phrase);
+    if (pace < 0.2) return 0; // reading it back
+    const key = noise(Math.floor(time * (3.5 + pace * 4)) + phrase * 31);
+    return key < 0.3 ? 0 : key < 0.62 ? 1 : key < 0.78 ? 2 : key < 0.92 ? 3 : 4;
+  }
+
+  function gestureColumn({ kind: gesture }, pose) {
+    const kind = gesture === "tidy" ? "move" : gesture; // both reach across the desk
+    const frame = Math.floor(clock * (FRAME_RATE[kind] || 1)) % BIZSIM.gestureFrames[kind];
+    return COLUMNS[kind][pose] + frame;
+  }
+
+  const MEMO = ["#eccf7c", "#c3d3ae", "#e8b79a"];
+  /** What is on a page, by kind: marks as [colour, x, y, w, h]. */
+  const PRINT = {
+    text: [["#8c6424", 2, 2, 3, 1], ["#8c6424", 2, 4, 3, 1]],
+    memo: [["#8c6424", 2, 2, 3, 1], ["#8c6424", 2, 4, 2, 1]],
+    table: [["#456075", 1, 1, 5, 1], ["#8d8478", 2, 3, 1, 3], ["#8d8478", 4, 3, 1, 3]],
+    chart: [["#4f7150", 2, 4, 1, 2], ["#c79a3e", 3, 3, 1, 3], ["#84412c", 4, 2, 1, 4]],
+    form: [["#8c6424", 2, 2, 3, 1], ["#a43f2c", 4, 4, 2, 2]],
+    sketch: [["#456075", 2, 2, 3, 1], ["#456075", 2, 2, 1, 3], ["#456075", 4, 3, 1, 3]],
+    receipt: [["#8d8478", 2, 2, 2, 1], ["#8d8478", 2, 4, 2, 1], ["#84412c", 2, 6, 2, 1]],
+  };
+
+  /** A sheet of paper, in someone's hand or on a desk. */
+  function drawPaper(x, y, { kind = "text", shade = 0 } = {}) {
+    // Till receipts are long and thin.
+    const [w, h] = kind === "receipt" ? [6, 10] : [7, 8];
+    dot("#2e1d17", x, y, w, h);
+    dot(kind === "memo" ? MEMO[shade] : "#f3e9cd", x + 1, y + 1, w - 2, h - 2);
+    for (const [colour, dx, dy, wide, high] of PRINT[kind]) dot(colour, x + dx, y + dy, wide, high);
+  }
+
+  // Where things stand on a desk, measured from the owner's chair: the papers, the cup.
+  function deskSpots({ pose, x, y, rank, role }) {
+    if (pose === "right") return [[x + 35, y + 17], [x + 39, y + 11]];
+    if (pose === "left") return [[x - 20, y + 17], [x - 21, y + 11]];
+    if (role === "receptionist") return [[x + 17, y + 26], [x + 23, y + 29]];
+    return rank > 2 ? [[x - 15, y + 24], [x + 28, y + 30]] : [[x + 17, y + 26], [x - 4, y + 31]];
+  }
+
+  /** Free corners of a desk where the rest collects, one for each item. */
+  function itemSpots({ pose, x, y, rank, role }) {
+    const POD = [[29, 24], [41, 26], [20, 33], [40, 33], [30, 33], [22, 26]];
+    if (pose === "right") return POD.map(([dx, dy]) => [x + dx, y + dy]);
+    if (pose === "left") return POD.map(([dx, dy]) => [x + 16 - dx, y + dy]);
+    if (role === "receptionist") return [[x - 7, y + 33]];
+    const WIDE = rank > 2
+      ? [[-23, 23], [-22, 31], [24, 31]]
+      : [[-5, 23], [28, 31], [-18, 31], [10, 31], [27, 22], [-11, 27]];
+    return WIDE.map(([dx, dy]) => [x + dx, y + dy]);
+  }
+
+  /** Where post is put down: within the owner's reach, wherever the visitor could. */
+  function traySpots({ pose, x, y, rank }) {
+    const POD = [[25, 19], [34, 27], [44, 20]];
+    if (pose === "right") return POD.map(([dx, dy]) => [x + dx, y + dy]);
+    if (pose === "left") return POD.map(([dx, dy]) => [x + 15 - dx, y + dy]);
+    const WIDE = rank > 2 ? [[-7, 30], [19, 24], [16, 32]] : [[-7, 24], [24, 25], [-15, 25]];
+    return WIDE.map(([dx, dy]) => [x + dx, y + dy]);
+  }
+
+  /** The page in hand, in front of someone who works on paper. */
+  function drawPage({ pose, x, y }, page) {
+    if (pose !== "down") return;
+    const [left, top] = [x + 3, y + 24];
+    dot("#cdb78e", left, top, 10, 8);
+    dot(page.kind === "memo" ? MEMO[page.shade] : "#f3e9cd", left, top, 10, 7);
+    for (const [colour, dx, dy, w, h] of PRINT[page.kind]) dot(colour, left + dx + 1, top + Math.min(dy, 5), w + 1, Math.min(h, 7 - dy));
+  }
+
+  const NOTES = ["#eccf7c", "#9db587", "#d58a5c"];
+  const COVERS = ["#84412c", "#456075", "#4f7150"];
+
+  /** One small thing left lying on a desk. */
+  function drawItem({ kind, shade, dx, dy }, x, y) {
+    x += dx;
+    y += dy;
+    if (kind === "note") {
+      dot(NOTES[shade], x, y, 5, 4);
+      dot("#8c6424", x + 1, y + 1, 3, 1);
+    } else if (kind === "cup") {
+      dot("#2e1d17", x, y - 1, 5, 6);
+      dot("#e6d6b0", x + 1, y, 3, 4);
+      dot("#a85c3c", x + 1, y + 2, 3, 1);
+    } else if (kind === "wrapper") {
+      dot("#8d8478", x + 1, y, 3, 4);
+      dot("#e6d6b0", x, y + 1, 3, 2);
+      dot("#a85c3c", x + 3, y + 1, 2, 2);
+    } else if (kind === "folder") {
+      dot("#2e1d17", x - 1, y - 1, 9, 7);
+      dot(COVERS[shade], x, y, 7, 5);
+      dot("#f3e9cd", x + 1, y, 4, 1);
+    } else if (kind === "book") {
+      dot("#2e1d17", x - 1, y - 1, 9, 6);
+      dot(COVERS[shade], x, y, 7, 2);
+      dot(COVERS[(shade + 1) % 3], x, y + 2, 7, 2);
+    } else if (kind === "parcel") {
+      dot("#2e1d17", x - 1, y - 2, 8, 7);
+      dot("#d6a873", x, y - 1, 6, 5);
+      dot("#cdb78e", x + 2, y - 1, 2, 5);
+    }
+  }
+
+  function drawDesk({ seat, papers, tray, page, items, cup, spill }, owner) {
+    const [[px, py], [cx, cy]] = deskSpots(seat);
+    if (spill > 0) {
+      ctx.fillStyle = `rgba(91, 43, 32, ${Math.min(0.75, spill / 8)})`;
+      ctx.fillRect(cx - 4, cy + 4, 11, 3);
+      ctx.fillRect(cx - 2, cy + 3, 8, 5);
+    }
+    for (const item of items) drawItem(item, ...itemSpots(seat)[item.spot]);
+    if (seat.role !== "receptionist") drawPage(seat, page);
+    tray.forEach((sheet, n) => {
+      if (!sheet) return;
+      const [x, y] = traySpots(seat)[n];
+      drawPaper(x + sheet.dx, y + sheet.dy, sheet);
+    });
+    papers.forEach((sheet, n) => drawPaper(px + sheet.dx, py + sheet.dy - n, sheet));
+    const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
+    if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
+  }
+
+  function deskParts() {
+    return staff.desks.inRoom(roomId).map((desk) => ({
+      y: desk.seat.z + (desk.seat.pose === "down" ? 1.4 : 17.4),
+      draw: () => drawDesk(desk, staff.people.find((p) => p.home.seat === desk.seat)),
+    }));
+  }
+
+  /** Things on the floor and in the air, and the cake when there is one. */
+  function looseParts() {
+    const here = (thing) => (thing.room ?? thing.from.room) === roomId;
+    const parts = staff.scraps.filter(here).map(({ x, y }) => ({
+      y: y - 6, draw: () => drawPaper(Math.round(x) - 3, Math.round(y) - 6),
+    }));
+    for (const { x, y, kind, age } of staff.puffs.filter(here)) {
+      const draw = () => {
+        const colour = kind === "gas" ? "148, 184, 118" : "243, 233, 205";
+        ctx.fillStyle = `rgba(${colour}, ${0.6 * (1 - age / 2.5)})`;
+        for (const [dx, dy, size] of [[-4, 0, 4], [1, -3, 5], [5, 1, 3]])
+          ctx.fillRect(Math.round(x + dx * (1 + age / 2)), Math.round(y - 12 + dy - age * 5), size, size);
+      };
+      parts.push({ y: 9990, draw });
+    }
+    for (const { from, to, t } of staff.tosses.filter(here)) {
+      const x = from.x + (to.x - from.x) * t;
+      const y = from.y - 18 + (to.y - from.y) * t - Math.sin(t * Math.PI) * 26;
+      parts.push({ y: 9991, draw: () => {
+        dot("#2e1d17", Math.round(x) - 1, Math.round(y) - 1, 5, 5);
+        dot("#f3e9cd", Math.round(x), Math.round(y), 3, 3);
+      } });
+    }
+    for (const { papers } of staff.huddles().filter((h) => h.papers && here(h))) {
+      const { front } = room().nook;
+      const draw = () => papers.forEach((p) => drawPaper(Math.round(p.x), Math.round(p.y)));
+      parts.push({ y: room().fronts[front].base + 0.2, draw });
+    }
+    const cake = roomId === "break" && staff.cake();
+    if (cake) parts.push({ y: cake[1] + 32, draw: () => drawCake(...cake) });
+    return parts;
+  }
+
+  function drawCake(x, y) {
+    dot("#2e1d17", x, y - 1, 16, 11);
+    dot("#f3e9cd", x + 1, y, 14, 5);
+    dot("#a85c3c", x + 1, y + 5, 14, 4);
+    dot("#f3e9cd", x + 1, y + 6, 14, 1);
+    for (const n of [0, 1, 2]) {
+      dot("#4f7150", x + 3 + n * 4, y - 4, 1, 4);
+      dot("#f3b445", x + 3 + n * 4, y - 6 + (Math.floor(clock * 5 + n) % 2), 1, 1);
+    }
+  }
+
+  function drawSnore(x, y) {
+    const age = (clock * 0.6) % 1;
+    const left = Math.round(x) + 6 + Math.round(age * 4);
+    const top = Math.round(y - age * 8);
+    ctx.fillStyle = `rgba(243, 233, 205, ${1 - age * 0.7})`;
+    ctx.fillRect(left, top, 4, 1);
+    ctx.fillRect(left + 2, top + 1, 1, 1);
+    ctx.fillRect(left + 1, top + 2, 1, 1);
+    ctx.fillRect(left, top + 3, 4, 1);
+  }
+
+  function drawBubble(x, y, kind) {
+    const left = Math.round(x) - 7;
+    const top = Math.round(y) - 11;
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(left + 1, top, 13, 10);
+    ctx.fillRect(left, top + 1, 15, 8);
+    ctx.fillRect(left + 5, top + 10, 4, 1);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(left + 1, top + 1, 13, 8);
+    ctx.fillRect(left + 6, top + 9, 2, 1);
+    if (kind === "hurry") {
+      ctx.fillStyle = "#84402a";
+      ctx.fillRect(left + 7, top + 2, 2, 4);
+      ctx.fillRect(left + 7, top + 7, 2, 1);
+      return;
+    }
+    // Someone with something on their mind hesitates; everyone else rattles on.
+    ctx.fillStyle = kind === "wants" ? "#84402a" : "#38543c";
+    const dots = kind === "wants" ? Math.floor(clock * 1.2) % 4 : 1 + (Math.floor(clock * 4) % 3);
+    for (let n = 0; n < dots; n++) ctx.fillRect(left + 3 + n * 4, top + 4, 2, 2);
+  }
+
+  /** A small gauge over the player while an appliance does its work. */
+  function drawTask() {
+    const x = Math.round(player.x) - 10;
+    const y = Math.round(player.y) - 31;
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x, y, 21, 6);
+    ctx.fillStyle = "#f3e9cd";
+    ctx.fillRect(x + 1, y + 1, 19, 4);
+    ctx.fillStyle = "#4f7150";
+    ctx.fillRect(x + 1, y + 1, Math.round((19 * task.done) / task.seconds), 4);
+  }
+
+  /** The little Enter key that floats over whatever you can use. */
+  function drawKey(use) {
+    const front = !use.sit && room().fronts[use.front];
+    const x = Math.round(use.area[0] + use.area[2] / 2) - 6;
+    const above = front ? front.y - 13 : use.area[1] - (use.sit ? 16 : 34);
+    const y = Math.max(2, Math.round(above)) + (Math.floor(clock * 2) % 2);
+    ctx.fillStyle = "#2e1d17";
+    ctx.fillRect(x, y, 13, 12);
+    ctx.fillStyle = "#8c6424";
+    ctx.fillRect(x + 1, y + 1, 11, 10);
+    ctx.fillStyle = "#eccf7c";
+    ctx.fillRect(x + 1, y + 1, 11, 8);
+    ctx.fillStyle = "#2e1d17"; // the bent arrow
+    ctx.fillRect(x + 9, y + 2, 1, 4);
+    ctx.fillRect(x + 4, y + 5, 6, 1);
+    ctx.fillRect(x + 5, y + 4, 1, 3);
+  }
+
+  // ---- furniture in use: a few quiet pixels, nothing that shakes
+
+  const dot = (colour, x, y, w = 1, h = 1) => {
+    ctx.fillStyle = colour;
+    ctx.fillRect(x, y, w, h);
+  };
+  const CREAM = "243, 233, 205";
+
+  // Where each game's two moving pieces can stand, from the chess table's corner.
+  const MOVES = {
+    black: [[8, 6], [8, 9], [4, 9]],
+    white: [[12, 8], [12, 5], [16, 8]],
+  };
+
+  const IN_USE = {
+    coffee([x, y]) {
+      const rise = Math.floor(clock * 2.5) % 5;
+      dot(`rgba(${CREAM}, 0.55)`, x + 11 + (rise % 2), y - 8 - rise, 1, 2);
+      dot("#94b876", x + 4, y - 19);
+    },
+    microwave([x, y]) {
+      const glow = 0.22 + 0.08 * Math.sin(clock * 2);
+      dot(`rgba(236, 207, 124, ${glow})`, x + 4, y - 14, 14, 11);
+    },
+    sink([x, y]) {
+      for (let n = 0; n < 8; n++)
+        if ((n + Math.floor(clock * 8)) % 4) dot("#a9c4c0", x + 20, y - 12 + n);
+    },
+    fridge([x, y]) {
+      dot("rgba(255, 244, 200, 0.8)", x + 1, y - 2, 1, 14);
+    },
+    cabinet([x, y, w]) {
+      dot("#2e1d17", x + 4, y + 8, w - 8, 3);
+      dot("#f3e9cd", x + 6, y + 8, w - 12, 1);
+    },
+    books([x, y]) {
+      dot("#2e1d17", x + 14, y - 14, 3, 7);
+      dot("#84402a", x + 13, y - 12, 3, 7);
+    },
+    plant([x, y, w]) {
+      const lean = Math.floor(clock * 0.8) % 2;
+      dot("#76956a", x + w / 2 - 6 + lean, y - 14, 2, 1);
+      dot("#76956a", x + w / 2 + 4 - lean, y - 11, 2, 1);
+    },
+  };
+
+  function drawChess() {
+    const use = room().uses.find((u) => u.kind === "chess");
+    if (!use) return;
+    const [x, y] = use.area;
+    const turn = staff.chessTurn();
+    Object.entries(MOVES).forEach(([side, spots], n) => {
+      const [dx, dy] = spots[Math.floor((turn + 1 - n) / 2) % spots.length];
+      dot(side === "black" ? "#2e1d17" : "#eccf7c", x + dx, y - 2 + dy, 2, 5);
+    });
+  }
+
+  /** Overlays for whatever is being used, each just in front of its furniture. */
+  function inUseParts() {
+    const busy = new Set(staff.busy(roomId));
+    if (task) busy.add(task.use);
+    const depth = (use) => (room().fronts[use.front]?.base ?? 64) + 0.1;
+    const parts = [...busy]
+      .filter((use) => IN_USE[use.kind])
+      .map((use) => ({ y: depth(use), draw: () => IN_USE[use.kind](use.area) }));
+    const chess = room().uses.find((u) => u.kind === "chess");
+    if (chess) parts.push({ y: depth(chess), draw: drawChess });
+    return parts;
+  }
+
+  let headOfPartner = [0, 0]; // whoever the player is talking to
+  /** Everything to draw for one colleague, each part with its depth. */
+  function staffParts(who) {
+    const parts = [];
+    let head = [who.x, who.y - 24];
+    const { fidget } = who;
+    if (who.seated) {
+      const sofa = who.seated.sofa;
+      const [pose, x, y, z] = sofa ? sofa.sit : [null, 0, 0, 0];
+      const seat = sofa ? { pose, x, y, z } : who.seated;
+      parts.push({ y: seat.z, draw: () => drawSeated(who, seat.pose, seat.x, seat.y) });
+      // Arms rest on top of the desk, which sits further forward than the chair.
+      const onDesk = seat.z + (sofa ? 0.2 : seat.pose === "down" ? 1.5 : 17.5);
+      if (fidget && seat.pose !== "up" && !who.nap) {
+        const draw = () => drawSeatArt(who.look, gestureColumn(fidget, seat.pose), seat.x, seat.y);
+        parts.push({ y: onDesk, draw });
+      } else if (!sofa) {
+        // Arms stay put while talking, so nobody is ever left without them.
+        const resting = who.chatting > 0 || who.nap > 0;
+        parts.push({ y: onDesk, draw: () => drawWork(who.look, seat, resting, who.busy > 0) });
+      }
+      head = sofa ? [x + 11, y - 1] : [seat.x + (seat.pose === "down" ? 8 : 11), seat.y - 1];
+    } else {
+      // While getting in or out of a chair they are behind the desk, not on top of it.
+      const { seat } = who.home;
+      const settling = who.room === who.home.room && gapTo(who.x, who.y, seat.area) < 1;
+      const depth = settling ? seat.z : who.y;
+      parts.push({ y: depth, draw: () => (who.carry ? drawCarrying(who) : drawPerson(who)) });
+    }
+    if (who.nap > 0) parts.push({ y: 9998, draw: () => drawSnore(...head) });
+    if (who === chat.person()) headOfPartner = head;
+    else if (who.bubble) parts.push({ y: 9999, draw: () => drawBubble(...head, who.bubble) });
+    return parts;
+  }
+
+  function playerParts() {
+    const seat = player.sitting && player.sitting.sit;
+    const [pose, x, y, z] = seat || [];
+    const parts = seat
+      ? [{ y: z, draw: () => drawSeated(player, pose, x, y) }]
+      : [{ y: player.y, draw: () => drawPerson(player) }];
+    const head = seat ? [x + 11, y - 1] : [player.x, player.y - 24];
+    if (you.greeting) parts.push({ y: 9999, draw: () => drawBubble(...head, "talk") });
+    return parts;
+  }
+
+  function draw() {
+    aim();
+    const scale = view.zoom * view.dpr;
+    ctx.setTransform(scale, 0, 0, scale, Math.round(-view.x * scale), Math.round(-view.y * scale));
+    ctx.imageSmoothingEnabled = false;
+    drawSurround();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, room().w, room().h);
+    ctx.clip();
+    ctx.drawImage(images[roomId], 0, 0);
+    // Back to front: people, then any furniture standing in front of them.
+    const front = images[`${roomId}-front`];
+    const things = [
+      ...playerParts(),
+      ...staff.inRoom(roomId).flatMap(staffParts),
+      ...inUseParts(),
+      ...deskParts(),
+      ...looseParts(),
+      ...sceneryParts(ctx, room(), clock, staff.printer(roomId)),
+      ...boardParts(ctx, room(), company),
+      ...room().fronts.map((f, n) => {
+        const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
+        return { y: f.base, draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, x, f.y, f.w, f.h) };
+      }),
+    ];
+    things.sort((a, b) => a.y - b.y).forEach((t) => t.draw());
+    if (target && start.hidden) drawKey(target);
+    if (task) drawTask();
+    ctx.restore();
+    if (change) {
+      // Fade in four flat steps, to keep the 16-bit look.
+      const dark = 1 - Math.abs(change.t - FADE) / FADE;
+      ctx.fillStyle = `rgba(46, 29, 23, ${Math.ceil(dark * 4) / 4})`;
+      ctx.fillRect(view.x - 1, view.y - 1, canvas.width / scale + 2, canvas.height / scale + 2);
+    }
+  }
+
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (!start.hidden) {
+      titleScreen.update(dt);
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (fired.hidden) update(dt);
+    draw();
+    const [x, y] = headOfPartner;
+    chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
+    requestAnimationFrame(frame);
+  }
+
+  function resize() {
+    view.dpr = devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * view.dpr);
+    canvas.height = Math.round(canvas.clientHeight * view.dpr);
+  }
+
+  // The game was started by a click, which is when a browser lets the music begin.
+  const titleScreen = createTitle({
+    screen: start,
+    onLeave: () => sound.start(),
+    onStart: (choices) => {
+      company.open(choices);
+      start.hidden = true;
+      canvas.focus();
+    },
+  });
+  addEventListener("resize", titleScreen.resize);
+
+  const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
+  Promise.all([
+    ...names.map((name) => load(name)),
+    ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
+  ]).then(
+    () => {
+      Object.assign(images, dressEveryone(images, looks));
+      addEventListener("resize", resize);
+      resize();
+      enter(roomId);
+      requestAnimationFrame(frame);
+    },
+    (error) => {
+      title.textContent = error.message;
+    },
+  );
+}

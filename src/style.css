@@ -1,0 +1,557 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  overflow: hidden;
+  background: #452a1f;
+  color: #f3e9cd;
+  font: 18px/1.4 "Pixelify Sans", "Courier New", monospace;
+  font-variant-ligatures: none; /* or "fired" reads as "Ared" */
+}
+main {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  image-rendering: pixelated;
+  outline: none;
+  touch-action: none;
+}
+header {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 12px;
+  border: 3px solid #7a4d33;
+  background: #2e1d17;
+  font-size: 20px;
+  pointer-events: none;
+}
+#message {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  width: max-content;
+  max-width: min(92%, 720px);
+  margin: 0;
+  padding: 12px 20px;
+  border: 3px solid #7a4d33;
+  outline: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  white-space: pre-line;
+  transform: translateX(-50%);
+}
+/* A speech bubble over somebody's head. chat.js moves it about. */
+#chat {
+  position: absolute;
+  width: max-content;
+  min-width: 230px;
+  max-width: min(300px, 92vw);
+  padding: 5px 10px 8px;
+  border: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  font: 20px/1.05 VT323, "Courier New", monospace;
+}
+#chat::after {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--tail, 50%) - 9px);
+  border: 7px solid transparent;
+  border-top-color: #2e1d17;
+  content: "";
+}
+#chat.under::after {
+  display: none;
+}
+#chat header {
+  display: flex;
+  position: static;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7a4d33;
+  font-size: 16px;
+  pointer-events: auto;
+}
+#chat .leave {
+  min-height: 0;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+}
+#chat .words {
+  min-height: 1em;
+  margin: 1px 0 0;
+}
+#chat .thinking::after {
+  animation: thinking 1.2s steps(4) infinite;
+  content: "...";
+  display: inline-block;
+  overflow: hidden;
+  width: 0;
+  vertical-align: bottom;
+}
+@keyframes thinking {
+  to {
+    width: 2em;
+  }
+}
+#chat form {
+  margin: 6px 0 0;
+}
+#chat input {
+  width: 100%;
+  padding: 3px 0 1px;
+  border: 0;
+  border-top: 1px solid #cdb78e;
+  outline: none;
+  background: none;
+  color: #2e1d17;
+  font: inherit;
+}
+#chat input::placeholder {
+  color: #8c6424;
+  opacity: 0.8;
+}
+#chat .notice {
+  margin: 4px 0 0;
+  color: #84412c;
+  font-size: 16px;
+}
+#page,
+#fired {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(92%, 560px);
+  max-height: 86%;
+  padding: 20px 24px;
+  overflow: auto;
+  border: 3px solid #7a4d33;
+  outline: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  /* Pixelify's 5 looks like an S, which won't do for figures. */
+  font: 24px/1.15 VT323, "Courier New", monospace;
+  transform: translate(-50%, -50%);
+}
+#page h2,
+#fired h2 {
+  margin: 0 0 12px;
+  font: 600 24px/1.2 "Pixelify Sans", monospace;
+}
+#page dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+#page dt,
+#page dd {
+  margin: 0;
+  padding: 5px 0;
+  border-top: 1px solid #cdb78e;
+}
+#page dd {
+  padding-left: 24px;
+  text-align: right;
+}
+#page p,
+#fired p {
+  margin: 14px 0 0;
+}
+#fired .signed {
+  margin-bottom: 18px;
+  text-align: right;
+}
+
+/* The org chart. Every line is a border: down from a boss, then across to each report. */
+#page.wide {
+  width: min(97%, 1320px);
+  max-height: 97%;
+  padding: 14px 18px;
+}
+#page.wide h2 {
+  margin: 0;
+  text-align: center;
+}
+#page.wide p {
+  margin-top: 10px;
+  font-size: 20px;
+}
+.chart {
+  --line: #7a4d33;
+  overflow-x: auto;
+  font-size: 18px;
+  line-height: 1;
+}
+.chart .face {
+  flex: none;
+  width: 34px;
+  image-rendering: pixelated;
+}
+.card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 10px 5px 8px;
+  border: 2px solid var(--line);
+  background: #fff8e2;
+}
+.card strong,
+.card span {
+  display: block;
+}
+.card strong {
+  font-weight: 600;
+  font-size: 20px;
+}
+.top {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-width: 1080px;
+  padding: 8px 0 16px;
+}
+.top::after {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 1px);
+  height: 16px;
+  border-left: 2px solid var(--line);
+  content: "";
+}
+.ceo {
+  grid-column: 2;
+  border: 3px solid #c79a3e;
+  background: #2e1d17;
+  color: #f3e9cd;
+}
+.ceo strong {
+  color: #eccf7c;
+  font-size: 24px;
+}
+.ceo .face {
+  width: 51px;
+}
+/* The apprentice hangs off to the side: nobody reports to them. */
+.you {
+  position: relative;
+  justify-self: start;
+  margin-left: 40px;
+  border-style: dashed;
+}
+.you::before {
+  position: absolute;
+  right: 100%;
+  width: 40px;
+  border-top: 2px dashed var(--line);
+  content: "";
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 1080px;
+}
+.department {
+  --colour: #4f7150;
+  position: relative;
+  padding: 14px 6px 0;
+}
+.department.coo {
+  --colour: #84412c;
+}
+.department.sales {
+  --colour: #456075;
+}
+.department.hr {
+  --colour: #8c6424;
+}
+/* Across to every head of department, stopping at the first and the last. */
+.department::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-top: 2px solid var(--line);
+  content: "";
+}
+.department:first-child::before {
+  left: 50%;
+}
+.department:last-child::before {
+  right: 50%;
+}
+.department::after {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  height: 14px;
+  border-left: 2px solid var(--line);
+  content: "";
+}
+.department h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--colour);
+  color: #f3e9cd;
+  font-weight: 400;
+  font-size: 20px;
+}
+.department h3 small {
+  font-size: 18px;
+}
+.head {
+  border-color: var(--colour);
+  border-width: 0 3px 3px;
+}
+.teams {
+  margin-left: 12px;
+  padding-bottom: 2px;
+}
+.team {
+  position: relative;
+  padding: 8px 0 0 16px;
+}
+.team::before,
+.team::after {
+  position: absolute;
+  left: 0;
+  content: "";
+}
+.team::before {
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--colour);
+}
+.team:last-child::before {
+  bottom: auto;
+  height: 30px;
+}
+.team::after {
+  top: 29px;
+  width: 16px;
+  border-top: 2px solid var(--colour);
+}
+.lead {
+  padding: 2px 8px 2px 6px;
+  border-color: var(--colour);
+}
+.lead .face {
+  width: 34px;
+}
+.lead strong {
+  font-size: 19px;
+}
+.reports {
+  margin: 0 0 0 16px;
+  padding: 2px 0 0;
+  border-left: 2px solid #cdb78e;
+  list-style: none;
+}
+.reports li {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 20px;
+  padding-left: 5px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.reports .face {
+  width: 17px;
+}
+.reports .title {
+  overflow: hidden;
+  margin-left: auto;
+  color: #7a4d33;
+  text-overflow: ellipsis;
+}
+/* On a short screen the tree matters more than the lesson. */
+@media (max-height: 820px) {
+  #page.wide .term {
+    display: none;
+  }
+  #page.wide .reports li {
+    height: 18px;
+  }
+  #page.wide .top {
+    padding: 0 0 14px;
+  }
+}
+#page .term {
+  padding: 10px 14px;
+  background: #e6d6b0;
+}
+/* The title screen. title.js draws the street, and this lays the menu over the sky. */
+#start {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: auto;
+  background: #2e1d17;
+  text-align: center;
+}
+#start canvas {
+  position: fixed;
+  inset: 0;
+  cursor: default;
+}
+#start h1 {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+#start .menu {
+  display: flex;
+  position: relative;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  justify-content: center;
+  width: min(860px, 100%);
+  margin: 0 auto;
+  padding: max(24vh, 110px) 14px 20px;
+}
+#start h2,
+#start p,
+#start .options {
+  flex: 0 0 100%;
+  margin: 0;
+}
+#start h2 {
+  color: #eccf7c;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+#start p {
+  max-width: 62ch;
+}
+#start .keys {
+  color: #cdb78e;
+  font-size: 16px;
+}
+#start .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+#start button {
+  border: 3px solid #8c6424;
+  background: #452a1f;
+  color: #eccf7c;
+}
+#start button:hover,
+#start button:focus-visible {
+  border-color: #eccf7c;
+  outline: none;
+  background: #5b3a29;
+}
+#start .option {
+  display: flex;
+  flex: 0 1 230px;
+  min-width: 150px;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  padding: 10px 14px;
+}
+#start .option b {
+  font-size: 22px;
+  font-weight: 600;
+}
+#start .option span {
+  color: #f3e9cd;
+  font-size: 16px;
+  line-height: 1.25;
+}
+#start .option i {
+  color: #cdb78e;
+  font-size: 15px;
+  font-style: normal;
+}
+#start .option[aria-disabled] {
+  border-style: dashed;
+  border-color: #7a4d33;
+  background: #38231b;
+  cursor: default;
+}
+#start .option[aria-disabled] b,
+#start .option[aria-disabled] span {
+  color: #a88a68;
+}
+#start .option[aria-disabled]:focus-visible {
+  border-color: #cdb78e;
+}
+#start .options:has(:nth-child(4)) .option {
+  flex-basis: 195px;
+}
+#start .back {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  min-height: 44px;
+  padding: 4px 16px;
+  border-color: transparent;
+  background: #2e1d17;
+  color: #cdb78e;
+}
+#start .go {
+  background: #31543f;
+  color: #f3e9cd;
+}
+button {
+  min-height: 48px;
+  padding: 8px 32px;
+  border: 3px solid #eccf7c;
+  background: #38543c;
+  color: #f3e9cd;
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+button:hover {
+  background: #4f7150;
+}
+button:focus-visible {
+  outline: 3px solid #f3e9cd;
+  outline-offset: 3px;
+}
+#sound {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: #7a4d33;
+  background: #2e1d17;
+  font-size: 24px;
+  line-height: 1;
+}
+#sound.off {
+  color: #7a4d33;
+  text-decoration: line-through;
+}
