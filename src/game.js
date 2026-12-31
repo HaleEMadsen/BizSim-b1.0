@@ -275,7 +275,7 @@
 
   function startChat() {
     if (change || reading || task) return;
-    const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text ? (topic.key === "surprise" || topic.key.startsWith("crisis:") ? 2 : 1) : 0), 0));
+    const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text && !topic.key.startsWith("odd:") ? (topic.key === "surprise" || topic.key.startsWith("crisis:") ? 2 : 1) : 0), 0));
     if (!start) {
       say("Nobody is close enough to talk to.");
       return;
@@ -462,6 +462,8 @@
   async function stopped() {
     const item = run.trouble.pending();
     if (item) await scenes.moment(run, item, keep, google);
+    const outsider = run.outside.pending();
+    if (outsider) await scenes.visit(run, outsider, keep);
     const odd = run.finance?.pending();
     if (odd) await scenes.incident(run, odd, keep);
     canvas.focus();
@@ -533,11 +535,12 @@
 
   /** The verdict, and then another go. */
   async function theEnd() {
+    if (!run.state.verdict && run.exit.due()) await scenes.leaving(run, keep);
     if (!run.state.verdict) {
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`)];
       career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
@@ -772,7 +775,7 @@
   }
 
   /** Something on the player's list that this person knows about and hasn't been asked. */
-  const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard) ?? null;
+  const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard && !topic.key.startsWith("odd:")) ?? null;
 
   /** Something the whole office is talking about, about the player, which this person hasn't mentioned. */
   const talkOf = (who) => run.buzz.heardBy(who).find((topic) => topic.you && !topic.raised.includes(who.id)) ?? null;

@@ -28,15 +28,16 @@ Attribution|Deciding which advert or effort deserves the credit for a sale.
 Audience analysis|Working out who's listening, what they know and what they want before you speak.
 Audit|An independent check that the accounts are fair and complete.
 Automation|Having a machine do a repeated task.
-BATNA|Best alternative to a negotiated agreement: what you'll do if there's no deal.
-BCG matrix|Sorting products by market growth and share: stars, cash cows, question marks and dogs.
 Bad debt|Money owed to us that we no longer expect to get.
+Bad-news filter|Each level tells the next a slightly better story, until the top hears that all is well.
 Balance sheet|What a company owns and owes on one day, with the owners' share as the difference.
 Balanced scorecard|Judging a business by several kinds of measure at once, not only money.
 Bank reconciliation|Matching our own records with the bank's, line by line.
 Bank run|Everyone withdrawing at once because they fear that everyone will.
 Bargaining power|How much one side needs the deal less than the other.
 Barriers to entry|Whatever makes it hard for a newcomer to compete.
+BATNA|Best alternative to a negotiated agreement: what you'll do if there's no deal.
+BCG matrix|Sorting products by market growth and share: stars, cash cows, question marks and dogs.
 Bereavement leave|Paid time off after a death in the family.
 Billings|What was invoiced in a period: revenue plus the change in deferred revenue.
 Blameless post-mortem|Examining a failure for its causes without hunting for a culprit.
@@ -50,6 +51,7 @@ Breach notification|The legal duty to tell people, by a deadline, that their dat
 Breach of contract|Not doing what a contract says, without a lawful excuse.
 Break-even point|The volume at which revenue just covers all costs.
 Bribery|Giving something of value to improperly influence a decision.
+Budgetary slack|Asking for more than one needs, or promising less than one can do, so that the target is easy to meet.
 Bulk discount|A lower price each for buying many.
 Bundling|Selling several things together at one price.
 Burn rate|How much cash a company loses each month.
@@ -78,8 +80,8 @@ Collective bargaining|Employees negotiating pay and conditions together, through
 Collusion|Rivals secretly acting together at customers' expense.
 Commission|Pay that depends on what one sells.
 Commoditization|When buyers see all suppliers as the same and choose by price.
-Comparative advantage|Doing what you give up least to do, and trading for the rest.
 Common-size analysis|Showing each line as a share of revenue, so that years of different sizes can be compared.
+Comparative advantage|Doing what you give up least to do, and trading for the rest.
 Compensating balance|Money a lender requires a borrower to keep on deposit.
 Compensation|Everything you're paid for a job: salary, bonus, shares and benefits.
 Competitive advantage|Something customers value that rivals can't easily match.
@@ -120,6 +122,7 @@ Counterparty risk|The danger that the other side of a deal can't pay.
 Covenant|A promise to a lender, such as keeping a minimum of cash.
 Credibility|Being believed, because earlier words came true.
 Crisis communication|Telling people quickly and truthfully what happened and what comes next.
+Cronyism|Giving jobs and favours to friends rather than to whoever would do it best.
 Cross-selling|Selling existing customers a different product.
 Curb-cut effect|Things made for disabled people often help everyone.
 Current ratio|What can be turned into cash within a year, over what must be paid within a year.
@@ -137,6 +140,7 @@ Days sales outstanding|How many days, on average, customers take to pay.
 Debit and credit|The two sides of every entry. Debits add to assets and costs, credits to debts, owners' share and income.
 Debt maturity|When a loan must be repaid.
 Decoy effect|An unattractive third option makes one of the others look better.
+Defamation|Saying something false about somebody that damages their name.
 Defence in depth|Several layers of protection, so one failure isn't fatal.
 Defend Trade Secrets Act|US law letting companies sue in federal court over stolen trade secrets.
 Deferred revenue|Money received for service we still owe.
@@ -165,8 +169,8 @@ Due process|A fair hearing before a judgement.
 Duty of candour|Directors' duty to be honest and complete with the owners.
 Duty of care|Directors' duty to inform themselves and act prudently.
 Duty to act|An employer who knows about harassment must do something about it.
-EBITDA|Profit before interest, tax, depreciation and amortization.
 Earn-out|Part of a purchase price paid later, if the business does as promised.
+EBITDA|Profit before interest, tax, depreciation and amortization.
 Economic moat|A lasting advantage that keeps rivals out.
 Ecosystem|Other firms whose products make yours more useful.
 Effective interest rate|The true yearly cost of a loan once fees and terms are counted.
@@ -174,10 +178,11 @@ Effective tax rate|Tax actually paid as a share of profit.
 Eisenhower matrix|Sorting tasks by urgent and important.
 Emotional intelligence|Reading feelings, your own included, and acting sensibly on them.
 Empathy|Understanding what something feels like to another person.
+Empire building|Making one's department larger because size brings pay and standing, whether or not the company needs it.
 Employee misclassification|Treating an employee as a contractor to avoid taxes or benefits.
 Employee voice|Ways for staff to raise concerns and be heard.
-Equal Pay Act|US law requiring equal pay for equal work regardless of sex.
 Equal employment opportunity|Hiring and promoting without regard to protected traits.
+Equal Pay Act|US law requiring equal pay for equal work regardless of sex.
 Escalation of commitment|Putting more into a failing plan because so much has gone in already.
 Espoused values|The values a company says it has, which may not be those it acts on.
 Ethos, pathos, logos|Persuading by character, by feeling and by reasoning.
@@ -191,6 +196,8 @@ Expectation management|Making sure that people expect what will really happen.
 Expectations management|Making sure that people expect what will really happen.
 Expected value|Each outcome times its chance, added up.
 Expense fraud|Claiming back money that wasn't spent on work.
+Fair disclosure|News that could move the share price is told to everybody at once, or to nobody. In the US it's Regulation FD.
+Fair Labor Standards Act|US law of 1938 on minimum wage, overtime and the records of hours that must be kept.
 False advertising|Claims that would mislead a reasonable customer.
 Fast follower|Letting someone else go first, then doing it better.
 Federal Trade Commission|US agency that polices unfair competition and deceptive advertising.
@@ -226,13 +233,15 @@ Halo effect|One good trait making everything else about someone look good.
 Hanlon's razor|Don't put down to malice what carelessness explains.
 Hearsay|What someone says that someone else said.
 Hedonic adaptation|People quickly getting used to good or bad changes.
-HiPPO effect|Following the highest-paid person's opinion instead of the evidence.
+Herding|Doing what others do because they're doing it, on the thought that they must know something.
 Hindsight bias|Feeling afterwards that it was obvious all along.
+HiPPO effect|Following the highest-paid person's opinion instead of the evidence.
 Holding cost|What it costs to keep goods in store.
 Hostile work environment|Harassment serious or frequent enough to make work abusive.
 Hybrid work|Some days together and some at home.
 Hygiene factors|Things like pay and conditions that cause unhappiness when poor but rarely inspire when good.
 Impairment|Writing down an asset that's worth less than the books say.
+Impression management|Taking care over how one looks to others. Everybody does it. It's a trouble when it takes the place of the work.
 Incentive design|Arranging rewards so that people want to do what helps the whole.
 Incentives|What people are really rewarded for.
 Incident response|A practised plan for the first hours of a crisis.
@@ -261,22 +270,22 @@ Intrinsic motivation|Doing something because the work itself is worth it.
 Intrinsic value|What something is worth on its own merits, whatever its price.
 Investment bank|A firm that raises money and arranges purchases for companies, for a fee.
 Investor relations|Keeping owners and lenders honestly informed.
+Invoice fraud|Being billed for something that was never delivered, or by a company that doesn't exist.
 Jobs to be done|Customers hire a product to get something done in their lives.
 Just-in-time|Getting supplies as they're needed instead of storing them.
 Key account management|Giving important customers one person who knows them.
 Key performance indicator|One of the few numbers that show whether the plan is working.
 Key person risk|What would be lost if one particular person left.
+Kickback|Part of a payment, handed back in secret to whoever arranged it.
 Kitchen sinking|Putting all the bad news into one quarter so that later ones look better.
 Kotter's eight steps|A sequence for leading change, from urgency to habit.
-Land and expand|Starting small with a customer and growing from there.
-Lease|A contract to use a building or a thing for a set time, for rent.
-Logrolling|Trading things that you value differently, so that each side gives up what matters least to it.
-LTV to CAC ratio|A customer's lifetime value against the cost of winning them. Three or more is usually healthy.
 Labour market|The supply of workers, the demand for them and the pay that results.
 Lagging indicator|A number that confirms what has already happened.
+Land and expand|Starting small with a customer and growing from there.
 Lead time|How long between ordering something and having it.
 Leading indicator|A number that moves before the result does.
 Learning by doing|Becoming good at something by really doing it.
+Lease|A contract to use a building or a thing for a set time, for rent.
 Least privilege|Giving people only the access that their job needs.
 Leverage|Using borrowed money, which enlarges gains and losses.
 Liability|Something a company owes.
@@ -285,19 +294,25 @@ Liquidity|How easily one can pay what's due now.
 Litigation hold|An order to keep everything that might matter in a lawsuit.
 Loan covenant|A condition in a loan. Break it and the lender may demand the money.
 Localization|Fitting a product to a country's language, law and habits.
+Logrolling|Trading things that you value differently, so that each side gives up what matters least to it.
+LTV to CAC ratio|A customer's lifetime value against the cost of winning them. Three or more is usually healthy.
+Machiavellianism|Treating people as pieces in a game: charming, patient, and without much regret.
 Macroeconomics|The economy as a whole: growth, prices, jobs and interest.
 Make or buy|Whether to do something yourself or pay another to.
 Management by objectives|Judging people on goals agreed in advance.
 Management layer|A level of bosses between the top and the work.
+Management letter|What the auditors write to the company, and not to the public, about weaknesses they came across.
 Margin of safety|How far sales can fall before we start losing money.
 Marginal analysis|Comparing the next unit's benefit with its cost.
 Marginal benefit|What one more unit adds.
 Marginal cost|What one more unit costs.
+Market allocation|Rivals agreeing to share out customers or areas instead of competing for them. It's a crime, on paper or off it.
 Market cycle|The swing of markets between greed and fear.
 Market entry|How a firm begins in a new country or field.
 Market segmentation|Dividing customers into groups with similar needs.
 Market timing|Trying to buy low and sell high by guessing when.
 Matching principle|Costs belong in the same period as the income they helped to earn.
+Material information|Anything that a reasonable investor would want to know before buying or selling.
 Material nonpublic information|Secret facts a reasonable investor would want. You may not trade on them or pass them on.
 Materiality|Whether something's large enough to change a reasonable person's decision.
 Maturity|The date a debt falls due.
@@ -319,12 +334,14 @@ Net present value|What an investment adds in today's money, once the wait for ea
 Net promoter score|The share who would recommend you, less the share who'd warn others off.
 Net revenue retention|What last year's customers pay now, as a share of what they paid then.
 Network effect|A product becoming more useful as more people use it.
-Non-GAAP measure|A profit figure outside the standard rules, leaving out what the company chooses.
 Non-compete agreement|A promise not to work for a rival. Some states won't enforce it.
 Non-disclosure agreement|A promise to keep something secret.
+Non-GAAP measure|A profit figure outside the standard rules, leaving out what the company chooses.
 Non-recurring item|A cost or gain said to happen only once. Some happen every year.
 Non-recurring revenue|Income that won't repeat by itself.
 Normalization of deviance|Getting used to small breaches until a large one happens.
+Obstruction of justice|Getting in the way of an inquiry, for instance by changing records or telling witnesses what to say.
+Off the record|Told to a reporter and not to be printed. It counts only if both agreed to it beforehand.
 On the record|What you say may be printed with your name.
 Onboarding|Helping a new person or customer get properly started.
 Open source risk|Relying on free code that few people maintain.
@@ -339,13 +356,14 @@ Overconfidence bias|Being surer than one's record justifies.
 Overjustification effect|Paying for what people enjoyed can kill the enjoyment.
 Overselling|Promising more than will be delivered.
 Pain point|A problem that annoys a customer enough to pay to end it.
+Paper trail|Dated records, made at the time, that show who said and did what.
 Pareto principle|A few causes produce most of the effect: often about 80 from 20.
+Parkinson's law|Work grows to fill the time and the staff there is for it. An office can get bigger while what it has to do gets smaller.
 Passive voice|'Mistakes were made.' By whom, it doesn't say.
 Patent infringement|Using an invention that someone else holds the rights to.
 Path dependence|Where we are depends on the order in which we got here.
 Pay equity|Equal pay for work of equal value.
 Payback period|How long until an investment has earned back its cost.
-Paper trail|Dated records, made at the time, that show who said and did what.
 Payroll|Paying staff, with the taxes and records that go with it.
 Payroll tax|Taxes on wages, partly paid by the employer.
 Penny wise, pound foolish|Saving a little at the price of losing a lot.
@@ -354,18 +372,18 @@ Performance management|Setting expectations, giving feedback and acting on resul
 Perverse incentive|A reward that encourages the opposite of what was meant.
 Peter principle|People are promoted until they reach a job they're bad at.
 Phishing|A false message meant to get you to click, pay or give a password.
-Pivot table|A spreadsheet tool that adds up a long list by whatever you choose, such as by account or by month.
 Pilot|A small trial before the real thing.
 Pilot test|A small trial before the real thing.
+Pivot table|A spreadsheet tool that adds up a long list by whatever you choose, such as by account or by month.
 Plain language|Words that the reader understands the first time.
 Platform|A product that others build on or trade through.
 Porter's five forces|Rivals, newcomers, substitutes, suppliers and buyers: what decides an industry's profit.
 Positioning|The place a product holds in a customer's mind compared with others.
 Post-merger integration|The work of making two companies one after the deal.
 Post-mortem|Looking back at what happened, to learn from it.
-Pre-mortem|Imagining that a plan has failed, and asking why, before you begin.
 Precedent|An earlier decision that shapes later ones.
 Preferred supplier|One whom you've agreed to use first, in exchange for better terms.
+Pre-mortem|Imagining that a plan has failed, and asking why, before you begin.
 Prepaid expense|Something paid for and not used up yet, so it's still ours.
 Present value|What future money is worth today.
 Preventive maintenance|Mending things before they break.
@@ -397,8 +415,6 @@ Quality of earnings|How far profit comes from lasting business and not from one-
 Queueing|How waiting lines grow, sharply, as staff get close to fully busy.
 Quota|A sales target for a person or team.
 RACI matrix|Who's responsible, accountable, consulted and informed for each task.
-Reservation price|The worst price you'd still accept. Beyond it, you walk away.
-RICE scoring|Ranking ideas by reach, impact, confidence and effort.
 Ransomware|Software that locks your files until you pay.
 Real option|A small investment now that gives the right to do more later.
 Real wages|Pay after allowing for inflation.
@@ -408,12 +424,15 @@ Recurring revenue|Income that repeats without selling again.
 Reduction in force|Ending jobs, as opposed to dismissing people for what they did.
 Redundancy|A spare that takes over when the first one fails.
 Refactoring|Tidying code without changing what it does.
+Reference check|Asking a former employer about a candidate. Many will confirm only the dates and the title.
 Referral hiring|Finding staff through people who already work here.
 Regression to the mean|Extreme results tend to be followed by more ordinary ones.
 Regulation FD|US rule: tell one investor something important and you must tell all of them.
 Regulatory risk|Danger that a change in the rules will hurt the business.
+Relationship banking|Staying with one bank for years, so that it knows the business and is slower to panic.
 Replacement cost|What it takes to find and train someone's successor.
 Reputation management|Looking after what others believe about you, chiefly by deserving it.
+Reservation price|The worst price you'd still accept. Beyond it, you walk away.
 Response bias|Those who answer a survey differ from those who don't.
 Restorative justice|Putting right the harm done, not only punishing it.
 Restructuring charge|The one-off cost of layoffs, closures and broken leases.
@@ -422,6 +441,7 @@ Retention|Keeping people, or customers.
 Return on investment|What something earned, less its cost, as a share of the cost.
 Revenue mix|How much of revenue comes from each product or customer type.
 Revenue recognition|The rules for when a sale counts as revenue.
+RICE scoring|Ranking ideas by reach, impact, confidence and effort.
 Risk aversion|Preferring a sure thing to a gamble of equal average value.
 Risk of ruin|The chance of a loss that ends the game.
 Risk transfer|Paying someone else to bear a risk, as with insurance.
@@ -431,11 +451,6 @@ Role transition|The awkward time between an old job and a new one.
 Root cause analysis|Digging past the symptom to what really caused it.
 Rule of 40|A software firm's growth rate plus profit margin should reach 40.
 Runway|How many months the cash will last at the present burn.
-Saving face|Leaving someone a way to agree without looking beaten.
-SBI model|Feedback in three steps: situation, behaviour, impact.
-Sensitivity analysis|Changing one assumption at a time to see how much the answer moves.
-SMART goals|Goals that are specific, measurable, achievable, relevant and dated.
-SWOT analysis|Strengths, weaknesses, opportunities and threats.
 Safety drill|Practising an emergency before there is one.
 Salary compression|New hires paid as much as experienced staff, because the market moved.
 Sales cycle|How long from first contact to a signed contract.
@@ -444,6 +459,8 @@ Sales productivity|How much each salesperson sells.
 Sales ramp|The months before a new salesperson sells at full strength.
 Sanctions|Government bans on trading with certain countries or people.
 Sandbagging|Lowering expectations on purpose in order to beat them.
+Saving face|Leaving someone a way to agree without looking beaten.
+SBI model|Feedback in three steps: situation, behaviour, impact.
 Scalability|Whether something still works, and costs less each, as it grows.
 Scaling pains|What breaks because a company has outgrown it.
 Scenario planning|Preparing for several different futures instead of predicting one.
@@ -454,6 +471,8 @@ Second-order effects|What happens because of what happens.
 Securities fraud|Deceiving investors.
 Segregation of duties|No one person can both approve and pay.
 Selection bias|Judging from a group that wasn't chosen fairly.
+Self-serving bias|Success was my doing, failure was bad luck. Nearly everyone believes it of themselves.
+Sensitivity analysis|Changing one assumption at a time to see how much the answer moves.
 Service level agreement|A promise about how reliable a service will be, and what's owed if it isn't.
 Service recovery|Putting things right for a customer after a failure.
 Service recovery paradox|A customer whose problem was solved well may trust you more than before.
@@ -464,9 +483,11 @@ Share buyback|A company buying its own shares.
 Shareholder primacy|The view that a company exists above all for its owners.
 Sherman Antitrust Act|US law of 1890 against price fixing and monopolizing.
 Shift left|Finding faults earlier, when they're cheap.
+Side letter|A promise to a customer that's kept out of the contract, and hidden from whoever does the books.
 Single point of failure|One thing whose failure stops everything.
 Single source of truth|One agreed place where the right figure lives.
 Slippery slope|A small step that makes the next one easier.
+SMART goals|Goals that are specific, measurable, achievable, relevant and dated.
 Social engineering|Getting past security by fooling people.
 Social proof|Doing what others appear to be doing.
 Sovereign debt|Money owed by a government.
@@ -496,6 +517,7 @@ Supply chain risk|Danger that a supplier's trouble becomes yours.
 Survivor syndrome|Fear and guilt among those who stay after layoffs.
 Survivorship bias|Learning only from those who made it.
 Switching costs|What it takes, in money and bother, to change suppliers.
+SWOT analysis|Strengths, weaknesses, opportunities and threats.
 Synergy|Value that two firms have together but not apart. Often promised.
 Tacit knowledge|What people know but have never written down.
 Tailwind|Outside help with growth that might stop.
@@ -533,6 +555,7 @@ Unit economics|What's earned and spent on one customer or one sale.
 Upmarket|Toward larger, better-paying customers.
 Upselling|Getting a customer to buy a bigger version.
 Uptime|The share of time that a service works.
+Use-it-or-lose-it spending|Spending what's left of a budget before the year ends, so that next year's isn't cut.
 User adoption|Whether people really use what was built or bought.
 Valuation multiple|Price divided by revenue or profit, for comparing firms.
 Value of information|How much better your decision gets by finding out first.

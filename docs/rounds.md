@@ -253,6 +253,54 @@ When something is missing it hints at what kind of thing, and says why it matter
 the cause behind its advice, and teaches the method instead of handing over the answer. It can
 look at pictures: up to three at a time, pasted, dropped in or picked.
 
+## What the others are after
+
+From the third month each head of department wants something: a bigger team, the credit, the CEO's
+job, a budget kept whole, bad news kept quiet, jobs for friends, a bonus, and so on. Integrity
+decides how they go about it, give or take nine points: at 58 and over they say so and ask, from 36
+they arrange it, and below that they cheat. Careful people leave fewer witnesses, and able ones move
+faster. Each wants one thing at a time, and nothing is repeated in a career.
+
+The player is never told. An email may be a little too reasonable, and a small favour may be asked,
+at most four in a career. Whoever opens "What does Hector really want?" on a person's page can then
+ask colleagues about it, who answer if they trust the player or like to talk, and who may mention
+that they were asked. What they say collects there. A suspicion can go to the person, the CEO or the
+lawyer. The CEO wants two witnesses for a cheat. To accuse somebody honest costs trust. The verdict
+says what everybody had been up to.
+
+## Advice that comes back
+
+The CEO acts on some of what's handed in: about half of the good answers and a few of the poor ones,
+never more than one a quarter or nine in a career. Four to ten months later the player hears how it
+went and why. The choice, the reasoning, who carried it out, whether anybody was asked and plain
+luck each count, so a sound decision can fail and a weak one can work, and the player is told which
+it was. It moves trust a little. It isn't marked again, and the company's figures don't change.
+
+## The inbox
+
+Folders, search, stars, Sent, and a bin. About one silly message a month goes under Other and
+doesn't count as new. Once or twice there's one from somebody who isn't who they say, or a long one
+with a line in it that matters. What nobody needs is thrown out first when there's too much.
+
+## People from outside
+
+From the second quarter, about four times in a career and never in a month with a drama in it, the
+CEO is on the telephone and the player hears one end of it, or somebody has come in person. A call
+ends in a choice and a visit in a spoken answer. Each is marked like a small piece of work.
+
+The trade paper has something on our own industry about once in three or four months, under World
+news. Its firms are invented. Four or five times the CEO asks whether an item matters, for one word,
+and says a few months later whether it did. That isn't marked.
+
+## The way out
+
+After five years the VP of People asks three questions: what the player would have changed, who made
+a difference, and whether there's anything to know about somebody. The last can still catch a cheat.
+Then the CEO writes a reference. Its tone follows trust, marks and rank, and the verdict says what
+it means to somebody who reads a hundred. Nobody who's fired gets one.
+
+In Finance, for now, there are only honest or grey ambitions, the inbox and the trade paper.
+
 ## What Claude does
 
 | What | Model | How often |
@@ -271,6 +319,8 @@ look at pictures: up to three at a time, pasted, dropped in or picked.
 | An excellent answer beside the player's, when asked | Sonnet | Once per assignment |
 | The Oracle, when asked | Sonnet | Once per question |
 | Yearly review, final verdict | Sonnet | Five times, and once |
+| How a piece of advice turned out, in words | Sonnet | Up to nine times |
+| An answer to a visitor, marked, and the reference | Sonnet | About twice, and once |
 | The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |
 
 Everything else is written in advance, so a run uses few tokens. Without Claude the whole game

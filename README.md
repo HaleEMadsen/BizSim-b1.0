@@ -87,6 +87,11 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/crisis.js`, `src/library/crises.js`, `src/warroom.js` | Breaches, outages and hostile stories: the rules, the cases, and the file they're run from |
 | `src/sidelined.js`, `src/library/sidelining.js`, `src/quietly.js` | Managing somebody out, and being managed out: the rules, the cases and signs, and the pages on the computer |
 | `src/reading.js`, `src/library/undercurrents.js`, `src/privately.js` | What goes on under a meeting, the CEO's private question about it, and the talk at the door |
+| `src/ambitions.js`, `src/library/ambitions.js` | What the heads of department are really after, how far they'd go for it, and what the player can do about it |
+| `src/aftermath.js`, `src/wondering.js` | Advice that comes back quarters later with its reasons, and the pages for that and for the player's suspicions |
+| `src/inbox.js`, `src/library/inbox.js`, `src/inboxpage.js` | The inbox: small things that turn up in it, folders, search and answers |
+| `src/outside.js`, `src/library/outside.js`, `src/library/trade.js` | Telephone calls, visitors and the trade paper |
+| `src/exit.js`, `src/outsidescenes.js` | The exit interview and the reference, and the scenes for them and for visitors |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
 | `src/store.js`, `src/saves.js` | Keeping careers and saved moments, the backup file, and the page that lists them |
 | `src/dom.js`, `src/rng.js` | Page-building and charts, and repeatable dice |

@@ -44,8 +44,10 @@
     const quietly = createQuietly({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, effect });
     const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
     const paper = createTrailPage({ run: () => run, google, keep, show: (name) => show(name) });
+    const inbox = createInboxPage({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), badge, keep, effect, actions });
+    const wondering = createWondering({ run: () => run, put: (...nodes) => put(...nodes), keep, effect });
     const APPS = [
-      ["post", "Post", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["trail", "In writing", () => paper.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
+      ["post", "Inbox", () => post()], ["work", "Work", () => work()], ["files", "Files", () => files.page(viewing, put, heading)], ["analyst", "Your analyst", () => helped.page(put, heading)], ["trail", "In writing", () => paper.page(put, heading)], ["month", "Calendar", () => calendar()], ["books", "The books", () => books()], ["sales", "Customers", () => customers()],
       ["news", "World news", () => news()], ["people", "People", () => staff()], ["terms", "Glossary", () => terms()], ["record", "My record", () => record()], ["quill", "Quill, the helper", () => quill()],
     ];
 
@@ -69,36 +71,21 @@
 
     // ---- post
 
-    function post() {
-      const { mail } = run.state;
-      const open = viewing && mail.find((item) => item.id === viewing);
-      if (open) {
-        open.read = true;
-        const whole = open.task && run.task(open.task);
-        put(
-          make("button", { type: "button", className: "link", onclick: () => show("post") }, "← All post"),
-          make("h2", {}, open.subject), open.from !== null && badge(run, portrait, open.from), ...paragraphs(open.text),
-          whole?.table && dataTable(whole.table),
-        );
-        if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
-        if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
-        if (open.kind === "sign") quietly.sign(open);
-        if (open.kind === "ease") put(make("button", { type: "button", onclick: () => show("work", `ease:${open.ease}`) }, run.sidelined.state.cases[open.ease].status === "open" ? "Decide what to do" : "Go through it again"));
-        if (open.kind === "crisis" && run.crises.view()) put(make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file"));
-        if (open.trouble !== null && open.trouble !== undefined) put(run.trouble.list[open.trouble].status === "called" ? summoned(run.trouble.list[open.trouble]) : make("p", { className: "note" }, "That's over now."));
-        if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
-        if (open.chair !== null && open.chair !== undefined) put(chair(run.chairing.list[open.chair]));
-        if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
-        return;
-      }
-      put(...heading("Post"));
-      if (!mail.length) put(make("p", {}, "Nothing yet."));
-      put(make("ul", { className: "list" }, mail.slice().reverse().map((item) => {
-        const from = item.from === null ? "The office" : run.person(item.from).name;
-        const state = item.task && run.state.work[item.task]?.status;
-        return make("li", {}, make("button", { type: "button", className: item.read ? "" : "new", onclick: () => show("post", item.id) },
-          make("b", {}, item.subject), make("span", {}, from), make("small", {}, run.ledger.nameOf(item.m)), state === "open" ? make("i", {}, "To do") : state === "done" ? make("i", { className: "done" }, "Done") : null));
-      })));
+    const post = () => inbox.page(viewing);
+    /** What a message about something else offers to do about it. */
+    function actions(open) {
+      const whole = open.task && run.task(open.task);
+      if (whole?.table) put(dataTable(whole.table));
+      if (open.task) put(make("button", { type: "button", onclick: () => show("work", open.task) }, run.state.work[open.task].status === "open" ? "Work on this" : "See how it went"));
+      if (open.hard !== null && open.hard !== undefined) put(run.hard.list[open.hard].status === "waiting" ? sitting(run.hard.list[open.hard]) : make("p", { className: "note" }, "That's over now."));
+      if (open.kind === "sign") quietly.sign(open);
+      if (open.kind === "ease") put(make("button", { type: "button", onclick: () => show("work", `ease:${open.ease}`) }, run.sidelined.state.cases[open.ease].status === "open" ? "Decide what to do" : "Go through it again"));
+      if (open.kind === "crisis" && run.crises.view()) put(make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file"));
+      if (open.trouble !== null && open.trouble !== undefined) put(run.trouble.list[open.trouble].status === "called" ? summoned(run.trouble.list[open.trouble]) : make("p", { className: "note" }, "That's over now."));
+      if (open.paper) put(make("button", { type: "button", onclick: () => show("files", open.paper) }, "Read it"));
+      if (open.chair !== null && open.chair !== undefined) put(chair(run.chairing.list[open.chair]));
+      if (open.kind === "surprise" && run.state.surprise) put(make("p", { className: "note" }, "The answer isn't in this computer. Get up and ask, then report back from the notebook (J)."));
+      if (open.kind === "after") put(make("button", { type: "button", onclick: () => show("work", run.aftermath.view(open.after).key) }, "Why it went that way"));
     }
 
     // ---- work
@@ -427,6 +414,7 @@
         return put(termList(result.terms), w.by === "skim" && answer?.text ? make("p", { className: "note" }, "The writing was only checked for a few points, because the game couldn't reach Claude.") : null);
       }
       put(mastered(item.key));
+      wondering.became(item);
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
       put(make("section", {}, make("h3", {}, "Good answers tend to mention"), make("ul", { className: "ticks" }, w.found.map((f) => make("li", { className: f.ok ? "ok" : "" }, f.label)))));
       if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, t.dispute ? "Who knew how the figures were made" : "What people had to say"), t.clues.map(([who, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, typeof who === "number" ? run.person(who).name : who)))));
@@ -524,11 +512,13 @@
     function news() {
       const m = run.state.month;
       const rates = ratesAt(run.ledger.keyOf(m));
-      put(...heading("World news", "What has happened, and where it reaches a company like ours. All of it is real."));
+      put(...heading("World news", "What has happened, and where it reaches a company like ours. All of the world news is real."));
       if (rates) put(make("div", { className: "tiles" }, [["Central bank rate", `${rates.rate}%`], ["Unemployment", `${rates.jobless}%`], ["Prices, on a year ago", `${rates.inflation >= 0 ? "+" : ""}${rates.inflation}%`]].map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))));
       const seen = [];
       for (let k = m; k >= Math.max(1, m - 14); k--) seen.push(...run.eventsIn(k).map((e) => ({ ...e, m: k })));
       if (!seen.length) put(make("p", {}, "Nothing that would trouble us, so far."));
+      const trade = run.outside.clippings().slice(0, 8);
+      if (trade.length) put(make("details", { className: "trade" }, make("summary", {}, `In the trade paper (${trade.length})`), make("p", { className: "note" }, "Our own small industry, as told by a paper that gets about half of it right. This part's invented, and so are the firms in it."), trade.map((t) => make("article", { className: "story" }, make("small", {}, run.ledger.nameOf(t.m)), make("h3", {}, t.title), make("p", {}, t.text)))));
       put(seen.map((e) => make("article", { className: "story" }, make("small", {}, run.ledger.nameOf(e.m)), make("h3", {}, e.title), make("p", {}, e.text), make("dl", {}, Object.entries(e.hits).flatMap(([where, text]) => [make("dt", {}, LANDS[where] ?? where), make("dd", {}, text)])), e.terms.map((term) => make("p", { className: "note" }, `${term}: ${GLOSSARY[term]}`)))));
     }
 
@@ -543,6 +533,7 @@
           dataTable([["", ""], ["Team", p.job.team ?? "Leads the department"], ["Works", p.remote ? "From home" : "In the office"], ["Here for", facts.years], [p.job.rank > 2 ? "Total pay, from the filing" : "Pay band for the job", p.job.rank > 2 ? `$${facts.pay}K a year` : `$${Math.floor(facts.pay / 10) * 10}K to $${Math.floor(facts.pay / 10) * 10 + 20}K a year`], ["Reports to", boss?.name ?? "The board"]]),
           p.lastTalk && make("section", {}, make("h3", {}, "Last time you spoke"), p.lastTalk.map((line) => make("p", {}, line.replace(/^You: /, `${p.first}: `).replace(/^Them: /, "You: ")))),
           make("p", { className: "note" }, "What people are like isn't in here. You'd have to meet them."));
+        wondering.about(p);
         return;
       }
       const now = run.books;

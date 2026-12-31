@@ -96,7 +96,7 @@ By quarter: ${data.trail.map((t) => t.average).join(", ")}.
 Best:\n${data.best.map(line).join("\n")}
 Worst:\n${data.worst.map(line).join("\n")}
 Moments: ${data.moments.slice(-14).map((m) => `Q${m.n}: ${m.text}`).join(" ")}${crisesOf(run)}
-${data.rules.list.length ? `Rules they wrote for themselves, and how they kept them: ${data.rules.list.map((r) => `"${r.text}" (${r.kept === null ? "can't be told" : `kept ${Math.round(r.kept * 100)}%`}): ${r.why}`).join(" ")}\n` : ""}${data.chaired.length ? `Meetings they ran: ${data.chaired.map((c) => `${c.title}: ${c.score}${c.came === null ? "" : `, ${c.came} of 3 things done afterwards`}`).join("; ")}.\n` : ""}Yearly reviews: ${data.reviews.map((r) => `${r.overall}. ${r.goal}`).join(" ")}
+${data.rules.list.length ? `Rules they wrote for themselves, and how they kept them: ${data.rules.list.map((r) => `"${r.text}" (${r.kept === null ? "can't be told" : `kept ${Math.round(r.kept * 100)}%`}): ${r.why}`).join(" ")}\n` : ""}${data.chaired.length ? `Meetings they ran: ${data.chaired.map((c) => `${c.title}: ${c.score}${c.came === null ? "" : `, ${c.came} of 3 things done afterwards`}`).join("; ")}.\n` : ""}${run.aftermath?.all().length ? `Advice of theirs that was followed, and what came of it: ${run.aftermath.all().map((x) => `${x.title}: ${{ well: "worked", partly: "half worked", badly: "failed" }[x.how]}, a ${x.sound ? "sound" : "weak"} decision on the day`).join("; ")}.\n` : ""}Yearly reviews: ${data.reviews.map((r) => `${r.overall}. ${r.goal}`).join(" ")}
 
 PEOPLE
 They asked colleagues about ${data.asked} pieces of work. ${data.likers} of ${run.crew.people.length} like them, ${data.critics} don't.
