@@ -30,7 +30,8 @@ bubble, **Enter** to say it, **Esc** to leave. Real conversation needs the versi
 claude.ai; a downloaded copy only makes small talk, and marks your writing by rule.
 Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
-saves itself. Run or hang about, and people notice.
+saves itself. Press **K** to save a moment you can come back to, switch between careers, or
+download a backup of them all. Run or hang about, and people notice.
 The note in the top right corner, or **M**, turns the sound off and on.
 
 ## What's where
@@ -75,7 +76,8 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/sidelined.js`, `src/library/sidelining.js`, `src/quietly.js` | Managing somebody out, and being managed out: the rules, the cases and signs, and the pages on the computer |
 | `src/reading.js`, `src/library/undercurrents.js`, `src/privately.js` | What goes on under a meeting, the CEO's private question about it, and the talk at the door |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
-| `src/store.js`, `src/dom.js`, `src/rng.js` | Saving, page-building and charts, and repeatable dice |
+| `src/store.js`, `src/saves.js` | Keeping careers and saved moments, the backup file, and the page that lists them |
+| `src/dom.js`, `src/rng.js` | Page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |
 | `src/chat.js` | The bubble you talk in |
 | `src/remarks.js` | Several hundred things they say about it, by temperament |

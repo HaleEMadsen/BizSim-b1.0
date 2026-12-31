@@ -50,7 +50,7 @@
   // The company, its people and the career in progress. New ones for each game: see begin().
   let [company, crew, staff, run] = [null, null, null, null];
   let choices = null; // from the title screen
-  const store = createStore();
+  const store = createStore({ describe: aboutGame, onChange: () => offer() });
   let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
 
   /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
@@ -207,6 +207,7 @@
     desk.close(true);
     notebook.close();
     warroom.close();
+    saves.close();
     shrine.close();
     fired.hidden = false;
     run.dismissed = true;
@@ -277,6 +278,7 @@
     shrine.close();
     notebook.close();
     warroom.close();
+    saves.close();
     held = [];
     route = null;
     message.hidden = true;
@@ -294,17 +296,25 @@
 
   let lastKept = 0;
   let toKeep = 0;
+  let warned = false; // that saving isn't working
+  let leaving = false; // for another save: this one has been put away, and mustn't be written over it
   /** Save. Typing asks for it `soon`; everything else happens at once. */
   function keep(soon = false) {
     clearTimeout(toKeep);
-    if (!run?.state.month) return null;
+    if (!run?.state.month || leaving) return null;
     if (soon) {
       toKeep = setTimeout(() => keep(), 2500);
       return null;
     }
     lastKept = clock;
-    return store.keep("game", { choices, run: run.save(), warnings: staff.warnings() });
+    const written = store.keep("game", snapshot());
+    written.then((ok) => {
+      if (!ok && !warned) say("This game can't be saved in this browser just now. Press K to download a backup.");
+      warned = !ok;
+    });
+    return written;
   }
+  const snapshot = () => ({ about: { boss: run.boss.name }, choices, run: run.save(), warnings: staff.warnings() });
   addEventListener("pagehide", () => keep());
 
   const google = createGoogle();
@@ -344,6 +354,27 @@
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
     keep, onOpen: clearAway, onClose: () => canvas.focus(),
   });
+  const saves = createSaves({
+    panel: document.getElementById("saves"), button: document.getElementById("open-saves"), store,
+    playing: () => Boolean(start.hidden && run?.state.month), game: snapshot, onAsk: () => openSaves(), flush: () => keep(),
+    record: (extra) => {
+      if (extra) store.keep("career", (career = { seen: [...new Set([...career.seen, ...extra.seen])], runs: career.runs.length ? career.runs : extra.runs }));
+      return career;
+    },
+    onOpen: () => { if (start.hidden) { clearAway(); shrine.close(); } },
+    onClose: () => (start.hidden ? canvas.focus() : offer()),
+    onPlay: away, onLeave: away, onChange: () => offer(),
+  });
+  /** Back to the title screen, with everything kept. */
+  function away() {
+    leaving = true;
+    location.reload();
+  }
+  function openSaves() {
+    if (change || !fired.hidden || scenes.isOpen() || desk.isOpen()) return;
+    saves.open();
+  }
+
   /** Put down whatever is in hand, to look at something else. */
   function clearAway() {
     held = [];
@@ -352,12 +383,14 @@
     chat.end();
     notebook.close();
     warroom.close();
+    saves.close();
     message.hidden = true;
   }
   function openNotebook() {
     if (change || scenes.isOpen() || desk.isOpen()) return;
     shrine.close();
     warroom.close();
+    saves.close();
     held = [];
     route = null;
     closePage();
@@ -489,11 +522,18 @@
   /** From the title screen, into the office. */
   async function arrive(asked) {
     await loaded;
-    if (earlier && !offered) return offer(); // found late: nobody loses a career by accident
     const cases = ["bear", "base", "bull"];
-    const saved = asked.resume ? earlier : null;
-    if (saved) begin(saved.choices, saved);
-    else {
+    const from = asked.resume ? store.latest() : null;
+    const saved = from && (await store.read(from.id).catch(() => null));
+    if (from && !saved) {
+      offer();
+      return titleScreen.trouble("That game can’t be reached just now. Try again in a moment.");
+    }
+    if (saved) {
+      store.resume(from.id);
+      begin(saved.choices, saved);
+    } else {
+      store.start();
       // A surprise is seldom the same company as last time.
       const last = career.runs.at(-1)?.history;
       const open = cases.filter((id) => HISTORIES[id] !== last || Math.random() < 0.2);
@@ -613,6 +653,10 @@
   addEventListener("keydown", (e) => {
     if (!fired.hidden) return;
     if (scenes.isOpen()) return scenes.key(e);
+    if (saves.isOpen()) {
+      if (e.code === "Escape") saves.close();
+      return;
+    }
     if (desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()) {
       if (e.code === "Escape") (warroom.isOpen() ? warroom : desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
       return;
@@ -638,6 +682,11 @@
     if (e.code === "KeyO" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !change) {
       e.preventDefault();
       shrine.open();
+      return;
+    }
+    if (e.code === "KeyK" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      openSaves();
       return;
     }
     const words = { KeyG: (you) => staff.greet(you), KeyE: excuseMe }[e.code];
@@ -703,7 +752,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()), running, work: workWith, talk: talkOf });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -1423,6 +1472,7 @@
     notebook.update();
     warroom.update();
     shrine.update();
+    saves.update();
     draw();
     const [x, y] = headOfPartner;
     chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
@@ -1440,19 +1490,18 @@
     screen: start,
     onLeave: () => sound.start(),
     onStart: arrive,
+    onSaves: () => saves.open(),
   });
-  let earlier = null; // the game in progress, once it has been found
-  let offered = false;
-  const loaded = store.load().then((kept) => {
-    if (kept.career) career = kept.career;
-    if (!kept.game?.run) return;
-    earlier = kept.game;
+  const loaded = store.load().then((record) => {
+    if (record) career = record;
     offer();
   });
+  /** Say on the title screen what there is to go on with. */
   function offer() {
-    offered = true;
-    const { month, history, phase } = earlier.run;
-    titleScreen.offer({ text: ["over", "fired"].includes(phase) ? "Your verdict is waiting." : `${createLedger(history).nameOf(month)}, year ${Math.ceil(month / 12)}` });
+    if (start.hidden || leaving) return;
+    if (saves.isOpen()) return saves.refresh(); // and the menu when it closes
+    const last = store.latest();
+    titleScreen.offer(last && { text: gameLine(last) }, store.all().length);
   }
   addEventListener("resize", titleScreen.resize);
 
