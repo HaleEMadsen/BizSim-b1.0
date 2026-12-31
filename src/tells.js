@@ -39,6 +39,7 @@
       else if (moment === "landed") from = dice.chance(0.25) ? MANNERISMS.thinking : MANNERISMS[feel > 0 ? "pleased" : "stung"];
       else {
         const likely = leanings(who, mood);
+        if (moment === "refused") likely.warm *= 0.12; // nobody beams at you and says "not now"
         from = MANNERISMS[dice.weighted(Object.keys(likely), (kind) => likely[kind])];
       }
       const fresh = from.filter(([text]) => !last.includes(text));

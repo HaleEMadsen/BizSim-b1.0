@@ -13,6 +13,8 @@ require("../src/people.js");
 require("../src/desks.js");
 require("../src/remarks.js");
 require("../src/talk.js");
+require("../src/library/gossip.js");
+require("../src/whispers.js");
 require("../src/manners.js");
 require("../src/printing.js");
 require("../src/staff.js");

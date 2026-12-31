@@ -1,6 +1,7 @@
 // What the player overhears of the office: colleagues at the fridge, doors opening as people
-// come and go, and the sound of a conversation across the room. It only watches the staff, and
-// says what there is to hear; sound.js makes the noise.
+// come and go, a stray telephone or keyboard, and the sound of a conversation across the room.
+// At their own desk the player is spared the talk, unless it's for them and won't wait. It only
+// watches the staff, and says what there is to hear; sound.js makes the noise.
 {
   const FAR = 260; // beyond this many art pixels, nothing is heard
   const DOORS = 10; // seconds between doors, or a busy lobby never stops
@@ -19,8 +20,17 @@
     return { gain: 1.05 * gain ** 1.25, pan };
   }
 
-  /** `effect(name, place)` and `chatter(list)` are sound.js's. Call `update` every frame. */
-  function createEarshot({ rooms, effect, chatter }) {
+  // Seconds between one stray noise of work and the next. Any more often, and it's a call centre.
+  const STRAY = { typing: [16, 42], phone: [110, 280] };
+  const FAINT = 0.2; // and they carry: nobody has to be standing over the desk
+
+  /**
+   * `effect(name, place)`, `chatter(list)` and `settle(on)` are sound.js's. Call `update` every
+   * frame. `player.atDesk` is whether they are at their own desk.
+   */
+  function createEarshot({ rooms, effect, chatter, settle = () => {}, random = Math.random }) {
+    const between = ([a, b]) => a + random() * (b - a);
+    const due = { typing: between([6, 16]), phone: between([50, 140]) };
     let room = null;
     let quietFor = 0;
     let inside = new Set(); // who was in the room a moment ago
@@ -59,9 +69,23 @@
       }
       using = at;
 
-      chatter(here.filter((p) => p.bubble === "talk" && p !== player.partner)
+      strays(dt, player, here);
+      settle(Boolean(player.atDesk));
+      chatter(here.filter((p) => p.bubble === "talk" && p !== player.partner && (!player.atDesk || staff.pressing?.(p)))
         .map((p) => ({ id: p.who.id, low: p.who.sex === "man", ...nearby(p, player) }))
         .filter(({ gain }) => gain > 0.02));
+    }
+
+    /** Now and then somebody who is working can be heard at it. */
+    function strays(dt, player, here) {
+      for (const kind of Object.keys(due)) {
+        if ((due[kind] -= dt) > 0) continue;
+        const working = here.filter((p) => p.home && p.seated === p.home.seat && !p.plan.length && !p.nap && !p.talk && !p.withPlayer);
+        due[kind] = working.length ? between(STRAY[kind]) * (player.atDesk ? 1.4 : 1) : 5;
+        if (!working.length) continue;
+        const { gain, pan } = from(working[Math.floor(random() * working.length)], player, 0.7);
+        effect(kind, { gain: Math.max(FAINT, gain), pan });
+      }
     }
 
     return { update };

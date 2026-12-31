@@ -204,9 +204,13 @@ def blotter(x, y):
     rect(x + 10, y + 4, 7, 1, "cr0")
 
 
-def stand_on_floor(draw, x, y, w, h, deep=12):
-    """Something `w` by `h` with its base on the floor, `deep` pixels of it in the way."""
-    place(lambda: draw(x, y), y + h, (x, y + h - deep, w, deep))
+def stand_on_floor(draw, x, y, w, h, deep=12, kind=None):
+    """Something `w` by `h` with its base on the floor, `deep` pixels of it in the way.
+    With a `kind`, the player can take a closer look at it: see src/curios.js."""
+    area = x, y + h - deep, w, deep
+    n = place(lambda: draw(x, y), y + h, area)
+    if kind:
+        use(kind, area, n)
 
 
 # ---- rooms
@@ -387,11 +391,11 @@ def cfo():
     for x, info in ((172, "income"), (200, "balance"), (228, "cash")):
         put_cabinet(x, middle - 2, info)
     put_pod(306, middle, "Accounting", (stamp, 11, cactus), (calculator, 2, None))
-    stand_on_floor(ticker, 384, 200, 23, 35)
+    stand_on_floor(ticker, 384, 200, 23, 35, kind="ticker")
     lead_desk(200, corp, "Corporate Development", folders, ledger)
     put_pod(306, corp, "Corporate Development", (folders, 5, apple), None, right="spare")
     nook("stool", meeting_table(84, 218), [66, 222, 36, 18])
-    stand_on_floor(trophies, 30, 312, 58, 32, 20)
+    stand_on_floor(trophies, 30, 312, 58, 32, 20, "trophies")
     put_snake(124, 347)
     put_printer(240, 300)
     put_ficus(392, 344)
@@ -417,7 +421,7 @@ def coo():
     back_door(450, "servers", "srv")
     put_snake(206, 347)
     head_office("coo", 88, "r")
-    stand_on_floor(water_cooler, 104, 298, 15, 36)
+    stand_on_floor(water_cooler, 104, 298, 15, 36, kind="cooler")
     engineering, product, success = ROWS
     lead_desk(200, engineering, "Engineering", phone_mockup, stickies)
     put_pod(306, engineering, "Engineering", (stickies, 3, desk_mug), (phone_mockup, 10, cactus))
@@ -468,13 +472,13 @@ def sales():
     at_gong = 60, middle + 26, 34, 12
     use("gong", at_gong, place(lambda: gong(60, middle - 6), middle + 38, at_gong))
     put_pod(182, middle, "Sales", (headset, 9, apple), None, right="spare")
-    stand_on_floor(trophies, 262, middle + 2, 58, 32, 20)
+    stand_on_floor(trophies, 262, middle + 2, 58, 32, 20, "trophies")
     lead_desk(76, marketing, "Marketing", stickies, phone_mockup)
     put_pod(182, marketing, "Marketing", (draft, 2, desk_mug), (stickies, 11, pens))
     put_pod(288, marketing, "Marketing", (swatches, 4, cactus), right=None)
     rug(356, 206, 104, 66, "c")
     nook("stool", meeting_table(408, 226), [390, 230, 36, 18])
-    stand_on_floor(water_cooler, 352, 312, 15, 36)
+    stand_on_floor(water_cooler, 352, 306, 15, 36, kind="cooler")
     put_cabinet(314, 310, "accounts")
     put_snake(28, 347)
     put_ficus(456, 344)
@@ -492,10 +496,10 @@ def hr():
         put_shelf(x, 13, n * 2 + 1, "law")
     put_snake(80, 71)
     head_office("vp-hr", 408, "c")
-    stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16)
+    stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16, "justice")
     stand_on_floor(notice_board, 322, 309, 54, 42, 8)
     use("notices", (322, 343, 54, 8), None, [349, 336], info="calendar")
-    stand_on_floor(water_cooler, 142, 312, 15, 36)
+    stand_on_floor(water_cooler, 142, 306, 15, 36, kind="cooler")
     people, legal, office = ROWS
     lead_desk(296, people, "People", photo_frame, candy_jar)
     put_pod(190, people, "People", None, (photo_frame, 3, cactus), left="spare")

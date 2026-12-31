@@ -87,6 +87,8 @@
       if (notes.length) nodes.push(make("h3", {}, "What you've been told"), ...notes.map(quote));
       const tips = Object.entries(run.state.tips).filter(([key]) => key !== "seen" && Number(key.split("-")[1]) >= run.quarter() - 1);
       if (tips.length) nodes.push(make("h3", {}, "In confidence"), ...tips.map(([key, text]) => quote({ say: text, name: run.person(Number(key.split("-")[0])).name, title: "" })));
+      const caught = (run.state.overheard ?? []).filter((x) => x.m > run.state.month - 4);
+      if (caught.length) nodes.push(make("h3", {}, "What you've overheard"), ...caught.slice().reverse().map((x) => quote({ say: x.text, name: x.who.join(" and "), title: "" })), make("p", { className: "note" }, "Some of it may even be true."));
       const rules = run.lessons.latest();
       if (rules.length) nodes.push(make("h3", {}, "Your own rules"), make("ol", {}, rules.map((r) => make("li", {}, r.text))));
       const word = run.blindspot.mayAsk() && run.state.month > 2;
