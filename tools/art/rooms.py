@@ -204,13 +204,13 @@ def blotter(x, y):
     rect(x + 10, y + 4, 7, 1, "cr0")
 
 
-def stand_on_floor(draw, x, y, w, h, deep=12, kind=None):
+def stand_on_floor(draw, x, y, w, h, deep=12, kind=None, at=None):
     """Something `w` by `h` with its base on the floor, `deep` pixels of it in the way.
     With a `kind`, the player can take a closer look at it: see src/curios.js."""
     area = x, y + h - deep, w, deep
     n = place(lambda: draw(x, y), y + h, area)
     if kind:
-        use(kind, area, n)
+        use(kind, area, n, at)
 
 
 # ---- rooms
@@ -478,7 +478,7 @@ def sales():
     put_pod(288, marketing, "Marketing", (swatches, 4, cactus), right=None)
     rug(356, 206, 104, 66, "c")
     nook("stool", meeting_table(408, 226), [390, 230, 36, 18])
-    stand_on_floor(water_cooler, 352, 306, 15, 36, kind="cooler")
+    stand_on_floor(water_cooler, 352, 312, 15, 36, kind="cooler", at=[376, 348])
     put_cabinet(314, 310, "accounts")
     put_snake(28, 347)
     put_ficus(456, 344)
@@ -499,7 +499,7 @@ def hr():
     stand_on_floor(lambda x, y: justice(x + 9, y), 76, 178, 19, 47, 16, "justice")
     stand_on_floor(notice_board, 322, 309, 54, 42, 8)
     use("notices", (322, 343, 54, 8), None, [349, 336], info="calendar")
-    stand_on_floor(water_cooler, 142, 306, 15, 36, kind="cooler")
+    stand_on_floor(water_cooler, 142, 312, 15, 36, kind="cooler", at=[168, 348])
     people, legal, office = ROWS
     lead_desk(296, people, "People", photo_frame, candy_jar)
     put_pod(190, people, "People", None, (photo_frame, 3, cactus), left="spare")
