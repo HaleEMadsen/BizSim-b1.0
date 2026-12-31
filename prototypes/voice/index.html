@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BizSim voice test</title>
+<meta name="claude:search" content="A first-person, 16-bit pixel-art test of spoken conversations for the BizSim business simulator. Sit across the desk from a chief executive, at a staff meeting with five colleagues, or stand up and present three slides, talking aloud and hearing them answer. Warm oak, cream walls and forest green, like a classic role-playing game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div id="view"><canvas id="room" aria-label="The room, as you see it from your chair"></canvas><canvas id="ink" aria-hidden="true"></canvas>
+    <nav aria-label="Which conversation"></nav>
+    <p id="clock" hidden></p>
+    <div id="slides" hidden><button id="back" type="button">← Slide</button><button id="next" type="button">Slide →</button></div>
+  </div>
+  <section id="speech">
+    <div class="top"><b id="who"></b><button id="voices" type="button" aria-expanded="false">Voices</button></div>
+    <p id="words" aria-live="polite"></p>
+    <div id="say">
+      <button id="talk" type="button">Loading…</button>
+      <input id="box" type="text" maxlength="600" autocomplete="off" aria-label="Type instead" placeholder="Or type it, and press Enter">
+      <button id="done" type="button" hidden></button>
+    </div>
+    <p id="note" role="status"></p>
+  </section>
+  <section id="panel" hidden aria-label="Voices"></section>
+</main>
+<script src="bust.js"></script>
+<script src="cast.js"></script>
+<script src="rooms.js"></script>
+<script src="voice.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
