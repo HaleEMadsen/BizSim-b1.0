@@ -2,7 +2,7 @@
 // whichever you ask about. O opens it anywhere. It never speaks first. The most it does is put
 // an exclamation mark on its button when something has gone badly.
 {
-  const TAGS = { barge: "You broke in", queue: "Somebody waited for you", busy: "Turned away", cold: "Snubbed", close: "Too close", bump: "A collision", meeting: "A meeting, interrupted", ignored: "Somebody spoke to you", "told-off": "Told off", apology: "An apology" };
+  const TAGS = { barge: "You broke in", queue: "Somebody waited for you", busy: "Turned away", cold: "Snubbed", close: "Too close", bump: "A collision", meeting: "A meeting, interrupted", ignored: "Somebody spoke to you", "told-off": "Told off", easing: "A quiet favour", accused: "An accusation", leak: "It got out", apology: "An apology" };
 
   /** A crystal ball, in a few square pixels. */
   function ball() {
@@ -66,15 +66,16 @@
       const entries = run.journal.entries.map((item) => ({ kind: "entry", item, m: item.m, at: item.id }));
       const work = run.finished().filter((item) => item.status === "done" && item.result).slice(-8).map((item) => ({ kind: item.kind === "parley" ? "parley" : "work", item, m: item.done, at: 0 }));
       const meetings = run.state.meetings.slice(-3).map((item) => ({ kind: "meeting", item, m: item.n * 3, at: 1e6 }));
-      return [...work, ...entries, ...meetings].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
+      const crises = run.crises.state.past.map((item) => ({ kind: "crisis", item, m: item.m, at: 1e5 }));
+      return [...work, ...entries, ...meetings, ...crises].map((s, n) => ({ ...s, n })).sort((a, b) => b.m - a.m || b.at - a.at || b.n - a.n);
     }
     const titleOf = ({ kind, item }) => {
-      if (["work", "meeting", "parley"].includes(kind)) return item.title;
+      if (["work", "meeting", "parley", "crisis"].includes(kind)) return item.title;
       if (kind === "pattern") return "How you've been doing";
       if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
-    const kindOf = ({ kind, item }) => (kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
+    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.length ? `${item.lines.filter((line) => line.by === "you").length} things you said` : "Seen in passing");
     const readingOf = ({ item }) => item.reading ?? null;
 
     function fill() {

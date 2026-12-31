@@ -100,6 +100,7 @@
     const sides = d.shuffle(Object.entries(story.views)).slice(0, annual ? 3 : 2);
     lines.push({ who: ceo.id, text: `${d.pick(["Now, the awkward one.", "And then there's this.", "We have to talk about it sometime."])} "${story.title}." You've all had your say in private. Say it here.` });
     for (const [dept, text] of sides) lines.push({ who: head(dept).id, text });
+    const settles = lines.length;
     lines.push({ who: ceo.id, text: `${d.pick(["Thank you. Here's where I come down.", "I've heard you. This is what we're doing, and why.", "I may be wrong. But somebody has to decide."])} ${firstOf(story.ceo, 3)}` });
     // An old decision comes back to be judged by what followed.
     const echo = stories.map((s, k) => ({ s, k: k + 1 })).filter(({ s, k }) => s.later && k + s.later[0] === n).at(-1);
@@ -113,7 +114,7 @@
     return {
       n, annual, title: annual ? `The annual meeting, year ${q.year}` : `Quarterly meeting, quarter ${q.inYear} of year ${q.year}`,
       present: [ceo, ...["cfo", "coo", "sales", "hr"].map(head)].map((p) => p.id).concat(annual ? directors.map((x) => x.id) : []),
-      lines, style: ceoStyle, echo: echo?.s.title ?? null,
+      lines, settles, style: ceoStyle, echo: echo?.s.title ?? null,
       question: { id, by, area: item.area, text: item.ask({ q, title: story.title }), looks: item.looks, ceo: item.ceo },
     };
   }

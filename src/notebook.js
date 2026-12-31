@@ -6,7 +6,7 @@
   const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
-  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onCounsel, onReport, onClose }) {
+  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onCounsel, onCrisis, onReport, onClose }) {
     let run = null;
     let deciding = false;
     let shown = "";
@@ -25,12 +25,13 @@
       if (strip.hidden) return;
       const todo = run.open().length;
       const urgent = run.state.surprise;
-      const sit = run.hard.waiting().length + run.trouble.called().length;
-      const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
+      const crisis = Boolean(run.crises.view());
+      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length;
+      const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${crisis}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
       if (text === shown) return;
       shown = text;
-      strip.classList.toggle("urgent", Boolean(urgent));
-      strip.replaceChildren(make("b", {}, run.ledger.nameOf(run.state.month)), make("span", {}, `${todo + sit} to do`), run.unread() ? make("span", {}, `${run.unread()} new`) : "", urgent ? make("strong", {}, urgent.over ? "Too late!" : time(urgent.left)) : "", make("kbd", {}, "J"));
+      strip.classList.toggle("urgent", Boolean(urgent) || crisis);
+      strip.replaceChildren(make("b", {}, run.ledger.nameOf(run.state.month)), make("span", {}, `${todo + sit} to do`), run.unread() ? make("span", {}, `${run.unread()} new`) : "", urgent ? make("strong", {}, urgent.over ? "Too late!" : time(urgent.left)) : crisis ? make("strong", {}, "Crisis") : "", make("kbd", {}, "J"));
       const clock = book.querySelector(".countdown");
       if (clock && urgent) clock.textContent = urgent.over ? "Out of time. Report anyway: late is better than never." : `${time(urgent.left)} left`;
     }
@@ -52,11 +53,14 @@
     function fill() {
       const s = run.surprise();
       const nodes = [make("header", {}, make("h2", {}, "Notebook"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×"))];
+      const crisis = run.crises.view();
+      if (crisis) nodes.push(make("section", { className: "urgent" }, make("h3", {}, crisis.title), make("p", {}, `${run.boss.first} needs you on this now. What we know is in the file, with the names of those who could tell you more.`), make("button", { type: "button", onclick: () => { close(); onCrisis(); } }, "Open the file")));
       if (s) nodes.push(...urgent(s));
       for (const item of run.trouble.called()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month. Bring what you've got in writing."), make("button", { type: "button", onclick: () => { close(); onCounsel(item); } }, "Go and see them")));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
       const open = run.open();
       nodes.push(make("h3", {}, "To do"));
+      for (const item of run.sidelined.waiting()) nodes.push(make("ul", { className: "list" }, make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(`ease:${item.n}`); } }, make("b", {}, `A favour for ${item.cast.a.name}`), make("small", {}, item.due <= run.state.month ? "This month" : run.ledger.nameOf(item.due)), make("span", {}, `Might know what's behind it: ${run.sidelined.view(item).who.filter((p) => p.here && !p.told).map((p) => p.name).join(", ") || "nobody else"}`)))));
       if (!open.length) nodes.push(make("p", {}, "Nothing. Call it a month from the calendar on your computer, or have a wander."));
       nodes.push(make("ul", { className: "list" }, open.map((w) => {
         const views = Object.keys(run.task(w.key).views ?? {}).map((dept) => run.headOf(dept).name);
@@ -65,7 +69,7 @@
       })));
       const owed = run.trail.promises.filter((x) => x.status === "open" && !x.key);
       if (owed.length) nodes.push(make("h3", {}, "You said you would"), ...owed.map((x) => quote({ say: x.text, name: `To ${x.name}`, title: "" })));
-      const notes = open.flatMap((w) => w.notes.map((note) => ({ ...note, title: `${note.title}, on "${w.title}"` })));
+      const notes = [...open.map((w) => [w.title, w.notes]), ...run.sidelined.waiting().map((c) => [`A favour for ${c.cast.a.name}`, c.notes])].flatMap(([about, list]) => list.map((note) => ({ ...note, title: `${note.title}, on "${about}"` })));
       if (notes.length) nodes.push(make("h3", {}, "What you've been told"), ...notes.map(quote));
       const tips = Object.entries(run.state.tips).filter(([key]) => key !== "seen" && Number(key.split("-")[1]) >= run.quarter() - 1);
       if (tips.length) nodes.push(make("h3", {}, "In confidence"), ...tips.map(([key, text]) => quote({ say: text, name: run.person(Number(key.split("-")[0])).name, title: "" })));
@@ -104,5 +108,5 @@
     return { open, close, isOpen, update, toggle: () => (isOpen() ? close() : open()) };
   }
 
-  globalThis.createNotebook = createNotebook;
+  Object.assign(globalThis, { createNotebook, PLACES_HERE: WHERE });
 }

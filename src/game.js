@@ -202,6 +202,7 @@
     fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
     desk.close(true);
     notebook.close();
+    warroom.close();
     shrine.close();
     fired.hidden = false;
     run.dismissed = true;
@@ -259,7 +260,7 @@
 
   function startChat() {
     if (change || reading || task) return;
-    const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text ? (topic.key === "surprise" ? 2 : 1) : 0), 0));
+    const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text ? (topic.key === "surprise" || topic.key.startsWith("crisis:") ? 2 : 1) : 0), 0));
     if (!start) {
       say("Nobody is close enough to talk to.");
       return;
@@ -271,6 +272,7 @@
     desk.close(true);
     shrine.close();
     notebook.close();
+    warroom.close();
     held = [];
     route = null;
     message.hidden = true;
@@ -304,7 +306,7 @@
   const google = createGoogle();
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
-    onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
+    onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
     google, keep, onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
@@ -328,7 +330,11 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
+  });
+  const warroom = createWarroom({
+    panel: document.getElementById("warroom"), run: () => run, portrait, places: PLACES_HERE, whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
+    keep, effect: (kind) => sound.effect(kind), onOpen: () => { clearAway(); shrine.close(); }, onClose: () => canvas.focus(),
   });
   const shrine = createShrine({
     button: document.getElementById("ask-oracle"), panel: document.getElementById("oracle"), run: () => run, oracle: createOracle({ ask: () => chat.claude() }),
@@ -341,11 +347,13 @@
     closePage();
     chat.end();
     notebook.close();
+    warroom.close();
     message.hidden = true;
   }
   function openNotebook() {
     if (change || scenes.isOpen() || desk.isOpen()) return;
     shrine.close();
+    warroom.close();
     held = [];
     route = null;
     closePage();
@@ -391,8 +399,14 @@
 
   async function endMonth() {
     chat.end();
-    const { meeting } = run.endMonth();
+    const { meeting, crisis } = run.endMonth();
     keep();
+    if (crisis) {
+      desk.close(true);
+      desk.refresh();
+      warroom.open();
+      return say("You've got your coat on when the shouting starts. Nobody's going home yet.");
+    }
     if (meeting) await closeQuarter();
     else await nextMonth();
   }
@@ -400,6 +414,7 @@
   /** The meeting, unless it has been held, and then the CEO's note. */
   async function closeQuarter() {
     if (!run.state.meetings.some(({ n }) => n === run.quarter())) await scenes.meeting(run, keep);
+    if (run.reading.pending()?.n === run.quarter()) await scenes.reading(run, keep);
     scenes.writing(run, `${run.boss.first} is ${run.quarter() % 4 ? "writing you a note" : "writing your yearly review"}`);
     const words = await run.closeQuarter();
     run.post({ from: run.boss.id, subject: words.review ? `Your review, year ${words.n / 4}` : "The quarter", text: words.review ? `${words.note}\n\n${words.review.summary}\n\nGoal: ${words.review.goal}` : words.note });
@@ -420,8 +435,18 @@
   async function openMonth(now) {
     keep();
     await scenes.month(run, now);
+    if (!(await shownTheDoor())) return;
     await stopped();
     if (now.month === 1) say("Your computer is on your desk. Press Enter beside it. J is your notebook.");
+  }
+
+  /** If it has been decided that the player should go, now's when they hear it. False if they're gone. */
+  async function shownTheDoor() {
+    if (!run.sidelined.due()) return true;
+    const staying = await scenes.parting(run, keep);
+    keep();
+    if (!staying) await theEnd();
+    return staying;
   }
 
   /** The verdict, and then another go. */
@@ -430,7 +455,7 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.state.usedSurprises.map((id) => `!${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`)];
       career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
@@ -462,7 +487,7 @@
     else if (phase === "meeting") await closeQuarter();
     else if (phase === "closing") await nextMonth();
     else if (phase !== "work") await theEnd();
-    else {
+    else if (await shownTheDoor()) {
       await stopped();
       say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
     }
@@ -561,8 +586,8 @@
   addEventListener("keydown", (e) => {
     if (!fired.hidden) return;
     if (scenes.isOpen()) return scenes.key(e);
-    if (desk.isOpen() || notebook.isOpen() || shrine.isOpen()) {
-      if (e.code === "Escape") (desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
+    if (desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()) {
+      if (e.code === "Escape") (warroom.isOpen() ? warroom : desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
       return;
     }
     running = e.shiftKey;
@@ -651,7 +676,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen()), running, work: workWith, talk: talkOf });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -667,7 +692,13 @@
       sound.effect("hello");
       say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
       desk.refresh();
-    } else if (urgent === "minute") say("One minute left to report back.");
+    } else if (urgent === "breaks") {
+      sound.effect("bump");
+      say(`${run.boss.first} is standing in the doorway: "${run.crises.view().title}." Press J.`);
+      desk.refresh();
+      keep();
+    } else if (urgent === "missed") warroom.missed();
+    else if (urgent === "minute") say("One minute left to report back.");
     else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
     run.analyst.tick(dt)?.then((job) => {
       if (!job) return;
@@ -1359,6 +1390,7 @@
     if (!run) return requestAnimationFrame(frame);
     if (fired.hidden && !scenes.isOpen()) update(dt);
     notebook.update();
+    warroom.update();
     shrine.update();
     draw();
     const [x, y] = headOfPartner;

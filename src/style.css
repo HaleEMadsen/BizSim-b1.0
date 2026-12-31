@@ -686,6 +686,7 @@ button:focus-visible {
   font-size: 28px;
 }
 #notebook,
+#warroom,
 #oracle,
 #desk,
 #scene {
@@ -693,6 +694,7 @@ button:focus-visible {
   font: 22px/1.2 VT323, "Courier New", monospace;
 }
 #notebook,
+#warroom,
 #oracle {
   position: absolute;
   top: 64px;
@@ -706,6 +708,7 @@ button:focus-visible {
   background: #f3e9cd;
 }
 #notebook header,
+#warroom header,
 #oracle header {
   display: flex;
   position: static;
@@ -716,29 +719,29 @@ button:focus-visible {
   background: none;
   pointer-events: auto;
 }
-:is(#notebook, #oracle, #desk, #scene) :is(h1, h2, h3, h4) {
+:is(#notebook, #warroom, #oracle, #desk, #scene) :is(h1, h2, h3, h4) {
   margin: 0;
   font-family: "Pixelify Sans", monospace;
   font-weight: 600;
   line-height: 1.15;
 }
-:is(#notebook, #oracle, #desk, #scene) h2 {
+:is(#notebook, #warroom, #oracle, #desk, #scene) h2 {
   font-size: 26px;
 }
-:is(#notebook, #oracle, #desk, #scene) h3 {
+:is(#notebook, #warroom, #oracle, #desk, #scene) h3 {
   margin-top: 20px;
   font-size: 21px;
 }
-:is(#notebook, #oracle, #desk, #scene) h4 {
+:is(#notebook, #warroom, #oracle, #desk, #scene) h4 {
   margin-top: 14px;
   color: #7a4d33;
   font-size: 18px;
 }
-:is(#notebook, #oracle, #desk, #scene) p {
+:is(#notebook, #warroom, #oracle, #desk, #scene) p {
   max-width: 72ch;
   margin: 8px 0 0;
 }
-:is(#notebook, #oracle, #desk, #scene) button {
+:is(#notebook, #warroom, #oracle, #desk, #scene) button {
   min-height: 42px;
   padding: 5px 18px;
   border-color: #2e1d17;
@@ -746,29 +749,29 @@ button:focus-visible {
   color: #f3e9cd;
   font: inherit;
 }
-:is(#notebook, #oracle, #desk, #scene) button:hover {
+:is(#notebook, #warroom, #oracle, #desk, #scene) button:hover {
   background: #4f7150;
 }
-:is(#notebook, #oracle, #desk, #scene) button:focus-visible,
-:is(#notebook, #oracle, #desk, #scene) :is(input, textarea, select, summary, svg):focus-visible {
+:is(#notebook, #warroom, #oracle, #desk, #scene) button:focus-visible,
+:is(#notebook, #warroom, #oracle, #desk, #scene) :is(input, textarea, select, summary, svg):focus-visible {
   outline: 3px solid #c79a3e;
   outline-offset: 1px;
 }
-:is(#notebook, #oracle, #desk, #scene) button:disabled {
+:is(#notebook, #warroom, #oracle, #desk, #scene) button:disabled {
   background: #cdb78e;
   color: #5b3a29;
   cursor: default;
 }
-:is(#notebook, #oracle, #desk, #scene):focus,
+:is(#notebook, #warroom, #oracle, #desk, #scene):focus,
 .pane:focus {
   outline-color: #2e1d17;
 }
-:is(#notebook, #oracle, #desk) button.close {
+:is(#notebook, #warroom, #oracle, #desk) button.close {
   min-height: 36px;
   padding: 0 12px;
   background: #84412c;
 }
-:is(#notebook, #oracle, #desk) button.link {
+:is(#notebook, #warroom, #oracle, #desk) button.link {
   min-height: 0;
   margin-bottom: 10px;
   padding: 0;
@@ -784,7 +787,7 @@ button:focus-visible {
   align-items: center;
   margin-top: 16px;
 }
-:is(#notebook, #oracle, #desk, #scene) :is(input, textarea, select) {
+:is(#notebook, #warroom, #oracle, #desk, #scene) :is(input, textarea, select) {
   min-height: 40px;
   padding: 5px 9px;
   border: 2px solid #7a4d33;
@@ -793,18 +796,19 @@ button:focus-visible {
   color: #2e1d17;
   font: inherit;
 }
-:is(#notebook, #oracle, #desk, #scene) textarea {
+:is(#notebook, #warroom, #oracle, #desk, #scene) textarea {
   display: block;
   width: 100%;
   resize: vertical;
 }
-:is(#notebook, #oracle, #desk, #scene) ::placeholder {
+:is(#notebook, #warroom, #oracle, #desk, #scene) ::placeholder {
   color: #7a4d33;
   opacity: 1;
 }
 .note,
 #desk small,
 #oracle small,
+#warroom small,
 #notebook small,
 #scene small {
   color: #6b422d;
@@ -910,10 +914,10 @@ blockquote .you {
 .list i.done {
   color: #31543f;
 }
-:is(#notebook, #oracle) .list button {
+:is(#notebook, #warroom, #oracle) .list button {
   grid-template-columns: 1fr;
 }
-:is(#notebook, #oracle) .list :is(small, span) {
+:is(#notebook, #warroom, #oracle) .list :is(small, span) {
   grid-row: auto;
   grid-column: 1;
   text-align: left;
@@ -927,7 +931,7 @@ blockquote .you {
 #notebook section.urgent h3 {
   margin: 0;
 }
-#notebook .countdown {
+:is(#notebook, #warroom) .countdown {
   color: #84412c;
   font-size: 28px;
 }
@@ -939,7 +943,7 @@ blockquote .you {
   gap: 6px;
   margin-top: 6px;
 }
-#notebook .choices button {
+:is(#notebook, #warroom, #desk, #scene) .choices button {
   text-align: left;
 }
 
@@ -1204,13 +1208,13 @@ legend {
 .terms-new h3 {
   padding-top: 12px;
 }
-:is(#notebook, #oracle, #desk, #scene) dl {
+:is(#notebook, #warroom, #oracle, #desk, #scene) dl {
   margin: 8px 0 0;
 }
-:is(#notebook, #oracle, #desk, #scene) dt {
+:is(#notebook, #warroom, #oracle, #desk, #scene) dt {
   color: #31543f;
 }
-:is(#notebook, #oracle, #desk, #scene) dd {
+:is(#notebook, #warroom, #oracle, #desk, #scene) dd {
   max-width: 72ch;
   margin: 0 0 10px;
 }
@@ -1980,7 +1984,7 @@ legend {
 .delegated textarea {
   margin-top: 8px;
 }
-:is(#notebook, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
+:is(#notebook, #warroom, #desk) :is(.delegated, .sitting, .hunch) > :first-child {
   margin-top: 0;
 }
 .written {
@@ -2012,4 +2016,97 @@ legend {
   width: 100%;
   max-width: 480px;
   margin-top: 10px;
+}
+/* ---- a crisis: the file with everything in it */
+#warroom {
+  width: min(620px, calc(100% - 20px));
+  outline-color: #84412c;
+}
+#warroom .clock {
+  padding: 6px 12px;
+  background: #e6d6b0;
+}
+#warroom .clock b {
+  font-size: 28px;
+}
+#warroom .clock.near {
+  background: #eccf7c;
+}
+#warroom .clock.late {
+  background: #84412c;
+  color: #f3e9cd;
+}
+#warroom .omen {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 6px solid #c79a3e;
+  background: #fff8e2;
+}
+#warroom .fact {
+  margin-top: 10px;
+  padding: 8px 14px 12px;
+  border-left: 6px solid #cdb78e;
+  background: #fff8e2;
+}
+#warroom .fact.checked {
+  border-color: #4f7150;
+}
+#warroom .fact.heard {
+  border-color: #b8683c;
+}
+#warroom .fact p {
+  margin-top: 0;
+}
+#warroom .fact .was {
+  color: #7a4d33;
+  text-decoration: line-through;
+}
+#warroom .fact .row {
+  align-items: center;
+}
+#warroom .fact .row small {
+  flex: 1 1 220px;
+}
+#warroom .stance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 6px;
+}
+#warroom .stance label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+#warroom .stance input {
+  min-height: 0;
+}
+#warroom details summary {
+  cursor: pointer;
+}
+#desk .sitting .choices,
+#scene .more .choices {
+  margin-top: 8px;
+}
+#scene .private {
+  width: 100%;
+}
+#scene .private details {
+  max-height: 32vh;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+#scene .private label {
+  flex: 1 1 280px;
+}
+#scene .private label span {
+  display: block;
+}
+#scene .private select {
+  width: 100%;
+}
+#scene .private textarea {
+  margin-top: 8px;
 }

@@ -5,8 +5,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "surprises", "negotiations", "glossary", "intrigue"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "crisis", "sidelined", "reading", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents"]) require(`../src/library/${name}.js`);
+const { drama } = require("./play.js");
 const { createLedger, createPapers, WORKBOOKS, STORIES, LIBRARY, writeReport, documentText, documentHtml, reportClaim, createGoogle, gridText, asGrid, asTsv, showCell, cellOf, excel, judge, createRun, createPeople, createCompany, createRandom, seedFrom, dollars, percent } = globalThis;
 
 const HISTORIES = ["winner", "plodder", "cautionary-tale"];
@@ -208,6 +209,7 @@ test("paperwork turns up about once a quarter, and reports come every quarter", 
     const run = start(seed, outlook);
     run.begin();
     while (run.state.month < 60) {
+      if (run.crises.active()) await drama(run);
       if (run.endMonth().meeting) run.state.phase = "work";
       run.state.phase = "work";
       if (!run.goOn()) break;
