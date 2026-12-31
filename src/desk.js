@@ -167,7 +167,7 @@
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? " · The CEO says that this one matters" : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(t.brief)), t.table && dataTable(t.table),
-        ...files.panel(key, t, draft, save), helped.panel(key),
+        helping(key), ...files.panel(key, t, draft, save), helped.panel(key),
       );
       if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
@@ -321,6 +321,60 @@
       return box;
     }
 
+    /** A worked example or a hint, for those who are new to the subject: see mentoring.js. */
+    function helping(key) {
+      const help = run.help(key);
+      if (!help) return null;
+      const p = help.by === "ceo" ? run.boss : run.headOf(help.by);
+      if (help.kind === "hint") return make("section", { className: "help hint" }, badge(run, portrait, p.id, "A thought before you start"), make("p", {}, help.text));
+      return make("details", { className: "help", open: true }, make("summary", {}, `How ${p.first} would go about one like this`), badge(run, portrait, p.id), ...paragraphs(help.text), make("p", { className: "note" }, "It's about something else on purpose. Borrow the method."));
+    }
+
+    const quarterName = (n) => `year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
+
+    /** An old lesson that came back in other clothes. Said only once it's over. */
+    function echoed(echo) {
+      const idea = echo && CONCEPTS[echo.id];
+      if (!idea) return null;
+      return make("section", { className: "echo" }, make("h3", {}, "You've met this one before"),
+        make("p", {}, `It looked different in ${quarterName(echo.before.n)}. It was called "${echo.before.title}", and it got ${echo.before.score}. Underneath, it was the same lesson: `, make("b", {}, idea.name), "."),
+        make("p", {}, idea.idea), make("p", { className: "note" }, echo.ok ? "This time you had it." : "It got past you again. It'll be back."));
+    }
+
+    /** An excellent answer beside the player's own, written when they ask to see it. */
+    function mastered(key) {
+      const item = run.state.work[key];
+      if (run.sealed(key)) return null;
+      const box = make("section", { className: "master" });
+      const fill = (made) => box.replaceChildren(...[
+        make("h3", {}, "How an excellent apprentice would have done it"),
+        make("div", { className: "beside" }, make("div", {}, make("h4", {}, "Yours"), ...paragraphs(item.answer?.text || "You didn't write anything.")), make("div", { className: "theirs" }, make("h4", {}, "Theirs"), ...paragraphs(made.text))),
+        ...(made.gaps.length ? [make("h4", {}, "Where they part"), make("div", { className: "gaps" }, made.gaps.map((g) => make("div", {}, make("p", {}, make("b", {}, "You: "), g.theirs), make("p", {}, make("b", {}, "They: "), g.this), g.why && make("p", { className: "note" }, g.why))))] : []),
+        made.habit && make("p", {}, make("b", {}, "Take from it: "), made.habit),
+      ].filter(Boolean));
+      if (item.result.master) fill(item.result.master);
+      else {
+        const note = make("p", { className: "note", role: "status" }, "The same task with the same figures, laid beside yours.");
+        const button = make("button", { type: "button", async onclick() {
+          button.disabled = true;
+          note.className = "thinking";
+          note.textContent = "Somebody excellent is writing";
+          const mine = run;
+          const made = await run.master(key);
+          if (mine !== run) return;
+          if (!made.failed) {
+            keep();
+            return fill(made);
+          }
+          note.className = "note";
+          note.textContent = ["absent", "not_granted"].includes(made.failed) ? "This needs Claude, which the game can't reach here. What the CEO thinks is below." : "That didn't work this time. Try again in a minute.";
+          button.disabled = false;
+        } }, "Show me how an excellent apprentice would have done it");
+        box.append(button, note);
+      }
+      return box;
+    }
+
     const words = (score) => (score >= 85 ? "Excellent" : score >= 65 ? "Good" : score >= 42 ? "Fair" : "Poor");
     const termList = (list) => list?.length ? make("section", { className: "terms-new" }, make("h3", {}, "Words worth keeping"), make("dl", {}, list.flatMap((term) => [make("dt", {}, term), make("dd", {}, GLOSSARY[term] ?? "")]))) : null;
 
@@ -333,6 +387,8 @@
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"), make("h2", {}, t.title),
         make("div", { className: `mark ${words(result.score).toLowerCase()}` }, make("strong", {}, String(result.score)), make("span", {}, words(result.score))),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), make("p", {}, result.reaction), w.remark && make("p", {}, w.remark)),
+        w.plain - w.score >= 3 && make("p", { className: "note" }, `More is expected of you now. In your first year this reasoning would have earned ${w.plain}. Today it earns ${w.score}.`),
+        echoed(result.echo),
       );
       const list = make("div", { className: "parts" });
       for (const part of result.parts) {
@@ -352,6 +408,7 @@
       if (answer?.paper) put(make("p", {}, "You sent: ", answer.paper.url ? files.link(answer.paper, answer.paper.title) : answer.paper.title));
       if (answer?.text) put(make("section", {}, make("h3", {}, "What you wrote"), make("blockquote", {}, ...paragraphs(answer.text))));
       put(make("section", {}, w.strong && make("p", {}, make("b", {}, "Best in it: "), w.strong), w.better && make("p", {}, make("b", {}, "To improve: "), w.better)));
+      put(mastered(item.key));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
       put(make("section", {}, make("h3", {}, "Good answers tend to mention"), make("ul", { className: "ticks" }, w.found.map((f) => make("li", { className: f.ok ? "ok" : "" }, f.label)))));
       if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, t.dispute ? "Who knew how the figures were made" : "What people had to say"), t.clues.map(([who, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, typeof who === "number" ? run.person(who).name : who)))));
