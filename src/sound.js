@@ -341,9 +341,27 @@
       return level;
     }
 
+    // How loud each is beside the rest. What tells you something is plain to hear, what you do a
+    // hundred times a day hardly is, and nothing of anybody else's is louder than your own.
+    const MIX = {
+      step: 0.65, paper: 0.8, door: 0.8, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
+      print: 0.75, jam: 0.9, gas: 0.8, sneeze: 0.9, hello: 0.9, sent: 0.85, mail: 1.15, month: 0.95, quarter: 1, promotion: 1.1, gong: 0.9,
+    };
+    let trims = null; // the gain for each, made when it's first needed
+
     /** Play an effect. With a `place` ({ gain, pan }), it comes from there and not from the player. */
     function effect(name, place = null) {
-      if (ctx?.state === "running" && EFFECTS[name]) EFFECTS[name](ctx.currentTime + 0.01, place ? placed(place) : master);
+      if (ctx?.state !== "running" || !EFFECTS[name]) return;
+      const loud = MIX[name] ?? 1;
+      if (place) return EFFECTS[name](ctx.currentTime + 0.01, placed({ ...place, gain: (place.gain ?? 1) * loud }));
+      trims ??= new Map();
+      if (!trims.has(name)) {
+        const trim = ctx.createGain();
+        trim.gain.value = loud;
+        trim.connect(master);
+        trims.set(name, trim);
+      }
+      EFFECTS[name](ctx.currentTime + 0.01, trims.get(name));
     }
 
     // ---- other people's conversations

@@ -13,6 +13,12 @@
     return { gain: loudest * near ** 1.5, pan: Math.max(-0.7, Math.min(0.7, dx / FAR)) };
   }
 
+  /** Talk carries less than a door does: plain at the next desk, and a murmur across the room. */
+  function nearby(at, player) {
+    const { gain, pan } = from(at, player);
+    return { gain: 1.05 * gain ** 1.25, pan };
+  }
+
   /** `effect(name, place)` and `chatter(list)` are sound.js's. Call `update` every frame. */
   function createEarshot({ rooms, effect, chatter }) {
     let room = null;
@@ -54,7 +60,7 @@
       using = at;
 
       chatter(here.filter((p) => p.bubble === "talk" && p !== player.partner)
-        .map((p) => ({ id: p.who.id, low: p.who.sex === "man", ...from(p, player, 0.8) }))
+        .map((p) => ({ id: p.who.id, low: p.who.sex === "man", ...nearby(p, player) }))
         .filter(({ gain }) => gain > 0.02));
     }
 

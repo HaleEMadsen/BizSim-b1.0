@@ -76,7 +76,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
 
   /** `people()` is everyone on the org chart. `ask()` is Claude, or null. */
   function createHelper({ ask, people = () => [] }) {
-    const turns = [];
+    const latest = []; // what has been said, for whoever doesn't keep it themselves
 
     /** What kinds of picture can be shown, or null where none can. */
     async function sight() {
@@ -87,7 +87,9 @@ You may explain how a spreadsheet function works, with an example from somewhere
       }
     }
 
-    async function answer(text, { level = "basic", images = [], about = null, finance = false, onText } = {}) {
+    /** `before` is the thread so far, as { role, content, images }, so that each keeps to its own subject. */
+    async function answer(text, { level = "basic", images = [], about = null, finance = false, before = null, onText } = {}) {
+      const turns = before ? before.slice() : latest;
       const claude = ask();
       const found = lookUp(text);
       if (!claude) return { say: found || SAID.absent, failed: "absent" };
@@ -117,7 +119,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
         return { say: (!images.length && found) || SAID[code] || "I couldn't answer just now. Try again in a moment.", failed: code };
       }
     }
-    return { answer, sight, forget: () => turns.splice(0) };
+    return { answer, sight, forget: () => latest.splice(0) };
   }
 
   Object.assign(globalThis, { createHelper, quillParts: { orgChart, RULES, FINANCE, PICTURES, LARGE } });

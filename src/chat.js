@@ -14,9 +14,10 @@
    * `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. `topics(who)` is what they could be asked about, and `onTold`
    * hears it when they have been. `journal()` keeps what passed, for the Oracle, and `setting(p)` says
    * where they are and what they were doing. `staff()` is everyone in the office, who change with each game. */
-  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, onSaid = () => {}, journal = () => null, setting = () => ({}) }) {
+  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, onSaid = () => {}, journal = () => null, setting = () => ({}), tells = null, onOver = () => {} }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
+    const seen = bubble.querySelector(".tell"); // what they do, before what they say
     const form = bubble.querySelector("form");
     const box = bubble.querySelector("input");
     const name = bubble.querySelector(".who");
@@ -29,6 +30,15 @@
     let noticed = new Set();
 
     globalThis.claude?.use("sample").then((sample) => (ask = sample), () => {});
+
+    /** What they do, before or after the words. `beat` is how long to let it stand alone. */
+    function reveal(tell) {
+      seen.hidden = !tell;
+      seen.textContent = tell?.text ?? "";
+      if (!tell) return;
+      tells.act(talk.person, tell);
+      journal()?.saw(tell.text);
+    }
 
     /** Say `line` for them. With no `patience` left that is the last of it. */
     function show(line, over) {
@@ -57,12 +67,20 @@
     function open(start) {
       if (talk) end();
       const { who, line, patience, spare, hearing, began = null } = start;
+      const tell = hearing || began ? null : tells?.of(who.who, patience > 0 ? "open" : "refused", { mood: who.mood?.kind }) ?? null;
       journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, ...setting(who) });
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;
-      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, began, ask: () => ask }), hearing, verdict: null, asked: new Set() };
+      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, tell, spare, hearing, began, ask: () => ask }), hearing, verdict: null, asked: new Set(), log: [[0, line]] };
+      const now = talk;
       show(line, !talk.live);
+      reveal(tell);
+      if (tell) {
+        // The face comes first, and the words a moment later.
+        words.classList.add("held");
+        setTimeout(() => (talk === now || !talk) && words.classList.remove("held"), 800);
+      } else words.classList.remove("held");
       box.value = "";
       if (talk.live) box.focus();
       if (hearing) summon();
@@ -70,6 +88,7 @@
 
     function ponder() {
       waiting = true;
+      words.classList.remove("held");
       subjects.hidden = true;
       words.textContent = "";
       words.classList.add("thinking");
@@ -89,7 +108,8 @@
 
     function end() {
       if (!talk) return;
-      const { person, live, talk: held, hearing, verdict, over, cut } = talk;
+      const { person, live, talk: held, hearing, verdict, over, cut, log } = talk;
+      seen.hidden = true;
       if (!live) journal()?.end("They wouldn't talk to you.");
       else if (hearing) journal()?.end({ let_off: "The CEO let you off.", warning: "The CEO gave you a formal warning.", fired: "The CEO fired you." }[verdict] ?? "You walked out before the CEO had finished.");
       else journal()?.end(cut ?? (over ? "They ended it." : waiting ? "You left before they had answered." : "You ended it."));
@@ -100,6 +120,7 @@
       if (live) {
         const offence = held.unexplained();
         held.finish();
+        if (log.some(([by]) => by)) onOver(person.who, log);
         if (hearing) staff().closeHearing(verdict, player());
         else staff().endChat(person);
         if (offence) staff().accuse(person, offence, player());
@@ -136,7 +157,9 @@
       box.value = "";
       notice.hidden = true;
       journal()?.said(text);
+      now.log.push([1, text]);
       ponder();
+      reveal(now.hearing ? null : tells?.of(now.person.who, "thinking"));
       const { say: line, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
       if (!offence && !slip && !now.hearing && !topic) onSaid(now.person.who, text);
       if (told || tip) onTold(now.person.who, { told, tip, line });
@@ -144,7 +167,10 @@
       if (offence && !now.hearing) staff().accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
       if (slip && !now.hearing) staff().slip(now.person, slip, player());
+      now.log.push([0, line]);
       if (talk !== now || now.cut) return; // it ended in the meantime
+      const after = now.hearing ? null : tells?.of(now.person.who, "landed", { feel: offence ? -9 : slip ? Math.min(-3, feel) : feel });
+      if (after) reveal(after);
       staff().show(now.person, offence ? -9 : slip ? Math.min(-3, feel) : feel);
       now.over = over;
       journal()?.heard(line, now.person.mood?.kind, {

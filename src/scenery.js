@@ -102,8 +102,43 @@
     ctx.fillRect(Math.round(x + 6 + swing * 1.6), 45, 4, 4);
   }
 
-  function sky(ctx, [ax, , w], clock) {
+  // What the window looks out on, by season: the sky, the hills, and what lies on them.
+  const VIEWS = {
+    spring: ["#a9c3c0", "#8fb070", "#c9d39a"], summer: null, // as it was painted
+    autumn: ["#b9c2b4", "#b9743c", "#d9a04a"], winter: ["#b4bfc4", "#dfe3dc", "#f3f1e6"],
+  };
+
+  function season(ctx, cx, clock, { season: name, weather }) {
+    const view = VIEWS[name];
+    const [air, hill, light] = view ?? ["#a9c3c0", "#6f9468", "#6f9468"];
+    if (view || weather !== "clear") for (const left of [cx - 14, cx + 1]) {
+      ctx.fillStyle = weather === "clear" ? air : "#a3abab";
+      ctx.fillRect(left, 23, 13, 8);
+      ctx.fillRect(left, 33, 13, 9);
+      for (let x = 0; x < 13; x++) {
+        const top = 37 + Math.round(1.6 * Math.sin((left + x) * 0.33));
+        ctx.fillStyle = hill;
+        ctx.fillRect(left + x, top, 1, 42 - top);
+        ctx.fillStyle = light;
+        ctx.fillRect(left + x, top, 1, 1);
+      }
+    }
+  }
+  /** Rain or snow, on the far side of the glass. */
+  function falling(ctx, cx, clock, weather) {
+    const snow = weather === "snow";
+    if (!snow && weather !== "rain") return;
+    ctx.fillStyle = snow ? "#ffffff" : "rgba(69, 96, 117, 0.75)";
+    for (let n = 0; n < 12; n++) {
+      const y = 23 + ((clock * (snow ? 4 : 26) + n * 7.3) % 19);
+      const x = cx - 14 + ((n * 11.7 + (snow ? Math.sin(clock + n) * 2 : 0) + 28) % 28);
+      ctx.fillRect(Math.floor(x), Math.floor(y), 1, snow ? 1 : 2);
+    }
+  }
+
+  function sky(ctx, [ax, , w], clock, _, outside = null) {
     const cx = ax + w / 2;
+    if (outside) season(ctx, cx, clock, outside);
     ctx.save();
     ctx.beginPath();
     for (const x of [cx - 14, cx + 1]) for (const [y, h] of [[26, 5], [33, 2]]) ctx.rect(x, y, 13, h);
@@ -122,6 +157,13 @@
       ctx.fillRect(x - 1, 27 + flap, 1, 1);
       ctx.fillRect(x + 1, 27 + flap, 1, 1);
     }
+    ctx.restore();
+    if (!outside) return;
+    ctx.save();
+    ctx.beginPath();
+    for (const x of [cx - 14, cx + 1]) for (const [y, h] of [[23, 8], [33, 9]]) ctx.rect(x, y, 13, h);
+    ctx.clip();
+    falling(ctx, cx, clock, outside.weather);
     ctx.restore();
   }
 
@@ -161,11 +203,11 @@
   const MOVING = { fireplace: fire, clock: clockFace, window: sky, rack: lights, printer };
 
   /** One part to draw, with its depth, for each moving thing in a room. */
-  globalThis.sceneryParts = (ctx, room, clock, printerState) =>
+  globalThis.sceneryParts = (ctx, room, clock, printerState, outside = null) =>
     room.uses
       .filter((use) => MOVING[use.kind])
       .map((use) => ({
         y: (room.fronts[use.front]?.base ?? 0) + 0.1,
-        draw: () => MOVING[use.kind](ctx, use.area, clock, printerState),
+        draw: () => MOVING[use.kind](ctx, use.area, clock, printerState, outside),
       }));
 }

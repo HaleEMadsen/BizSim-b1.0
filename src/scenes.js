@@ -112,7 +112,7 @@
       await line(question.by, result.reaction);
       const [row, done] = pressed("Leave the room");
       show("card", make("article", {}, make("p", { className: "over" }, plan.title), make("h2", {}, "On the way out"), make("div", { className: `mark ${result.score >= 65 ? "good" : result.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(Math.round(result.score))), make("span", {}, result.silent ? "You said nothing" : "Your answer")),
-        make("h3", {}, "What they were after"), make("p", {}, result.ceo), result.better ? make("p", {}, make("b", {}, "To improve: "), result.better) : null,
+        twoThings(result.silent ? { keep: "", fix: "Say one thing next time, however small. Silence is remembered." } : takeaway({ written: result })), make("h3", {}, "What they were after"), make("p", {}, result.ceo),
         plan.board ? make("section", {}, make("h3", {}, plan.board.hits === 3 ? "They asked all three that you'd prepared" : `Of the board's three questions, you'd prepared ${plan.board.hits || "none"}`), make("ul", { className: "ticks" }, plan.board.asked.map((q) => make("li", { className: q.ready ? "ok" : "" }, q.text))), plan.board.hits && !plan.board.used ? make("p", {}, `${run.boss.first} looked at your notes, and put them away again.`) : null) : null, row));
       root.querySelector("button").focus();
       await done;
@@ -159,9 +159,8 @@
       keep();
       const [end, done] = pressed("Back to work");
       show("card", make("article", {}, make("p", { className: "over" }, b.title), make("h2", {}, "Afterwards"),
-        make("div", { className: `mark ${out.score >= 65 ? "good" : out.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(out.score)), make("span", {}, lead ? "How you handled it" : out.silent ? "You said nothing" : "What you said")),
+        make("div", { className: `mark ${out.score >= 65 ? "good" : out.score >= 42 ? "fair" : "poor"}` }, make("strong", {}, String(out.score)), make("span", {}, lead ? "How you handled it" : out.silent ? "You said nothing" : "What you said")), twoThings(takeaway({ written: out })),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), out.remark ? make("p", {}, out.remark) : null, out.slips.map((x) => make("p", {}, x)), make("p", {}, out.lesson)),
-        out.strong || out.better ? make("section", {}, out.strong ? make("p", {}, make("b", {}, "Best moment: "), out.strong) : null, out.better ? make("p", {}, make("b", {}, "To improve: "), out.better) : null) : null,
         make("h3", {}, lead ? "How an old hand would have done it" : `What ${run.person(b.by).first} did, and why`), make("ul", {}, out.craft.map((x) => make("li", {}, x))),
         make("h3", {}, `When somebody takes it the way ${first} did`), make("p", {}, out.temper), out.next ? make("p", {}, out.next) : null,
         make("p", { className: "note" }, "The Oracle (O) can go through what was said, line by line."), end));

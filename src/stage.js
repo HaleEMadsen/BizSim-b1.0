@@ -35,8 +35,16 @@
       face(id);
       more.replaceChildren();
       words.classList.remove("thinking");
+      // Read before? Then it's there at once, and there's a way on to whatever's new.
+      const known = Skim.seen(text);
+      if (!known || !wait) Skim.run(false);
+      if (Skim.running()) {
+        words.textContent = text;
+        keys(null);
+        return Promise.resolve();
+      }
       return new Promise((resolve) => {
-        let at = still ? text.length : 0;
+        let at = still || known ? text.length : 0;
         let timer = 0;
         const finish = () => {
           clearInterval(timer);
@@ -48,7 +56,7 @@
           } else {
             const next = make("button", { type: "button", className: "next", onclick: go }, "▼");
             next.setAttribute("aria-label", "Next");
-            more.replaceChildren(next);
+            more.replaceChildren(next, ...(known ? [make("button", { type: "button", className: "skip", onclick: () => { Skim.run(true); go(); } }, "Skip what I've read")] : []));
             next.focus();
           }
         };
@@ -65,7 +73,7 @@
         words.parentNode.onclick = () => (at < text.length ? finish() : null);
         words.textContent = "";
         root.focus();
-        if (still) finish();
+        if (still || known) finish();
         else timer = setInterval(() => {
           at += 2;
           words.textContent = text.slice(0, at);
@@ -75,6 +83,7 @@
     }
 
     function ponder(id) {
+      Skim.run(false);
       face(id);
       big.firstChild.classList.add("pondering");
       words.textContent = "";
@@ -88,6 +97,7 @@
      * or null if they press the other button, `other`.
      */
     function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", most = 700 } = {}) {
+      Skim.run(false);
       keys(null);
       return new Promise((resolve) => {
         const go = () => box.value.trim() && resolve(box.value.trim());

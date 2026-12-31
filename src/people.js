@@ -254,7 +254,7 @@
       temper(p);
       relations.renew(p);
       repute.renew(p);
-      Object.assign(p, { lastTalk: null, busyness: 40 });
+      Object.assign(p, { lastTalk: null, memory: null, busyness: 40 });
       stream = before;
       return p;
     }

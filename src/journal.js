@@ -37,6 +37,9 @@
       if (seen) talk.seen.push(seen);
     }
 
+    /** Something they did, for anybody to see. */
+    const saw = (text) => void talk?.lines.push({ by: "them", text: `(${text})`, face: "" });
+
     /** It is over. Returns the entry, or null if nothing passed that is worth keeping. */
     function end(how) {
       if (!talk) return null;
@@ -44,7 +47,7 @@
       talk = null;
       const yours = lines.filter((line) => line.by === "you");
       if (!yours.length && !rest.grave) return null;
-      const short = lines.slice(1).filter((line) => line.by === "them" && line.text.split(/\s+/).length < 6).length;
+      const short = lines.slice(1).filter((line) => line.by === "them" && !line.text.startsWith("(") && line.text.split(/\s+/).length < 6).length;
       const cross = lines.filter((line) => line.by === "them" && /irritated|hurt/.test(line.face)).length;
       if (short > 2) rest.seen.push(`They gave you ${short} very short answers.`);
       if (how) rest.seen.push(how);
@@ -74,7 +77,7 @@
     }
 
     return {
-      scene, begin, said, heard, end, incident, entries,
+      scene, begin, said, heard, saw, end, incident, entries,
       /** The latest thing that went badly and hasn't been looked at. */
       flagged: () => entries.findLast((entry) => entry.grave && !entry.read) ?? null,
       settle: () => entries.forEach((entry) => (entry.read = true)),

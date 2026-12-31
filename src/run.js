@@ -87,6 +87,28 @@
     const stories = STORIES[ledger.history];
     const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice }) : null;
 
+    // Life besides the work: see each of these.
+    const almanac = createAlmanac({ state, seed, ledger, people, career, open: () => open() });
+    const routines = createRoutines({ state: (state.routines ??= {}), seed, people, roll, troubled: () => (lore.state.plots ?? []).filter((x) => !x.over).flatMap((x) => Object.values(x.cast ?? {})).map((who) => who?.id ?? who).filter(Number.isInteger) });
+    const smalltalk = createSmallTalk({ state: (state.smalltalk ??= {}), seed, people, now: () => Math.max(1, state.month), quarter, news: (p) => lately(p) });
+    /** What has happened to the player that somebody would know of and might ask about. */
+    function lately(p) {
+      const list = [];
+      const raise = career.state.promotions.at(-1);
+      if (raise) list.push({ key: `raise-${raise.n}`, m: raise.n * 3 + 1, text: `They've been made ${raise.title}.`, ask: "And how's the new title? Heavier than it looks, I expect." });
+      const met = state.meetings.at(-1);
+      if (met && p.job.rank > 2) list.push({ key: `met-${met.n}`, m: met.n * 3 + 1, text: `They were asked something in front of everybody in the ${met.title.toLowerCase()}, and it went ${met.score >= 70 ? "well" : met.score >= 45 ? "passably" : "badly"}.`, ask: met.score >= 70 ? "You did well in that meeting. Were you nervous?" : "That was a rough question they gave you in the meeting. All right?" });
+      // Only those whose business it was hear how a piece of work turned out.
+      const done = all().findLast((w) => w.status === "done" && w.critical > 1 && w.notes?.some((note) => note.who === p.id && note.name === p.name));
+      if (done) list.push({ key: done.key, m: done.done ?? done.given, text: `They asked you about "${done.title}" while they were working on it, and it's been handed in since.`, ask: `What came of "${done.title}", in the end? I never heard.` });
+      return list;
+    }
+    /** What was said, word for word, for the player to read again. Claude never sees these. */
+    function wrote(p, log) {
+      (state.talks ??= []).push({ m: state.month, id: p.id, name: p.name, log: log.slice(-24).map(([by, text]) => [by, String(text).slice(0, 500)]) });
+      if (state.talks.length > 60) state.talks.splice(0, state.talks.length - 60);
+    }
+
     /**
      * A mark is final: see whether it was an old lesson, and remember it if it's a new one.
      * Work that may be handed in again waits until it can't be.
@@ -324,6 +346,7 @@
       lore.routine(ledger, m, ledger.placeOf(m) === story.place ? story.title : null);
       for (let k = 0; k < 2; k++) lore.spread();
       trail.open(m);
+      routines.month(m);
       const departures = hard.departures().map((id) => depart(id, "let go"));
       for (const id of sidelined.endings(m)) departures.push(depart(id, "managed out"));
       if (!finance) {
@@ -873,7 +896,7 @@ Reply with the words of your email and nothing else.`;
         buzz.stir({ key: `spoke-${n}`, text: `The apprentice was put on the spot in the ${plan.title.toLowerCase()}, and ${score > 50 ? "gave a very good answer" : silent ? "said nothing at all" : "made a poor show of it"}.`, heat: plan.annual ? 2 : 1, you: true });
       state.meetings.push({ n, title: plan.title, by: by.name, question: question.text, answer: silent ? "" : text.slice(0, 900), score, reaction, ceo: question.ceo });
       if (plan.annual && score >= 85) career.moment(n, "good", `You answered ${by.name} in front of the whole board, and answered well.`);
-      return { score, reaction, silent, ceo: question.ceo, better: marked.written.better, failed: marked.failed };
+      return { score, reaction, silent, ceo: question.ceo, strong: marked.written.strong, better: marked.written.better, failed: marked.failed };
     }
 
     /** Ask somebody in the meeting a question of your own. */
@@ -1110,7 +1133,7 @@ Answer with one line of JSON and nothing else:
       const id = (p) => p?.id ?? null;
       return structuredClone({
         ...state,
-        minds: people.map((p) => ({ regard: p.regard, hunch: p.hunch ?? null, lastTalk: p.lastTalk ?? null, known: crew.known(p).map((f) => ({ text: f.text, from: id(f.from), hops: f.hops, grave: f.grave, sting: f.sting })) })),
+        minds: people.map((p) => ({ regard: p.regard, hunch: p.hunch ?? null, lastTalk: p.lastTalk ?? null, memory: p.memory ?? null, known: crew.known(p).map((f) => ({ text: f.text, from: id(f.from), hops: f.hops, grave: f.grave, sting: f.sting })) })),
         cases: crew.cases.map((c) => ({ ...c, by: id(c.by), buriedBy: id(c.buriedBy), heard: c.heard.map(id) })),
       });
     }
@@ -1118,7 +1141,7 @@ Answer with one line of JSON and nothing else:
     if (saved?.minds) {
       saved.minds.forEach((mind, n) => {
         const p = people[n];
-        Object.assign(p, { regard: mind.regard, hunch: mind.hunch, lastTalk: mind.lastTalk });
+        Object.assign(p, { regard: mind.regard, hunch: mind.hunch, lastTalk: mind.lastTalk, memory: mind.memory ?? null });
         const known = crew.known(p);
         known.splice(0, known.length, ...mind.known.map((f) => ({ ...f, from: f.from === null ? null : people[f.from] })));
       });
@@ -1137,6 +1160,7 @@ Answer with one line of JSON and nothing else:
 
     return {
       finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
+      almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
       hard, chairing, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
