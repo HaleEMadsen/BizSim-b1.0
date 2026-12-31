@@ -221,7 +221,7 @@
       const blame = 1 - Math.min(0.75, (told / 100) * 0.5 + eased * 0.6);
       const after = (from, subject, text) => state.after.push({ m: state.month + 1, from: from.id, subject, text });
       if (kase.own) {
-        if (r.deal) career.state.pay = Math.max(career.pay(), r.deal.price);
+        if (r.deal) career.state.pay = Math.max(career.pay(), Math.round((r.deal.price * career.pay()) / talks.env.limit));
         else if (r.kind === "stormed") career.state.trust = Math.max(0, career.state.trust - 5 * blame);
         else if (r.kind === "refused") career.state.trust = Math.max(0, career.state.trust - 1.5 * blame);
         crew.think(boss, Math.max(-5, Math.min(3, (r.goodwill - 50) / 9)));

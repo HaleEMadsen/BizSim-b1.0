@@ -1005,8 +1005,8 @@ blockquote .you {
   display: grid;
   position: relative;
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  width: min(1320px, 100%);
-  height: min(860px, 100%);
+  width: min(1560px, 100%);
+  height: min(1000px, 100%);
   min-height: 0;
   border: 10px solid #2b2a2e;
   outline: 3px solid #17161a;
@@ -1717,29 +1717,6 @@ legend {
 .profile .face {
   width: 102px;
 }
-.pane.quill {
-  display: flex;
-  flex-direction: column;
-}
-.quill .log {
-  flex: 1;
-  min-height: 120px;
-  margin-top: 10px;
-  overflow: auto;
-}
-.quill .log > div {
-  max-width: 72ch;
-  margin: 0 0 10px;
-  padding: 4px 14px 10px;
-  background: #fff8e2;
-}
-.quill .log .you-say {
-  margin-left: auto;
-  background: #e2e6c4;
-}
-.quill form {
-  flex-wrap: nowrap;
-}
 #desk .toggle {
   display: flex;
   margin-top: 8px;
@@ -2112,48 +2089,6 @@ legend {
 #oracle form input {
   flex: 1;
   min-width: 0;
-}
-
-/* ---- showing Quill a picture */
-.quill .whole {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-.quill .whole.over {
-  outline: 3px dashed #4f7150;
-  outline-offset: 4px;
-}
-.quill .log img {
-  display: block;
-  max-width: 100%;
-  max-height: 260px;
-  margin: 8px 0 4px;
-  border: 2px solid #cdb78e;
-}
-.quill .tray {
-  display: flex;
-  gap: 10px;
-  margin-top: 8px;
-}
-.quill .tray span {
-  position: relative;
-}
-.quill .tray img {
-  display: block;
-  height: 72px;
-  max-width: 160px;
-  object-fit: cover;
-  border: 2px solid #7a4d33;
-}
-#desk .quill .tray button {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  min-height: 0;
-  padding: 0 7px;
-  line-height: 1.1;
 }
 
 /* files */
@@ -2973,10 +2908,6 @@ legend {
   margin-top: 8px;
 }
 
-.quill > .link {
-  align-self: flex-start;
-}
-
 /* ---- everyday life: small movements, help, pause, places, and the short version of a mark */
 #chat .tell {
   margin: 0 0 4px;
@@ -3148,24 +3079,6 @@ legend {
   margin: 2px 0 0;
   font-size: 19px;
   text-align: left;
-}
-.quill .threads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-}
-.quill .threads select {
-  flex: 1 1 200px;
-  min-width: 0;
-  max-width: 420px;
-}
-#desk .quill .threads button {
-  min-height: 40px;
-}
-#desk .quill .threads .sure {
-  background: #84412c;
 }
 #scene .skip {
   min-height: 34px;
@@ -3588,6 +3501,371 @@ legend {
 .pane .row input[type="number"] {
   width: 120px;
 }
+/* ---- room to breathe: pages as wide as what's on them, in the middle of their window */
+@media (min-width: 900px) {
+  /* What's left over at each side. The desk's own edges take up 100px. */
+  .pane {
+    --page: 1080px;
+    --side: max(30px, calc((min(100vw, 1588px) - 100px - var(--page)) / 2));
+    padding: 26px var(--side) 40px;
+  }
+  .pane:is(.work, .slides, .record, .news, .terms, .trail, .people:has(.profile), .post:has(.mailtools)) {
+    --page: 800px;
+  }
+  /* A spreadsheet has the whole width, whatever it's in. */
+  .pane.work .bench {
+    margin-right: calc(16px - var(--side));
+    margin-left: calc(16px - var(--side));
+  }
+}
+#desk .pane:is(.work, .slides, .record, .news, .terms, .trail) p {
+  max-width: none;
+}
+.pane p {
+  line-height: 1.28;
+}
+.pane.money > .folders:first-child {
+  margin-top: 0;
+}
+#desk .brief > h3:first-child,
+#desk .papers > h3:first-child {
+  margin-top: 0;
+}
+.brief {
+  padding: 16px 20px;
+}
+.table .figure + :is(td, th):not(.figure) {
+  padding-left: 18px;
+}
+#desk .toggle button {
+  min-height: 34px;
+  padding: 2px 14px;
+  border-width: 2px;
+}
+#desk .toggle button + button {
+  border-left: 0;
+}
+.nothing {
+  display: grid;
+  justify-items: center;
+  margin: 60px auto 0;
+  text-align: center;
+}
+.nothing .app-icon {
+  width: 84px;
+  height: 84px;
+  opacity: 0.8;
+}
+#desk .pane .nothing p {
+  max-width: 44ch;
+  margin-top: 16px;
+  color: #6b422d;
+}
+.named {
+  display: flex;
+  position: static;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+.named h2 {
+  flex: 1;
+}
+.finding input {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.taskbar nav.many button:not(.on) > span {
+  display: none;
+}
+
+/* ---- Quill: threads down the side, the talk in the middle, and one box to ask in */
+.pane.quill {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.quill .threads {
+  min-height: 0;
+  padding: 14px 12px;
+  overflow: auto;
+  border-right: 2px solid #cdb78e;
+  background: #e9dab6;
+}
+.quill .threads ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#desk .quill .threads button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: #2e1d17;
+  text-align: left;
+}
+#desk .quill .threads li button:hover {
+  background: #dfcb9d;
+}
+#desk .quill .threads li button.on {
+  background: #fff8e2;
+  box-shadow: inset 4px 0 0 #b5622a;
+}
+.quill .threads span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#desk .quill .threads .fresh {
+  border: 2px solid #7a4d33;
+  background: #fff8e2;
+  text-align: center;
+}
+#desk .quill .threads .fresh:disabled {
+  border-color: #cdb78e;
+  background: none;
+  color: #6b422d;
+}
+.quill .whole {
+  --edge: max(24px, calc((100% - 760px) / 2));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.quill .whole.over {
+  outline: 3px dashed #4f7150;
+  outline-offset: -6px;
+}
+.quill .whole > header {
+  display: flex;
+  position: static;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 14px 6px 24px;
+  border: 0;
+  border-bottom: 2px solid #cdb78e;
+  background: none;
+  pointer-events: auto;
+}
+.quill .whole h2 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 23px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#desk .quill header button,
+#desk .looking button {
+  flex: none;
+  min-height: 34px;
+  padding: 2px 12px;
+  border-width: 2px;
+  background: #e6d6b0;
+  color: #2e1d17;
+}
+#desk .quill header .sure {
+  background: #84412c;
+  color: #f3e9cd;
+}
+.looking {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 14px 10px 24px;
+  border-bottom: 2px solid #b9c6a4;
+  background: #e2e6c4;
+}
+#desk .looking p {
+  max-width: none;
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+}
+.quill .log {
+  flex: 1;
+  min-height: 0;
+  padding: 22px var(--edge) 10px;
+  overflow: auto;
+}
+.quill .log > div {
+  width: fit-content;
+  max-width: min(68ch, 92%);
+  margin: 0 0 16px;
+  padding: 6px 18px 14px;
+  border-radius: 4px;
+  background: #fff8e2;
+}
+.quill .log .you-say {
+  max-width: min(56ch, 80%);
+  margin-left: auto;
+  background: #dbe5d3;
+}
+.quill .log img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 10px 0 4px;
+  border: 2px solid #cdb78e;
+}
+.quill .log .openers {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  background: none;
+}
+#desk .openers button {
+  min-height: 0;
+  padding: 8px 16px;
+  border: 2px solid #cdb78e;
+  background: none;
+  color: #2e1d17;
+  text-align: left;
+}
+#desk .openers button:hover {
+  border-color: #7a4d33;
+  background: #fff8e2;
+}
+.quill .whole > .note {
+  margin: 0 var(--edge) 8px;
+}
+.quill .composer {
+  margin: 4px var(--edge) 20px;
+  border: 2px solid #7a4d33;
+  background: #fff8e2;
+}
+.quill .composer:focus-within {
+  outline: 3px solid #c79a3e;
+  outline-offset: 1px;
+}
+#desk .composer textarea {
+  field-sizing: content;
+  min-height: 62px;
+  max-height: 190px;
+  padding: 11px 16px 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  resize: none;
+}
+.composer .under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px 8px;
+}
+.composer .toggle {
+  margin-top: 0;
+}
+.composer small {
+  margin-left: auto;
+}
+#desk .composer .under > button {
+  min-height: 36px;
+  padding: 2px 16px;
+  border-width: 2px;
+}
+#desk .composer .under > .plain {
+  border-color: transparent;
+  background: none;
+  color: #6b422d;
+}
+#desk .composer .under > .plain:hover {
+  background: #e6d6b0;
+}
+.composer .tray {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px 0;
+}
+.composer .tray[hidden] {
+  display: none;
+}
+.composer .tray span {
+  position: relative;
+}
+.composer .tray img {
+  display: block;
+  height: 72px;
+  max-width: 160px;
+  object-fit: cover;
+  border: 2px solid #7a4d33;
+}
+#desk .composer .tray button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-height: 0;
+  padding: 0 7px;
+  line-height: 1.1;
+}
+@media (max-width: 760px) {
+  .pane.quill {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+  }
+  .quill .threads {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 2px solid #cdb78e;
+  }
+  .quill .threads ul {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+  }
+  #desk .quill .threads li button {
+    width: 170px;
+  }
+  #desk .quill .threads .fresh {
+    flex: none;
+    width: auto;
+  }
+  .quill .threads small,
+  .composer small {
+    display: none;
+  }
+  .quill .whole {
+    --edge: 12px;
+  }
+  .composer .under {
+    gap: 6px;
+  }
+  #desk .composer .under :is(.plain, .toggle button) {
+    padding: 2px 8px;
+  }
+  .taskbar .clock {
+    display: none; /* the desktop's note says what month it is */
+  }
+  .quill .whole > header {
+    padding-left: 12px;
+  }
+  .looking {
+    padding: 8px 12px;
+  }
+  .composer .under > [type="submit"] {
+    margin-left: auto;
+  }
+  .quill .composer {
+    margin-bottom: 12px;
+  }
+}
+
 @media (max-width: 760px) {
   #desk .bars.cash > div {
     grid-template-columns: 1fr 70px 84px;

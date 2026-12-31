@@ -152,14 +152,14 @@
       const thing = find(item);
       const key = item.split("@")[1];
       const back = make("button", { type: "button", className: "link", onclick: () => (key ? show("work", key) : show("files")) }, key ? "← Back to the assignment" : "← All files");
-      const top = [back, make("h2", {}, thing.title), make("div", { className: "row" }, copy(thing), thing.kind === "sheet" && !online ? download(thing.book) : "")];
+      const top = [back, make("header", { className: "named" }, make("h2", {}, thing.title), copy(thing), thing.kind === "sheet" && !online ? download(thing.book) : "")];
       if (thing.kind === "doc") return [...top, make("article", { className: "letter" }, thing.page.blocks.map((b) => (b.h ? make("h3", {}, b.h) : b.table ? dataTable(b.table) : make("p", {}, b))))];
       return [...top, viewer(thing.book)];
     }
 
     /** A workbook with its tabs. The search box also adds up what it finds. */
     function viewer(book) {
-      const tabs = make("div", { className: "toggle", role: "group", "aria-label": "Tabs" });
+      const tabs = make("div", { className: "folders", role: "group", "aria-label": "Tabs" });
       const body = make("div", { className: "tab" });
       const sheets = book.sheets.filter((s) => s.name !== "My working");
       const turn = (sheet) => {
@@ -194,7 +194,7 @@
             }
           },
         }, "Copy this tab");
-        body.replaceChildren(make("div", { className: "row" }, make("input", { type: "search", placeholder: "Find, e.g. Y1 Q2 hosting", "aria-label": "Find in this tab", oninput: (e) => fill(e.target.value) }), copied), tally, list);
+        body.replaceChildren(make("div", { className: "row finding" }, make("input", { type: "search", placeholder: "Find, e.g. Y1 Q2 hosting", "aria-label": "Find in this tab", oninput: (e) => fill(e.target.value) }), copied), tally, list);
         fill("");
       };
       tabs.append(...sheets.map((sheet) => make("button", { type: "button", onclick: () => turn(sheet) }, sheet.name)));
