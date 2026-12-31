@@ -72,6 +72,7 @@ Collusion|Rivals secretly acting together at customers' expense.
 Commission|Pay that depends on what one sells.
 Commoditization|When buyers see all suppliers as the same and choose by price.
 Comparative advantage|Doing what you give up least to do, and trading for the rest.
+Common-size analysis|Showing each line as a share of revenue, so that years of different sizes can be compared.
 Compensating balance|Money a lender requires a borrower to keep on deposit.
 Competitive advantage|Something customers value that rivals can't easily match.
 Compliance|Keeping to laws, contracts and rules, and being able to show it.
@@ -327,6 +328,7 @@ Performance management|Setting expectations, giving feedback and acting on resul
 Perverse incentive|A reward that encourages the opposite of what was meant.
 Peter principle|People are promoted until they reach a job they're bad at.
 Phishing|A false message meant to get you to click, pay or give a password.
+Pivot table|A spreadsheet tool that adds up a long list by whatever you choose, such as by account or by month.
 Pilot|A small trial before the real thing.
 Pilot test|A small trial before the real thing.
 Plain language|Words that the reader understands the first time.

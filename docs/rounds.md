@@ -43,6 +43,23 @@ same points and the page says that it's only that.
 
 `tests/library.test.js` checks that the best choice can't be told by its length. It could, once.
 
+## Papers, and Google
+
+Under Files on the computer there is a finance pack (statements, headcount, and every account by month,
+with its budget and the odd note) and a customer workbook (revenue by month, the 90 largest customers, the
+funnel). Both begin a year before the first day, grow as quarters close, and never look ahead. When a
+quarter closes the CFO writes a report on it, and the other three heads take turns to write one too. In every third
+report from the CFO one figure is wrong: two digits of what was spent on selling have changed places.
+
+`src/library/paperwork.js` holds the assignments that need them, about one a quarter. In two the player has to build
+a sheet (a budget, a cash forecast), and in one a document. A sheet is checked by rule (does it add up, does
+it roll forward, are there formulas) and Claude reads it as well.
+
+On claude.ai the player can copy any of it to Google. Everything goes in one folder, "BizSim Game Files", in
+their own Drive. The game calls four things: find the folder, make a file, read a sheet, read a document. It
+only opens files it made. A file is read once, when it's handed in, and the save keeps its name, its address and its first 400
+characters. Elsewhere the same pages open in the game, save as Excel files, and are handed in by pasting the cells.
+
 ## Trust, promotion, warnings
 
 Trust starts around 45 and moves by a few points per piece of work, more for work that matters,
@@ -94,7 +111,11 @@ Each story decision has a `basis`:
 
 Quarterly results are the real ones, scaled to a company of 46 people. Monthly figures are
 interpolated so that they add up to them. Budgets, the pipeline, tickets, uptime and turnover are
-invented to fit. World events, interest rates, unemployment and inflation are real; what each does to
+invented to fit. In the workbooks, share-based pay, depreciation, equipment bought, rent and advertising
+are from the filings (`assets/detail.js`), as are the four quarters before the first day, except where a filing had a gap that is filled
+from the quarters on either side. Headcounts for that year are estimated between the figures in `data/histories/before.json`.
+The other accounts, their budgets and notes, the larger customers and everything in the reports besides
+the totals are invented to add up to them. World events, interest rates, unemployment and inflation are real; what each does to
 the company is a reading. Every conversation, person and general assignment is invented. The verdict tells the
 player which stories were which.
 

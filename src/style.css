@@ -1585,3 +1585,82 @@ legend {
     animation: none;
   }
 }
+
+/* files */
+.file-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.file-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #cdb78e;
+}
+.file-list li > div {
+  flex: 1 1 260px;
+}
+.file-list small {
+  display: block;
+}
+.papers {
+  margin: 14px 0;
+  padding: 10px 16px 14px;
+  border: 2px solid #8a9a6b;
+  background: #eef0d8;
+}
+.papers textarea {
+  width: 100%;
+  margin-top: 8px;
+}
+.papers .file-list li:last-child {
+  border: 0;
+}
+#desk a.out {
+  color: #31543f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#desk a.out:focus-visible {
+  outline: 3px solid #b5762f;
+}
+.attach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+.letter {
+  max-width: 70ch;
+  margin-top: 14px;
+  padding: 18px 26px;
+  border: 2px solid #cdb78e;
+  background: #fffdf4;
+}
+.tab {
+  margin-top: 10px;
+}
+.table.wide {
+  max-height: 62vh;
+  overflow: auto;
+}
+.table.wide td,
+.table.wide th {
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.table.wide thead th {
+  position: sticky;
+  top: 0;
+  background: #f3e9cd;
+}
+.table.wide tbody th {
+  position: sticky;
+  left: 0;
+  background: #f3e9cd;
+}
