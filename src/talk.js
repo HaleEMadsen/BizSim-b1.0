@@ -7,17 +7,6 @@
   const TURNS_KEPT = 12;
   const LONGEST = 260; // characters in a reply, or it won't fit the bubble
 
-  // How each trait shows, from very low to very high. The middle isn't worth mentioning.
-  const SHOWS = {
-    competence: ["is out of their depth and half knows it", "makes a fair few mistakes", "is good at the job", "is the best at the job, and knows it"],
-    gossip: ["never repeats anything they hear", "is discreet", "enjoys a bit of gossip", "lives for gossip and can't keep a secret"],
-    integrity: ["lies easily and takes credit for other people's work", "bends the truth when it suits", "is honest", "is painfully honest and won't bend a rule"],
-    extraversion: ["is very shy and says as little as possible", "is reserved", "is outgoing", "never stops talking"],
-    agreeableness: ["is rude and argues with everything", "is blunt and rather cold", "is warm", "is endlessly kind and hates to say no"],
-    neuroticism: ["is unshakeably calm", "is relaxed", "worries and snaps easily", "is a bundle of nerves, close to the edge"],
-    openness: ["distrusts anything new, keeps things to themselves and never asks questions", "likes things as they are and volunteers little", "is curious, asks questions and shares readily", "is open to anything, full of odd ideas, shares far too much and asks about everything"],
-    conscientiousness: ["is careless and always behind", "is a bit disorganised", "is careful and organised", "is obsessively tidy and precise"],
-  };
   const PLACES = {
     executive: "the CEO's office", lobby: "the lobby", cfo: "the Finance department", coo: "the Operations department",
     sales: "the Sales & Marketing department", hr: "the People & Legal department", conference: "the conference room",
@@ -65,14 +54,6 @@
     return "You have no patience for riddles from them. You take it the worst way it could reasonably be meant, and say so.";
   }
 
-  function character(p) {
-    const shown = Object.entries(SHOWS).flatMap(([trait, words]) => {
-      const value = p.traits[trait];
-      return value < 20 ? words[0] : value < 38 ? words[1] : value > 80 ? words[3] : value > 62 ? words[2] : [];
-    });
-    return shown.length ? shown.join("; ") : "unremarkable, decent enough, a bit dry";
-  }
-
   /** What one person honestly believes about another, in a line. */
   function impression(crew, p, q) {
     const { believed, depth, from } = crew.opinion(p, q);
@@ -88,6 +69,8 @@
     if (believed.agreeableness > 66) says.push("nice");
     if (believed.neuroticism > 66) says.push("highly strung");
     if (believed.gossip > 66) says.push("a gossip");
+    if (believed.conscientiousness < 34) says.push("somebody who forgets what they promised");
+    if (charm(q) > 0.5 && !crew.isEnemy(p, q)) says.push("good-looking, and you forgive them more than you'd forgive others, though you'd never admit it");
     const side = crew.isAlly(p, q) ? "a friend of yours" : crew.isEnemy(p, q) ? "you privately can't bear them" : "";
     const source = from && depth < 0.6 ? `mostly from what ${from.name} told you` : depth < 0.25 ? "you barely know them" : "";
     return `${naming(q)}: ${[side, ...says, source].filter(Boolean).join(", ") || "nothing much to say about them"}`;
@@ -200,7 +183,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
 
 WHO YOU ARE
 ${p.name}, ${p.age} ${p.sex}, ${p.job.title}${p.job.team ? ` in the ${p.job.team} team` : ""}. ${boss ? `Your boss is ${naming(boss)}.` : "You run the company. Nobody is above you."}${mates.length ? ` On your team: ${list(mates.map((q) => q.name + (q.remote ? " (works from home)" : "")))}.` : ""}
-Your nature: ${character(p)}.${voice ? ` As a boss you are ${voice}.` : ""}
+Your nature: ${Nature.describe(p)}.${voice ? ` As a boss you are ${voice}.` : ""}
 ${outlook(p, airing)}${life.length && !hearing ? `\n${life.join("\n")}` : ""}
 
 RIGHT NOW

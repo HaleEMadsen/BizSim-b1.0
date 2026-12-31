@@ -204,7 +204,7 @@ ${tidy(talk.parts.map((p, n) => (talk.parts.length > 1 ? `[Slide ${n + 1}] ${p}`
       if (claude) {
         try {
           const aim = { recall: `Ask them to explain the idea "${term}" in plain words, from memory, and how it applies to something they said (or should have said). Don't define it yourself.`, hole: "Ask about the weakest step in their argument: a claim with no reason, a cost left out, something that contradicts itself. Quote or name what they said.", figures: "Ask for a figure, an estimate or a consequence that the case depends on, and how they got it. It must be answerable with rough mental arithmetic from what's known." }[kind];
-          const { text } = await claude([{ role: "user", content: `You write one line for ${named(who)}, a head of department listening to a presentation. ${scene(item)}
+          const { text } = await claude([{ role: "user", content: `You write one line for ${named(who)}, a head of department listening to a presentation. By nature ${person(who).first} ${Nature.describe(person(who))}: let it show in the wording, and never name it. ${scene(item)}
 
 WHAT THE APPRENTICE SAID
 ${spokenBy(talk)}

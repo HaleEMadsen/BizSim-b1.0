@@ -2,7 +2,7 @@
 // Every negotiation, many times over, by good hands and bad ones, with and without Claude.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const name of ["rng", "relations", "people", "journal", "negotiation", "oracle"]) require(`../src/${name}.js`);
+for (const name of ["rng", "relations", "people", "nature", "journal", "negotiation", "oracle"]) require(`../src/${name}.js`);
 for (const name of ["negotiations", "glossary"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 const { NEGOTIATIONS, OWN_PAY, FIRMS, JOBS, GLOSSARY, createDice, createRandom, seedFrom, sealEnvelope, openTalks, createTable, reckonTalks, markTalks, bestDeal, namesFor, createOracle, oracleParts, tableParts } = globalThis;

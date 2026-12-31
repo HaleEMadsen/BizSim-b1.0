@@ -2,7 +2,7 @@
 // The talk of the office, and who is heavily built.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const name of ["relations", "repute", "people", "buzz", "looks"]) require(`../src/${name}.js`);
+for (const name of ["relations", "repute", "people", "nature", "buzz", "looks"]) require(`../src/${name}.js`);
 const { createBuzz, createPeople, sayBuzz, lookOf } = globalThis;
 
 function seededRandom(seed) {

@@ -32,6 +32,7 @@
     ceo.job = money ? "CFO" : "CEO";
     const boss = money ? headOf("cfo") : people.find((p) => p.job.rank === 4);
     ceo.settle(boss, !saved);
+    ceo.voice += Nature.beneath(boss, ceo.traits);
     const directors = createBoard(roll("board"), people.length, new Set(people.flatMap((p) => [p.first, p.last])));
 
     const ANALYST = people.length + directors.length + 3; // after the directors, two customers and a supplier
@@ -76,6 +77,7 @@
     const aftermath = createAftermath((state.aftermath ??= {}), quiet);
     const inbox = createInbox((state.inbox ??= {}), quiet);
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
+    const dealings = createDealings((state.dealings ??= {}), quiet);
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -126,7 +128,10 @@
 
     // ---- post
 
-    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, trouble: about = null, chair = null, ...more }) {
+    function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, trouble: about = null, chair = null, light = kind === "news" || kind === "report", ...more }) {
+      // Colleagues each write in their own hand. The boss has a style already: see ceo.js.
+      const sender = from !== null && from !== boss.id ? people[from] : null;
+      if (sender) text = Nature.mail(sender, text, roll(`hand-${state.nextMail}`), { grave: !light });
       const item = { ...more, ...(from === null ? {} : { by: person(from)?.name }), hard: sitting, trouble: about, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
       // When there's too much, what nobody needs goes first, and then the oldest.
@@ -145,6 +150,7 @@
       ...Object.fromEntries(Object.entries({ analyst: "Financial Planning Analyst", controller: "Controller", hr: "HR Lead", counsel: "Legal Counsel", engineering: "Engineering Lead", product: "Product Manager", success: "Customer Success Lead", manager: "Sales Manager", marketing: "Marketing Lead" }).map(([key, title]) => [key, named(title)])),
       cfo: headOf("cfo").name, coo: headOf("coo").name, sales: headOf("sales").name, hrHead: headOf("hr").name,
       reps: people.filter((p) => p.job.title === "Account Executive").map((p) => p.name),
+      marks: Object.fromEntries(Object.keys(HEADS).map((dept) => [dept, Nature.marks(headOf(dept))])),
     });
     const drawers = new Map();
     /** The company's papers as of a month: by default, now, with whatever the books now show. */
@@ -393,6 +399,7 @@
       const moment = finance ? null : trouble.open(m, departures);
       for (const work of all()) if (work.status === "later" && work.given <= m) deliver(work, d);
       aftermath.month(m);
+      dealings.month(m);
       inbox.month(m);
       outside.month(m);
       if (finance) finance.month(m);
@@ -429,7 +436,7 @@ ${l.first} ${l.last}` });
         from: boss.id, subject: "Your first day", kind: "note",
         text: `${{ mentor: "Welcome. I'm glad you're here.", coach: "You made it! Good.", professor: "Welcome. You'll find that most of what matters here isn't written down.", operator: "You're here. Good.", showman: "Here you are at last! I've told everyone about you. Some of it's true.", hawk: "You're on time. Keep it up." }[ceo.style]}\n\nHere's how it works. I send you things I'm really thinking about. You tell me what you'd do, and why. I'll decide what the company does, so you can't break anything but your own reputation. I read everything.\n\nThere's a computer on your desk with the books, the news and the people in it. There's an assistant on it called Quill, who's good at explaining things and has a low opinion of most of them. It knows our org chart and little else about us. For that, get up and ask. The people out there know things that the numbers don't.\n\nEvery third month we all sit down together. Each year the board comes too.\n\nWork at your own pace. Now and then I'll need something quickly, and you'll know, because I'll say so. If you can't manage something, tell me. I mind silence more than I mind a no.\n\n${boss.first}`,
       });
-      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", text: `Welcome. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
+      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", light: true, text: `Welcome. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
     }
 
     const OPENERS = { finance: "cfo", law: "hr", people: "hr", market: "sales", operations: "coo" };
@@ -478,7 +485,7 @@ ${l.first} ${l.last}` });
       const d = roll(`react-${key}`);
       let { score } = marked;
       // Asking the people who know is worth a little, as it would be.
-      const legwork = Math.min(4, work.notes.length * 2);
+      const legwork = Math.min(4, work.notes.reduce((sum, note) => sum + Nature.worthOf(note, people[note.who]), 0));
       score = Math.min(100, score + (score > 25 ? legwork : 0));
       // How sure they were, or what they took for granted, where the CEO asked.
       let hunch = null;
@@ -502,6 +509,7 @@ ${l.first} ${l.last}` });
       if (!sealed(key)) work.result.echo = learn(work, Math.min(100, score + marked.plain - marked.score), n);
       crew.think(boss, Math.max(-4, Math.min(4, (worth - 55) / 11)));
       echo(work, worth);
+      dealings.handed(work);
       trail.kept(key);
       finance?.heard(work, work.result);
       if (work.kind === "trouble") trouble.decided(work);
@@ -698,14 +706,26 @@ Reply with the words of your email and nothing else.`;
           continue;
         }
         const { views, clues } = task(work.key);
-        const mine = clues?.find(([title]) => knower(title) === p)?.[1] ?? (dept && views?.[dept]);
+        const clue = clues?.find(([title]) => knower(title) === p)?.[1];
+        const mine = clue ?? (dept && views?.[dept]);
         // Their own people have an inkling. Nobody else has heard of it.
         const second = !dept && p.job.rank === 2 && Object.keys(views ?? {}).includes(p.job.dept) ? p.job.dept : null;
         // Someone who can't bear you, or whom you've let down, is suddenly very busy.
-        const cold = Boolean(mine) && (p.regard < -25 || trail.cooled(p));
-        if (mine || second) list.push({ key: work.key, title: work.title, text: (!cold && mine) || null, cold, defer: second ? headOf(second).name : null, heard: work.notes.some((note) => note.who === p.id) });
+        const cold = Boolean(mine) && (p.regard < Nature.breaking(p) || trail.cooled(p));
+        const note = work.notes.find((x) => x.who === p.id);
+        const heard = Boolean(note) && note.how !== "held";
+        const help = mine && !cold ? (heard ? note : p === boss || clue ? { text: mine } : helpFrom(p, work, mine, views, Boolean(note))) : null;
+        if (mine || second) list.push({ key: work.key, title: work.title, text: help?.text ?? null, how: help?.how ?? "full", left: help?.left ?? null, cold, defer: second ? headOf(second).name : null, heard });
       }
       return list;
+    }
+
+    /** How much of what they think they'll say, and how well. It's settled for each person and piece of work. */
+    function helpFrom(p, work, view, views, again) {
+      const d = roll(`counsel-${work.key}-${p.id}`);
+      const others = Object.keys(views ?? {}).filter((id) => headOf(id) !== p && headOf(id) !== boss && !work.notes.some((x) => x.who === headOf(id).id));
+      const id = others.length ? d.pick(others) : null;
+      return Nature.counsel(p, view, d, { again, other: id && { name: headOf(id).name, text: views[id] } });
     }
 
     /** They have told you. `say` is how they put it. */
@@ -719,8 +739,12 @@ Reply with the words of your email and nothing else.`;
       if (topic.key.startsWith("ease:")) return void (topic.text && sidelined.hear(topic.key, p, say));
       if (topic.key.startsWith("odd:")) return void (topic.text && ambitions.hear(topic, p, say));
       const work = state.work[topic.key];
-      if (!work || !topic.text || work.notes.some((note) => note.who === p.id)) return;
-      work.notes.push({ who: p.id, name: p.name, title: p.job.title, say, text: topic.text });
+      const before = work?.notes.find((note) => note.who === p.id);
+      if (!work || !topic.text || (before && before.how !== "held")) return;
+      const note = { who: p.id, name: p.name, title: p.job.title, say, text: topic.text, ...(topic.how && topic.how !== "full" ? { how: topic.how } : {}), ...(topic.left ? { left: topic.left } : {}) };
+      // Asked a second time, they've told the rest of it.
+      if (before) work.notes[work.notes.indexOf(before)] = note;
+      else work.notes.push(note);
     }
 
     /** Something useful that an honest colleague who likes you might mention. One each a quarter. */
@@ -839,9 +863,13 @@ Reply with the words of your email and nothing else.`;
 
     function meeting() {
       const n = quarter();
-      if (finance && n % 4) return finance.meeting(n, state.asked);
+      if (finance && n % 4) {
+        const staff = finance.meeting(n, state.asked);
+        staff.lines = Nature.round(staff.lines, { seats: staff.present.map(person), chair: boss, crew, d: roll(`manners-${n}`), most: 2 });
+        return staff;
+      }
       const events = [2, 1, 0].flatMap((k) => eventsIn(n * 3 - k));
-      const plan = planMeeting({ ledger, n, dice: roll(`meeting-${n}`), crew, story: stories[n - 1], stories, directors, ceoStyle: ceo.style, used: state.asked, events });
+      const plan = planMeeting({ ledger, n, dice: roll(`meeting-${n}`), crew, story: stories[n - 1], stories, directors, ceoStyle: ceo.style, used: state.asked, events, manners: roll(`manners-${n}`) });
       if (finance) return { ...plan, chair: people.find((p) => p.job.rank === 4).id, question: { ...plan.question, area: "conduct" } };
       reading.weave(plan);
       const ids = state.board?.[n / 4];
@@ -881,7 +909,7 @@ Reply with the words of your email and nothing else.`;
       if (!state.asked.includes(question.id)) state.asked.push(question.id);
       let marked = { score: 0, written: { remark: "", by: "skim", found: [], better: "", strong: "" }, failed: null, parts: [] };
       const silent = String(text ?? "").trim().length < 4;
-      if (!silent) marked = await judge({ task: work, x: {}, answer: { text }, ask: ask(), ceo: by === boss ? ceo : { voice: `${by.job.title} (${by.name}), not the ${ceo.job}: speak as them. You are courteous, shrewd and brief` }, name: by.name, situation: `${situation()} Everyone in the room is listening. Weigh what was said as an answer given aloud on the spot.` });
+      if (!silent) marked = await judge({ task: work, x: {}, answer: { text }, ask: ask(), ceo: by === boss ? ceo : { voice: `${by.job.title} (${by.name}), not the ${ceo.job}: speak as them. By nature ${by.first} ${Nature.describe(by)}. Whatever they're like, they mark fairly` }, name: by.name, situation: `${situation()} Everyone in the room is listening. Weigh what was said as an answer given aloud on the spot.` });
       const score = silent ? 22 : marked.score;
       const reaction = marked.written.remark || (silent ? live.pick(["No? Then think about it, and tell me later.", "Silence is an answer. Not the best one.", "Very well. Someone else?"]) : score > 75 ? live.pick(["That's a good answer.", "Hm. Yes. Write that down, somebody.", "I wish that others round this table were as brief."]) : score > 48 ? live.pick(["That's fair, as far as it goes.", "All right. There's more in it than that, though.", "I follow. I'm not sure that I agree."]) : live.pick(["I don't think that quite answers it.", "Hm.", "Let's come back to that."]));
       career.record({ key: `meeting-${n}`, title: plan.title, area: question.area, score, critical: plan.annual ? 2 : 1, n, size: 1 });
@@ -916,6 +944,7 @@ Reply with the words of your email and nothing else.`;
       if (claude) {
         try {
           const { text: say } = await claude([{ role: "user", content: `You are ${who.name}, ${who.job.title} of a small business software company, in the ${plan.title.toLowerCase()}. ${situation()}
+Your nature: ${Nature.describe(who)}. It shows in how long you talk, how kindly, how nervously and how openly, and you never name it.${who.regard < -20 ? " You don't care for the apprentice, though you're in company." : who.regard > 25 ? " You're fond of the apprentice." : ""}
 What has been said so far:
 ${plan.lines.map((line) => `${person(line.who).name}: ${line.text}`).join("\n")}
 ${view ? `Your own view on "${stories[quarter() - 1].title}": ${view}` : ""}
@@ -1003,7 +1032,13 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       return [...heads.filter((p) => p !== boss), ...top, ...others].slice(0, count).map((p) => ({ id: p.id, name: p.name, title: p.job.title, regard: Math.round(p.regard), known: crew.known(p).slice(-4).map((f) => f.text), say: assessment(p) }));
     }
 
+    /** What they say of the player, and now and then what they'd say of anybody. */
     function assessment(p) {
+      const d = roll(`aside-${p.id}-${quarter()}`);
+      const more = p.regard > -12 && (p.lastTalk || crew.known(p).length > 1) && d.chance(0.5) ? Nature.aside(p, d) : null;
+      return [opinionOf(p), more].filter(Boolean).join(" ");
+    }
+    function opinionOf(p) {
       const d = roll(`voice-${p.id}-${quarter()}`);
       const met = Boolean(p.lastTalk) || crew.known(p).length > 1;
       const blunt = p.traits.agreeableness < 45;
@@ -1166,7 +1201,7 @@ Answer with one line of JSON and nothing else:
     }
 
     return {
-      finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
+      dealings, finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
       hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, ambitions, aftermath, inbox, outside, exit,

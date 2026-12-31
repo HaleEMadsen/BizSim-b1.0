@@ -226,7 +226,9 @@ Answer with one line of JSON and nothing else:
       if (x && did.decides && !did.rude) {
         const was = item.settled[x.id];
         item.settled[x.id] = { owner: did.owner ?? was?.owner ?? null, name: did.owner !== null ? person(did.owner).name : was?.name ?? null, due: did.due || Boolean(was?.due), blind: a.quiet.item === x.id && item.fact === "hidden" };
-        if (!lines.length && did.owner !== null) lines.push({ who: did.owner, text: d.pick([`${did.due ? "I can do that. It's in the diary." : "All right. When do you need it?"}`, did.due ? "Fine. That's mine, then." : "OK, I'll take it. Is there a rush?"]) });
+        const own = did.owner !== null ? Nature.accepts(person(did.owner), d) : null;
+        if (!lines.length && own) lines.push({ who: did.owner, text: did.due ? own : `${own} When's it for?` });
+        else if (!lines.length && did.owner !== null) lines.push({ who: did.owner, text: d.pick([`${did.due ? "I can do that. It's in the diary." : "All right. When do you need it?"}`, did.due ? "Fine. That's mine, then." : "OK, I'll take it. Is there a rush?"]) });
         else if (!lines.length) lines.push({ who: d.pick(here).id, text: d.pick(["Good. So who's doing that?", "Sounds sensible.", "Agreed. I think."]) });
       } else if (did.due && x && item.settled[x.id]) item.settled[x.id].due = true;
       if (!lines.length && did.ask.length) lines.push({ who: did.ask[0], text: d.pick(["From where I sit, it works as long as one person's in charge of it.", "I'd say yes. But somebody has to actually do it.", "We tried that once. It worked for as long as anybody remembered whose job it was."]) });
@@ -250,7 +252,7 @@ Answer with one line of JSON and nothing else:
     const describe = ({ kind, other }) => ({ ramble: "telling a long, pointless story", clash: `picking a quarrel${other !== undefined ? ` with ${person(other).first}` : ""}`, nod: "agreeing warmly that 'somebody' should do it, and meaning nobody", detour: "bringing up something that isn't on the agenda at all", sulk: "sulking, with folded arms and short answers" })[kind];
     function manner(p) {
       const t = p.traits;
-      const is = [t.extraversion > 62 ? "talkative" : t.extraversion < 38 ? "quiet" : "", t.agreeableness > 62 ? "obliging" : t.agreeableness < 38 ? "prickly" : "", t.conscientiousness < 40 ? "vague about commitments" : t.conscientiousness > 65 ? "exact" : "", t.competence < 40 ? "slow to grasp what's asked" : "", p.regard < -15 ? "cool towards the player" : p.regard > 20 ? "well disposed to the player" : ""].filter(Boolean);
+      const is = [t.extraversion > 62 ? "talkative" : t.extraversion < 38 ? "quiet" : "", t.agreeableness > 62 ? "obliging" : t.agreeableness < 38 ? "prickly" : "", t.conscientiousness < 40 ? "vague about commitments" : t.conscientiousness > 65 ? "exact" : "", t.competence < 40 ? "slow to grasp what's asked" : "", t.neuroticism > 65 ? "anxious, and easily flustered" : t.neuroticism < 30 ? "unruffled" : "", t.openness > 66 ? "full of questions and odd ideas" : t.openness < 34 ? "against anything new" : "", t.integrity < 34 ? "quick to take credit and slow to take blame" : "", p.regard < -15 ? "cool towards the player" : p.regard > 20 ? "well disposed to the player" : ""].filter(Boolean);
       return is.length ? `Is ${is.join(", ")}.` : "Even-tempered.";
     }
 

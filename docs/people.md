@@ -14,8 +14,9 @@ would know, when you talk to them (section 9).
 | Allies, enemies, knowledge, gossip, standing | `src/relations.js` |
 | The org chart at other headcounts | `src/orgplan.js` |
 | Appearance | `src/looks.js` |
+| Words, meetings, post and help | `src/nature.js`, `src/dealings.js` |
 | Behaviour | `src/staff.js`, `src/manners.js`, `src/desks.js` |
-| Checks | `tests/people.test.js`, `tests/staff.test.js` |
+| Checks | `tests/people.test.js`, `tests/staff.test.js`, `tests/nature.test.js` |
 
 ## 1. Org chart: 46 people, and you
 
@@ -113,6 +114,40 @@ Race is not in the table and changes no trait.
 | Neuroticism | Sour moods, short answers, slow to get over things. A little less work done. First to confront you for standing about, and the least polite |
 | Openness | Likelier to stop for you, or to hover with something to say; easier to know. In a chat, asks questions and shares |
 | Conscientiousness | A tidy desk and tidy hair. Low: clutter, stubble, a shirt tail out, the phone |
+
+### Everywhere else
+
+`src/nature.js` is where traits turn into words, so the same person sounds the same in the corridor,
+at the table and in the post. `src/dealings.js` is what they do about having helped you. All sizes are
+*(chosen)*.
+
+| Where | What traits do |
+| --- | --- |
+| Email | How it opens, closes and is signed. The quiet write less, nobody is warm to somebody they can't stand, and bad news is left alone except for the signature |
+| Quarterly and staff meetings | Who goes first, who dithers, who breaks in (the disagreeable, the anxious, the exact, the crooked, the curious, the kind), and how that's taken. The very shy stop halfway until the boss asks for the rest, once in a meeting. Enemies are interrupted twice as often and the good-looking less. At most two break in, three at the yearly meeting, and no figure is ever lost |
+| Asking about work | See below |
+| Meetings you run | How somebody accepts a job, which is a fair sign of whether it'll be done |
+| Reports | How the writer begins |
+| Marks and questions from a head or director | Their wording, never the scale |
+| Your boss | The traits that their style leaves open colour everything they write |
+| References and reviews | What colleagues say of you says something about them |
+
+**Asking about work.** What a head thinks of an assignment is written down. How much of it you get depends on whom you ask:
+
+| They | Because of | What happens | Worth |
+| --- | --- | --- | --- |
+| Tell you all of it | Most people, more so if they like you | | 2 points, 3 if they're very able |
+| Hold back | Low openness, agreeableness or extraversion | They say so, and tell you if you ask again | 1 until then |
+| Leave something out | Low integrity | They don't say so. It comes out with your mark | 1 |
+| Muddle it | Low competence | It's all there, with a doubt attached | 1 |
+| Tell you too much | Gossip | You get a colleague's view as well | 2 |
+
+Four points is still the most that asking can add. Nobody makes anything up. Whoever knows how a disputed
+figure was made always tells you all of it, and so does your boss. The kind go on helping at a regard that would have the touchy suddenly busy.
+
+**Afterwards.** Good work that somebody dishonest helped with may be claimed by them, which costs a little trust, unless you'd
+also asked somebody honest, who puts it right. The honest and the kind give you the credit. After poor work the touchy
+complain and the kind offer a kettle. One letter in two months at most, and never a change to a mark.
 
 ### Beauty
 

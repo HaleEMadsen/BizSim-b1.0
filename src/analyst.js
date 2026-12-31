@@ -179,7 +179,7 @@
     /** The draft in words. Claude writes it as they would; without it, it's short and plain. */
     async function prose(job) {
       const t = task(job.key);
-      const { traits, first, name } = me();
+      const { first, name } = me();
       const chosen = job.draft.pick === null ? null : t.pick[job.draft.pick];
       const sums = (t.calc || []).map(([label], k) => `${label}: ${job.draft.calc[k]}`);
       const plain = [chosen ? `I'd recommend this: ${chosen[0].charAt(0).toLowerCase()}${chosen[0].slice(1)}.` : "", sums.length ? `The figures behind it: ${sums.join("; ")}.` : "", chosen ? "It seemed the most sensible of the options, given what's in the brief." : "I've kept it short. The main point is that we should decide soon and say why."].filter(Boolean).join(" ");
@@ -194,7 +194,7 @@ ${t.brief}${t.table ? `\n${t.table.map((row) => row.join(" | ")).join("\n")}` : 
 ${t.write || t.ask || "Explain the reasoning."}
 HOW YOU WERE BRIEFED: ${JSON.stringify(job.brief)}${job.comment ? `\nYOUR FIRST DRAFT CAME BACK WITH THIS COMMENT: ${JSON.stringify(job.comment)}` : ""}
 WHAT YOU CONCLUDED (use exactly this, even if you now doubt it): ${chosen ? `"${chosen[0]}".` : "your own view."} ${sums.join("; ")}
-${traits.agreeableness > 60 ? "You're eager to please." : ""} ${job.missing.length > 2 ? "The brief was thin, so you had to guess what was wanted, and it shows." : "You follow the brief."}
+By nature you're somebody who ${Nature.describe(me())}, and it shows a little in how you write. ${job.missing.length > 2 ? "The brief was thin, so you had to guess what was wanted, and it shows." : "You follow the brief."}
 Three to six sentences of plain prose, in the first person. No greeting, no headings, no mention of being an analyst. The words alone.` }], WRITE);
         return clip(text, 1600) || plain;
       } catch {
