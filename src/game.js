@@ -371,13 +371,17 @@
   let lastKept = 0;
   let lastSent = 0; // to claude.ai, and not only to the browser
   let toKeep = 0;
+  let toKeepNear = 0;
   let warned = false; // that saving isn't working
   let leaving = false; // for another save: this one has been put away, and mustn't be written over it
   /** Save. Typing asks for it `soon`; everything else happens at once. */
   function keep(soon = false, quiet = false, near = false) {
-    clearTimeout(toKeep);
+    clearTimeout(toKeepNear);
+    if (!near) clearTimeout(toKeep);
     if (!run?.state.month || leaving) return null;
     if (soon) {
+      // In this browser almost at once: a page that's closed or reloaded doesn't always get to say goodbye.
+      toKeepNear = setTimeout(() => keep(false, true, true), 300);
       toKeep = setTimeout(() => keep(false, true), 2500);
       return null;
     }
@@ -782,6 +786,7 @@
       return away();
     }
     clearTimeout(toKeep);
+    clearTimeout(toKeepNear);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
     location.reload();
