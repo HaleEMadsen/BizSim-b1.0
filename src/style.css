@@ -1586,7 +1586,9 @@ legend {
 }
 #scene.meeting {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* A share of the screen and nothing to do with the words, so that nobody shrinks as they talk. */
+  grid-template-rows: 50% minmax(0, 1fr);
+  overflow: hidden;
   background: #452a1f;
 }
 .wall {
@@ -1689,8 +1691,11 @@ legend {
   }
 }
 .speech {
-  min-height: 196px;
-  padding: 14px clamp(14px, 6vw, 90px) 18px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px clamp(14px, 6vw, 90px) 14px;
   border-top: 4px solid #2e1d17;
   background: #f3e9cd;
 }
@@ -1699,13 +1704,22 @@ legend {
   font-weight: 400;
 }
 #scene .words {
+  flex: 0 1 auto;
   min-height: 2.4em;
   margin-top: 2px;
+  overflow-y: auto;
   font-size: 28px;
   line-height: 1.1;
 }
+#scene .words.long {
+  max-width: 92ch;
+  font-size: 23px;
+}
 .more {
   display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: auto;
 }
 #scene .next {
   min-height: 34px;
@@ -2022,9 +2036,10 @@ legend {
   color: #2e1d17;
 }
 #scene.meeting:has(.haggle) {
-  grid-template-rows: minmax(150px, 1fr) auto max-content;
+  grid-template-rows: clamp(130px, 22%, 240px) minmax(0, 1fr);
 }
 #scene:has(.haggle) .words {
+  flex: none;
   min-height: 0;
   font-size: 24px;
 }
@@ -2204,6 +2219,15 @@ legend {
   min-width: 0;
 }
 @media (max-width: 760px) {
+  #scene.meeting:not(:has(.haggle)) {
+    grid-template-rows: 40% minmax(0, 1fr);
+  }
+  #scene .words {
+    font-size: 24px;
+  }
+  .more textarea {
+    height: 62px;
+  }
   .wall:has(.agenda) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -2649,9 +2673,6 @@ legend {
 }
 #scene .speech .words {
   margin-bottom: 8px;
-}
-.room-talk .speech {
-  min-height: min(290px, 42vh);
 }
 #scene .voicebox {
   margin: 0;
