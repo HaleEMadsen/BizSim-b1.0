@@ -136,7 +136,7 @@
           // The CFO has their own words for it.
         }
       }
-      item.moved = moved;
+      item.moved ??= moved; // the first answer counts, whatever's reloaded afterwards
       item.said = text.slice(0, 400);
       return { say, view: s.view };
     }

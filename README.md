@@ -37,7 +37,8 @@ an icon for each app; **Esc** goes back a step, and out of the chair from there.
 **My money** is an app for your own pay: every paycheck with its taxes, what the job is worth in all, what you spend
 and own, and where any job in the building would leave you in thirty years. Nothing at work depends on it. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
-saves itself. Press **K** to save a moment you can come back to, switch between careers, or
+saves itself after every month, every piece of work and every big event. There's no going
+back to an earlier day. Press **K** to switch between careers, or
 download a backup of them all. Click a save, there or on the title screen, and you're in it. You can resign there too, and go straight to the end. Run or hang about, and people notice.
 **H** lists the keys, **P** pauses, **F** takes you to a room you've already been in, and **X**
 closes whatever's open. The note in the top right corner, or **M**, turns the sound off and on.
@@ -118,7 +119,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/outside.js`, `src/library/outside.js`, `src/library/trade.js` | Telephone calls, visitors and the trade paper |
 | `src/exit.js`, `src/outsidescenes.js` | The exit interview and the reference, and the scenes for them and for visitors |
 | `src/scenes.js`, `src/verdict.js`, `src/epilogue.js` | Month cards, meetings, reviews and the ending |
-| `src/store.js`, `src/saves.js` | Keeping careers and saved moments, the backup file, and the page that lists them |
+| `src/store.js`, `src/saves.js` | Keeping careers, the backup file, and the page that lists them |
 | `src/dom.js`, `src/rng.js` | Page-building and charts, and repeatable dice |
 | `src/title.js` | The title screen and the choices that start a game |
 | `src/chat.js` | The bubble you talk in |

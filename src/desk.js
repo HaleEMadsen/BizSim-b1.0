@@ -155,7 +155,7 @@
 
     /** A meeting to run, or what somebody says about it afterwards. */
     function chair(item) {
-      if (item.status === "waiting") return make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onChair(item); } }, "Plan it and hold it"));
+      if (item.status === "waiting" || item.now) return make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onChair(item); } }, item.now ? "Go back in" : "Plan it and hold it"));
       const box = make("div", { className: "choices" });
       const { blame } = item;
       if (blame?.open) box.append(...run.chairing.answers(item).map(([how, text]) => make("button", { type: "button", onclick: () => { run.chairing.answer(item, how); keep(); show("post", viewing); } }, text)));

@@ -59,7 +59,8 @@
         post({ from: boss.id, subject: `Yours to run: ${a.title}`, kind: "chair", chair: list.indexOf(item), text: `${a.why(names())}\n\n${first ? "It's your meeting, so I won't be in it. Choose what's on the agenda and who's in the room, and remember that every person you invite is an hour of somebody's pay. Come out with decisions, a name beside each, and a date." : "The usual terms: your room, your agenda, and I'm not in it. I'll ask later what came of it."}\n\n${boss.first}` });
       }
     }
-    const waiting = () => list.filter((item) => item.status === "waiting");
+    // One that was broken off, when the game was closed in the middle of it, is still to be finished.
+    const waiting = () => list.filter((item) => item.status === "waiting" || item.now);
 
     // ---- before
 
@@ -103,7 +104,15 @@
       }
       item.script = d.shuffle(acts);
       const early = d.pick(here);
-      return hear(item, [{ who: early.id, text: d.pick(["Morning. Is this the one about the thing?", "I've got another one of these at half past, so.", "Are we waiting for somebody, or is this it?", "I'll be honest, I didn't see an agenda. Was there an agenda?"]) }]);
+      return (item.now = hear(item, [{ who: early.id, text: d.pick(["Morning. Is this the one about the thing?", "I've got another one of these at half past, so.", "Are we waiting for somebody, or is this it?", "I'll be honest, I didn't see an agenda. Was there an agenda?"]) }]));
+    }
+    /** Back into a meeting that was broken off, where it was: nobody gets to start again. */
+    async function resume(item) {
+      const last = item.lines.at(-1);
+      if (last.who !== "you") return item.now;
+      item.lines.pop(); // the room hadn't answered yet
+      item.turns--;
+      return turn(item, last.text);
     }
     function hear(item, lines) {
       for (const { who, text } of lines) item.lines.push({ who, text });
@@ -248,7 +257,7 @@ Answer with one line of JSON and nothing else:
       const over = did.close || item.left <= 0 || item.turns >= MOST;
       if (item.fact === "hidden" && !note && !over && (item.talk === a.quiet.item || item.turns === 3)) note = `${person(item.quiet).name} ${a.quiet.hint}.`;
       item.left = Math.max(0, item.left);
-      return { ...hear(item, spoken), over, note, late: !did.close && over };
+      return (item.now = { ...hear(item, spoken), over, note, late: !did.close && over });
     }
 
     const describe = ({ kind, other }) => ({ ramble: "telling a long, pointless story", clash: `picking a quarrel${other !== undefined ? ` with ${person(other).first}` : ""}`, nod: "agreeing warmly that 'somebody' should do it, and meaning nobody", detour: "bringing up something that isn't on the agenda at all", sulk: "sulking, with folded arms and short answers" })[kind];
@@ -317,6 +326,7 @@ Answer with one line of JSON and nothing else:
       if (item.fact !== "heard") learned.push(TROUBLES.quiet.learn);
       const terms = learnTerms(a.teach);
       item.lines = []; // the journal has them
+      delete item.now;
       delete item.script;
       delete item.trouble;
       return { score, parts, late, lesson: a.ceo, learned, terms };
@@ -324,6 +334,7 @@ Answer with one line of JSON and nothing else:
 
     /** Never held. Everyone waited for the invitation. */
     function miss(item) {
+      if (item.now) return void finish(item); // it was held, up to a point
       item.status = "missed";
       const a = caseOf(item);
       career.skip({ key: `chair-${item.id}`, title: `Running a meeting: ${a.title}`, area, critical: 2, n: quarter() });
@@ -422,7 +433,7 @@ Answer with one line of JSON and nothing else:
       return say;
     }
 
-    return { list, plan, open, waiting, choices, begin, turn, board, finish, miss, followUp, answers, answer, titleOf: (item) => caseOf(item).title, most: MOST };
+    return { list, plan, open, waiting, choices, begin, resume, turn, board, finish, miss, followUp, answers, answer, titleOf: (item) => caseOf(item).title, most: MOST };
   }
 
   globalThis.createChairing = createChairing;
