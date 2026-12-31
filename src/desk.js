@@ -616,11 +616,24 @@
       root.hidden = true;
       if (!quiet) onClose();
     }
+    /** What's on the screen, as plain data, so that the page can be loaded again under the player's hands. */
+    function where() {
+      if (root.hidden || !run) return null;
+      const item = typeof viewing === "string" || typeof viewing === "number" ? viewing : null;
+      return { app, item, draft: app === "work" && item ? structuredClone(run.state.work[item]?.draft ?? null) : null, top: pane.scrollTop, cell: sheets.where() };
+    }
+    function back(spot) {
+      const work = spot.draft && current().state.work[spot.item];
+      if (work?.status === "open") work.draft = spot.draft; // it may be a second or two newer than the save
+      open(spot.app, spot.item);
+      sheets.back(spot.cell);
+      pane.scrollTop = spot.top;
+    }
     root.addEventListener("keydown", (e) => {
       e.stopPropagation(); // typing here mustn't walk the apprentice about
       if (e.key === "Escape") close();
     });
-    return { open, close, isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); quills.reset(); helper.forget(); } };
+    return { open, close, where, back, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); quills.reset(); helper.forget(); } };
   }
 
   /** Look through the post, what people have said about the work, the player's own notes and their conversations. */

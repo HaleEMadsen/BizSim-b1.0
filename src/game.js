@@ -354,7 +354,7 @@
     return written;
   }
   const snapshot = () => ({ about: { boss: run.boss.name }, choices, run: run.save(), warnings: staff.warnings() });
-  addEventListener("pagehide", () => keep());
+  addEventListener("pagehide", () => { desk.settle(); keep(); });
 
   const google = createGoogle();
   const desk = createDesk({
@@ -1659,7 +1659,7 @@
   const titleScreen = createTitle({
     screen: start,
     onLeave: () => sound.start(),
-    onStart: arrive,
+    onStart: (asked) => start.hidden || arrive(asked),
     onSaves: () => saves.open(),
   });
   const loaded = store.load().then((record) => {
@@ -1677,7 +1677,7 @@
   addEventListener("resize", titleScreen.resize);
 
   const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
-  Promise.all([
+  const drawn = Promise.all([
     ...names.map((name) => load(name)),
     ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
   ]).then(
@@ -1692,4 +1692,22 @@
       title.textContent = error.message;
     },
   );
+
+  // A new version of the game loads the page again, for whoever is playing at the time. What was
+  // on the screen is handed across, and they're put back in their chair without being asked.
+  globalThis.claude?.hot?.snapshot?.(() => {
+    if (!start.hidden || !run?.state.month || leaving) return {};
+    keep();
+    return { seed: run.seed, month: run.state.month, desk: desk.where() };
+  });
+  globalThis.claude?.hot?.ready?.(async (was) => {
+    if (!was?.seed) return;
+    await Promise.all([loaded, drawn]);
+    if (start.hidden) return; // they were quicker
+    for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
+    await arrive({ resume: true });
+    if (run?.seed !== was.seed || run.state.month !== was.month || run.state.phase !== "work") return;
+    if (was.desk) desk.back(was.desk);
+    say("The game was updated just now. You're where you left off.");
+  });
 }
