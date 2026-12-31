@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
 for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "finance", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/occasions", "intent", "waiting", "interruptions", "clashes", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "epilogue", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "primers", "asks", "mannerisms", "routines", "lives", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-office", "finance-office-talks", "finance-office-later"]) require(`../src/library/${name}.js`);
 const { FINANCE_OUTSIDE, FINANCE_AFTER, createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf, FINANCE_AGENDAS, FINANCE_MEETING, NEGOTIATIONS, finalVerdict } = globalThis;
 
 const { presentations } = require("./play.js");
@@ -99,7 +99,7 @@ async function year(run, { well = true, until = Infinity, each = async () => {} 
     }
     for (const work of run.open()) {
       const t = run.task(work.key);
-      for (const part of ["title", "brief", "ceo", "example", "hint", "master"]) assert.ok(t[part] && !bad.test(t[part]), `${work.key} ${part}: ${t[part]}`);
+      for (const part of ["title", "brief", "ceo", "hint", "master"]) assert.ok(t[part] && !bad.test(t[part]), `${work.key} ${part}: ${t[part]}`);
       await run.submit(work.key, answer(run, work.key, well));
     }
     await presentations(run, well);
@@ -292,7 +292,7 @@ test("everything in finance practises an idea that exists, and each idea turns u
     assert.ok(t.concepts.length, t.id);
     for (const id of t.concepts) {
       const idea = CONCEPTS[id];
-      assert.ok(idea?.name && idea.idea && idea.hint && idea.example && idea.read, `${t.id}: ${id}`);
+      assert.ok(idea?.name && idea.idea && idea.hint && idea.read, `${t.id}: ${id}`);
       count[id] = (count[id] || 0) + 1;
     }
   }
@@ -303,7 +303,8 @@ test("a lesson counts once the mark is final, comes with help, and shows on the 
   const run = start({ seed: 31 });
   run.begin();
   const [one, two] = run.open();
-  assert.equal(run.help(one.key).kind, "example");
+  assert.ok(run.primer(one.key).what && !run.primer(one.key).met);
+  assert.ok(run.hint(one.key).text);
   await run.submit(one.key, answer(run, one.key, false));
   assert.equal(Object.keys(run.recall.ideas).length, 0, "not while there's a second go to come");
   run.reveal(one.key);

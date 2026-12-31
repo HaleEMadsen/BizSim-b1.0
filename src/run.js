@@ -222,6 +222,17 @@
       };
     }
 
+    /** What library/asks.js says about an assignment: what to write about, and what to build. */
+    const wantedOf = ({ kind, id }) => (["lib", "fin", "story"].includes(kind) && globalThis.ASKS?.[kind === "story" ? `${ledger.history}:${id}` : id]) || {};
+
+    /** The primer on what a piece of work is about, and whether they've been given it before. */
+    function primer(key) {
+      const work = state.work[key];
+      const of = (w) => (["lib", "fin", "story"].includes(w.kind) ? primerFor(w.kind === "story" ? null : w.id, conceptsOf(w, ledger.history, source(w))[0]) : null);
+      const found = of(work);
+      return found && { ...found, met: Object.values(state.work).some((w) => w !== work && w.given < work.given && of(w) === found) };
+    }
+
     /** The assignment as the player sees it, with this run's figures filled in. */
     const resolved = new Map();
     function task(key) {
@@ -245,7 +256,8 @@
       const d = roll(`order-${key}`);
       const whole = {
         ...from, key, x, brief: settle(from.brief, x), table: settle(from.table, x) ?? null, ceo: settle(from.ceo, x), papers: settle(from.papers, x) ?? null,
-        ...Object.fromEntries(["example", "hint", "master"].filter((part) => from[part]).map((part) => [part, settle(from[part], x)])),
+        ...Object.fromEntries(["hint", "master"].filter((part) => from[part]).map((part) => [part, settle(from[part], x)])),
+        ...wantedOf(work),
         ...(from.book ? { check: FINBOOKS[from.book].check } : {}),
         clues: from.clues?.map(([title, text]) => [title, settle(text, x)]) ?? null, hunch: hunchFor(work, ledger.history),
         board: from.board?.map((id) => ({ id, text: settle(BOARD.find((q) => q.id === id).ask, c) })) ?? null,
@@ -1304,7 +1316,7 @@ Answer with one line of JSON and nothing else:
     return {
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
-      recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
+      recall, learn, master, hint: (key) => hintFor(state.work[key]?.help, task(key)), primer,
       hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],

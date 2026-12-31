@@ -223,7 +223,7 @@
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? ` · The ${run.ceo.job} says that this one matters` : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(run.waiting.brief(key))), friction.waiting(item), t.table && dataTable(t.table),
-        item.first && secondGo(item), helping(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), !waits && helped.panel(key),
+        wanted(t), item.first && secondGo(item), helping(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), !waits && helped.panel(key),
       );
       if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
@@ -244,7 +244,7 @@
       const words = make("textarea", { id: "why", rows: 7, maxLength: 3500, value: draft.text, placeholder: "Plain sentences. Say what you'd do, why, and what would change your mind.", oninput: (e) => { draft.text = e.target.value; tally(); save(); } });
       const tally = () => (count.textContent = `${draft.text.trim().split(/\s+/).filter(Boolean).length} words. Two or three good sentences are often enough.`);
       tally();
-      if (!t.board) form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "why" }, t.write || t.ask || "Tell me why.")), words, count));
+      if (!t.board) form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "why" }, t.write || t.ask || "What would you do, and why?")), words, count));
       if (t.hunch?.kind === "sure") form.append(make("fieldset", {}, make("legend", {}, "And how sure are you?"), make("div", { className: "sureness" }, SURENESS.map(([level, label]) => make("label", {}, make("input", { type: "radio", name: "sure", value: level, checked: draft.sure === level, onchange: () => { draft.sure = level; save(); } }), make("b", {}, `${level}%`), make("small", {}, label))))));
       if (t.hunch?.kind === "assume") form.append(make("fieldset", {}, make("legend", {}, make("label", { htmlFor: "assume" }, "What are you assuming that would change your answer if it were wrong?")), make("textarea", { id: "assume", rows: 2, maxLength: 400, value: draft.assume ?? "", oninput: (e) => { draft.assume = e.target.value; save(); } })));
       const status = make("p", { className: "alert", hidden: true, role: "status" });
@@ -387,13 +387,17 @@
       return box;
     }
 
-    /** A worked example or a hint, for those who are new to the subject: see mentoring.js. */
+    /** What the boss wants back, in plain words, whatever the note says. */
+    const wanted = (t) => make("section", { className: "wanted" }, make("h3", {}, "What to hand in"), make("ol", {}, whatToHandIn(t).map(([verb, rest]) => make("li", {}, verb && make("b", {}, `${verb}: `), rest))));
+
+    /** A primer on the subject, and a hint for those who are new to it: see mentoring.js. */
     function helping(key) {
-      const help = run.help(key);
-      if (!help) return null;
-      const p = help.by === "ceo" ? run.boss : run.headOf(help.by);
-      if (help.kind === "hint") return make("section", { className: "help hint" }, badge(run, portrait, p.id, "A thought before you start"), make("p", {}, help.text));
-      return make("details", { className: "help", open: true }, make("summary", {}, `How ${p.first} would go about one like this`), badge(run, portrait, p.id), ...paragraphs(help.text), make("p", { className: "note" }, "It's about something else on purpose. Borrow the method."));
+      const [primer, hint] = [run.primer(key), run.hint(key)];
+      const by = hint && (hint.by === "ceo" ? run.boss : run.headOf(hint.by));
+      return [
+        primer && make("details", { className: "help primer", open: !primer.met }, make("summary", {}, `Primer: ${primer.title}`), make("dl", {}, [["What it is", primer.what], ["Why it matters", primer.why], ["Who does it", primer.who], ["Where it's learned", primer.learn]].flatMap(([name, text]) => [make("dt", {}, name), make("dd", {}, text)]))),
+        hint && make("section", { className: "help hint" }, badge(run, portrait, by.id, "A thought before you start"), make("p", {}, hint.text)),
+      ];
     }
 
     const quarterName = (n) => `year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;

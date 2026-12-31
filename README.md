@@ -82,7 +82,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/formula.js`, `src/sheet.js`, `src/sheets.js` | The spreadsheet inside the game: working out formulas, the grid, and tying it to a real Google Sheet |
 | `src/financescenes.js` | The screens for one-on-ones and incidents |
 | `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
-| `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
+| `src/mentoring.js`, `src/master.js` | The list of what to hand in, hints that fade as they're earned, and an excellent answer beside the player's |
+| `src/library/asks.js`, `src/library/primers.js` | What each assignment wants, said plainly, and a primer on the subject of each |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
 | `src/tells.js`, `src/routines.js`, `src/smalltalk.js` | The movements before the words, daily habits and what it means when they break, and small talk that remembers. Their lists are in `src/library/` |
 | `src/intent.js`, `src/waiting.js`, `src/interruptions.js`, `src/clashes.js`, `src/frictionpage.js` | The small frictions of a day: a boss who wasn't clear, a figure that somebody else has, a colleague who only wants a second, and two meetings at once. Their words are in `src/library/friction.js` |

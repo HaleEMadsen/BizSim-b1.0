@@ -33,7 +33,7 @@ const paperOf = (book, edits) => ({ grid: createCalc(book.sheets, edits).grid(bo
 test("every small job and every brief makes sense wherever it can come up", () => {
   const titles = new Set(JOBS.map((job) => job.title));
   for (const task of FINANCE_WORK) for (const { x, label } of places(task)) {
-    for (const part of ["brief", "ceo", "write", "example", "hint", "master"]) assert.ok(text(task[part], x) && !bad.test(text(task[part], x)), `${label}, ${part}: ${text(task[part], x)}`);
+    for (const part of ["brief", "ceo", "write", "hint", "master"]) assert.ok(text(task[part], x) && !bad.test(text(task[part], x)), `${label}, ${part}: ${text(task[part], x)}`);
     for (const row of text(task.table, x) ?? []) assert.ok(!bad.test(row.join("|")), `${label}: ${row}`);
     for (const [name, value] of task.calc ?? []) assert.ok(Number.isFinite(text(value, x)), `${label}: ${name}`);
     for (const term of task.teach) assert.ok(GLOSSARY[term], `${label}: no meaning for ${term}`);

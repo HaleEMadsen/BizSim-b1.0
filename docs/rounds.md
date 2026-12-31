@@ -62,8 +62,12 @@ questions. The board asks three, of which some were on the list.
   they seem to be about. An idea counts as missed under 60, by first-year standards. Three quarters later (two, if it's missed again) an assignment that turns
   on it takes the place of an ordinary one, from another subject if possible, and never more than one a quarter. Nothing says so until it's marked.
   Right twice, in different quarters, and it's settled. Story decisions and surprises count too, though they come when they come.
-- **Mentors who back off.** In a subject that's new, whoever knows it best works through an example about something else entirely. After a couple
-  of decent pieces it's a hint, and then nothing but a date. It goes by subject and by marks, not by the calendar, and poor work brings the notes back.
+- **What to hand in.** Under every note from the boss is a plain list of what to work out, choose and write. The page puts it together from the
+  assignment, and `src/library/asks.js` has the parts that need saying in words.
+- **A primer on the subject.** What it is, why it matters to somebody running a business, who does it, and where it's learned. Each finance job
+  has its own, and the rest go by the idea underneath. It's open the first time and folded up after that. They're in `src/library/primers.js`.
+- **Mentors who back off.** In a subject that's new, whoever knows it best adds a hint, until a few pieces have gone well. It goes by subject and
+  by marks, not by the calendar, and poor work brings the hints back.
 - **An excellent answer.** Once work is marked, a button has Claude write what an excellent apprentice would have handed in, with the same figures,
   and say where the two part. It's written once and kept.
 - **Harder marking.** From the second year, good written reasoning earns 3 points less each year, and 3 less for each promotion: an 85 in the first year is a 70
