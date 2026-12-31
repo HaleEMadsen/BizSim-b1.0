@@ -12,7 +12,7 @@
   // Which big piece may come in which quarter.
   const BIG = { 1: ["close", "cash13"], 2: ["variance", "cash13"], 3: ["invest", "value"], 4: ["plan"] };
 
-  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice }) {
+  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice, fewer = () => false }) {
     state.ones ??= []; // { k, m, status, words, moved }
     state.incidents ??= []; // { id, m, who, status, way }
     const { people } = crew;
@@ -43,6 +43,8 @@
       const draw = () => d.weighted(small.filter((t) => !known(t.id) && !t.first), (t) => fresh(t) * 0.45 ** (areas[t.area] || 0) * (t.concepts.some((id) => owed.includes(id)) ? 12 : 1));
       const next = [...small.filter((t) => t.first && !known(t.id))];
       const months = n === 1 ? [1, 1, 3] : n === 4 ? [first, first + 1] : [first, first + 1, first + 2];
+      // A presentation to get ready is a large job too.
+      if (n > 1 && fewer(n)) months.pop();
       for (const month of months) {
         const t = next.shift() ?? draw();
         if (!t) break;

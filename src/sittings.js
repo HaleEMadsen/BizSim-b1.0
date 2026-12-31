@@ -129,7 +129,6 @@
         effect("door");
         const s = sitdown.script();
         const { line, ask, ponder } = stage(run, `${boss.first}'s desk. Your review, year ${n / 4}`, [boss.id]);
-        root.querySelector(".seats").classList.add("desktop");
         await line(boss.id, s.open);
         await line(boss.id, s.ask, { wait: false });
         const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours" });

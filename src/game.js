@@ -3,6 +3,7 @@
 // themselves in staff.js.
 {
   const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind } = World;
+  const tells = createTells();
   const { rooms, cell: CELL, headCell: HEAD_CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
@@ -33,6 +34,8 @@
 
   // ---- the player
 
+  rooms.executive.uses.push(FIRST_FRAME);
+
   const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
   let roomId = "executive";
   let bumped = null; // who the player has just walked into
@@ -43,6 +46,7 @@
   const room = () => rooms[roomId];
 
   const sound = createSound();
+  const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
   const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter });
   let lastMail = 0; // the newest letter that has been announced
   // The player as colleagues see them: the same object throughout, so they can watch it.
@@ -53,10 +57,24 @@
   const store = createStore({ describe: aboutGame, onChange: () => offer() });
   let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
 
+  const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
+  const closeUps = new Map(); // the same looks, for when you're face to face
+  function closeUp(p) {
+    const key = `${p.id}/${p.name}`;
+    if (!closeUps.has(key)) closeUps.set(key, look(p));
+    return closeUps.get(key);
+  }
   /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
   function dress() {
-    const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
+    closeUps.clear();
     Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors, ...run.outsiders()].map(look)]));
+  }
+
+  const ORDINARY = ["executive", "lobby", "conference", "break", "cfo", "coo", "sales", "hr"];
+  /** The player has been here, and could find the way again. */
+  function noted(id) {
+    const seen = run?.state.visited;
+    if (seen && !seen.includes(id)) seen.push(id);
   }
 
   /** Start a career, or go on with a saved one. */
@@ -74,6 +92,11 @@
       enter("cfo");
     }
     if (saved) staff.warnings(saved.warnings);
+    staff.follow({ routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
+    // A game from before anybody kept count: they've been round the ordinary rooms by now.
+    run.state.visited ??= run.state.month > 1 ? ORDINARY.slice() : [];
+    noted(roomId);
+    boxes = null;
     lastMail = run.state.mail.at(-1)?.id ?? 0;
     for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
     dress();
@@ -99,7 +122,7 @@
   let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-  const usable = (use) => (use.info || FURNITURE[use.kind]) && !(use.sit && isTaken(use));
+  const usable = (use) => (use.info || FURNITURE[use.kind]) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
@@ -109,7 +132,7 @@
 
   function finish(use) {
     const { say: words, mug } = FURNITURE[use.kind];
-    say(words(use.kind === "printer" && staff.printer(roomId)));
+    say(words(use === FIRST_FRAME ? run.almanac.desk().first : use.kind === "printer" && staff.printer(roomId)));
     if (mug) player.mugUntil = clock + 60;
   }
 
@@ -218,6 +241,7 @@
     notebook.close();
     warroom.close();
     saves.close();
+    places.close();
     shrine.close();
     fired.hidden = false;
     run.dismissed = true;
@@ -234,6 +258,8 @@
 
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
   const chat = createChat({
+    tells,
+    onOver: (who, log) => run.wrote(who, log),
     staff: () => staff,
     player: () => you,
     launch: ({ person, ...rest }) =>
@@ -268,6 +294,8 @@
     const burning = run.buzz.burning(who);
     return () => ({
       talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
+      memories: run.smalltalk.memories(who), life: [...run.smalltalk.lines(who), ...run.routines.lines(who)],
+      remember: (text) => run.smalltalk.remember(who, text), raise: () => run.smalltalk.raise(who),
       voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
       standing: run.career.state.level ? `The ${run.ceo.job}'s former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? `The ${run.ceo.job}'s new apprentice, who has just started` : `The ${run.ceo.job}'s apprentice, ${months} months into the job`,
     });
@@ -289,6 +317,7 @@
     notebook.close();
     warroom.close();
     saves.close();
+    places.close();
     held = [];
     route = null;
     message.hidden = true;
@@ -331,7 +360,7 @@
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -354,7 +383,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onOne: (item) => sitWithBoss(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item) => toDesk(() => sitDown("work", `podium:${item.id}`)), onOne: (item) => sitWithBoss(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const warroom = createWarroom({
     panel: document.getElementById("warroom"), run: () => run, portrait, places: PLACES_HERE, whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
@@ -368,13 +397,79 @@
     panel: document.getElementById("saves"), button: document.getElementById("open-saves"), store,
     playing: () => Boolean(start.hidden && run?.state.month), game: snapshot, onAsk: () => openSaves(), flush: () => keep(),
     record: (extra) => {
-      if (extra) store.keep("career", (career = { seen: [...new Set([...career.seen, ...extra.seen])], runs: career.runs.length ? career.runs : extra.runs }));
+      if (extra) store.keep("career", (career = { ...career, seen: [...new Set([...career.seen, ...extra.seen])], runs: career.runs.length ? career.runs : extra.runs }));
       return career;
     },
     onOpen: () => { if (start.hidden) { clearAway(); shrine.close(); } },
     onClose: () => (start.hidden ? canvas.focus() : offer()),
     onPlay: away, onLeave: away, onChange: () => offer(),
   });
+  const places = createPlaces({
+    panel: document.getElementById("places"), rooms, visited: () => run.state.visited, here: () => roomId, go: goTo,
+    onOpen: () => { clearAway(); shrine.close(); }, onClose: () => canvas.focus(),
+  });
+  const LEG = 7; // seconds to walk through a room, for a clock that's running
+  let owing = 0; // time spent on the way, to be taken off that clock
+  /** Straight to a room they've been in. It takes as long as it would have, if anybody's counting. */
+  function goTo(id) {
+    if (change || id === roomId || !run.state.visited.includes(id)) return;
+    if (player.sitting) standUp();
+    task = null;
+    const legs = World.roomsBetween(rooms, roomId, id)?.length ?? 2;
+    const hurried = run.state.surprise && !run.state.surprise.over || run.crises.view();
+    const at = arrival(rooms[id], rooms[id].exits[0].to);
+    change = { to: id, t: 0, done: false, at: [at.x, at.y], face: at.face, then: () => {
+      if (!hurried) return;
+      owing += legs * LEG;
+      say(`The walk took ${legs * LEG} seconds. The clock didn't wait.`);
+    } };
+  }
+
+  let paused = false;
+  const pauseSign = document.getElementById("paused");
+  /** Everything stops: the office, the music's company, and any clock. */
+  function pause(on = !paused) {
+    if (paused === on || (on && (!start.hidden || !fired.hidden || !run?.state.month))) return;
+    paused = on;
+    held = [];
+    pauseSign.hidden = !on;
+    if (on) keep();
+  }
+
+  /** Whether the keys are for writing with just now. */
+  const typing = () => {
+    const at = document.activeElement;
+    return Boolean(at && (at.closest(".sheet") || at.isContentEditable || at.tagName === "TEXTAREA" || at.tagName === "SELECT" || (at.tagName === "INPUT" && !["checkbox", "radio", "button", "file"].includes(at.type))));
+  };
+  /** Whatever's open that can simply be shut, the latest first. */
+  const shuts = () => [places, saves, warroom, desk, notebook, shrine].find((panel) => panel.isOpen());
+  // Heard before anything else has a say, so that these work wherever the player is, unless they're writing.
+  addEventListener("keydown", (e) => {
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const stop = () => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    if (paused) {
+      if (!plain) return;
+      stop();
+      if (!e.repeat && ["KeyP", "Escape", "Enter", "NumpadEnter", "Space"].includes(e.code)) pause(false);
+      return;
+    }
+    if (!plain || e.repeat || typing()) return;
+    if (e.code === "KeyP" && start.hidden && fired.hidden && !scenes.isOpen()) {
+      stop();
+      pause(true);
+    } else if (e.code === "KeyX") {
+      const open = shuts();
+      if (open) open.close();
+      else if (reading) closePage();
+      else if (!scenes.isOpen()) message.hidden = true;
+      if (open || reading) stop();
+    }
+  }, true);
+  pauseSign.addEventListener("click", () => pause(false));
+
   /** Back to the title screen, with everything kept. */
   function away() {
     leaving = true;
@@ -394,6 +489,7 @@
     notebook.close();
     warroom.close();
     saves.close();
+    places.close();
     message.hidden = true;
   }
   function openNotebook() {
@@ -409,7 +505,7 @@
     notebook.open();
   }
 
-  const scenes = createScenes({ root: document.getElementById("scene"), portrait, effect: (kind) => sound.effect(kind) });
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind) });
 
   /** Into the room for a negotiation, and back to its page on the computer. */
   async function intoTalks(key, practice) {
@@ -436,6 +532,15 @@
     if (player.sitting) standUp();
     await scenes.chair(run, item, keep);
     canvas.focus();
+  }
+  /** In front of the heads of department, or of an empty room, and back to the page about it. */
+  async function present(item, how) {
+    const mine = run;
+    desk.close();
+    clearAway();
+    await scenes.present(run, item, { ...how, keep });
+    if (mine !== run) return;
+    sitDown("work", `podium:${item.id}`);
   }
   /** Something for the CEO's ears only. */
   async function privateWord() {
@@ -501,7 +606,9 @@
     const now = run.goOn();
     if (!now) return run.state.phase === "paused" ? rest() : theEnd();
     staff.newRound();
+    boxes = null;
     if (now.departures.length || now.joined) dress();
+    store.keep("career", (career = { ...career, read: Skim.save() }));
     await openMonth(now);
   }
 
@@ -541,7 +648,7 @@
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
       const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`)];
-      career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
+      career = { ...career, read: Skim.save(), seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
@@ -649,6 +756,7 @@
     chat.end();
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
+    noted(id);
     title.textContent = room().title;
     sound.enter(id);
     if (from) sound.effect("door");
@@ -675,7 +783,7 @@
     soundButton.setAttribute("aria-pressed", String(!muted));
   }
   function switchSound() {
-    sound.toggle();
+    if (sound.toggle()) speech.quiet();
     showSound();
   }
   soundButton.addEventListener("click", () => {
@@ -689,6 +797,10 @@
     if (scenes.isOpen()) return scenes.key(e);
     if (saves.isOpen()) {
       if (e.code === "Escape") saves.close();
+      return;
+    }
+    if (places.isOpen()) {
+      if (e.code === "Escape") places.close();
       return;
     }
     if (desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()) {
@@ -721,6 +833,12 @@
     if (e.code === "KeyK" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       openSaves();
+      return;
+    }
+    const panel = { KeyH: "keys", KeyF: "places" }[e.code];
+    if (panel && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !change) {
+      e.preventDefault();
+      places.open(panel);
       return;
     }
     const words = { KeyG: (you) => staff.greet(you), KeyE: excuseMe }[e.code];
@@ -786,7 +904,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen()), running, work: workWith, talk: talkOf });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -801,7 +919,8 @@
     const heard = staff.printer(roomId)?.takeSound();
     if (heard) sound.effect(heard);
     const disturbed = staff.takeInterruption();
-    const urgent = run.tick(dt);
+    const urgent = run.tick(dt + owing);
+    owing = 0;
     if (urgent === "starts") {
       sound.effect("hello");
       say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
@@ -850,7 +969,7 @@
       if (change.t >= FADE && !change.done) {
         change.done = true;
         enter(change.to, change.at ? undefined : roomId);
-        if (change.at) Object.assign(player, { x: change.at[0], y: change.at[1], face: "up" });
+        if (change.at) Object.assign(player, { x: change.at[0], y: change.at[1], face: change.face ?? "up" });
       }
       if (change.t >= FADE * 2) {
         const { then } = change;
@@ -1211,6 +1330,22 @@
     }));
   }
 
+  let boxes = null; // by room: where somebody's things are in a cardboard box this month
+  /** A box on each desk that has lately emptied: a newcomer's own, and those that nobody will fill. */
+  function boxesIn(id) {
+    if (!boxes) {
+      boxes = {};
+      const { cut, fresh } = run.almanac.empty();
+      const spot = ({ pose, x, y, z }) => (pose === "right" ? { x: x + 27, y: y + 22, z: z + 17.6 } : pose === "left" ? { x: x - 18, y: y + 22, z: z + 17.6 } : { x: x + 24, y: y + 21, z: z + 1.6 });
+      const put = (at, seat) => (boxes[at] ??= []).push(spot(seat));
+      for (const p of staff.people) if (fresh.includes(p.who.id) && p.home.seat.role !== "receptionist") put(p.home.room, p.home.seat);
+      const taken = new Set(staff.people.map((p) => p.home.seat));
+      const bare = Object.entries(rooms).flatMap(([at, { seats, uses }]) => seats.filter((seat) => !taken.has(seat) && !uses.some((use) => mine(use) && use.area[0] === seat.area[0] && use.area[1] === seat.area[1])).map((seat) => [at, seat]));
+      for (const [at, seat] of createDice(createRandom(seedFrom(run.seed, "bare"))).shuffle(bare).slice(0, Math.ceil(cut / 3))) put(at, seat);
+    }
+    return boxes[id] ?? [];
+  }
+
   /** Things on the floor and in the air, and the cake when there is one. */
   function looseParts() {
     const here = (thing) => (thing.room ?? thing.from.room) === roomId;
@@ -1219,7 +1354,7 @@
     }));
     for (const { x, y, kind, age } of staff.puffs.filter(here)) {
       const draw = () => {
-        const colour = kind === "gas" ? "148, 184, 118" : "243, 233, 205";
+        const colour = { gas: "148, 184, 118", smoke: "141, 132, 120", fish: "169, 195, 192" }[kind] ?? "243, 233, 205";
         ctx.fillStyle = `rgba(${colour}, ${0.6 * (1 - age / 2.5)})`;
         for (const [dx, dy, size] of [[-4, 0, 4], [1, -3, 5], [5, 1, 3]])
           ctx.fillRect(Math.round(x + dx * (1 + age / 2)), Math.round(y - 12 + dy - age * 5), size, size);
@@ -1471,7 +1606,8 @@
       ...inUseParts(),
       ...deskParts(),
       ...looseParts(),
-      ...sceneryParts(ctx, room(), clock, staff.printer(roomId)),
+      ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
+      ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
       ...boardParts(ctx, room(), company),
       ...room().fronts.map((f, n) => {
         const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
@@ -1502,14 +1638,14 @@
       return;
     }
     if (!run) return requestAnimationFrame(frame);
-    if (fired.hidden && !scenes.isOpen()) update(dt);
+    if (fired.hidden && !scenes.isOpen() && !paused) update(dt);
     notebook.update();
     warroom.update();
     shrine.update();
     saves.update();
     draw();
     const [x, y] = headOfPartner;
-    chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
+    if (!paused) chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
     requestAnimationFrame(frame);
   }
 
@@ -1528,6 +1664,7 @@
   });
   const loaded = store.load().then((record) => {
     if (record) career = record;
+    Skim.load(career.read);
     offer();
   });
   /** Say on the title screen what there is to go on with. */

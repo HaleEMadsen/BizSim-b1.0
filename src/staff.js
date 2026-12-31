@@ -109,6 +109,10 @@
     const tosses = []; // paper balls in the air
     const oddities = {}; // how often each has happened
     const notices = []; // things the player should see that don't end a conversation
+    // What the month brings, from run.js: who has which routine, and whose birthday it is.
+    let almanac = { routine: () => null, birthday: () => null, holiday: () => false };
+    const rituals = new Map(); // seconds until each next does what they always do
+    let feted = false; // whether this month's cake has been cut
 
     function newcomer(id, seat, who) {
       return {
@@ -225,6 +229,31 @@
       if (roll < 0.66) return rest(who, "break", BREAKS);
       if (roll < 0.82) return rest(who, "break", RESTFUL);
       return rest(who, "lobby", RESTFUL);
+    }
+
+    // ---- the same thing every day: see routines.js
+
+    function runRoutines(dt) {
+      for (const p of people) {
+        const routine = almanac.routine(p.who);
+        if (!routine) continue;
+        const [step] = p.plan;
+        if (routine.puff && step?.ritual && step.there && !p.moving && (p.nextPuff = (p.nextPuff ?? 2) - dt) <= 0) {
+          puff(p, routine.puff);
+          p.nextPuff = routine.puff === "smoke" ? between(3, 6) : between(14, 25);
+        }
+        if (!rituals.has(p)) rituals.set(p, between(...(routine.first ?? [20, routine.every[1]])));
+        const left = rituals.get(p) - dt;
+        rituals.set(p, left);
+        if (left > 0) continue;
+        const [room, kinds] = routine.at;
+        const free = atDesk(p) && !p.talk && !p.nap && !p.chatting && !keptIn(p.home.room) && awayFrom(p.home.room) < MOST_AWAY_PER_ROOM &&
+          people.filter((q) => q.plan.length && !inMeeting(q)).length < MOST_AWAY;
+        const errand = free && routine.how !== "skip" && useSomething(room ?? p.home.room, kinds, between(...routine.stay));
+        if (!errand && routine.how !== "skip") rituals.set(p, 6); // busy now, but they'll get there
+        else rituals.set(p, between(...routine.every) * (routine.how === "more" ? 0.4 : 1));
+        if (errand) send(p, { ...errand, ritual: routine.id });
+      }
     }
 
     /** A break, which some stretch and others cut short. */
@@ -749,7 +778,8 @@
 
     function updateGaze(p, dt) {
       p.head = null;
-      if (!p.gaze) return;
+      if (p.lookAside > 0) p.lookAside -= dt;
+      if (!p.gaze || p.lookAside > 0) return;
       p.gaze.seconds -= dt;
       const { at } = p.gaze;
       const gone = at.room !== p.room || Math.hypot(at.x - p.x, at.y - p.y) > 220;
@@ -978,6 +1008,9 @@
     })();
 
     function throwParty() {
+      const holiday = !feted && almanac.holiday();
+      const guest = feted || holiday ? null : people.find((p) => p.who === almanac.birthday());
+      const most = holiday ? 11 : 6;
       const spots = [];
       for (let n = 0; n < 16; n++) {
         const angle = (n / 16) * Math.PI * 2;
@@ -989,12 +1022,18 @@
       const guests = [];
       const coming = (dept) => guests.filter((p) => p.home.room === dept).length;
       const free = people.filter((p) => atDesk(p) && !p.talk && !STAY_PUT.includes(p.home.seat.role));
-      while (free.length && guests.length < Math.min(6, spots.length)) {
+      if (guest && free.includes(guest)) guests.push(...free.splice(free.indexOf(guest), 1));
+      while (free.length && guests.length < Math.min(most, spots.length)) {
         const [p] = free.splice(Math.floor(random() * free.length), 1);
-        if (coming(p.home.room) < 2) guests.push(p);
+        if (coming(p.home.room) < (holiday ? 4 : 2)) guests.push(p);
       }
       if (guests.length < 4) return;
-      party = { guests, clock: 0, length: 0, next: 0, speaker: null, over: false };
+      const honours = guests.includes(guest) ? guest.who : null;
+      party = { guests, clock: 0, length: 0, next: 0, speaker: null, over: false, holiday, honours };
+      if (holiday || honours) {
+        feted = true;
+        notices.push({ kind: holiday ? "holiday" : "birthday", who: honours ?? guests[0].who });
+      }
       guests.forEach((who, n) => {
         send(who, {
           room: "break", thing: { area: table }, stop: spots[n], party, leave: between(0, 12),
@@ -1012,7 +1051,7 @@
       const here = party.guests.filter((p) => p.plan[0]?.party === party && p.plan[0].there);
       if (!party.length) {
         if (here.length === party.guests.length || party.clock > 90)
-          party.length = party.clock + between(45, 80);
+          party.length = party.clock + between(45, 80) * (party.holiday ? 2 : 1);
         return;
       }
       if (party.clock > party.length || !here.length) {
@@ -2159,6 +2198,7 @@
         fidget(who, dt);
         updateGaze(who, dt);
       }
+      runRoutines(dt);
       passing();
       noticePlayer(player, dt);
       runMeeting(dt, player);
@@ -2181,6 +2221,10 @@
     function newRound() {
       crew.newRound();
       desks.newPeriod();
+      rituals.clear();
+      feted = false;
+      // If there's something to celebrate, it's early in the month: nobody can wait for cake.
+      if (almanac.holiday() || almanac.birthday()) nextParty = Math.min(nextParty, between(50, 150));
     }
 
     // ---- what the drawing needs to know
@@ -2213,6 +2257,12 @@
        endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
+      /** Hear from run.js what the month brings. */
+      follow: (source) => {
+        almanac = { ...almanac, ...source };
+        if (almanac.holiday() || almanac.birthday()) nextParty = Math.min(nextParty, between(60, 160));
+      },
+      celebrating: () => party && (party.holiday || party.honours) ? party : null,
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),
       chessTurn: () => chess.turn,
       inRoom: (id) => people.filter((p) => p.room === id),

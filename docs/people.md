@@ -403,3 +403,17 @@ the first thing they pass on when they gossip, with a bigger pull on the listene
 ## 10. Not built yet
 
 Rounds, promotions, scandals, and anything the player can do about any of it.
+
+## Small signs, and how far to trust them
+
+Before they speak, people sometimes do something: look at the clock, smile, put a pen down. About
+half the time nothing shows. Of what does, nearly a third is only habit, the agreeable hide what
+they feel, and nobody repeats one of their last four. So a sigh leans one way and proves nothing.
+
+About one in three has a routine: first at the coffee, a smoke by the door, fish in the microwave.
+In any month there's roughly a one in sixteen chance that it breaks for no reason that matters.
+For somebody in one of the office's plots it's about one in two. Nobody points it out.
+
+What each remembers of you is at most eight short notes. Claude is shown the latest six, which adds
+about a hundred words to a conversation. The full transcripts are on the person's page in the
+computer, for the player alone. They go when the person leaves.

@@ -319,7 +319,7 @@
       menu.replaceChildren(
         make("h2", { textContent: "You’re hired" }),
         make("p", { textContent: `${chosen.role === "cfo" ? "You are a Finance Associate, and the CFO’s new apprentice. Go at your own pace: there’s one large piece of work each quarter, and it can take an hour or two. The first year is built, and your job is kept for the rest." : "You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour."}${earlier ? " The job you have now is kept, under Saved games." : ""}` }),
-        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, C starts a chat, E begs pardon. O asks the Oracle how you did. K saves a moment you can come back to. Your work is on the computer at your desk." }),
+        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Enter uses things. C starts a chat, and J opens your notebook. Your work is on the computer at your desk. H lists the other keys whenever you want them, and X closes whatever’s open." }),
         go, back,
       );
       go.focus();

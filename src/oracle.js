@@ -66,7 +66,7 @@ ${m.by} replied: ${JSON.stringify(m.reaction)}`;
     const { talks } = item;
     const { env, sit, result: r, prep } = talks;
     const kase = caseOf(item.id);
-    const deal = (d) => (d ? talkParts.describe(kase, env, d) : "none");
+    const deal = (d) => (d ? tableParts.describe(kase, env, d) : "none");
     const lines = sit.lines.map((l, n) => `${n + 1}. ${l.by === "you" ? "PLAYER" : "THEM"}: ${l.text ? JSON.stringify(l.text) : l.took ? "(took what was on the table)" : l.left ? "(got up and left)" : "(no words)"}${l.by === "you" && l.offer && !l.took ? ` [OFFER: ${deal(l.offer)}${l.final ? ", called final" : ""}]` : ""}${l.ask ? ` [now asking: ${deal(l.ask)}]` : ""}${l.face && l.face !== "calm" ? ` [looked ${l.face}]` : ""}`);
     const own = kase.own ? "The player was asking the CEO for better pay after a promotion. What the letter said is the least they'd get." : `The CEO's limit, counting the cost of anything thrown in: ${figureOf(env.limit)}.`;
     return `A NEGOTIATION${item.practice ? " (a rehearsal; nothing hung on it)" : ""}: "${item.title}", with ${talks.who.name}, ${talks.who.title}${talks.firm ? ` of ${talks.firm}` : ""}. The figure: ${kase.term}. The player wants it ${env.side > 0 ? "HIGH" : "LOW"}.

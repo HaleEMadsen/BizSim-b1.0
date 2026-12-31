@@ -33,13 +33,16 @@
         box.replaceChildren(...(sent.length ? sent.map((x) => make("li", {}, make("details", {}, make("summary", {}, make("b", {}, `To: ${x.to}`), make("span", {}, make("em", {}, x.subject), ` ${plain(x.text)}`), make("small", {}, run.ledger.nameOf(x.m).replace(/^(\w{3})\w*/, "$1"))), ...paragraphs(x.text)))) : [make("li", { className: "none" }, EMPTY.sent)]));
         return;
       }
-      // A search looks everywhere but the bin.
+      // A search looks at every message but those in the bin.
       const found = wanted ? run.state.mail.filter((item) => item.folder !== "bin" && `${nameOf(item)} ${item.subject} ${item.text}`.toLowerCase().includes(wanted)) : run.inbox.list(folder);
-      box.replaceChildren(...(found.length ? found.slice().reverse().map((item) => {
+      // What people said and what the player wrote down can be looked for here too.
+      const rest = wanted.length > 1 ? searchPapers(run, wanted).filter((x) => x.open[0] !== "post") : [];
+      const others = rest.map((x) => make("li", {}, make("i", { className: "star" }), make("button", { type: "button", className: "open", onclick: () => show(...x.open) }, make("b", {}, x.from), make("span", {}, make("em", {}, x.title), ` ${plain(x.bit)}`), make("small", {}, run.ledger.nameOf(Math.max(1, x.m)).replace(/^(\w{3})\w*/, "$1")))));
+      box.replaceChildren(...(found.length || others.length ? [...found.slice().reverse().map((item) => {
         const state = stateOf(item);
         return make("li", { className: item.read ? "" : "new" }, star(item, () => rows(box)), make("button", { type: "button", className: "open", onclick: () => show("post", item.id) },
           make("b", {}, nameOf(item)), make("span", {}, make("em", {}, item.subject), ` ${plain(item.text)}`), state && make("i", { className: state === "Done" ? "done" : "" }, state), make("small", {}, dateOf(item))));
-      }) : [make("li", { className: "none" }, wanted ? "Nothing with those words in it." : EMPTY[folder])]));
+      }), ...others] : [make("li", { className: "none" }, wanted ? "Nothing with those words in it. People can only find what they were told or wrote down." : EMPTY[folder])]));
     }
 
     function list() {
@@ -52,7 +55,7 @@
         all.hidden = Boolean(search) || count(folder) < 2;
         rows(box);
       };
-      const field = make("input", { type: "search", placeholder: "Search your post", "aria-label": "Search your post", value: search, oninput: (e) => { search = e.target.value; fill(); } });
+      const field = make("input", { type: "search", placeholder: "Search your post, your notes and what you've been told", "aria-label": "Search your post, your notes and what you've been told", value: search, oninput: (e) => { search = e.target.value; fill(); } });
       put(make("div", { className: "mailbar" }, make("h2", {}, "Inbox"), field), tabs, all, box);
       fill();
     }

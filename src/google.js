@@ -4,7 +4,8 @@
 // ready() is false, and the game shows its own copies.
 {
   const FOLDER = "BizSim Game Files";
-  const KIND = { folder: "application/vnd.google-apps.folder", excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", html: "text/html" };
+  const KIND = { folder: "application/vnd.google-apps.folder", excel: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", html: "text/html",
+    slides: "application/vnd.google-apps.presentation", powerpoint: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf" };
   const TROUBLE = {
     needs_reauth: "Google has signed you out. Reconnect Google Drive in your Claude settings, then try again.",
     server_not_connected: "Your Claude account isn't connected to Google. Add Google Drive and Google Sheets under Connectors in your Claude settings, then try again.",
@@ -13,7 +14,7 @@
     blocked_by_policy: "Your Claude settings don't allow the game to use Google.",
     approval_required: "Google wasn't used, because you didn't say yes to it.",
     consent_required: "Google wasn't used, because you didn't say yes to it.",
-    response_too_large: "That file is too big for the game to read. Make a smaller tab with only what matters.",
+    response_too_large: "That file is too big for the game to read. Send less of it, or save it from Google as a PDF and choose that instead.",
     rate_limited: "Google asks for a minute's rest. Try again shortly.",
     absent: "Google files only work in the version of the game on claude.ai.",
   };
@@ -38,6 +39,24 @@
     }
     return data?.content && !Array.isArray(data.content) ? data.content : data;
   }
+  /** The bytes in what a tool gave back: a file comes wrapped in one of several ways. */
+  function bytesIn(result) {
+    const parts = [result?.payload, result?.structuredContent, ...(Array.isArray(result?.content) ? result.content : [])];
+    for (let part of parts) {
+      part = part?.resource ?? part;
+      const text = typeof part === "string" ? part : part?.text;
+      if (typeof text === "string" && text.trim().startsWith("{")) {
+        try {
+          part = JSON.parse(text);
+        } catch {
+          // Not that, then.
+        }
+      }
+      const data = part?.blob ?? part?.content ?? part?.data;
+      if (typeof data === "string" && /^[\w+/=\s-]{40,}$/.test(data.slice(0, 200))) return Uint8Array.from(atob(data.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    }
+    return null;
+  }
   const failure = (code, more = "") => Object.assign(new Error(TROUBLE[code] ?? `Google didn't manage it${more ? ` (${more})` : ""}. Try again in a moment.`), { code });
 
   const tabName = (tab) => `'${tab.replace(/'/g, "''")}'`;
@@ -48,7 +67,7 @@
     let folder = null;
 
     const reach = () => (tools ??= Promise.resolve().then(connect).then((mcp) => mcp ?? null, () => null));
-    async function call(server, name, input) {
+    async function call(server, name, input, open = unwrap) {
       const mcp = await reach();
       if (!mcp) throw failure("absent");
       let result;
@@ -58,7 +77,7 @@
         throw failure(error?.code ?? "error", String(error?.message ?? "").slice(0, 120));
       }
       if (result?.isError) throw failure("tool_error", String(unwrap(result)?.text ?? "").slice(0, 120));
-      return unwrap(result);
+      return open(result);
     }
 
     /** The one folder: found by name, or made. */
@@ -89,6 +108,22 @@
       async doc(page) {
         const id = await create(page.title, { textContent: documentHtml(page), contentMimeType: KIND.html });
         return { id, title: page.title, kind: "doc", url: `https://docs.google.com/document/d/${id}/edit` };
+      },
+      /** An empty deck for the player to fill. */
+      async slides(title) {
+        const id = await create(title, { contentMimeType: KIND.slides });
+        return { id, title, kind: "slides", url: `https://docs.google.com/presentation/d/${id}/edit` };
+      },
+      /** The player's own PowerPoint or PDF. PowerPoint becomes Google Slides, and can be edited there. */
+      async deck(title, bytes, pdf) {
+        const id = await create(title, { base64Content: base64(bytes), contentMimeType: pdf ? KIND.pdf : KIND.powerpoint, ...(pdf ? { disableConversionToGoogleType: true } : {}) });
+        return { id, title, kind: pdf ? "pdf" : "slides", url: pdf ? `https://drive.google.com/file/d/${id}/view` : `https://docs.google.com/presentation/d/${id}/edit` };
+      },
+      /** A deck as it stands now, as the bytes of a PDF. */
+      async pages(file) {
+        const bytes = await call("Google Drive", "download_file_content", { fileId: file.id, ...(file.kind === "slides" ? { exportMimeType: KIND.pdf } : {}) }, bytesIn);
+        if (!bytes) throw failure("error", "the file came back empty");
+        return bytes;
       },
       /** One tab as a grid of { v, f, t }: the number or words in a cell, its formula, and how it looks. */
       async readSheet(id, tab) {
@@ -135,5 +170,5 @@
     return { v, t, ...(formula ? { f: formula } : {}) };
   }
 
-  Object.assign(globalThis, { createGoogle, cellOf });
+  Object.assign(globalThis, { createGoogle, cellOf, googleParts: { bytesIn } });
 }

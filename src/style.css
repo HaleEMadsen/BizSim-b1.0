@@ -1590,27 +1590,95 @@ legend {
   background: #452a1f;
 }
 .wall {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  position: relative;
   min-height: 0;
-  padding-top: 12px;
-  background: repeating-linear-gradient(#5b3a29 0 26px, #4d2f23 26px 28px);
-  text-align: center;
+  background: #452a1f;
 }
 #scene .wall .over {
-  max-width: none;
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 14px;
+  max-width: calc(100% - 150px);
+  padding: 2px 10px;
+  background: #2e1d17;
   color: #eccf7c;
 }
 .wall .speaker {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
-.wall .face {
-  height: min(100%, 420px);
+.room {
+  display: block;
+  image-rendering: pixelated;
+}
+.slide {
+  position: absolute;
+  background: #fff;
+}
+.slide > * {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  object-position: bottom;
+}
+.voicebox {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 14px;
+  color: #f3e9cd;
+  text-align: right;
+}
+.voicebox summary {
+  display: inline-block;
+  padding: 2px 10px;
+  background: #2e1d17;
+  cursor: pointer;
+}
+.voicebox > div {
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100vw - 28px));
+  margin-top: 4px;
+  padding: 12px;
+  border: 3px solid #7a4d33;
+  background: #f3e9cd;
+  color: #2e1d17;
+  font-size: 18px;
+  text-align: left;
+}
+.voicebox > div > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+}
+.voicebox > div span {
+  grid-column: 1 / -1;
+}
+.voicebox select {
+  min-width: 0;
+}
+.mic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.mic[hidden] {
+  display: none;
+}
+#scene .talk.on {
+  background: #84412c;
+  color: #f3e9cd;
+}
+.speech .hint,
+.speech .trouble {
+  font-size: 18px;
+  color: #6b422d;
 }
 .pondering {
   animation: ponder 1.6s steps(2) infinite;
@@ -1619,22 +1687,6 @@ legend {
   50% {
     transform: translateY(6px) rotate(-2deg);
   }
-}
-.seats {
-  display: flex;
-  gap: clamp(8px, 4vw, 48px);
-  justify-content: center;
-  height: 62px;
-  overflow: hidden;
-  border-top: 6px solid #8c6424;
-  background: #7a4d33;
-}
-.seats .face {
-  width: 60px;
-  height: auto;
-  object-fit: cover;
-  object-position: top;
-  filter: brightness(0.75);
 }
 .speech {
   min-height: 196px;
@@ -1976,9 +2028,6 @@ legend {
   min-height: 0;
   font-size: 24px;
 }
-.seats:empty {
-  height: 12px;
-}
 #scene .offer .extras {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -2083,9 +2132,6 @@ legend {
 }
 
 /* ---- meetings the player runs, the CEO's desk, and the player's own rules */
-.wall {
-  position: relative;
-}
 .agenda {
   position: absolute;
   top: 44px;
@@ -2157,22 +2203,23 @@ legend {
   flex: 1;
   min-width: 0;
 }
-.seats.desktop {
-  height: 40px;
-  border-top-width: 10px;
-}
 @media (max-width: 760px) {
   .wall:has(.agenda) {
-    grid-template-rows: auto auto minmax(0, 1fr);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-top: 44px;
+  }
+  .wall:has(.agenda) .speaker {
+    position: relative;
   }
   .agenda {
     position: static;
-    grid-row: 2;
+    grid-row: 1;
     width: auto;
     margin: 0 10px;
-    max-height: 26vh;
+    max-height: 22vh;
   }
-  }
+}
 /* ---- a crisis: the file with everything in it */
 #warroom {
   width: min(620px, calc(100% - 20px));
@@ -2265,6 +2312,51 @@ legend {
 }
 #scene .private textarea {
   margin-top: 8px;
+}
+/* ---- presentations: the page on the computer, and the front of the room */
+.deck .slides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px 14px;
+  margin: 12px 0 0;
+  padding-left: 22px;
+}
+.slides canvas {
+  display: block;
+  width: 100%;
+  border: 2px solid #7a4d33;
+}
+.floor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.floor .clock {
+  font-size: 26px;
+}
+.floor .clock.near {
+  color: #8f4a30;
+}
+.floor .clock.late {
+  padding: 0 6px;
+  background: #84412c;
+  color: #f3e9cd;
+}
+#scene .speech .cue {
+  margin: 0 0 10px;
+  padding: 6px 12px;
+  border: 2px solid #b89a6a;
+  background: #fff8e2;
+  font-size: 19px;
+  white-space: pre-line;
+}
+.meeting.room-talk .wall .over {
+  display: none;
+}
+#scene.meeting.room-talk .words {
+  min-height: 1.1em;
+  font-size: 22px;
 }
 
 /* ---- the spreadsheet in finance work, and what goes round it */
@@ -2555,9 +2647,218 @@ legend {
 #start .shelf {
   flex: 0 1 auto;
 }
+#scene .speech .words {
+  margin-bottom: 8px;
+}
+.room-talk .speech {
+  min-height: min(290px, 42vh);
+}
+#scene .voicebox {
+  margin: 0;
+}
+#scene .mic {
+  margin-top: 8px;
+}
 
 .quill > .link {
   align-self: flex-start;
+}
+
+/* ---- everyday life: small movements, help, pause, places, and the short version of a mark */
+#chat .tell {
+  margin: 0 0 4px;
+  color: #7a4d33;
+  font-style: italic;
+}
+#chat .words.held {
+  visibility: hidden;
+}
+#places {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(420px, calc(100% - 20px));
+  max-height: calc(100% - 20px);
+  padding: 14px 18px;
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 3px solid #7a4d33;
+  outline: 3px solid #2e1d17;
+  background: #f3e9cd;
+  color: #2e1d17;
+  font: 22px/1.2 VT323, "Courier New", monospace;
+}
+#places header {
+  display: flex;
+  position: static;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+#places h2 {
+  margin: 0;
+  font: 600 26px/1.15 "Pixelify Sans", monospace;
+}
+#places button {
+  min-height: 40px;
+  padding: 4px 14px;
+  border-color: #2e1d17;
+  background: #38543c;
+  color: #f3e9cd;
+  font: inherit;
+}
+#places button.close {
+  min-height: 36px;
+  padding: 0 12px;
+  background: #84412c;
+}
+#places button:hover:not(:disabled) {
+  background: #4f7150;
+}
+#places button:focus-visible {
+  outline: 3px solid #c79a3e;
+  outline-offset: 1px;
+}
+#places button:disabled {
+  background: #cdb78e;
+  color: #5b3a29;
+  cursor: default;
+}
+#places .rooms {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+#places .rooms button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+}
+#places dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0 0;
+}
+#places dl.keys {
+  grid-template-columns: auto 1fr auto 1fr;
+}
+#places:has(.keys) {
+  width: min(660px, calc(100% - 20px));
+}
+@media (max-width: 620px) {
+  #places dl.keys {
+    grid-template-columns: auto 1fr;
+  }
+}
+#places dd {
+  margin: 0;
+}
+#places kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 6px;
+  border: 2px solid #2e1d17;
+  background: #eccf7c;
+  color: #2e1d17;
+  font: inherit;
+  text-align: center;
+}
+#places .note {
+  margin: 12px 0 0;
+  color: #5b3a29;
+  font-size: 19px;
+}
+#paused {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  background: rgba(46, 29, 23, 0.72);
+  color: #f3e9cd;
+  font: 22px/1.2 VT323, "Courier New", monospace;
+  cursor: pointer;
+}
+#paused[hidden] {
+  display: none;
+}
+#paused b {
+  font: 600 44px/1.1 "Pixelify Sans", monospace;
+}
+.two {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  max-width: 72ch;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 2px solid #7a4d33;
+  background: #fff8e2;
+}
+.two dt {
+  font-family: "Pixelify Sans", monospace;
+  font-weight: 600;
+}
+.two dt:first-of-type {
+  color: #31543f;
+}
+.two dt:last-of-type {
+  color: #84412c;
+}
+.two dd {
+  margin: 0;
+}
+#desk .rest {
+  margin-top: 18px;
+}
+#desk .rest > summary,
+#desk .spoken summary {
+  color: #7a4d33;
+  cursor: pointer;
+  text-decoration: underline;
+}
+#desk .spoken details {
+  margin-top: 8px;
+}
+#desk .spoken .mine {
+  color: #31543f;
+}
+#desk .list li p {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 19px;
+  text-align: left;
+}
+.quill .threads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.quill .threads select {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 420px;
+}
+#desk .quill .threads button {
+  min-height: 40px;
+}
+#desk .quill .threads .sure {
+  background: #84412c;
+}
+#scene .skip {
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 0 14px;
+  justify-self: end;
 }
 
 /* ---- the inbox */
