@@ -4,7 +4,7 @@
 // anybody is like underneath, or what they privately think of you. Without Claude it goes by rule.
 // Once a run is over that no longer holds: then it's given the lot, and may say all of it.
 {
-  const MODEL = { model: "claude-sonnet-5-6", modelTier: "default", effort: "low", cache: false };
+  const MODEL = { model: "claude-sonnet-5-6", modelTier: "default", effort: "medium", cache: false };
   const SAID = {
     absent: "The mist won't clear: the Oracle can only say the obvious here. The rest needs the version of BizSim on claude.ai.",
     not_granted: "You haven't let the game use Claude, so the Oracle can only say the obvious.",
@@ -14,6 +14,8 @@
 Your voice: a worldly old adviser who has watched offices, courts and barracks for a long time. Dry, direct, on the player's side. A realist about rank, pride, face, favours and self-interest, and respectful of good manners, patience and keeping one's word. No mysticism beyond a light touch, no jargon, no flattery, no scolding for its own sake.
 What you can perceive: the words spoken, tone, faces, who was busy, who walked off, and the setting. You do NOT know anyone's character, private opinion, feelings beyond what showed, or any score. Never claim to. Say "it looked as if" when you infer. If the evidence is thin, say so.
 Rules of judgement:
+- Read the situation, not only the manners. Ask what the other person wanted from it, what was at stake for them and for the player, what it connects to (their open work, their post, earlier talks, the company's month), and what is likely to happen next. When somebody owns up to a mistake, complains, asks a favour or passes something on, say what kind of moment that is, what a good manager does with it (hear it out, find out what's exposed and who else must know, don't punish the telling, don't take it over, don't promise what can't be kept) and what the player should do now, with the words to use.
+- Be specific to these people and this month. If you're inferring, say so. Never invent an event, a figure or a quotation.
 - Point to the exact words or moment you mean. "She gave you three short answers and you kept going" is useful. "Communicate better" is not.
 - Always give the reason behind it: what it probably signalled to the other person and why people react that way, so the lesson carries over to other situations.
 - If something was fine, say so. Don't invent faults. If something was offensive or creepy, say it plainly and say how to repair it.
@@ -29,9 +31,41 @@ Rules of judgement:
   function retell(entry) {
     const who = entry.who ? `${entry.who.name} (${entry.who.title})` : "";
     const words = entry.lines.map((line) => `${line.by === "you" ? "PLAYER" : (line.name || entry.who.name.split(" ")[0]).toUpperCase()}: ${JSON.stringify(line.text)}${line.face ? ` [with ${line.face}]` : ""}`);
-    return [entry.kind === "refused" ? `The player tried to talk to ${who} and was turned away.` : entry.lines.length ? `${entry.title ? `${entry.title}. Several people were there` : `A conversation with ${who}`}${entry.room ? ` in ${entry.room}` : ""}.` : "Something that happened in the office.",
+    const room = entry.room ? ` ${entry.room.startsWith("at ") ? "" : "in "}${entry.room}` : "";
+    const head = entry.kind === "refused" ? `The player tried to talk to ${who} and was turned away.`
+      : entry.title ? `${entry.title}${entry.solo ? "" : ". Several people were there"}${room}.`
+      : entry.lines.length ? `A conversation with ${who}${room}.` : "Something that happened in the office.";
+    return [head,
       ...entry.seen.map((text) => `- ${aloof(text)}`), ...words].join("\n");
   }
+
+  /** What else is going on, as far as the player could know it: the month, their work, their post and lately. */
+  function around(run) {
+    const state = run?.state;
+    if (!state?.month) return "";
+    const nameOf = (m) => run.ledger.nameOf(Math.max(1, m));
+    const open = (run.open?.() ?? []).map((w) => `- "${w.title}", due ${nameOf(w.due)}${w.notes?.length ? `, having asked ${w.notes.map((n) => n.name).join(", ")}` : ", nobody asked yet"}`);
+    const owing = (run.unfinished?.() ?? []).map((item) => item.title);
+    const mail = (state.mail ?? []).filter((item) => !["noise", "chatter"].includes(item.kind) && (run.inbox?.folderOf(item) ?? "inbox") === "inbox").slice(-14)
+      .map((item) => `- ${nameOf(item.m)}, from ${item.by ?? run.person?.(item.from)?.name ?? "the company"}: "${item.subject}"${item.read ? "" : " (not opened yet)"}. ${clip(item.text, 280)}`);
+    const lately = (run.journal?.entries ?? []).slice(-14).map((entry) => `${nameOf(entry.m)}: ${clip(retell(entry), 700)}`);
+    const meetings = (state.meetings ?? []).slice(-3).map((m) => clip(retellMeeting(m), 500));
+    const done = (run.finished?.() ?? []).filter((w) => w.result).slice(-6).map((w) => `- "${w.title}": ${Math.round(w.result.score)}/100. ${clip(w.result.reaction ?? w.result.written?.remark ?? "", 200)}`);
+    const list = (head, items) => (items.length ? `${head}\n${items.join("\n")}` : null);
+    return [
+      `It is ${nameOf(state.month)}.${run.career?.title ? ` The player is ${run.career.title()}.` : ""} ${run.situation?.() ?? ""}`,
+      list("WORK ON THEIR DESK", open),
+      owing.length ? `STILL WAITING ON THEM: ${owing.join("; ")}` : null,
+      list("THEIR RECENT MARKS", done),
+      list("RECENT MAIL", mail),
+      list("LATELY, THE LATEST LAST", lately),
+      list("LATELY IN MEETINGS", meetings),
+    ].filter(Boolean).join("\n\n").slice(-24000);
+  }
+  const context = (run) => {
+    const text = around(run);
+    return text ? `\n\nWHAT ELSE IS GOING ON (background: use it where it bears on the matter, and don't recite it)\n${text}` : "";
+  };
 
   /** A finished piece of work: what was asked, how they went about it, and how it was received. */
   /** In the finance career the player works for the CFO. */
@@ -260,12 +294,12 @@ How to answer:
   }
 
   const SHAPE = `Answer with one line of JSON and nothing else:
-{"verdict": "one or two sentences: how it went, all in all", "good": [{"what": "something they did well, pointing at the moment", "why": "why it worked"}], "awkward": [{"what": "something weird, awkward, weak or harmful, pointing at the moment", "why": "how it probably came across, and why people react that way", "instead": "exactly what to do or say instead"}], "lesson": "the one general rule to carry away, with its reason"}
-At most 3 in each list, and an empty list where there is nothing honest to put. Each string under 45 words.`;
+{"verdict": "one or two sentences: how it went, all in all", "reading": "what was really going on: what they wanted, what was at stake, how it connects to the rest", "next": "what to do about it now or soon, with the words to say where that helps; empty if nothing is called for", "good": [{"what": "something they did well, pointing at the moment", "why": "why it worked"}], "awkward": [{"what": "something weird, awkward, weak or harmful, pointing at the moment", "why": "how it probably came across, and why people react that way", "instead": "exactly what to do or say instead"}], "lesson": "the one general rule to carry away, with its reason"}
+At most 3 in each list, and an empty list where there is nothing honest to put. The reading and next are under 80 words each, every other string under 45.`;
 
   function tidy(data, most = 3) {
     const list = (items, keys) => (Array.isArray(items) ? items : []).slice(0, most).map((item) => Object.fromEntries(keys.map((key) => [key, clip(item?.[key], 400)]))).filter((item) => item.what);
-    const answer = { verdict: clip(data.verdict, 500), good: list(data.good, ["what", "why"]), awkward: list(data.awkward, ["what", "why", "instead"]), lesson: clip(data.lesson, 400) };
+    const answer = { verdict: clip(data.verdict, 500), reading: clip(data.reading, 800), next: clip(data.next, 800), good: list(data.good, ["what", "why"]), awkward: list(data.awkward, ["what", "why", "instead"]), lesson: clip(data.lesson, 400) };
     if (!answer.verdict) throw new Error("no verdict");
     return answer;
   }
@@ -276,7 +310,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       const claude = ask();
       if (!claude) return { ...fallback(), by: "rule", note: SAID.absent };
       try {
-        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
+        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}${context(run)}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
         return { ...tidy(read(text), most), by: "claude", note: "" };
       } catch (error) {
         return { ...fallback(), by: "rule", note: SAID[error?.code] || "The Oracle lost its thread, so this is only the obvious. Ask again in a moment." };
@@ -320,9 +354,22 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       const claude = ask();
       if (!claude) return { say: SAID.absent, failed: "absent" };
       const story = kind === "pattern" ? "The player's recent dealings, taken together." : storyOf(run, { kind, item });
-      const opening = `${voiceFor(run)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
+      const opening = `${voiceFor(run)}${context(run)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
       try {
         const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-7)], { ...MODEL, onText });
+        return { say: text.trim(), failed: null };
+      } catch (error) {
+        return { say: SAID[error?.code] || "The Oracle has lost its thread. Ask again in a moment.", failed: error?.code || "error" };
+      }
+    }
+
+    /** Anything at all, while the game is on. `turns` ends on the question. */
+    async function counsel(run, turns, onText) {
+      const claude = ask();
+      if (!claude) return { say: SAID.absent, failed: "absent" };
+      const opening = `${voiceFor(run)}${context(run)}\n\nThey now ask you about what is going on. Answer the question first, then what it rests on (the moment, the person, the words), then what to do next, with the words to say where that helps. Plain prose in short paragraphs, under 220 words, with no lists or markup. If the record doesn't show it, say so and say how they could find out. If they tell you something that isn't in the record, take it as their account of it. If they ask what somebody secretly thinks or is like, say what could be seen and what you'd infer from it, and label it as inference.`;
+      try {
+        const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-9)], { ...MODEL, onText });
         return { say: text.trim(), failed: null };
       } catch (error) {
         return { say: SAID[error?.code] || "The Oracle has lost its thread. Ask again in a moment.", failed: error?.code || "error" };
@@ -348,8 +395,8 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
       }
     }
 
-    return { judge, pattern, follow, debrief };
+    return { judge, pattern, follow, counsel, debrief };
   }
 
-  Object.assign(globalThis, { createOracle, oracleParts: { dossier, retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley, retellCrisis, plainlyCrisis } });
+  Object.assign(globalThis, { createOracle, oracleParts: { around, dossier, retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley, retellCrisis, plainlyCrisis } });
 }

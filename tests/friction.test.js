@@ -277,3 +277,18 @@ test("a save from before any of this opens and goes on", () => {
   pass(again, 4);
   assert.ok(again.state.month > 8);
 });
+
+test("the Oracle hears of whoever came to the desk, and of what they said", () => {
+  const run = start({ seed: 3 });
+  run.begin();
+  run.interruptions.state.next = 1;
+  run.state.phase = "work";
+  run.state.surprise = null;
+  assert.equal(run.disturb(2), "comes");
+  const { p, ask } = run.interruptions.now();
+  const said = run.interruptions.answer("now");
+  const entry = run.journal.entries.at(-1);
+  assert.equal(entry.title, `${p.name} came to your desk`);
+  assert.equal(entry.lines[0].text, ask);
+  assert.ok(entry.seen.some((line) => line.includes(said)));
+});

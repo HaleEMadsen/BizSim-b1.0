@@ -125,7 +125,9 @@
       const [label, text, minds] = ask.ways[k] ?? ask.ways[0];
       Object.assign(item, { status: "done", way: k });
       for (const [title, by] of Object.entries(minds)) crew.think(title === ask.who ? p : run.holder(title), by);
-      return { label: own?.text ?? label, text: own?.back ?? text({ w: p.first, o: boss.first }) };
+      const done = { label: own?.text ?? label, text: own?.back ?? text({ w: p.first, o: boss.first }) };
+      run.journal?.note({ title: ask.title, who: p, lines: [], seen: [ask.text({ w: p.first, o: boss.first }), `The player chose: ${done.label}`, `What came of it: ${done.text}`] });
+      return done;
     }
 
     /** Everybody's outside, and nothing else can begin. */

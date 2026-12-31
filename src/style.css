@@ -3803,3 +3803,15 @@ legend {
 .own .row {
   margin: 0;
 }
+#oracle .anything textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font: inherit;
+  padding: 6px 8px;
+  border: 2px solid #7a4d33;
+  background: #fffaf0;
+}
+#oracle .anything blockquote {
+  margin: 8px 0;
+}

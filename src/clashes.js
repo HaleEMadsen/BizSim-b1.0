@@ -6,7 +6,7 @@
   const APART = 9; // months
   const SCORES = [18, 46, 72, 94];
 
-  function createClashes(state, { boss, crew, career, holder, person, pacing, roll, quarter, month, light, busy = () => false }) {
+  function createClashes(state, { boss, crew, career, holder, person, pacing, roll, quarter, month, light, busy = () => false, journal = null }) {
     state.list ??= []; // { id, m, a, b, names, way, status }
 
     /** Is there one this month? */
@@ -52,6 +52,7 @@
       career.record({ key: `clash-${c.id}`, title: c.title, area: light ? "conduct" : "management", score, critical: 1, n: quarter(), size: 1 });
       const mood = sore && frictionLine(sore.p, STOOD_UP);
       const best = c.ways.find((way) => way[1] === 3)[0];
+      journal?.note({ title: c.title, lines: [], seen: [`Two things at the same hour. ${a.name}: ${fill(c.note.a)} ${b.name}: ${fill(c.note.b)}`, `The player chose: ${own?.text ?? fill(c.ways[n][0])}`, `What came of it: ${own?.back ?? fill(came)}`] });
       return { score, after: own?.back ?? fill(came), sore: mood ? mood.replaceAll("{x}", sore.p.first) : null, lesson: c.lesson, best: worth === 3 ? null : fill(best) };
     }
 

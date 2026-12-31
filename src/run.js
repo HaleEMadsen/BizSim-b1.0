@@ -66,7 +66,7 @@
       voiced: () => (ceo.voice += plainly(ceo.traits)), newBoss: (m) => blindspot.renew?.(m),
     });
     const happenings = createHappenings((state.happenings ??= {}), {
-      roll, crew, boss, buzz, ledger, pacing, seen, person, month: () => state.month, firm: () => state.firm, holder: (title) => holder(title), post: (item) => post(item), shut: disaster.shut,
+      roll, crew, boss, buzz, ledger, pacing, seen, person, journal, month: () => state.month, firm: () => state.firm, holder: (title) => holder(title), post: (item) => post(item), shut: disaster.shut,
     });
     state.helped ??= [];
     /** What the player asked Quill, which says something about how they work. */
