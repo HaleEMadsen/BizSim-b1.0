@@ -69,7 +69,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
-| `src/finance.js`, `src/library/finance-work*.js`, `src/library/finance-office*.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents and staff meetings, the briefs, and the ideas under them |
+| `src/finance.js`, `src/library/finance-work*.js`, `src/library/finance-office*.js`, `src/library/finance-outside.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents, visitors and staff meetings, what came of the player's advice, the briefs, and the ideas under them |
 | `src/finbooks*.js`, `src/bookmaker.js` | The eighteen large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
 | `src/formula.js`, `src/sheet.js`, `src/sheets.js` | The spreadsheet inside the game: working out formulas, the grid, and tying it to a real Google Sheet |
 | `src/financescenes.js` | The screens for one-on-ones and incidents |

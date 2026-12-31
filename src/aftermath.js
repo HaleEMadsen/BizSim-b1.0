@@ -11,6 +11,7 @@
   // Who would have had to carry it out, by subject.
   const CARRIERS = { finance: ["Controller"], law: ["Legal Counsel"], people: ["HR Lead"], market: ["Marketing Lead", "Sales Manager"], operations: ["Customer Success Lead", "Engineering Lead"], strategy: ["Product Manager", "Corporate Development Lead"], management: ["Office Manager", "Product Manager"], communication: ["Marketing Lead", "HR Lead"] };
   const HEAD = { finance: "cfo", law: "hr", people: "hr", market: "sales", operations: "coo", strategy: "coo", management: "hr", communication: "sales" };
+  // In Finance, what's worth telling is written for each piece of work: FINANCE_AFTER in library/finance-outside.js.
   const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   // Answers that say what's so, and not what to do. There's nothing to go and carry out.
   const IDLE = /^(no\b|yes\b|fair\b|we're|we are|it's|it |they|that|neither|both|nothing|because|whichever|nobody|leave|do nothing|wait)/i;
@@ -29,43 +30,59 @@
     function consider(work, task) {
       const m = run.month();
       const n = run.quarter();
-      if (!["lib", "twist"].includes(work.kind) || !task.pick || task.dispute || !Number.isInteger(work.answer?.pick) || !task.pick[work.answer.pick] || IDLE.test(task.pick[work.answer.pick][0])) return null;
-      if (state.list.length >= MOST || m > 54 || state.list.some((x) => x.n === n)) return null;
+      const story = work.kind === "fin" ? FINANCE_AFTER[work.id] : null;
+      if (!story && (!["lib", "twist"].includes(work.kind) || !task.pick || task.dispute || !Number.isInteger(work.answer?.pick) || !task.pick[work.answer.pick] || IDLE.test(task.pick[work.answer.pick][0]))) return null;
+      const made = choice(task, work);
+      if (state.list.length >= (run.light ? 6 : MOST) || m > 54 || state.list.some((x) => x.n === n)) return null;
       const d = run.roll(`act-${work.key}`);
       const { score } = work.result;
-      if (!d.chance(score >= 75 ? 0.5 : score >= 55 ? 0.36 : score >= 30 ? 0.16 : 0)) return null;
-      const carrier = run.holder(d.pick(CARRIERS[work.area] ?? CARRIERS.management));
+      // A CFO reads more carefully, has fewer pieces to choose from, and never does what's plainly wrong.
+      if (story ? !made || made.points < 1 || score < 45 || !d.chance(score >= 75 ? 0.3 : 0.2) : !d.chance(score >= 75 ? 0.5 : score >= 55 ? 0.36 : score >= 30 ? 0.16 : 0)) return null;
+      const carrier = run.holder(story?.who ?? d.pick(CARRIERS[work.area] ?? CARRIERS.management));
       const head = run.headOf(HEAD[work.area] ?? "coo");
       if (!carrier) return null;
       const item = {
         k: state.list.length, key: work.key, title: work.title, area: work.area, n, m, due: Math.min(58, m + d.int(4, 10)), announced: d.chance(0.45), told: null,
         by: { id: carrier.id, name: carrier.name, first: carrier.first, title: carrier.job.title }, head: { id: head.id, name: head.name, first: head.first },
         // How it stood on the day it was decided. What happens afterwards to anybody's opinion doesn't change that.
-        advice: { points: task.pick[work.answer.pick][1], score, asked: work.notes?.length ?? 0, cold: head !== boss && head.regard < -12 }, luck: d.between(-1, 1),
+        advice: { points: made.points, score, asked: work.notes?.length ?? 0, cold: head !== boss && head.regard < -12 }, luck: d.between(-1, 1),
       };
       state.list.push(item);
       if (item.announced) work.result.used = item.k;
       return item;
     }
 
+    /** What was settled on: the line that was picked or, for a spreadsheet, how well it held together. */
+    function choice(task, work) {
+      if (task.pick) {
+        const [text, points, why] = task.pick[work.answer?.pick] ?? [];
+        return text ? { text, points, sound: `The choice itself was sound. ${ended(why)}`, weak: `The choice had a weakness in it from the start. ${ended(why)} The stronger road was this one: \u201c${ended(task.pick.find((p) => p[1] === 3)[0])}\u201d` } : null;
+      }
+      const sums = (work.result.parts ?? []).filter((part) => part.kind === "check");
+      if (!sums.length) return null;
+      const right = sums.reduce((sum, part) => sum + part.score, 0) / sums.length;
+      const worst = sums.slice().sort((a, b) => a.score - b.score)[0];
+      return { text: "", points: right >= 0.85 ? 3 : right >= 0.65 ? 2 : right >= 0.4 ? 1 : 0, sound: "The sheet under it was right, and that's where it began.", weak: `There was a weak place in the sheet from the start: \u201c${lower(worst.label)}\u201d. Whatever's built on a figure like that leans the same way.` };
+    }
+
     /** Why it went as it did, the weightiest reasons first: [{ id, by, text }]. `by` is above 0 if it helped. */
     function reasons(item, task, work) {
       const { advice, luck } = item;
-      const [chosen, points, why] = task.pick[work.answer.pick];
-      const best = task.pick.find((p) => p[1] === 3);
+      const { points } = advice;
+      const made = choice(task, work);
       const missed = (work.result.written?.found ?? []).find((f) => !f.ok)?.label;
       const covered = (work.result.written?.found ?? []).filter((f) => f.ok).map((f) => f.label);
       const p = people[item.by.id];
       const gone = p.name !== item.by.name;
       const able = (p.traits.competence + p.traits.conscientiousness - 100) / 60;
       const list = [
-        { id: "choice", by: (points - 1.6) * 0.27, text: points === 3 ? `The choice itself was sound. ${ended(why)}` : `The choice had a weakness in it from the start. ${ended(why)} The stronger road was this one: \u201c${ended(best[0])}\u201d` },
+        { id: "choice", by: (points - 1.6) * 0.27, text: points === 3 ? made.sound : made.weak },
         { id: "thinking", by: (advice.score - 62) / 130, text: advice.score >= 62 ? `You'd thought ahead${covered[0] ? `. One line in your note, on this, was needed: “${lower(covered[0])}”` : ", and it saved a week when things got difficult"}.` : `${missed ? `There was something that your note never got to: “${lower(missed)}”. Nobody else did either, until it mattered` : "Your note said what to do and hardly why, so when something unexpected came up nobody knew what you'd have wanted"}.` },
         { id: "people", by: gone ? -0.28 : able * 0.4, text: gone ? `${item.by.name}, who was running it, left halfway through, and it was handed over in an afternoon.` : able >= 0 ? `${item.by.name} ran it, and ran it well: a list, a date, and a call to anyone who was late.` : `${item.by.name} ran it, with too much else to do, and things were left lying. It needed somebody to ask after it every week, and nobody was told to.` },
         advice.cold ? { id: "politics", by: -0.3, text: `${item.head.name} was never for it, and never said so. The people it needed were always busy. If you'd gone to see ${item.head.first} before you handed it in, you'd have heard.` }
           : advice.asked ? { id: "asked", by: 0.16 + Math.min(2, advice.asked) * 0.05, text: "You'd asked around before you wrote it, so the people who had to do it weren't surprised by it. That's worth more than it sounds." }
             : { id: "asked", by: -0.1, text: "You hadn't asked anybody before you wrote it, so the people who had to do it met it for the first time as an order." },
-        { id: "luck", by: luck * 0.62, text: luck > 0.35 ? "It had some luck, too. A customer happened to ask for just that, in just that week." : luck < -0.35 ? "And it had bad luck. A supplier let us down in the week when it mattered, and nobody could've known it." : "Luck hadn't much to do with it, either way." },
+        { id: "luck", by: luck * 0.62, text: work.kind === "fin" ? (luck > 0.35 ? "It had some luck, too. Nobody was ill, nobody left, and everything it hung on arrived in the right week." : luck < -0.35 ? "And it had bad luck. What went wrong there couldn't have been known on the day you wrote it." : "Luck hadn't much to do with it, either way.") : luck > 0.35 ? "It had some luck, too. A customer happened to ask for just that, in just that week." : luck < -0.35 ? "And it had bad luck. A supplier let us down in the week when it mattered, and nobody could've known it." : "Luck hadn't much to do with it, either way." },
       ];
       return list.sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
     }
@@ -96,8 +113,11 @@
       if (!shown.some((r) => r.id === "choice")) shown.push(why.find((r) => r.id === "choice"));
       const weak = why.filter((r) => r.by < -0.03 && r.id !== "luck")[0];
       const lesson = how === "well" ? (sound ? "right" : "goodluck") : sound && (!weak || (why[0].id === "luck" && why[0].by < 0)) ? "badluck" : weak?.id ?? "right";
-      return { how, sound, why: shown, lesson: LESSONS[lesson], chosen: task.pick[work.answer.pick][0], task, work };
+      return { how, sound, why: shown, lesson: how === "partly" ? LESSONS[lesson].replace(/^It failed,/, "Half of it failed,") : LESSONS[lesson], chosen: choice(task, work).text, task, work, tale: work.kind === "fin" ? tale(FINANCE_AFTER[work.id], how) : null };
     }
+
+    /** In Finance: what was done, and what happened then. */
+    const tale = (story, how) => ({ did: story.did ?? "", happened: how === "partly" ? `${story.badly} So it's done about half of what you meant it to.` : story[how] });
 
     const TOLD = {
       well: (x, item) => `We did what you advised: \u201c${ended(x.chosen)}\u201d ${item.by.name} had it in hand, and it's done what we hoped. It isn't the sort of thing that shows in the accounts. It shows in people not complaining about it any more.`,
@@ -121,11 +141,11 @@ Some months ago your apprentice handed in a piece of work, and you acted on it. 
 WHAT YOU HAD ASKED
 ${x.task.brief}
 WHAT THEY ADVISED
-${x.chosen}
+${x.chosen || "It's in their words below."}
 In their words: ${JSON.stringify(String(x.work.answer.text ?? "").slice(0, 900))}
 
 WHAT HAPPENED, which is settled and which you mustn't change
-It went ${x.how === "partly" ? "half well and half badly" : x.how}. ${item.by.name} (${item.by.title}) carried it out.
+It went ${x.how === "partly" ? "half well and half badly" : x.how}. ${item.by.name} (${item.by.title}) carried it out.${x.tale ? `\n${x.tale.did ? `What you did: ${x.tale.did}.\n` : ""}What happened: ${x.tale.happened}` : ""}
 Why, the weightiest first:
 ${x.why.map((r) => `- ${r.text}`).join("\n")}
 On the day it was decided, the advice was ${x.sound ? "sound" : "weak"}, whatever came of it.
@@ -148,7 +168,7 @@ Answer with one line of JSON and nothing else:
       for (const item of state.list) {
         if (item.told || item.due > m) continue;
         const x = outcome(item);
-        const words = item.words ?? { told: TOLD[x.how](x, item), why: x.why.map((r) => r.text), lesson: x.lesson };
+        const words = item.words ?? { told: x.tale ? `${ended(x.tale.did || `We did what you advised: \u201c${ended(x.chosen)}\u201d`)} ${x.tale.happened}`.replace("\u201d.", "\u201d") : TOLD[x.how](x, item), why: x.why.map((r) => r.text), lesson: x.lesson };
         delete item.words;
         item.told = { m, how: x.how, sound: x.sound, chosen: x.chosen, ...words };
         x.work.result.after = item.k;
