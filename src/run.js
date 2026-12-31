@@ -74,9 +74,18 @@
     const worked = () => finished().map((w) => (w.kind === "surprise" ? w : { ...w, askable: Object.keys(task(w.key)?.views ?? {}).length > 0 }));
     const lessons = createLessons({ state: (state.lessons ??= {}), career, boss, ask, voice: blindspot.voice, journal, work: worked });
     const sitdown = createSitdown({ state, ceo, boss, crew, career, roll, ask, voice: blindspot.voice, cold: blindspot.cold, situation: () => situation(), post: (item) => post(item) });
+    const recall = createRecall({ state: (state.recall ??= {}), history: ledger.history, tasks: (work) => source(work) });
     const trail = createTrail({ state, crew, career, quarter });
     const trouble = createTrouble({ state, crew, boss, roll, live, ask, ceo, career, journal, buzz, pacing, trail, ledger, post: (item) => post(item), give: (...x) => give(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), holder: (title) => holder(title) });
     const stories = STORIES[ledger.history];
+
+    /**
+     * A mark is final: see whether it was an old lesson, and remember it if it's a new one.
+     * Work that may be handed in again waits until it can't be.
+     */
+    function learn(work, score, n = quarter()) {
+      return ["parley", "board", "twist"].includes(work.kind) ? null : recall.note(work, score, n);
+    }
 
     // ---- post
 
@@ -202,6 +211,7 @@
       load[story.place - 1] += 2;
       // A negotiation takes the place of something else.
       const talks = parley.plan(n, load);
+      let owed = 1; // old lessons to bring back: see recall.js
       if (talks !== null) load[talks] += 2;
       for (let k = talks === null ? 0 : 1; k < wanted; k++) {
         // The first month is for finding your feet.
@@ -211,11 +221,14 @@
           const [from, to] = t.q || [1, 20];
           return n >= from && n <= to && !state.used.includes(t.id) && (t.lvl ?? 0) <= career.state.level;
         });
-        const choice = d.weighted(open, (t) => {
+        const weigh = (t) => {
           const fit = t.fit ? t.fit(c) : 1;
           if (t.dispute && disputed) return 0; // one quarrel over figures a quarter
           return fit <= 0 ? 0 : fit * (seen.includes(t.id) ? 0.06 : 1) * (t.lvl ? 2.2 : 1) * 0.55 ** (areas[t.area] || 0);
-        });
+        };
+        const old = owed > 0 ? recall.choose(n, open, weigh, d) : null;
+        if (old) owed--;
+        const choice = old?.task ?? d.weighted(open, weigh);
         if (!choice) break;
         disputed ||= Boolean(choice.dispute);
         areas[choice.area] = (areas[choice.area] || 0) + 1;
@@ -364,8 +377,11 @@ ${l.first} ${l.last}` });
     function deliver(work, d) {
       work.status = "open";
       const whole = task(work.key);
+      const before = finished().filter((w) => w.area === work.area && w.help).at(-1)?.help.rung ?? null;
+      const { say, ...help } = ["lib", "story", "twist", "fin"].includes(work.kind) ? helpWith({ results: career.state.results, area: work.area, subject: AREAS[work.area].toLowerCase(), ideas: conceptsOf(work, ledger.history, source(work)), task: whole, before, dice: roll(`help-${work.key}`) }) : { say: "" };
+      if (help.rung !== undefined) work.help = help;
       const urgency = work.critical >= 3 ? "This one matters. Don't leave it to the last day." : work.due > state.month ? `Take your time. The end of ${ledger.nameOf(work.due).split(" ")[0]} will do.` : "";
-      post({ from: boss.id, subject: whole.title, kind: "task", task: work.key, text: `${d.chance(0.6) ? `${ceo.open(d)} ` : ""}${whole.brief}${urgency ? `\n\n${urgency}` : ""}` });
+      post({ from: boss.id, subject: whole.title, kind: "task", task: work.key, text: `${d.chance(0.6) ? `${ceo.open(d)} ` : ""}${whole.brief}${say ? `\n\n${say}` : ""}${urgency ? `\n\n${urgency}` : ""}` });
     }
 
     /** Post that wants nothing from you. Offices run on it. */
@@ -413,7 +429,7 @@ ${l.first} ${l.last}` });
       }
       const whole = task(key);
       work.marking = true;
-      const marked = await judge({ task: whole, x: whole.x, answer: { ...answer, level: whole.hunch?.kind === "sure" ? Number(answer.sure) || null : null, assume: whole.hunch?.kind === "assume" ? answer.assume : null }, ask: ask(), ceo, name: boss.name, situation: situation() });
+      const marked = await judge({ task: whole, x: whole.x, answer: { ...answer, level: whole.hunch?.kind === "sure" ? Number(answer.sure) || null : null, assume: whole.hunch?.kind === "assume" ? answer.assume : null }, ask: ask(), ceo: { ...ceo, bar: ceo.bar ?? career.bar(quarter()) }, name: boss.name, situation: situation() });
       delete work.marking;
       const n = quarter();
       const d = roll(`react-${key}`);
@@ -430,7 +446,7 @@ ${l.first} ${l.last}` });
       } else if (whole.hunch) hunch = { kind: "assume", text: String(answer.assume ?? "").slice(0, 400), ...weighAssumption(answer.assume, marked.written.by === "claude" ? marked.written.assumption : null) };
       // Nonsense isn't rescued by modesty.
       if (hunch) score = Math.max(0, Math.min(100, score + (score < 25 ? Math.min(0, hunch.points) : hunch.points)));
-      const worth = career.record({ key, title: work.title, area: work.area, score, critical: work.critical, n, size: work.size, late: work.overdue ? 1 : 0 });
+      const worth = career.record({ key, title: work.title, area: work.area, score, critical: work.critical, n, size: work.size, late: work.overdue ? 1 : 0, plain: Math.min(100, score + marked.plain - marked.score) });
       work.answer = { ...answer, text: String(answer.text ?? "").slice(0, 2500) };
       delete work.answer.pasted;
       // The file stays where it is. The record keeps only its name and address, and how it began.
@@ -438,12 +454,27 @@ ${l.first} ${l.last}` });
       work.status = "done";
       work.done = state.month;
       work.result = { ...marked, score: Math.round(worth), raw: score, hunch, legwork: score > 25 ? legwork : 0, reaction: ceo.react(worth, d), terms: learnTerms(whole.teach) };
+      if (!sealed(key)) work.result.echo = learn(work, Math.min(100, score + marked.plain - marked.score), n);
       crew.think(boss, Math.max(-4, Math.min(4, (worth - 55) / 11)));
       echo(work, worth);
       trail.kept(key);
       if (work.kind === "trouble") trouble.decided(work);
       analyst.handedIn(key, answer, work.result.score);
       return work.result;
+    }
+
+    /** Whether the answers have to stay shut, because it may still be handed in again. */
+    const sealed = (key) => Boolean(state.work[key]?.sealed);
+
+    /** How an excellent apprentice would have done it: written once, when it's asked for, and kept. */
+    async function master(key) {
+      const work = state.work[key];
+      const whole = task(key);
+      if (!work?.result?.written || sealed(key) || !whole?.ceo) return { failed: "none" };
+      if (work.result.master) return work.result.master;
+      const made = await writeMaster({ task: whole, answer: work.answer, result: work.result, ask: ask(), name: boss.name, situation: situation() });
+      if (!made.failed) work.result.master = made;
+      return made;
     }
 
     /** Good and bad work gets about, though only as far as it plausibly would. */
@@ -667,6 +698,7 @@ Reply with the words of your email and nothing else.`;
       if (picked) career.record({ key, title: s.title, area: s.area, score, critical, n, surprise: true, size: 1 });
       else career.skip({ key, title: s.title, area: s.area, critical, n });
       state.work[key] = { kind: "surprise", id: s.id, key, given: state.month, due: state.month, done: state.month, status: picked ? "done" : "skipped", title: s.title, area: s.area, critical, size: 1, notes: now.heard, questions: [], answer: { pick: choice }, result };
+      if (picked) result.echo = learn(state.work[key], score);
       state.order.push(key);
       state.surprises.find((item) => item.id === s.id).done = true;
       state.surprise = null;
@@ -1010,7 +1042,15 @@ Answer with one line of JSON and nothing else:
     }
     if (state.month) company.showMonth(state.month);
 
+    // A game from before lessons came back has some to bring back already.
+    if (saved && !Object.keys(recall.ideas).length) for (const w of finished()) {
+      if (!w.result || w.status !== "done") continue;
+      const said = w.result.plain ?? w.result.raw ?? w.result.score;
+      if (Number.isFinite(said)) learn(w, said, ledger.quarterOf(w.done ?? w.given));
+    }
+
     return {
+      recall, learn, sealed, master, help: (key) => helpText(state.work[key]?.help, task(key)),
       hard, chairing, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk],
