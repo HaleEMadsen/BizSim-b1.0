@@ -59,11 +59,11 @@
     },
   };
 
-  /** The style for one run, drawn from its seed, and what it does to the CEO we hired. */
-  function createCeo(dice, id = null) {
-    const names = Object.keys(STYLES);
-    const style = id ?? dice.weighted(names, (name) => STYLES[name].weight);
-    const shape = STYLES[style];
+  /** The style for one run, drawn from its seed, and what it does to the CEO we hired. The CFO has `styles` of their own. */
+  function createCeo(dice, id = null, styles = STYLES) {
+    const names = Object.keys(styles);
+    const style = id ?? dice.weighted(names, (name) => styles[name].weight);
+    const shape = styles[style];
     return {
       style, ...shape,
       /** Bend the person playing the CEO to fit. Called once, when they are first hired. */

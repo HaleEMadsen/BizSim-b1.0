@@ -32,7 +32,7 @@
       key: "role", title: "Whose apprentice?",
       options: [
         { id: "ceo", name: "CEO", text: "The whole company, from the top." },
-        { id: "cfo", name: "CFO", text: "The money.", soon: true },
+        { id: "cfo", name: "CFO", text: "The money. Real spreadsheets, fewer jobs and harder ones. Year one is open." },
         { id: "coo", name: "COO", text: "The work.", soon: true },
         { id: "vp", name: "VP", text: "The people, or the customers.", soon: true },
       ],
@@ -315,7 +315,7 @@
       go.addEventListener("click", leave);
       menu.replaceChildren(
         make("h2", { textContent: "You’re hired" }),
-        make("p", { textContent: `You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour.${earlier ? " The job you have now will be forgotten." : ""}` }),
+        make("p", { textContent: `${chosen.role === "cfo" ? "You are a Finance Associate, and the CFO’s new apprentice. Go at your own pace: there’s one large piece of work each quarter, and it can take an hour or two. The first year is built, and your job is kept for the rest." : "You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour."}${earlier ? " The job you have now will be forgotten." : ""}` }),
         make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, C starts a chat, E begs pardon. O asks the Oracle how you did. Your work is on the computer at your desk." }),
         go, back,
       );

@@ -1,0 +1,69 @@
+// Run with:  node --test
+// The finance career's work: every spreadsheet and small job has to make sense in every quarter
+// of every history that can draw it, and the CFO's own answer has to earn full marks.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../assets/ledger.js");
+require("../assets/detail.js");
+for (const name of ["rng", "ledger", "people", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "ceo", "judge"]) require(`../src/${name}.js`);
+for (const name of ["glossary", "finance-work"]) require(`../src/library/${name}.js`);
+const { FINANCE_WORK, FINBOOKS, GLOSSARY, JOBS, createCalc, createLedger, createDice, createRandom, createPapers, dollars, percent, markParts } = globalThis;
+
+const who = { analyst: "Ann Lee", controller: "Con Troller", coo: "Cy Oo", sales: "Sal Es", hrHead: "Hana Rr", development: "Dev Lee" };
+const n = { ceo: "Cee Oh", cfo: "Cef Oh", coo: "Cy Oo", sales: "Sal Es", hr: "Hana Rr" };
+const text = (value, x) => (typeof value === "function" ? value(x) : value);
+const bad = /undefined|NaN|null|Infinity|\[object/;
+const books = Object.fromEntries(Object.keys(FINBOOKS).map((id) => [id, FINANCE_WORK.find((t) => t.book === id)]));
+
+/** Every quarter in which a task may be set, in every history. */
+function* places(task, seeds = 3) {
+  const [from, to] = task.q ?? [1, 4];
+  for (const history of ["winner", "plodder", "cautionary-tale"]) {
+    const ledger = createLedger(history);
+    for (let q = from; q <= to; q++) for (let seed = 1; seed <= seeds; seed++) {
+      const papers = createPapers({ ledger, seed, closed: q - 1, month: q * 3 - 2 });
+      const c = ledger.facts(q * 3 - 2);
+      const roll = task.book ? (d) => FINBOOKS[task.book].roll(d, c, papers) : task.roll;
+      yield { label: `${task.id} in ${history} Q${q}, seed ${seed}`, x: { c, papers, n, $: dollars, pct: percent, v: roll ? roll(createDice(createRandom(seed * 31)), c) : {} } };
+    }
+  }
+}
+const paperOf = (book, edits) => ({ grid: createCalc(book.sheets, edits).grid(book.hand), live: (more) => createCalc(book.sheets, { ...edits, ...more }).grid(book.hand) });
+
+test("every small job and every brief makes sense wherever it can come up", () => {
+  const titles = new Set(JOBS.map((job) => job.title));
+  for (const task of FINANCE_WORK) for (const { x, label } of places(task)) {
+    for (const part of ["brief", "ceo", "write", "example", "hint", "master"]) assert.ok(text(task[part], x) && !bad.test(text(task[part], x)), `${label}, ${part}: ${text(task[part], x)}`);
+    for (const row of text(task.table, x) ?? []) assert.ok(!bad.test(row.join("|")), `${label}: ${row}`);
+    for (const [name, value] of task.calc ?? []) assert.ok(Number.isFinite(text(value, x)), `${label}: ${name}`);
+    for (const term of task.teach) assert.ok(GLOSSARY[term], `${label}: no meaning for ${term}`);
+    for (const look of task.looks) for (const pattern of look.split("|").slice(1)) assert.doesNotThrow(() => new RegExp(pattern, "i"), label);
+    for (const [title] of task.clues ?? []) assert.ok(titles.has(title), `${label}: ${title}`);
+    assert.ok(task.concepts.length, label);
+    if (task.pick) assert.equal(task.pick.filter((p) => p[1] === 3).length, 1, label);
+  }
+});
+
+test("a right answer to a small job is marked right", () => {
+  for (const task of FINANCE_WORK.filter((t) => !t.book)) for (const { x, label } of places(task, 6)) {
+    const answer = { calc: task.calc?.map(([, v]) => String(Math.round(text(v, x) * 100) / 100)), pick: task.pick?.findIndex((p) => p[1] === 3), rank: task.rank?.items, spot: task.spot?.rows.map(([, wrong]) => Boolean(wrong)) };
+    for (const part of markParts(task, x, answer)) assert.ok(part.score > 0.99, `${label}: ${JSON.stringify(part)}`);
+  }
+});
+
+test("the CFO's own spreadsheet earns full marks, and an empty one next to nothing", () => {
+  for (const [id, whole] of Object.entries(FINBOOKS)) for (const { x, label } of places(books[id])) {
+    const book = whole.book(x, who);
+    const edits = whole.solve(x);
+    for (const sheet of book.sheets) for (const row of sheet.rows) for (const cell of row) assert.ok(!bad.test(String(cell?.v ?? "")), `${label}: ${cell?.v}`);
+    const [mine, blank] = [edits, {}].map((e) => { const paper = paperOf(book, e); return whole.check(paper.grid, x, paper); });
+    for (const part of mine) assert.ok(part.score > 0.99, `${label}: ${part.label} is ${part.score}. ${part.note}`);
+    assert.ok(blank.reduce((a, p) => a + p.score, 0) / blank.length < 0.12, `${label}: an empty sheet earns ${blank.map((p) => p.score)}`);
+  }
+});
+
+test("the best choice can't be told by its length", () => {
+  const all = FINANCE_WORK.filter((t) => t.pick);
+  const longest = all.filter((t) => t.pick.reduce((a, b) => (b[0].length > a[0].length ? b : a))[1] === 3).length;
+  assert.ok(longest / all.length < 0.67, `${longest} of ${all.length}`);
+});

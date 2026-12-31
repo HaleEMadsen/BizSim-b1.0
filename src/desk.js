@@ -26,7 +26,7 @@
    * `run()` is the game in play. `onMonth` ends the month; `keep` saves. `helper` is Quill.
    * Open with open(), at an app if one is named.
    */
-  function createDesk({ root, run: current, portrait, helper, onHard, onChair, onCounsel, onMonth, onClose, keep, effect, google, onTalks, onOracle, onCrisis }) {
+  function createDesk({ root, run: current, portrait, helper, onHard, onChair, onCounsel, onMonth, onClose, keep, effect, google, onTalks, onOracle, onCrisis, onOne }) {
     let app = "post";
     let viewing = null; // the piece of work or the message open
     let talkWithQuill = [];
@@ -38,6 +38,8 @@
     root.append(make("div", { className: "screen" }, make("header", {}, make("b", {}, "Desk"), clock, make("button", { type: "button", className: "close", onclick: () => close() }, "Get up")), side, pane));
 
     const files = createFiles({ run: () => run, show: (name, item) => !root.hidden && show(name, item), keep, google });
+    const sheets = createSheets({ run: () => run, keep, google, effect, ask: (about) => { shownQuill = about; show("quill"); } });
+    let shownQuill = null; // a piece of finance work that Quill has been asked to look at
     const bargain = createBargain({ run: () => run, portrait, put: (...nodes) => put(...nodes), show, keep, badge, onTalks, onOracle });
     const quietly = createQuietly({ run: () => run, portrait, put: (...nodes) => put(...nodes), show: (name, item) => !root.hidden && show(name, item), keep, effect });
     const helped = createAnalystPage({ run: () => run, portrait, show: (name, item) => show(name, item), keep, effect });
@@ -50,7 +52,7 @@
     function show(name = app, item = null) {
       app = name;
       viewing = item;
-      const todo = run.open().length + run.sidelined.waiting().length;
+      const todo = run.open().length + run.sidelined.waiting().length + (run.finance?.waiting().length ?? 0);
       const unread = run.unread();
       clock.textContent = `${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
       side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
@@ -128,14 +130,16 @@
       if (String(viewing).startsWith("crisis:")) return crisis(run.crises.state.past[viewing.slice(7)]);
       if (viewing) return assignment(viewing);
       const open = run.open();
+      const ones = run.finance?.waiting() ?? [];
       put(...heading("Work", open.length ? "Do them in any order. Ask around first, if you like: heads of department usually have a view." : "Nothing waiting. You could talk to people, read the news, or call it a month from the calendar."));
       for (const item of run.trouble.called()) put(make("section", { className: "brief" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month."), summoned(item)));
       for (const item of run.chairing.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "A meeting for you to run, this month."), chair(item)));
       for (const item of run.hard.waiting()) put(make("section", { className: "brief" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "Yours to do, face to face, this month." : "They want you in the room, this month."), sitting(item)));
+      for (const item of ones) put(make("section", { className: "brief" }, make("h3", {}, run.finance.titleOf(item)), make("p", {}, `${run.boss.first} has kept half an hour for you. Nothing in it is marked. Bring questions.`), make("div", { className: "row" }, make("button", { type: "button", onclick: () => { close(true); onOne(item); } }, "Go and sit down"))));
       if (run.state.surprise) put(make("p", { className: "alert" }, "The CEO is waiting for an answer to something urgent. Open the notebook (J)."));
       if (run.crises.view()) put(make("section", { className: "brief" }, make("h3", {}, run.crises.view().title), make("p", {}, "It's going on now, and it won't wait."), make("button", { type: "button", onclick: () => { close(true); onCrisis(); } }, "Open the file")));
       put(make("ul", { className: "list" }, quietly.list(true), open.map((item) => make("li", {}, make("button", { type: "button", onclick: () => show("work", item.key) },
-        make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
+        make("b", {}, item.title), make("span", {}, AREAS[item.area]), make("small", {}, due(item)), item.first ? make("i", {}, "Second go") : item.critical > 2 ? make("i", { className: "urgent" }, "Matters") : item.draft ? make("i", {}, "Begun") : null)))));
       const past = run.finished().slice().reverse();
       const days = run.crises.state.past.map((r, k) => make("li", {}, make("button", { type: "button", onclick: () => show("work", `crisis:${k}`) }, make("b", {}, r.title), make("span", {}, "A crisis"), make("small", {}, run.ledger.nameOf(r.m)), make("i", { className: "done" }, String(r.score)))));
       const favours = quietly.list(false);
@@ -160,9 +164,9 @@
       const save = () => keep(true);
       put(
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
-        make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? " · The CEO says that this one matters" : ""}`),
+        make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? ` · The ${run.ceo.job} says that this one matters` : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(t.brief)), t.table && dataTable(t.table),
-        ...files.panel(key, t, draft, save), helped.panel(key),
+        item.first && secondGo(item), item.kind === "fin" && starting(t), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), helped.panel(key),
       );
       if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
@@ -194,7 +198,8 @@
       put(asking(item));
 
       async function hand() {
-        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean) && !draft.paper && !draft.pasted?.trim() && !Object.values(draft.board ?? {}).some((x) => x.trim());
+        form.previousSibling?.finish?.();
+        const empty = !draft.text.trim() && draft.pick === null && !draft.calc.some(Boolean) && !draft.spot.some(Boolean) && !draft.split.some(Boolean) && !draft.paper && !Object.keys(draft.sheet?.edits ?? {}).length && !draft.pasted?.trim() && !Object.values(draft.board ?? {}).some((x) => x.trim());
         if (empty) {
           status.hidden = false;
           status.textContent = "There's nothing on the page yet.";
@@ -208,8 +213,8 @@
         let paper = null;
         if (!without) {
           try {
-            if (draft.paper) status.textContent = "Fetching your file from Google";
-            paper = await files.gather(t, draft);
+            if (draft.paper || draft.sheet?.google) status.textContent = "Fetching your file from Google";
+            paper = await (t.book ? sheets : files).gather(t, draft);
           } catch (error) {
             lock(false);
             status.className = "alert";
@@ -229,6 +234,21 @@
         else if (!root.hidden) show();
       }
     }
+
+    /** How the CFO would begin. Early on it's a worked example, with other figures, and then only a hint. */
+    function starting(t) {
+      const early = run.state.month <= 6;
+      const text = early ? t.example : t.hint;
+      return text && make("details", { className: "starting" }, make("summary", {}, early ? `How ${run.boss.first} would go about it` : `A hint from ${run.boss.first}`), ...paragraphs(text));
+    }
+    /** What was said about the first go, kept in view during the second. */
+    function secondGo({ first }) {
+      const w = first.result.written;
+      const weak = first.result.parts.filter((p) => p.score < 0.95);
+      return make("section", { className: "brief again" }, make("h3", {}, `Your second go. The first got ${first.result.score}`), w.remark && make("p", {}, w.remark), w.better && make("p", {}, make("b", {}, "To improve: "), w.better),
+        weak.length ? make("ul", {}, weak.map((p) => make("li", {}, make("b", {}, p.kind === "pick" ? "Your choice" : p.label ?? "The answer"), `: ${p.kind === "pick" ? p.why : p.note}`))) : null, fixes(w.fixes), make("p", { className: "note" }, "What you gain now counts for a little over half. If you leave it, the first mark stands."));
+    }
+    const fixes = (list) => list?.length ? make("ul", { className: "fixes" }, list.map((f) => make("li", {}, f.where && make("b", {}, `${f.where}: `), f.what, f.why && make("span", {}, ` ${f.why}`)))) : null;
 
     /** The board's questions: six to look at, three to answer. */
     function preparing(t, draft, save) {
@@ -293,7 +313,7 @@
           if (what === "off" && answer.granted) setTimeout(() => app === "work" && viewing === item.key && show("work"), 2200);
         },
       }, label);
-      const line = make("input", { type: "text", maxLength: 400, placeholder: "Ask a question, or argue your case", "aria-label": "Write back to the CEO" });
+      const line = make("input", { type: "text", maxLength: 400, placeholder: "Ask a question, or argue your case", "aria-label": `Write back to the ${run.ceo.job}` });
       const form = make("form", {
         className: "row", async onsubmit(e) {
           e.preventDefault();
@@ -324,30 +344,39 @@
       const { result, answer } = item;
       if (!result) return put(make("p", {}, "This one was never handed in."));
       const w = result.written;
+      const sealed = run.sealed(item.key); // they may still try again, so nothing here says what's right
       put(
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"), make("h2", {}, t.title),
-        make("div", { className: `mark ${words(result.score).toLowerCase()}` }, make("strong", {}, String(result.score)), make("span", {}, words(result.score))),
+        make("div", { className: `mark ${words(result.score).toLowerCase()}` }, make("strong", {}, String(result.score)), make("span", {}, item.before === undefined ? words(result.score) : `${words(result.score)}. The first go got ${item.before}`)),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), make("p", {}, result.reaction), w.remark && make("p", {}, w.remark)),
       );
       const list = make("div", { className: "parts" });
       for (const part of result.parts) {
         const state = part.score > 0.95 ? "right" : part.score > 0.45 ? "nearly" : "wrong";
         const row = make("div", { className: `part ${state}` });
-        if (part.kind === "calc") row.append(make("b", {}, part.label), make("p", {}, state === "right" ? `${part.given}. ${part.note}` : `You said ${part.given}. It's ${part.right}. ${part.note}`));
-        else if (part.kind === "pick") row.append(make("b", {}, part.given), make("p", {}, part.why), state !== "right" && make("p", {}, `I'd have picked: ${part.right}. ${part.rightWhy}`) || "");
-        else if (part.kind === "check") row.append(make("b", {}, part.label), make("p", {}, part.note));
-        else if (part.kind === "rank") row.append(make("b", {}, part.note), make("ol", {}, part.right.map((text) => make("li", {}, text))));
-        else if (part.kind === "split") row.append(make("b", {}, part.note), dataTable([["", "You", "I'd say"], ...part.rows.map((r) => [r.name, r.given, `${r.low} to ${r.high}`])]), ...part.rows.map((r) => make("p", {}, `${r.name}: ${r.why}`)));
-        else if (part.kind === "spot") row.append(make("b", {}, part.note), ...part.rows.map((r) => make("p", { className: r.wrong === r.marked ? "ok" : "off" }, `${r.wrong ? "✗" : "✓"} ${r.text} ${r.why}`)));
+        if (part.kind === "calc") row.append(make("b", {}, part.label), make("p", {}, state === "right" ? `${part.given}. ${part.note}` : sealed ? `You said ${part.given}. ${part.note}` : `You said ${part.given}. It's ${part.right}. ${part.note}`));
+        else if (part.kind === "pick") row.append(make("b", {}, part.given), make("p", {}, part.why), state !== "right" && !sealed && make("p", {}, `I'd have picked: ${part.right}. ${part.rightWhy}`) || "");
+        else if (part.kind === "check") row.append(make("b", {}, part.label), make("p", {}, part.note), part.where && state !== "right" ? make("p", { className: "note" }, `Where: ${part.where}.`) : "");
+        else if (part.kind === "rank") row.append(make("b", {}, part.note), sealed ? "" : make("ol", {}, part.right.map((text) => make("li", {}, text))));
+        else if (part.kind === "split") if (sealed) row.append(make("b", {}, part.note)); else row.append(make("b", {}, part.note), dataTable([["", "You", "I'd say"], ...part.rows.map((r) => [r.name, r.given, `${r.low} to ${r.high}`])]), ...part.rows.map((r) => make("p", {}, `${r.name}: ${r.why}`)));
+        else if (part.kind === "spot") row.append(make("b", {}, part.note), ...(sealed ? [] : part.rows).map((r) => make("p", { className: r.wrong === r.marked ? "ok" : "off" }, `${r.wrong ? "✗" : "✓"} ${r.text} ${r.why}`)));
         list.append(row);
       }
       if (result.parts.length) put(list);
+      if (w.fixes?.length) put(make("section", {}, make("h3", {}, "Look again at"), fixes(w.fixes)));
       if (result.hunch) put(make("section", { className: "hunch" }, make("h3", {}, result.hunch.kind === "sure" ? (result.hunch.level ? `You said you were ${result.hunch.level}% sure` : "How sure you were") : "What you were assuming"), result.hunch.text && make("blockquote", {}, make("p", {}, result.hunch.text)), make("p", {}, result.hunch.say), make("p", { className: "note" }, result.hunch.points ? `That ${result.hunch.points > 0 ? "added" : "cost you"} ${Math.abs(result.hunch.points)} ${Math.abs(result.hunch.points) === 1 ? "point" : "points"}.` : "It made no difference to the mark.")));
       put(helped.after(item.key));
-      if (answer?.paper) put(make("p", {}, "You sent: ", answer.paper.url ? files.link(answer.paper, answer.paper.title) : answer.paper.title));
+      if (t.book && answer?.paper?.edits) put(sheets.beside(item.key, t, answer, sealed));
+      else if (answer?.paper) put(make("p", {}, "You sent: ", answer.paper.url ? files.link(answer.paper, answer.paper.title) : answer.paper.title));
       if (answer?.text) put(make("section", {}, make("h3", {}, "What you wrote"), make("blockquote", {}, ...paragraphs(answer.text))));
       put(make("section", {}, w.strong && make("p", {}, make("b", {}, "Best in it: "), w.strong), w.better && make("p", {}, make("b", {}, "To improve: "), w.better)));
-      put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo)));
+      if (sealed) {
+        const may = run.mayRedo(item.key);
+        put(make("section", { className: "view again" }, make("h3", {}, may ? "Do you want another go?" : "What I think"), make("p", {}, "You have until the end of the month. What you gain counts for a little over half, and you learn all of it. Or I can show you how I'd have done it, and the mark stays."), make("div", { className: "row" },
+          may && make("button", { type: "button", onclick: () => { run.redo(item.key); keep(); show("work", item.key); } }, "Take another go at it"), make("button", { type: "button", onclick: () => { run.reveal(item.key); keep(); show("work", item.key); } }, "Show me how you'd do it"))));
+        return put(termList(result.terms), w.by === "skim" && answer?.text ? make("p", { className: "note" }, "The writing was only checked for a few points, because the game couldn't reach Claude.") : null);
+      }
+      put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(t.ceo), t.master && make("div", { className: "master" }, make("h4", {}, "What a very good associate would have sent me"), ...paragraphs(t.master))));
       put(make("section", {}, make("h3", {}, "Good answers tend to mention"), make("ul", { className: "ticks" }, w.found.map((f) => make("li", { className: f.ok ? "ok" : "" }, f.label)))));
       if (t.clues) put(make("section", { className: "heard" }, make("h3", {}, t.dispute ? "Who knew how the figures were made" : "What people had to say"), t.clues.map(([who, text]) => make("blockquote", {}, make("p", {}, text), make("footer", {}, typeof who === "number" ? run.person(who).name : who)))));
       if (t.views) put(make("section", { className: "heard" }, make("h3", {}, "Where the others stood"), Object.entries(t.views).map(([dept, view]) => make("blockquote", {}, make("p", {}, view), make("footer", {}, `${run.headOf(dept).name}, ${run.headOf(dept).job.title}`)))));
@@ -372,7 +401,7 @@
       put(make("div", { className: "months" }, [0, 1, 2].map((k) => {
         const month = (n - 1) * 3 + 1 + k;
         const items = run.all().filter((w) => (w.due === month || w.given === month) && w.status !== "later" && w.kind !== "surprise");
-        return make("section", { className: month === m ? "now" : month < m ? "gone" : "" }, make("h3", {}, run.ledger.nameOf(month)), items.map((w) => make("p", { className: w.status }, w.title)), k === 2 && make("p", { className: "event" }, n % 4 === 0 ? "Annual meeting, with the board" : "Quarterly meeting"));
+        return make("section", { className: month === m ? "now" : month < m ? "gone" : "" }, make("h3", {}, run.ledger.nameOf(month)), items.map((w) => make("p", { className: w.status }, w.title)), k === 2 && make("p", { className: "event" }, n % 4 === 0 ? "Annual meeting, with the board" : run.finance ? "Finance's staff meeting" : "Quarterly meeting"));
       })));
       const left = run.unfinished();
       const box = make("section", { className: "ending" });
@@ -487,6 +516,8 @@
     function record() {
       const { state } = run.career;
       put(...heading("My record", `${run.career.title()}, on $${run.career.pay()}K a year.`));
+      const kept = run.finance?.kept() ?? [];
+      if (kept.length) put(make("details", { className: "starting", open: kept.length < 5 }, make("summary", {}, `What ${run.boss.first} has taught you (${kept.length})`), make("dl", {}, kept.flatMap((k) => [make("dt", {}, k.title), make("dd", {}, k.text)]))));
       if (!state.results.length) return put(make("p", {}, "Nothing here yet. It fills up as your work comes back."));
       const trail = state.trail;
       if (trail.length > 1) put(make("div", { className: "charts" }, dataChart(trail.map((t) => [`Y${Math.ceil(t.n / 4)}Q${((t.n - 1) % 4) + 1}`, t.average]), { title: "Average mark each quarter", range: [0, 100], format: (v) => String(Math.round(v)) })));
@@ -507,6 +538,8 @@
       if (!talkWithQuill.length) say("quill-says", "I'm Quill. I know the org chart, how a subscription business makes its money, and a fair amount about why sensible people do foolish things. I know nothing of what goes on in here until you tell me or show me. Ask, and I'll give you the reason along with the answer.");
       for (const { who, text, pictures } of talkWithQuill) say(who, text, pictures);
       let busy = false;
+      let about = shownQuill; // goes along with the first question, and then it's in what Quill remembers
+      shownQuill = null;
       let held = []; // pictures about to be sent: { blob, url }
       const tray = make("div", { className: "tray", hidden: true });
       const trouble = make("p", { className: "note", role: "status", hidden: true });
@@ -551,7 +584,9 @@
           const box = say("quill-says thinking", "");
           log.scrollTop = log.scrollHeight;
           run.askedQuill(text || "(showed it a picture)");
-          const { say: said } = await helper.answer(text, { level, images: sent.map((item) => item.blob), onText: ({ text: part }) => { box.replaceChildren(...paragraphs(part)); log.scrollTop = log.scrollHeight; } });
+          const sheet = about;
+          about = null;
+          const { say: said } = await helper.answer(text, { level, about: sheet, finance: Boolean(run.finance), images: sent.map((item) => item.blob), onText: ({ text: part }) => { box.replaceChildren(...paragraphs(part)); log.scrollTop = log.scrollHeight; } });
           box.className = "quill-says";
           box.replaceChildren(...paragraphs(said));
           talkWithQuill.push({ who: "you-say", text, pictures }, { who: "quill-says", text: said });
@@ -567,7 +602,8 @@
         ondragleave: () => whole.classList.remove("over"),
         ondrop: (e) => { e.preventDefault(); whole.classList.remove("over"); take(e.dataTransfer.files); },
       }, log, tray, trouble, form);
-      put(...heading("Quill"), make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Basic: quick"), option("advanced", "Advanced: thinks harder")), whole);
+      if (about) put(make("button", { type: "button", className: "link", onclick: () => show("work", about.key) }, `← Back to "${about.title}"`));
+      put(...heading("Quill", about ? `Quill can see your sheet for "${about.title}", as it stands now. It'll tell you what a line means, why it matters, and roughly where to look. It won't do it for you.` : null), make("div", { className: "toggle", role: "group", "aria-label": "How hard Quill thinks" }, option("basic", "Basic: quick"), option("advanced", "Advanced: thinks harder")), whole);
       log.scrollTop = log.scrollHeight;
       line.focus();
     }
@@ -588,7 +624,7 @@
       e.stopPropagation(); // typing here mustn't walk the apprentice about
       if (e.key === "Escape") close();
     });
-    return { open, close, isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { talkWithQuill = []; helper.forget(); } };
+    return { open, close, isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); talkWithQuill = []; helper.forget(); } };
   }
 
   /** How a surprise turned out: shared by the notebook and the computer. */
