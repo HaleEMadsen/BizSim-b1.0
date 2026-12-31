@@ -25,7 +25,7 @@
     const { ledger, state: books } = { ledger: company.ledger(), state: company.state };
     const roll = (word) => createDice(createRandom(seedFrom(seed, word)));
     const { people } = crew;
-    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null) ?? parley.find(id);
+    const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null) ?? parley.find(id) ?? outside.find(id);
     const headOf = (dept) => people.find((p) => p.job.title === HEADS[dept]);
     // Whoever the player works for, and learns from: the CEO, or the head of Finance.
     const ceo = createCeo(roll("ceo"), null, money ? CFO_STYLES : undefined);
@@ -70,6 +70,12 @@
     const crises = createCrises((state.crises ??= {}), lent);
     const sidelined = createSidelined((state.sidelined ??= {}), lent);
     const reading = createReading((state.reading ??= {}), lent);
+    // What people are up to while the player's looking elsewhere, and what comes of what's done.
+    const quiet = { ...lent, lore, light: money, mail: () => state.mail, open: () => open(), task: (key) => task(key), work: (key) => state.work[key] ?? null, urgent: () => Boolean(state.surprise), phase: () => state.phase, directors };
+    const ambitions = createAmbitions((state.ambitions ??= {}), quiet);
+    const aftermath = createAftermath((state.aftermath ??= {}), quiet);
+    const inbox = createInbox((state.inbox ??= {}), quiet);
+    const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -121,9 +127,13 @@
     // ---- post
 
     function post({ from = null, subject, text, kind = "note", task = null, paper = null, hard: sitting = null, trouble: about = null, chair = null, ...more }) {
-      const item = { ...more, hard: sitting, trouble: about, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
+      const item = { ...more, ...(from === null ? {} : { by: person(from)?.name }), hard: sitting, trouble: about, chair, id: state.nextMail++, m: state.month, from, subject, text, kind, task, paper, read: false };
       state.mail.push(item);
-      if (state.mail.length > 160) state.mail.splice(0, state.mail.length - 160);
+      // When there's too much, what nobody needs goes first, and then the oldest.
+      if (state.mail.length > 220) {
+        const spare = state.mail.findIndex((x) => x.folder === "bin" || (["noise", "chatter"].includes(x.kind) && !x.star));
+        state.mail.splice(Math.max(0, spare), 1);
+      }
       return item;
     }
 
@@ -363,6 +373,7 @@
         if (event.leaves !== undefined) departures.push(depart(event.leaves, "plot"));
       }
       departures.push(...parley.newMonth(m, depart));
+      for (const id of ambitions.month(m)) departures.push(depart(id, "plot"));
       // Ordinary comings and goings, at the rate the company loses people.
       const leaving = (ledger.month(m).turnover / 100 / 12) * people.length * 0.55;
       const ordinary = people.filter((p) => p.job.rank < 3 && p.job.dept !== "lobby" && !(finance && p.job.dept === "cfo" && p.job.rank === 2));
@@ -381,7 +392,9 @@
       if (m === 2) advice();
       const moment = finance ? null : trouble.open(m, departures);
       for (const work of all()) if (work.status === "later" && work.given <= m) deliver(work, d);
-      if (d.chance(0.2) && m > 2) post(smallTalk(d));
+      aftermath.month(m);
+      inbox.month(m);
+      outside.month(m);
       if (finance) finance.month(m);
       else {
         hard.open(m);
@@ -430,30 +443,13 @@ ${l.first} ${l.last}` });
       post({ from: boss.id, subject: whole.title, kind: "task", task: work.key, text: `${d.chance(0.6) ? `${ceo.open(d)} ` : ""}${whole.brief}${say ? `\n\n${say}` : ""}${urgency ? `\n\n${urgency}` : ""}` });
     }
 
-    /** Post that wants nothing from you. Offices run on it. */
-    function smallTalk(d) {
-      const p = d.pick(people.filter((q) => q.job.rank < 4));
-      const [subject, text] = d.pick([
-        ["The fridge", "Somebody's yoghurt has been in there since the spring. It has begun to look back at me."],
-        ["Lost: one umbrella", "Green, wooden handle, sentimental. I don't mind who has it. I mind that they've stopped saying hello."],
-        ["Has anyone used the big meeting room chairs?", "One of them goes down slowly during the conversation. It isn't a metaphor. Please don't use it for clients."],
-        ["Football on Thursday", "We need one more. Ability isn't required. We've proved that."],
-        ["Printer", "It isn't out of paper. It's sulking. Give it a minute."],
-        ["Parking", "Whoever parks across two spaces: we've all seen you. We've named the shape after you."],
-        ["Thank you", "To whoever left a biscuit on my desk on that dreadful Wednesday. I never found out who it was."],
-        ["Reading group", "Next book: one on negotiations. We meet in the break room. Nobody finished the last one. We said that we did."],
-        ["Fire drill", "It was a drill. Several of you finished your emails first. I counted."],
-        ["The plant by reception", "It's plastic. Please stop watering it."],
-      ]);
-      return { from: p.id, subject, text, kind: "chatter" };
-    }
-
     // ---- negotiations: see parley.js
 
     const parley = createParley({
       state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, learnTerms, buzz, pacing, ask,
       situation: () => situation(), firstId: ANALYST + 1,
     });
+    const outside = createOutside((state.outside ??= {}), { ...quiet, ambitions, firstId: ANALYST + 1 + parley.folk.length });
 
     // ---- doing the work
 
@@ -510,6 +506,8 @@ ${l.first} ${l.last}` });
       finance?.heard(work, work.result);
       if (work.kind === "trouble") trouble.decided(work);
       analyst.handedIn(key, answer, work.result.score);
+      if (!finance) aftermath.consider(work, whole);
+      if (work.answer.text) inbox.sent({ to: boss.name, subject: `Re: ${work.title}`, text: work.answer.text });
       return work.result;
     }
 
@@ -665,6 +663,7 @@ Reply with the words of your email and nothing else.`;
         say = `${live.pick(["Start with this:", "Here's a corner of it:", "Think about this first:"])} ${first}. Then ask ${Object.keys(whole.views ?? {}).length ? `the ${HEADS[live.pick(Object.keys(whole.views))]}` : "somebody who's been here longer"}.`;
       }
       work.questions.push({ ask: text.slice(0, 600), say });
+      inbox.sent({ to: boss.name, subject: `Question: ${work.title}`, text });
       return { say, failed };
     }
 
@@ -690,6 +689,7 @@ Reply with the words of your email and nothing else.`;
         else list.push({ key: "surprise", title: s.title, text: null, heard: false });
       }
       if (!finance) list.push(...crises.topics(p), ...sidelined.topics(p));
+      list.push(...ambitions.topics(p));
       const dept = Object.keys(HEADS).find((id) => HEADS[id] === p.job.title);
       for (const work of open()) {
         if (work.kind === "parley") {
@@ -717,6 +717,7 @@ Reply with the words of your email and nothing else.`;
       }
       if (topic.key.startsWith("crisis:")) return void crises.learn(topic.key.slice(7), "ask");
       if (topic.key.startsWith("ease:")) return void (topic.text && sidelined.hear(topic.key, p, say));
+      if (topic.key.startsWith("odd:")) return void (topic.text && ambitions.hear(topic, p, say));
       const work = state.work[topic.key];
       if (!work || !topic.text || work.notes.some((note) => note.who === p.id)) return;
       work.notes.push({ who: p.id, name: p.name, title: p.job.title, say, text: topic.text });
@@ -939,6 +940,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
     /** After the meeting: the quarter's reckoning. Returns what the CEO decided. */
     async function closeQuarter() {
       const n = quarter();
+      const ready = aftermath.prepare(state.month + 1, state.month + 3);
       analyst.settleAll();
       const outcome = career.closeQuarter(n);
       const annual = n % 4 === 0;
@@ -969,6 +971,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
         sitdown.begin(words, check);
       }
       else await aside(n);
+      await ready;
       return words;
     }
 
@@ -1166,14 +1169,14 @@ Answer with one line of JSON and nothing else:
       finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
-      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
+      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
-      outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk],
+      outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       begin: () => openMonth(),
-      unread: () => state.mail.filter((item) => !item.read).length,
+      unread: () => inbox.unread(),
     };
   }
 

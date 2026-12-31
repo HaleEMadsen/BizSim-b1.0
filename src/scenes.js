@@ -34,6 +34,7 @@
 
     const sittings = createSittings({ root, show, hide, pressed, stage, portrait, effect });
     const finance = createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect });
+    const { reference, advice, motives, ...outside } = createOutsideScenes({ root, show, hide, pressed, stage, portrait, effect });
 
     /** A new month: the date, the news, and who has come and gone. */
     async function month(run, change) {
@@ -291,6 +292,7 @@
         make("p", { className: "over" }, d.parting ? "Eight in the morning, a cardboard box" : d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
         make("p", { className: "lead" }, `${d.title}. ${d.meaning}`),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), ...paragraphs(words.letter), words.pattern ? make("p", {}, words.pattern) : null),
+        ...(reference(run) ?? []),
         d.parting ? make("section", {}, make("h2", {}, "What you could have seen coming"), signsOf(d.parting.signs)) : null,
         make("section", {}, make("h2", {}, "Your five years"), make("div", { className: "tiles" }, tiles.map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
           d.trail.length > 1 ? make("div", { className: "charts" },
@@ -302,10 +304,12 @@
         words.next.length ? make("section", {}, make("h2", {}, "In real life, this month"), make("ol", {}, words.next.map((x) => make("li", {}, x)))) : null,
         d.moments.length ? make("section", {}, make("h2", {}, "Moments"), make("ul", { className: "moments" }, d.moments.slice(-18).map((x) => make("li", { className: x.kind }, make("small", {}, quarterName(x.n)), ` ${x.text}`)))) : null,
         d.best.length ? make("section", { className: "two" }, make("div", {}, make("h2", {}, "Your best work"), make("ol", {}, d.best.map((r) => make("li", {}, `${r.title}: ${Math.round(r.score)}`)))), make("div", {}, make("h2", {}, "Your worst"), make("ol", {}, d.worst.map((r) => make("li", {}, `${r.title}: ${Math.round(r.score)}`))))) : null,
+        advice(run),
         d.rules?.list.length ? make("section", {}, make("h2", {}, "Your own rules"), make("p", {}, d.rules.points > 1 ? "You mostly took your own advice, and it counted in your favour." : d.rules.points < -1 ? "You gave yourself good advice and didn't take it. That counted against you, a little." : "Here's what you told yourself, and what you did."),
           d.rules.list.map((r) => make("div", { className: `part ${r.kept === null ? "" : r.kept >= 0.6 ? "right" : "wrong"}` }, make("b", {}, `\u201c${r.text}\u201d`), make("small", {}, ` Year ${r.from}. ${r.kept === null ? "Nobody can say" : r.kept >= 0.8 ? "Kept" : r.kept >= 0.6 ? "Mostly kept" : r.kept >= 0.35 ? "Kept when it was easy" : "Not kept"}`), make("p", {}, r.why)))) : null,
         d.chaired?.length ? make("section", {}, make("h2", {}, "Meetings you ran"), make("ul", {}, d.chaired.map((c) => make("li", {}, `${c.title}: ${c.score}${c.came === null ? "" : `. ${["Nothing came of it", "One thing in three got done", "Two things in three got done", "Everything got done"][c.came]}`}.`)))) : null,
         d.flaw ? make("section", {}, make("h2", {}, `What nobody said about ${run.boss.first}`), make("p", {}, make("b", {}, `${d.flaw.name}. `), d.flaw.what), make("p", {}, d.flaw.ending)) : null,
+        motives(run),
         make("section", {}, make("h2", {}, "What they say about you"), make("div", { className: "voices" }, d.voices.map((v) => make("blockquote", {}, faceBadge(run, portrait, v.id), make("p", {}, v.say))))),
         make("section", { className: "reveal" }, make("p", { className: "over" }, "Where you really were"), make("h1", {}, epilogue.name), make("p", { className: "lead" }, `${epilogue.outcome} ${epilogue.years}.`), make("p", {}, epilogue.text),
           make("h3", {}, "Why"), make("ul", {}, epilogue.why.map((x) => make("li", {}, x))), make("h3", {}, "How much was luck"), make("p", {}, epilogue.luck),
@@ -320,7 +324,7 @@
       await done;
     }
 
-    return { ...sittings, ...finance, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
+    return { ...sittings, ...finance, ...outside, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };
   }
 
   globalThis.createScenes = createScenes;
