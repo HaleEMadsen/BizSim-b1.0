@@ -54,6 +54,14 @@
   // The company, its people and the career in progress. New ones for each game: see begin().
   let [company, crew, staff, run] = [null, null, null, null];
   let choices = null; // from the title screen
+  const ONWARD = "bizsim-onward";
+  let onward = false; // whether this page was loaded to go straight into a save
+  try {
+    onward = Boolean(sessionStorage.getItem(ONWARD));
+    sessionStorage.removeItem(ONWARD);
+  } catch {
+    // Private browsing: they start from the title screen.
+  }
   const store = createStore({ describe: aboutGame, onChange: () => offer() });
   let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
 
@@ -78,11 +86,11 @@
   }
 
   /** Start a career, or go on with a saved one. */
-  function begin(asked, saved = null) {
+  function begin({ seed: drawn, ...asked }, saved = null) {
     choices = asked;
     company = createCompany();
     company.open(choices);
-    const seed = saved?.run.seed ?? Math.floor(Math.random() * 2 ** 31);
+    const seed = saved?.run.seed ?? drawn ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
     run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
@@ -205,7 +213,7 @@
     page.replaceChildren();
     add(page, "h2", heading);
     page.classList.toggle("wide", Boolean(chart));
-    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title());
+    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title(), run.boss);
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
@@ -354,11 +362,11 @@
     return written;
   }
   const snapshot = () => ({ about: { boss: run.boss.name }, choices, run: run.save(), warnings: staff.warnings() });
-  addEventListener("pagehide", () => keep());
+  addEventListener("pagehide", () => { desk.settle(); keep(); });
 
   const google = createGoogle();
   const desk = createDesk({
-    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
+    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people, firm: () => run?.state.firm }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
     google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
@@ -402,7 +410,7 @@
     },
     onOpen: () => { if (start.hidden) { clearAway(); shrine.close(); } },
     onClose: () => (start.hidden ? canvas.focus() : offer()),
-    onPlay: away, onLeave: away, onChange: () => offer(),
+    onResign: resign, onPlay: (id) => (start.hidden ? away(true) : titleScreen.play(id)), onLeave: () => away(), onChange: () => offer(),
   });
   const places = createPlaces({
     panel: document.getElementById("places"), rooms, visited: () => run.state.visited, here: () => roomId, go: goTo,
@@ -470,9 +478,14 @@
   }, true);
   pauseSign.addEventListener("click", () => pause(false));
 
-  /** Back to the title screen, with everything kept. */
-  function away() {
+  /** Back to the title screen, with everything kept, or straight on into the save that was just opened. */
+  function away(onward = false) {
     leaving = true;
+    try {
+      if (onward) sessionStorage.setItem(ONWARD, "1");
+    } catch {
+      // Then they'll find it first on the title screen.
+    }
     location.reload();
   }
   function openSaves() {
@@ -640,6 +653,16 @@
     return staying;
   }
 
+  /** The player has asked to go, and has been asked if they're sure. Straight to the last page. */
+  async function resign() {
+    if (!run.resign()) return;
+    clearAway();
+    shrine.close();
+    keep();
+    sound.effect("door");
+    await theEnd();
+  }
+
   /** The verdict, and then another go. */
   async function theEnd() {
     if (!run.state.verdict && run.exit.due()) await scenes.leaving(run, keep);
@@ -652,7 +675,16 @@
       store.keep("career", career);
       keep();
     }
-    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1), createReplay({ oracle: createOracle({ ask: () => chat.claude() }) }));
+    const oracle = createOracle({ ask: () => chat.claude() });
+    // This page may be opened again after other careers have ended, so this one isn't always the last.
+    const { rank, months, average } = run.state.verdict.data;
+    const own = career.runs.findLastIndex((r) => r.history === run.ledger.history && r.rank === rank && r.months === months && r.average === average);
+    const earlier = career.runs.filter((_, n) => n !== own);
+    const kept = await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, earlier, createReplay({ oracle }), createDebriefPage({ oracle, keep: () => keep() }));
+    if (kept) {
+      await keep();
+      return away();
+    }
     clearTimeout(toKeep);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
@@ -663,9 +695,17 @@
   async function arrive(asked) {
     await loaded;
     const cases = ["bear", "base", "bull"];
-    const from = asked.resume ? store.latest() : null;
-    const saved = from && (await store.read(from.id).catch(() => null));
-    if (from && !saved) {
+    // `resume` is the id of a save, or true for the career played last.
+    let from = null;
+    let saved = null;
+    if (asked.resume) try {
+      from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
+      if (from?.kind === "point") {
+        await store.open(from.id);
+        from = store.latest();
+      }
+      saved = await store.read(from.id);
+    } catch {
       offer();
       return titleScreen.trouble("That game can’t be reached just now. Try again in a moment.");
     }
@@ -1659,9 +1699,13 @@
   const titleScreen = createTitle({
     screen: start,
     onLeave: () => sound.start(),
-    onStart: arrive,
+    onStart: (asked) => start.hidden || arrive(asked),
     onSaves: () => saves.open(),
   });
+  /** A browser only lets music begin once something is pressed. */
+  function musicLater() {
+    for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
+  }
   const loaded = store.load().then((record) => {
     if (record) career = record;
     Skim.load(career.read);
@@ -1669,15 +1713,16 @@
   });
   /** Say on the title screen what there is to go on with. */
   function offer() {
-    if (start.hidden || leaving) return;
+    if (start.hidden || leaving || onward) return;
     if (saves.isOpen()) return saves.refresh(); // and the menu when it closes
-    const last = store.latest();
-    titleScreen.offer(last && { text: gameLine(last) }, store.all().length);
+    const all = store.all();
+    const careers = all.filter(({ kind }) => kind === "career");
+    titleScreen.offer((careers.length ? careers : all).map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
   }
   addEventListener("resize", titleScreen.resize);
 
   const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
-  Promise.all([
+  const drawn = Promise.all([
     ...names.map((name) => load(name)),
     ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
   ]).then(
@@ -1692,4 +1737,32 @@
       title.textContent = error.message;
     },
   );
+
+  // Another save was picked in the office, and the page loaded again to open it.
+  if (onward) {
+    titleScreen.wait("Opening your game…");
+    Promise.all([loaded, drawn]).then(() => {
+      onward = false;
+      musicLater();
+      return arrive({ resume: true });
+    });
+  }
+
+  // A new version of the game loads the page again, for whoever is playing at the time. What was
+  // on the screen is handed across, and they're put back in their chair without being asked.
+  globalThis.claude?.hot?.snapshot?.(() => {
+    if (!start.hidden || !run?.state.month || leaving) return {};
+    keep();
+    return { seed: run.seed, month: run.state.month, desk: desk.where() };
+  });
+  globalThis.claude?.hot?.ready?.(async (was) => {
+    if (!was?.seed) return;
+    await Promise.all([loaded, drawn]);
+    if (start.hidden) return; // they were quicker
+    musicLater();
+    await arrive({ resume: true });
+    if (run?.seed !== was.seed || run.state.month !== was.month || run.state.phase !== "work") return;
+    if (was.desk) desk.back(was.desk);
+    say("The game was updated just now. You're where you left off.");
+  });
 }

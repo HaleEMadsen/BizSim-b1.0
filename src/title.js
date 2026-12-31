@@ -34,14 +34,15 @@
         { id: "ceo", name: "CEO", text: "The whole company, from the top." },
         { id: "cfo", name: "CFO", text: "The money. Real spreadsheets, fewer jobs and harder ones. Year one is open." },
         { id: "coo", name: "COO", text: "The work.", soon: true },
-        { id: "vp", name: "VP", text: "The people, or the customers.", soon: true },
+        { id: "sales", name: "VP of Sales & Marketing", text: "The customers.", soon: true },
+        { id: "hr", name: "VP of People & Legal", text: "The staff, and the small print.", soon: true },
       ],
     },
     {
       key: "outlook", title: "Company performance",
       options: [
-        // First, so it is what Enter picks. Nothing ever tells the player which one they got.
-        { id: "surprise", name: "Surprise me", text: "Nobody tells you how this one ends." },
+        // First, so it is what Enter picks, and in a row of its own over the other three. Nothing ever tells the player which one they got.
+        { id: "surprise", name: "Surprise me", text: "Nobody tells you how this one ends.", alone: true },
         { id: "bear", name: "Bear case", text: "Slow growth, thin cash and nervous investors." },
         { id: "base", name: "Base case", text: "Steady, respectable and a little dull." },
         { id: "bull", name: "Bull case", text: "Growing fast, and spending faster." },
@@ -259,11 +260,15 @@
   }
 
   /**
-   * The whole screen. `onLeave` is called as they set off, and `onStart` gets { mode, role, outlook } once the apprentice is inside.
+   * The whole screen. `onLeave` is called as they set off, and `onStart` gets { mode, role, outlook, seed }, or
+   * { resume } with the id of a save, once the apprentice is inside.
    */
   function createTitle({ screen, onLeave, onStart, onSaves }) {
-    let earlier = null; // a game to go on with: { text }
-    let saved = 0; // how many saves there are
+    const HOME = -1; // the step before the questions, for whoever has a game to go on with
+    const RECENT = 3; // how many saves it shows
+    let games = []; // the latest saves: { id, name, text }
+    let saved = 0; // how many there are in all
+    let anew = false; // whether they've asked for a new game
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const street = createStreet(screen.querySelector("canvas"), still);
     const menu = screen.querySelector(".menu");
@@ -277,8 +282,8 @@
       return node;
     };
 
-    function option({ id, name, text, soon }) {
-      const button = make("button", { type: "button", className: "option" }, make("b", { textContent: name }), make("span", { textContent: text }));
+    function option({ id, name, text, soon, alone }) {
+      const button = make("button", { type: "button", className: alone ? "option alone" : "option" }, make("b", { textContent: name }), make("span", { textContent: text }));
       if (soon) {
         button.setAttribute("aria-disabled", "true");
         button.append(make("i", { textContent: "Not open yet" }));
@@ -290,26 +295,38 @@
       return button;
     }
 
-    /** Question `to`, or after the last of them the way in. */
+    /** Where somebody with saved games begins. One click on a game, and they're in it. */
+    function home() {
+      step = HOME;
+      anew = false;
+      const list = games.slice(0, RECENT).map(({ id, name, text }) => {
+        const button = make("button", { type: "button", className: "on" }, make("b", { textContent: name }), make("span", { textContent: text }));
+        button.addEventListener("click", () => play(id));
+        return button;
+      });
+      const fresh = make("button", { type: "button", className: "shelf", textContent: "New game" });
+      fresh.addEventListener("click", () => {
+        anew = true;
+        show(0);
+      });
+      const others = make("button", { type: "button", className: "shelf", textContent: saved > list.length ? `All ${saved} saves` : "Manage saves" });
+      others.addEventListener("click", onSaves);
+      menu.replaceChildren(make("h2", { textContent: "Back to work?" }), make("div", { className: "games" }, ...list), fresh, others);
+      list[0].focus();
+    }
+
+    /** Question `to`, or after the last of them the way in. Before the first is home, if there are games. */
     function show(to) {
+      if (to < 0) return home();
       step = to;
       const back = make("button", { type: "button", className: "back", textContent: "Back" });
       back.addEventListener("click", () => show(step - 1));
       const asked = STEPS[step];
       if (asked) {
         const options = make("div", { className: "options" }, ...asked.options.map(option));
-        const again = make("button", { type: "button", className: "go on" }, make("b", { textContent: "Go on with your job" }), make("span", { textContent: earlier?.text ?? "" }));
-        again.addEventListener("click", () => {
-          chosen.resume = true;
-          leave();
-        });
-        const others = make("button", { type: "button", className: "shelf", textContent: saved ? "Saved games" : "Restore a saved game" });
-        others.addEventListener("click", onSaves);
-        menu.replaceChildren(...(!step ? [...(earlier ? [again] : []), others] : []), make("h2", { textContent: !step && earlier ? "Or start somewhere new" : asked.title }), options, ...(step ? [back] : []));
-        if (!step && earlier) {
-          again.focus();
-          return;
-        }
+        const restore = make("button", { type: "button", className: "shelf", textContent: "Restore a saved game" });
+        restore.addEventListener("click", onSaves);
+        menu.replaceChildren(make("h2", { textContent: asked.title }), options, ...(step || games.length ? [back] : [restore]));
         const before = asked.options.findIndex(({ id }) => id === chosen[asked.key]);
         options.children[Math.max(0, before)].focus();
         return;
@@ -317,12 +334,18 @@
       const go = make("button", { type: "button", className: "go", textContent: "Start your first day" });
       go.addEventListener("click", leave);
       menu.replaceChildren(
-        make("h2", { textContent: "You’re hired" }),
-        make("p", { textContent: `${chosen.role === "cfo" ? "You are a Finance Associate, and the CFO’s new apprentice. Go at your own pace: there’s one large piece of work each quarter, and it can take an hour or two. The first year is built, and your job is kept for the rest." : "You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour."}${earlier ? " The job you have now is kept, under Saved games." : ""}` }),
+        make("h2", { textContent: `You’re hired at ${firmName((chosen.seed ??= Math.floor(Math.random() * 2 ** 31)))}` }),
+        make("p", { textContent: `${chosen.role === "cfo" ? "You are a Finance Associate, and the CFO’s new apprentice. Go at your own pace: there’s one large piece of work each quarter, and it can take an hour or two. The first year is built, and your job is kept for the rest." : "You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour."}${games.length ? " Your other games are kept." : ""}` }),
         make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Enter uses things. C starts a chat, and J opens your notebook. Your work is on the computer at your desk. H lists the other keys whenever you want them, and X closes whatever’s open." }),
         go, back,
       );
       go.focus();
+    }
+
+    /** Into a saved game. */
+    function play(id) {
+      chosen.resume = id;
+      leave();
     }
 
     function leave() {
@@ -334,7 +357,7 @@
     }
 
     screen.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && step && !leaving) show(step - 1);
+      if (e.key === "Escape" && !leaving && step > (games.length ? HOME : 0)) show(step - 1);
       const by = { ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1, ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1 }[e.code];
       if (!by) return;
       e.preventDefault();
@@ -353,19 +376,21 @@
 
     street.resize();
     show(0);
-    /** What there is to go on with, if anything, and how many saves in all. Leaves alone somebody who is half way through the questions. */
-    function offer(game, count) {
-      earlier = game;
+    /** The saves there are to go on with, the latest first, and how many in all. Leaves alone somebody who is half way through the questions. */
+    function offer(list, count) {
+      games = list;
       saved = count;
-      if (step || leaving) return;
+      if (step > 0 || anew || leaving) return;
       delete chosen.resume;
       street.back();
       menu.hidden = false;
-      show(0);
+      show(games.length ? HOME : 0);
     }
+    /** Nothing to choose just now: a game is being opened. */
+    const wait = (text) => menu.replaceChildren(make("p", { role: "status", textContent: text }));
     /** Something went wrong on the way in. */
     const trouble = (text) => menu.prepend(make("p", { role: "alert", textContent: text }));
-    return { update, resize: street.resize, offer, trouble };
+    return { update, resize: street.resize, offer, play, wait, trouble };
   }
 
   Object.assign(globalThis, { createTitle });

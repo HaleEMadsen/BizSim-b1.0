@@ -353,6 +353,15 @@
     draw();
     return {
       node: root, finish: () => finish(true),
+      /** The sheet and the cell the player is in, with whatever is half typed there; and back again. */
+      where: () => ({ tab: (home?.sheet ?? sheet).name, row: (home?.at ?? at).row, col: (home?.at ?? at).col, text: editing ? line.value : null }),
+      back({ tab, row, col, text }) {
+        sheet = book.sheets.find((s) => s.name === tab) ?? sheet;
+        at = from = { row, col };
+        draw();
+        body.focus({ preventScroll: true });
+        if (typeof text === "string") begin(text);
+      },
       /** Something changed the cells from outside, such as Google. */
       refresh() { calc = createCalc(book.sheets, edits, known); draw(); },
       calc: () => calc,

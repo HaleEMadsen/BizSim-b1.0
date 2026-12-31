@@ -270,7 +270,12 @@
       let to = id;
       if (head.kind === "point") {
         to = head.of ?? newId("career");
-        if (heads.has(to)) await mark(await read(to), "Before you went back", { id: `${to}-before`, of: to });
+        if (heads.has(to)) {
+          // The last three such copies are kept, as it takes only one click to go back.
+          const spare = ["", "-2", "-3"].map((n) => `${to}-before${n}`).filter((each) => each !== id);
+          const slot = spare.find((each) => !heads.has(each)) ?? spare.sort((a, b) => heads.get(a).stamp - heads.get(b).stamp)[0];
+          await mark(await read(to), "Before you went back", { id: slot, of: to });
+        }
       }
       const name = heads.get(to)?.name ?? null;
       if (!(await put(to, { stamp: now(), data, kind: "career", of: null, name }))) throw new Error("That couldn't be opened. The browser may be out of room.");

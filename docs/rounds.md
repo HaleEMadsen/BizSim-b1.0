@@ -147,6 +147,20 @@ where to look, what to watch for, what to do when stuck) and on what they've bee
 on their honesty. A draft can go back once. The mark is the player's. Afterwards the page shows what was caught and
 missed, and the player chooses whether to teach, credit, blame or say nothing.
 
+## Resigning, and the debrief
+
+Resign from the saved games panel (K), at any point in either career. It ends the run where it stands, as being
+fired does: `state.phase` is "resigned", there's no exit interview, and the last page comes at once.
+
+The last page now opens the sealed file (`src/debrief.js`). It holds what the boss was like and thought, the office dramas,
+which signs against the player were meant, what was said behind their back, the truth under the meetings, every
+negotiation's envelope, half answers, and all nine traits, politics, allies and enemies of everybody still there.
+
+Then the Oracle takes questions. During a run it knows only what a bystander saw. Now it's given the file, the
+whole record, the player's own words and the real company, and may say all of it. Work that a question names is sent in
+full. Without Claude it reads out the lines of the file that match. The questions and answers are saved with the
+career, which can be kept from the last page or cleared by playing again.
+
 ## A decision taken again
 
 At the end of the verdict there's one closed line. Open it, and the player can pick a big decision and argue for the road
@@ -372,7 +386,11 @@ player which stories were which.
 | Base case | `plodder` | Box, February 2016 to January 2021 |
 | Bear case | `cautionary-tale` | LivePerson, 2019 to 2023 |
 
+In the game the company has an invented name, such as Marlbourne Software. `firmName` in `src/company.js` draws it
+from the game's seed and from nothing else, so it's no clue to the history. The last page says which real company it was.
+
 ## Saving
 
 By itself, after everything that matters. On claude.ai it's kept in the player's private part of the
-page's database and follows them between computers. Elsewhere it's in the browser. One game at a time.
+page's database and follows them between computers. Elsewhere it's in the browser. Going back to a saved moment asks nothing and
+keeps a copy of where that career was, up to the last three.

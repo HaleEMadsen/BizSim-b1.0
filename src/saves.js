@@ -1,19 +1,29 @@
 // The saved games: every career in progress and every moment kept by hand, with the backup
-// file. It opens from the title screen, and with K in the office.
+// file. It opens from the title screen, and with K in the office, where one can also resign.
+// Clicking a save plays it, there and then.
 {
   /** What a list says about a game, from the game itself. Nothing here may give away how it ends. */
   function aboutGame({ choices, run, about }) {
     return {
+      firm: run.firm ?? firmName(run.seed),
       track: choices?.role ?? "ceo",
       when: createLedger(run.history).nameOf(run.month),
       year: Math.ceil(run.month / 12),
-      over: ["over", "fired"].includes(run.phase),
+      over: ["over", "fired", "resigned"].includes(run.phase),
       boss: about?.boss ?? null,
     };
   }
 
-  const titleOf = ({ name, kind, about }) => name ?? (kind === "point" ? about.when : `${about.track.toUpperCase()}’s apprentice`);
+  const roleOf = (about) => `${about.track.toUpperCase()}’s apprentice`;
+  const titleOf = ({ name, kind, about }) => name ?? (kind === "point" ? about.when : about.firm ?? roleOf(about));
   const dateOf = (about) => (about.over ? "Your verdict is waiting." : `${about.when}, year ${about.year}`);
+  /** The line under a save's name. */
+  function factsOf(save) {
+    const { kind, about } = save;
+    const name = titleOf(save);
+    const career = kind === "career";
+    return [name === about.firm ? null : about.firm, career && name !== roleOf(about) ? roleOf(about) : null, career && about.boss ? `with ${about.boss}` : null, name === about.when ? `year ${about.year}` : dateOf(about)].filter(Boolean).join(" · ");
+  }
   const kept = (stamp) => new Date(stamp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   /** Hand the player a file. False if they said no. */
@@ -36,11 +46,11 @@
   }
 
   /**
-   * `office()` is whether a game is being played, and `game()` is that game as it stands. `onPlay` is called once another
-   * save has been made the one to go on with, `onLeave` to go back to the title screen, and
+   * `office()` is whether a game is being played, and `game()` is that game as it stands. `onPlay(id)` is called to play
+   * another save: from the office, once it has been made the one to go on with; `onLeave` to go back to the title screen, and
    * `record` reads or, given one, adds to what earlier careers used up.
    */
-  function createSaves({ panel, button, store, playing: office, game, flush, record, onAsk, onOpen, onClose, onPlay, onLeave, onChange }) {
+  function createSaves({ panel, button, store, playing: office, game, flush, record, onAsk, onOpen, onClose, onPlay, onLeave, onResign, onChange }) {
     let busy = false;
     let asking = null; // the save whose name is being changed, or that's about to be deleted: { id, what }
     let notice = null; // { text, bad }
@@ -85,23 +95,22 @@
     const press = (words, onclick, props = {}) => make("button", { type: "button", disabled: busy, onclick, ...props }, words);
 
     function entry(save) {
-      const { id, kind, about, stamp, playing } = save;
+      const { id, kind, stamp, playing } = save;
       const name = titleOf(save);
-      const facts = [kind === "career" ? `${about.track.toUpperCase()} track` : null, about.boss && kind === "career" ? `with ${about.boss}` : null, name === about.when ? `Year ${about.year}` : dateOf(about)].filter(Boolean).join(" · ");
-      const box = make("li", { className: playing ? "playing" : "" }, make("b", {}, name), make("span", {}, facts), make("small", {}, playing && office() ? "You’re playing this one. It saves itself." : `Saved ${kept(stamp)}`));
+      const mine = playing && office();
+      const words = [make("b", {}, name), make("span", {}, factsOf(save)), make("small", {}, mine ? "You’re playing this one. It saves itself." : `Saved ${kept(stamp)}`)];
+      const box = make("li", { className: playing ? "playing" : "" }, mine || asking?.id === id ? words : press(words, () => play(id), { className: "load", title: kind === "career" ? "Play this" : "Go back to this" }));
       if (asking?.id === id && asking.what === "name") {
         const field = make("input", { type: "text", maxLength: 60, value: name, "aria-label": "New name" });
         box.append(make("form", { className: "row", onsubmit: (e) => { e.preventDefault(); const to = field.value.trim(); act("Renaming", async () => void (await store.rename(id, to))); } }, field, make("button", { type: "submit", disabled: busy }, "Rename"), press("Cancel", () => ask(null))));
         return box;
       }
       if (asking?.id === id) {
-        const go = asking.what === "delete" ? press("Delete it", () => act("Deleting", async () => { if (!(await store.remove(id))) throw new Error("That couldn't be deleted. Try again."); return `“${name}” is gone.`; }), { className: "danger" }) : press("Go back to it", () => play(id));
-        box.append(make("p", {}, asking.what === "delete" ? "Delete this for good?" : "Your career goes back to this moment. Where it is now is saved first, as “Before you went back”."), make("div", { className: "row" }, go, press("Cancel", () => ask(null))));
+        const go = press("Delete it", () => act("Deleting", async () => { if (!(await store.remove(id))) throw new Error("That couldn't be deleted. Try again."); return `“${name}” is gone.`; }), { className: "danger" });
+        box.append(make("p", {}, "Delete this for good?"), make("div", { className: "row" }, go, press("Cancel", () => ask(null))));
         return box;
       }
-      const mine = playing && office();
       box.append(make("div", { className: "row" },
-        mine ? null : press(kind === "career" ? "Play" : "Go back to this", () => (kind === "point" && store.all().some((each) => each.id === save.of) ? ask({ id, what: "back" }) : play(id)), { "aria-label": `${kind === "career" ? "Play" : "Go back to"} ${name}` }),
         press("Rename", () => ask({ id, what: "name" }), { className: "link", "aria-label": `Rename ${name}` }),
         mine ? null : press("Delete", () => ask({ id, what: "delete" }), { className: "link", "aria-label": `Delete ${name}` })));
       return box;
@@ -111,15 +120,23 @@
       asking = what;
       notice = null;
       fill();
-      (panel.querySelector("li input") ?? panel.querySelector("li p + .row button") ?? panel).focus();
+      (panel.querySelector(".resigning button:last-child") ?? panel.querySelector("li input") ?? panel.querySelector("li p + .row button") ?? panel).focus();
       panel.querySelector("li input")?.select();
     }
 
-    const play = (id) => act("Opening", async () => {
-      await flush();
-      await store.open(id);
-      onPlay();
-    });
+    /** Straight into a save. In the office, the game being played is kept first. */
+    function play(id) {
+      if (busy) return;
+      if (!office()) {
+        close();
+        return onPlay(id);
+      }
+      act("Opening", async () => {
+        await flush();
+        await store.open(id);
+        onPlay(id);
+      });
+    }
 
     const keepMoment = () => act("Saving", async () => {
       const now = game();
@@ -156,10 +173,15 @@
         make("h3", {}, "Careers"),
         careers.length ? make("ul", { className: "saves" }, careers.map(entry)) : make("p", {}, "None yet."),
         make("h3", {}, "Saved moments"),
+        points.length ? make("p", {}, "Going back to one keeps a copy of where that career is now.") : null,
         points.length ? make("ul", { className: "saves" }, points.map(entry)) : make("p", {}, office() ? "None yet. Save one before a decision you might want back." : "None yet. Press K in the office to save one."),
         make("h3", {}, "Backup"),
         make("p", {}, store.everywhere() ? "Your saves are on your claude.ai account. A backup is a copy of all of them, in one file." : "Your saves are only in this browser just now. A backup is a copy of all of them, in one file."),
         make("div", { className: "row" }, saves.length ? press("Download a backup", download) : null, press("Restore from a backup", () => file.click()), file),
+        office() && make("h3", {}, "Resign"),
+        office() && (asking?.what === "resign"
+          ? make("div", {}, make("p", {}, "This ends the career for good, today. You go straight to the debrief, where everything is revealed. If you might want it back, save this moment first."), make("div", { className: "row resigning" }, press("Hand in your notice", () => { asking = null; close(); onResign(); }, { className: "danger" }), press("Cancel", () => ask(null))))
+          : make("div", {}, make("p", {}, "End the run now, and get your results as if you'd finished."), make("div", { className: "row" }, press("Resign", () => ask({ what: "resign" }))))),
         office() && make("div", { className: "row" }, press("Leave for the title screen", () => act("Saving", async () => { await flush(); onLeave(); }))),
       ].filter(Boolean));
       panel.scrollTop = top;
@@ -176,5 +198,5 @@
     return { update, open, close, isOpen, refresh: () => isOpen() && !busy && !asking && fill() };
   }
 
-  Object.assign(globalThis, { createSaves, aboutGame, gameLine: (save) => [save.name, dateOf(save.about)].filter(Boolean).join(": ") });
+  Object.assign(globalThis, { createSaves, aboutGame, saveWords: (save) => ({ name: titleOf(save), text: factsOf(save) }) });
 }
