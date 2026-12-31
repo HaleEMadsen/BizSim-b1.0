@@ -156,7 +156,7 @@ test("a private opinion is remembered, and sometimes it gets out", async () => {
       leaked += item.leaks ? 1 : 0;
       if (item.result) (right ? good : bad_).push(item.result.score);
     }
-    for (const { reading, text } of run.state.mail) if (reading !== undefined) clean(text, "reading", "podium");
+    for (const { reading, text } of run.state.mail) if (reading !== undefined) clean(text, "reading");
   }
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   console.log(`${(asked / 16).toFixed(1)} private questions a run, ${leaked} of ${asked} got out; right ${Math.round(mean(good))}, wrong ${Math.round(mean(bad_))}`);
@@ -258,7 +258,7 @@ test("Claude is asked properly, and isn't told to give anything away", async () 
   const result = await crisis(run);
   assert.equal(result.written.by, "claude");
   assert.match(prompts.at(-1), /stated? as certain/);
-  run.state.pacing.events.push({ n: 1, m: 1, kind: "sidelining", "capstones" });
+  run.state.pacing.events.push({ n: 1, m: 1, kind: "sidelining" });
   run.sidelined.plan(1);
   await run.sidelined.answer(0, 1, "Let's say it to their face, because it will come out later.");
   const { a } = run.state.sidelined.cases[0].cast;

@@ -601,6 +601,7 @@ button:focus-visible {
   margin-left: 0;
 }
 #strip,
+#open-saves,
 #ask-oracle {
   display: flex;
   gap: 14px;
@@ -645,7 +646,7 @@ button:focus-visible {
   }
 }
 @media (max-width: 640px) {
-  #hud:not(.beside) #ask-oracle span,
+  #hud:not(.beside) :is(#ask-oracle, #open-saves) span,
   #hud:not(.beside) kbd {
     display: none;
   }
@@ -657,7 +658,7 @@ button:focus-visible {
     padding: 2px 8px;
     font-size: 19px;
   }
-  #hud:not(.beside) #ask-oracle {
+  #hud:not(.beside) :is(#ask-oracle, #open-saves) {
     gap: 4px;
     padding: 2px 6px;
   }
@@ -688,6 +689,7 @@ button:focus-visible {
 #notebook,
 #warroom,
 #oracle,
+#saves,
 #desk,
 #scene {
   color: #2e1d17;
@@ -695,7 +697,8 @@ button:focus-visible {
 }
 #notebook,
 #warroom,
-#oracle {
+#oracle,
+#saves {
   position: absolute;
   top: 64px;
   right: 10px;
@@ -709,7 +712,8 @@ button:focus-visible {
 }
 #notebook header,
 #warroom header,
-#oracle header {
+#oracle header,
+#saves header {
   display: flex;
   position: static;
   align-items: center;
@@ -719,29 +723,29 @@ button:focus-visible {
   background: none;
   pointer-events: auto;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) :is(h1, h2, h3, h4) {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) :is(h1, h2, h3, h4) {
   margin: 0;
   font-family: "Pixelify Sans", monospace;
   font-weight: 600;
   line-height: 1.15;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) h2 {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) h2 {
   font-size: 26px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) h3 {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) h3 {
   margin-top: 20px;
   font-size: 21px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) h4 {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) h4 {
   margin-top: 14px;
   color: #7a4d33;
   font-size: 18px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) p {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) p {
   max-width: 72ch;
   margin: 8px 0 0;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) button {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) button {
   min-height: 42px;
   padding: 5px 18px;
   border-color: #2e1d17;
@@ -749,29 +753,29 @@ button:focus-visible {
   color: #f3e9cd;
   font: inherit;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) button:hover {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) button:hover {
   background: #4f7150;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) button:focus-visible,
-:is(#notebook, #warroom, #oracle, #desk, #scene) :is(input, textarea, select, summary, svg):focus-visible {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) button:focus-visible,
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) :is(input, textarea, select, summary, svg):focus-visible {
   outline: 3px solid #c79a3e;
   outline-offset: 1px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) button:disabled {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) button:disabled {
   background: #cdb78e;
   color: #5b3a29;
   cursor: default;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene):focus,
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene):focus,
 .pane:focus {
   outline-color: #2e1d17;
 }
-:is(#notebook, #warroom, #oracle, #desk) button.close {
+:is(#notebook, #warroom, #oracle, #saves, #desk) button.close {
   min-height: 36px;
   padding: 0 12px;
   background: #84412c;
 }
-:is(#notebook, #warroom, #oracle, #desk) button.link {
+:is(#notebook, #warroom, #oracle, #saves, #desk) button.link {
   min-height: 0;
   margin-bottom: 10px;
   padding: 0;
@@ -787,7 +791,7 @@ button:focus-visible {
   align-items: center;
   margin-top: 16px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) :is(input, textarea, select) {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) :is(input, textarea, select) {
   min-height: 40px;
   padding: 5px 9px;
   border: 2px solid #7a4d33;
@@ -796,12 +800,12 @@ button:focus-visible {
   color: #2e1d17;
   font: inherit;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) textarea {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) textarea {
   display: block;
   width: 100%;
   resize: vertical;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) ::placeholder {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) ::placeholder {
   color: #7a4d33;
   opacity: 1;
 }
@@ -914,10 +918,10 @@ blockquote .you {
 .list i.done {
   color: #31543f;
 }
-:is(#notebook, #warroom, #oracle) .list button {
+:is(#notebook, #warroom, #oracle, #saves) .list button {
   grid-template-columns: 1fr;
 }
-:is(#notebook, #warroom, #oracle) .list :is(small, span) {
+:is(#notebook, #warroom, #oracle, #saves) .list :is(small, span) {
   grid-row: auto;
   grid-column: 1;
   text-align: left;
@@ -1208,13 +1212,13 @@ legend {
 .terms-new h3 {
   padding-top: 12px;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) dl {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) dl {
   margin: 8px 0 0;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) dt {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) dt {
   color: #31543f;
 }
-:is(#notebook, #warroom, #oracle, #desk, #scene) dd {
+:is(#notebook, #warroom, #oracle, #saves, #desk, #scene) dd {
   max-width: 72ch;
   margin: 0 0 10px;
 }
@@ -2294,4 +2298,63 @@ legend {
 #scene.meeting.room-talk .words {
   min-height: 1.1em;
   font-size: 22px;
+
+/* ---- saved games: over the title screen as well as the office */
+#saves {
+  z-index: 2;
+}
+#open-saves {
+  gap: 8px;
+}
+#open-saves svg {
+  width: 22px;
+}
+#open-saves[hidden] {
+  display: none;
+}
+#saves .alert {
+  color: #84412c;
+}
+#saves p[role="status"]:empty {
+  display: none;
+}
+#saves form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.saves {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.saves li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 12px;
+  border: 2px solid #7a4d33;
+  background: #fff8e2;
+  overflow-wrap: anywhere;
+}
+.saves li.playing {
+  border-color: #31543f;
+}
+.saves b {
+  font-weight: 400;
+  font-size: 24px;
+}
+.saves .row {
+  gap: 6px 16px;
+  margin-top: 8px;
+}
+#saves .saves button.link {
+  min-height: 42px;
+  margin: 0;
+}
+#saves .danger {
+  background: #84412c;
+}
+#start .shelf {
+  flex: 0 1 auto;
 }
