@@ -78,17 +78,20 @@
           if (value === null) return complain("There's no figure in that offer.");
           return resolve({ say: { text, offer: { price: value, extras: [...extras] }, final: last.checked } });
         } }, words, offer, trouble, make("div", { className: "row" }, send, toggle, make("button", { type: "button", className: "plain", onclick: () => resolve({ accept: true }) }, s.last ? "Yes: take it" : "Take their terms"), leave));
+        // Said aloud, it's said. A formal offer still wants its figure, and a hand on the button.
+        const it = stage.mic(words, { send: () => (open ? send.focus() : form.requestSubmit()) });
         words.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
-            form.requestSubmit();
+            if (!words.readOnly) form.requestSubmit();
           }
         });
         const cell = (label, text) => make("div", {}, make("small", {}, label), make("b", {}, text));
         const strip = make("div", { className: "terms" }, cell(s.last ? "Their last word" : "They're asking", table.describe(s.ask)), s.offer ? cell("Your last offer", table.describe(s.offer)) : null, cell(kase.own ? "The letter" : "The CEO's limit", figureOf(env.limit)));
         sum();
-        stage.put(...[strip, face() ? make("p", { className: "note" }, face()) : null, form].filter(Boolean));
-        words.focus();
+        stage.put(...[strip, face() ? make("p", { className: "note" }, face()) : null, it.node, form].filter(Boolean));
+        stage.space(it);
+        it.focus();
       });
     }
 
@@ -121,7 +124,7 @@
           }
         }
         if (answer.move === "yes") effect("hello");
-        await stage.line(them.id, answer.text, { wait: Boolean(s.over) });
+        await stage.line(them.id, answer.text, { wait: Boolean(s.over), mood: { happy: "warm", irritated: "stern", upset: "stern", startled: "doubt" }[s.lines.at(-1).face] });
       }
       if (!practice) keep();
     }

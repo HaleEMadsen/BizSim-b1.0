@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "recall", "mentoring", "master", "skills", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents", "concepts"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "run"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "concepts"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 const { createRun, createPeople, createCompany, createRandom, seedFrom, SURPRISES, LIBRARY } = globalThis;
 
@@ -61,8 +61,9 @@ async function play(run, { well = () => true, skip = () => false, each = () => {
       await after(run, well(run));
       const outcome = await run.closeQuarter();
       report.outcomes.push(outcome);
-      // Not counting what an old favour or an old opinion turned out to be worth.
-      report.counts.push(run.career.inQuarter(outcome.n).filter((r) => !/^(ease|reading)-/.test(r.key)).length);
+      // Not counting what an old favour or an old opinion turned out to be worth, nor the
+      // second mark on a presentation, for how it was said.
+      report.counts.push(run.career.inQuarter(outcome.n).filter((r) => !/^(ease|reading)-|-said$/.test(r.key)).length);
       assert.ok(outcome.note && !bad.test(outcome.note));
       if (outcome.fired) break;
     }

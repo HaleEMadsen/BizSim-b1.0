@@ -4,9 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "recall", "mentoring", "master", "skills", "finance", "run", "verdict"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "undercurrents", "concepts", "finance-ideas", "finance-work", "finance-office"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "finance", "run", "verdict"]) require(`../src/${name}.js`);
+for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "concepts", "finance-ideas", "finance-work", "finance-office"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, createCalc, FINBOOKS, FINANCE_WORK, FINANCE_INCIDENTS, ONE_ON_ONES, CFO_STYLES, GLOSSARY, JOBS, AREAS, CONCEPTS, skillsOf } = globalThis;
+
+const { presentations } = require("./play.js");
 
 const bad = /undefined|NaN|null|\[object|Infinity|\{boss\}/;
 const CASES = [["bear", 5], ["base", 6], ["bull", 7], ["base", 81], ["bull", 82]];
@@ -61,6 +63,7 @@ async function year(run, { well = true, each = async () => {} } = {}) {
       for (const part of ["title", "brief", "ceo", "example", "hint", "master"]) assert.ok(t[part] && !bad.test(t[part]), `${work.key} ${part}: ${t[part]}`);
       await run.submit(work.key, answer(run, work.key, well));
     }
+    await presentations(run, well);
     await each(run);
     const { meeting } = run.endMonth();
     if (meeting) {
@@ -229,4 +232,24 @@ test("a lesson counts once the mark is final, comes with help, and shows on the 
   assert.equal(Object.keys(run.recall.ideas).length, 1, "got right the second time, so there's nothing to bring back");
   assert.ok(skillsOf(run).areas.length);
   assert.ok(skillsOf(run).study.every((s) => s.clep === null && s.read));
+});
+
+test("there's a presentation in the year, to people who are each in the room once, and the news may need explaining", async () => {
+  let flashes = 0;
+  for (const [outlook, seed] of CASES) {
+    const run = start({ seed, outlook });
+    const audience = run.podium.audience();
+    assert.equal(new Set(audience).size, audience.length);
+    assert.equal(audience[0], run.boss.id);
+    await year(run);
+    const talks = run.podium.list.filter((item) => item.kind === "capstone");
+    assert.ok(talks.length >= 1 && talks.length <= 2, `${outlook} ${seed}: ${talks.length}`);
+    for (const item of run.podium.list) {
+      assert.equal(item.status, "done");
+      assert.ok(item.terms.length && item.terms.every((term) => GLOSSARY[term]), item.title);
+      assert.ok(!bad.test(run.podium.briefOf(item)) && item.qa.every((q) => !bad.test(q.text)), run.podium.briefOf(item));
+    }
+    flashes += run.podium.list.length - talks.length;
+  }
+  assert.ok(flashes > 0, "some news needs explaining");
 });

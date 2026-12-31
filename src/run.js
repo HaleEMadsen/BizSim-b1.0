@@ -70,6 +70,7 @@
     const crises = createCrises((state.crises ??= {}), lent);
     const sidelined = createSidelined((state.sidelined ??= {}), lent);
     const reading = createReading((state.reading ??= {}), lent);
+    const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
     pacing.offer("sidelining", { share: 2, most: roll("sidelinings").pick([1, 2, 2]), from: 5, to: 17 });
@@ -85,7 +86,7 @@
     const trail = createTrail({ state, crew, career, quarter });
     const trouble = createTrouble({ state, crew, boss, roll, live, ask, ceo, career, journal, buzz, pacing, trail, ledger, post: (item) => post(item), give: (...x) => give(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), holder: (title) => holder(title) });
     const stories = STORIES[ledger.history];
-    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice }) : null;
+    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, fewer: (n) => podium.inQuarter(n) }) : null;
 
     /**
      * A mark is final: see whether it was an old lesson, and remember it if it's a new one.
@@ -220,7 +221,7 @@
       hard.plan(n);
       chairing.plan(n);
       // A quarter with something heavy in it has one ordinary thing less.
-      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - pacing.inQuarter(n).length - (chairing.list.at(-1)?.n === n ? 1 : 0);
+      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - pacing.inQuarter(n).length - (chairing.list.at(-1)?.n === n ? 1 : 0) - (podium.inQuarter(n) ? 1 : 0);
       const load = [0, 0, 0];
       let disputed = false;
       load[story.place - 1] += 2;
@@ -365,10 +366,11 @@
         chairing.followUp(m);
         blindspot.month(m);
       }
+      podium.open(m);
       const joined = finance ? false : analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
-      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
+      return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...podium.waiting().filter((item) => item.given === m).map((item) => `${podium.titleOf(item)}: a presentation, due by the end of ${ledger.nameOf(item.due).split(" ")[0]}`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
     }
 
     /** The lawyer's one piece of advice, which nobody takes until it's too late. */
@@ -778,13 +780,14 @@ Reply with the words of your email and nothing else.`;
       state.surprise = null;
       crew.think(boss, (score - 50) / 15);
       if (score > 80 && critical > 2) career.moment(n, "good", `"${s.title}": you found out in minutes, and it saved the company real trouble.`);
+      result.briefing = Boolean(podium.after(s));
       return result;
     }
 
     // ---- the end of a month and of a quarter
 
     /** What would be left undone if the month ended now. */
-    const unfinished = () => [...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => ({ key: "one", title: finance.titleOf(item), critical: 1 })) ?? []), ...open().filter((w) => w.due <= state.month && !w.id?.startsWith?.("own-pay")), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 })), ...chairing.waiting().map((item) => ({ key: "chair", title: chairing.titleOf(item), critical: 2 })), ...sidelined.waiting().filter((item) => item.due <= state.month).map((item) => ({ key: "ease", title: `A favour for ${item.cast.a.name}`, critical: 1 }))];
+    const unfinished = () => [...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => ({ key: "one", title: finance.titleOf(item), critical: 1 })) ?? []), ...open().filter((w) => w.due <= state.month && !w.id?.startsWith?.("own-pay")), ...(state.surprise ? [{ key: "surprise", title: surprise().title, critical: 2 }] : []), ...trouble.called().map((item) => ({ key: "trouble", title: trouble.titleOf(item), critical: 3 })), ...hard.waiting().map((item) => ({ key: "hard", title: hard.titleOf(item), critical: 2 })), ...chairing.waiting().map((item) => ({ key: "chair", title: chairing.titleOf(item), critical: 2 })), ...podium.waiting().filter((item) => item.due <= state.month).map((item) => ({ key: "podium", title: podium.titleOf(item), critical: item.kind === "capstone" ? 3 : 1 })), ...sidelined.waiting().filter((item) => item.due <= state.month).map((item) => ({ key: "ease", title: `A favour for ${item.cast.a.name}`, critical: 1 }))];
 
     /** Call it a month. Returns { meeting: true } if there's one to go to first, and { crisis: true } if nobody's going home yet. */
     function endMonth() {
@@ -800,6 +803,7 @@ Reply with the words of your email and nothing else.`;
       for (const work of open()) if (work.due <= state.month && !(work.kind === "parley" && parley.lapse(work))) drop(work, false);
       for (const item of hard.waiting()) hard.miss(item);
       for (const item of chairing.waiting()) chairing.miss(item);
+      podium.lapse();
       trouble.missed();
       state.waiting = null;
       if (ledger.placeOf(state.month) === 3) {
@@ -871,7 +875,7 @@ Reply with the words of your email and nothing else.`;
       }
       if (plan.annual ? score >= 80 || score < 35 : score >= 88 || score < 25)
         buzz.stir({ key: `spoke-${n}`, text: `The apprentice was put on the spot in the ${plan.title.toLowerCase()}, and ${score > 50 ? "gave a very good answer" : silent ? "said nothing at all" : "made a poor show of it"}.`, heat: plan.annual ? 2 : 1, you: true });
-      state.meetings.push({ n, title: plan.title, by: by.name, question: question.text, answer: silent ? "" : text.slice(0, 900), score, reaction, ceo: question.ceo });
+      state.meetings.push({ n, title: plan.title, by: by.name, question: question.text, answer: silent ? "" : text.slice(0, 1600), score, reaction, ceo: question.ceo });
       if (plan.annual && score >= 85) career.moment(n, "good", `You answered ${by.name} in front of the whole board, and answered well.`);
       return { score, reaction, silent, ceo: question.ceo, better: marked.written.better, failed: marked.failed };
     }
@@ -893,7 +897,7 @@ ${plan.lines.map((line) => `${person(line.who).name}: ${line.text}`).join("\n")}
 ${view ? `Your own view on "${stories[quarter() - 1].title}": ${view}` : ""}
 What you know from your work:\n${id < people.length ? lore.known(who, 5).filter((f) => f.secret < 1).map((f) => `- ${f.text}`).join("\n") : "- Only what the board has been told."}
 
-The ${ceo.job}'s apprentice asks you, in front of everyone: ${JSON.stringify(text.slice(0, 400))}
+The ${ceo.job}'s apprentice asks you, in front of everyone: ${JSON.stringify(text.slice(0, 700))}
 Answer as this person would, aloud: one to three short sentences, frank, specific and natural. If it isn't your subject, say whose it is. Don't invent figures. Reply with the words alone.` }], TALK);
           const said = clip(say, 420).replace(/^["\u201c](.*)["\u201d]$/, "$1");
           if (said) return { say: said, failed: null };
@@ -1138,7 +1142,7 @@ Answer with one line of JSON and nothing else:
     return {
       finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
-      hard, chairing, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
+      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

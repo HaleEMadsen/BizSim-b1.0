@@ -54,14 +54,17 @@
     if (random() < (age === "old" ? 0.35 : 0.1)) features.push("glasses");
 
     const suits = job.rank >= 3 ? ["navy", "brown", "russet", "green"] : Object.keys(COATS).filter((c) => c !== "mustard");
-    const tie = !woman && (job.rank >= 2 || FORMAL.includes(job.dept)) && job.team !== "Engineering";
+    const tied = !woman && (job.rank >= 2 || FORMAL.includes(job.dept)) && job.team !== "Engineering";
+    const [coat, legs] = [pick(suits), pick(Object.keys(LEGS))];
+    const tie = tied ? pick(TIES) : null;
     return {
-      hair, style, features, skin: race, coat: pick(suits), legs: pick(Object.keys(LEGS)),
-      shirt: tie ? pick(TIES) : SHIRT,
+      hair, style, features, skin: race, coat, legs,
+      shirt: tie ?? SHIRT,
       lips: woman ? "#a03a34" : "#5b2b20",
       skirt: woman && random() < 0.4,
       untidy: care < 38,
-      heavy,
+      heavy, woman,
+      tie, // for the close-up in bust.js
     };
   }
 
