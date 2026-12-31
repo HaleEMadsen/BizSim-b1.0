@@ -31,7 +31,7 @@
           open.replaceWith(make("label", { htmlFor: "brief" }, `Your brief to ${name()}`), may.why ? make("p", { className: "alert" }, `${may.why} Think before you pass it on.`) : "", words, make("div", { className: "row" }, make("button", { type: "button", onclick: () => {
             if (!words.value.trim()) return words.focus();
             r.analyst.brief(key, words.value.trim());
-            effect("paper");
+            effect("sent");
             keep();
             show("work", key);
           } }, "Hand it over"), make("button", { type: "button", onclick: () => show("work", key) }, "Do it yourself")));

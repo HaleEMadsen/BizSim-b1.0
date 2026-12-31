@@ -12,6 +12,7 @@
     "my-desk": { say: () => "Your desk. The inbox is empty. Savour it." },
     "spare-desk": { say: () => "Nobody works here. Yet, or any more?" },
     coffee: { seconds: 5, say: () => "Hot, black and free. The best benefit on offer.", mug: true },
+    fridge: { seconds: 3, say: () => "Eleven yoghurts, all labelled. One label is a threat." },
     microwave: { seconds: 6, say: () => "Lunch is hot in the middle and frozen at the edges." },
     stores: { say: () => "Paper, toner and nine hundred branded stress balls." },
     archive: { say: () => "Every box says URGENT. The newest is from years ago." },

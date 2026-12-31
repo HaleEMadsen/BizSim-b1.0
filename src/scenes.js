@@ -43,7 +43,7 @@
         change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
         make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
       root.querySelector("button").focus();
-      effect("paper");
+      effect(change.month === 1 ? "paper" : "month");
       await done;
       hide();
     }
@@ -248,7 +248,7 @@
         make("div", { className: "tiles" }, tile("Your average", words.done ? String(words.average) : "Nothing handed in", moved ? `${moved > 0 ? "+" : "\u2212"}${Math.abs(moved)} on last quarter` : ""), tile("Handed in", `${words.done} of ${words.done + words.skipped}`), tile("Company revenue", dollars(q.revenue), `${q.revenue >= q.budget ? "+" : "\u2212"}${percent(Math.abs(q.revenue / q.budget - 1), 1)} on budget`), tile("Net result", dollars(q.net))),
         review ? make("section", { className: "review" }, make("h3", {}, review.overall), make("p", {}, review.summary), make("h4", {}, "What you do well"), make("ul", {}, review.strengths.map((x) => make("li", {}, x))), make("h4", {}, "What to work on"), make("ul", {}, review.improve.map((x) => make("li", {}, x))), make("h4", {}, "With people"), make("p", {}, review.people), review.voices.map((v) => make("blockquote", {}, make("p", {}, v.say), make("footer", {}, `${v.name}, ${v.title}`))), make("h4", {}, "For next year"), make("p", {}, review.goal)) : null, row));
       root.querySelector(".row button").focus({ preventScroll: true });
-      effect(promotion ? "hello" : "paper");
+      effect(promotion ? "promotion" : warning || words.fired ? "paper" : "quarter");
       await done;
       hide();
     }

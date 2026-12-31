@@ -145,6 +145,7 @@
         status.className = "alert thinking";
         status.textContent = `${run.boss.first} is reading it`;
         const stance = Object.fromEntries(page.facts.map((f) => [f.id, now.stance[f.id] ?? "checking"]));
+        effect("sent");
         const out = await run.crises.publish(stance, box.value.trim());
         busy = false;
         if (mine !== current()) return;
