@@ -55,6 +55,9 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
+| `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
+| `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
+| `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
 | `src/desk.js`, `src/helper.js`, `src/notebook.js` | The computer, Quill the assistant, and the notebook |
 | `src/hard.js`, `src/library/hard.js`, `src/library/tempers.js` | Hard conversations, and how people take them |
 | `src/trouble.js`, `src/library/trouble.js` | Accusations, quarrels, pressure from above, and the week after a firing |
