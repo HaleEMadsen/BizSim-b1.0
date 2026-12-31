@@ -306,6 +306,17 @@ main:has(#page.wide:not([hidden])) #hud {
   border-top: 2px dashed var(--line);
   content: "";
 }
+/* In a department, they're joined to its head as the team leads are. */
+.team .you {
+  justify-self: auto;
+  margin-left: 0;
+}
+.team .you::before {
+  display: none;
+}
+.team.mine::after {
+  border-top-style: dashed;
+}
 .columns {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
