@@ -32,16 +32,18 @@
     }
 
     async function chair(run, item, keep) {
-      const chosen = await prepare(run, item);
+      const begun = Boolean(item.now);
+      const chosen = begun ? { people: item.people.map(({ id }) => id) } : await prepare(run, item);
       if (!chosen) return hide();
       effect("door");
       const { line, ponder, ask } = stage(run, run.chairing.titleOf(item), chosen.people);
       const board = make("div", { className: "agenda", "aria-label": "The agenda" });
       root.querySelector(".wall").append(board);
       const draw = () => board.replaceChildren(make("b", {}, `${item.left} minutes left`), make("ol", {}, run.chairing.board(item).map((x) => make("li", { className: x.settled ? "ok" : x.on ? "on" : "" }, x.text, x.settled ? make("small", {}, x.settled.owner ? ` ${x.settled.owner}${x.settled.due ? "" : ", no date"}` : " Nobody's name on it") : null))));
-      let now = run.chairing.begin(item, chosen);
+      let now = begun ? await run.chairing.resume(item) : run.chairing.begin(item, chosen);
       draw();
-      for (let turn = 0; ; turn++) {
+      for (let turn = item.turns; ; turn++) {
+        keep(); // what has been said has been said
         for (const [k, said] of now.lines.entries()) await line(said.who, said.text, { wait: k < now.lines.length - 1 || now.over });
         if (now.over) break;
         if (now.note) root.querySelector(".words").append(make("small", { className: "aside" }, now.note));
@@ -128,22 +130,27 @@
       if (at === "talk") {
         effect("door");
         const s = sitdown.script();
-        const { line, ask, ponder } = stage(run, `${boss.first}'s desk. Your review, year ${n / 4}`, [boss.id]);
+        const room = stage(run, `${boss.first}'s desk. Your review, year ${n / 4}`, [boss.id]);
+        const { line, ask, ponder } = room;
+        const about = `Their yearly review: ${s.goal}`;
         await line(boss.id, s.open);
         await line(boss.id, s.ask, { wait: false });
-        const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours" });
+        const mine = await ask({ placeholder: "How do you think your year went? Enter says it", other: "I'd rather hear yours", dodge: () => run.followup.dodge(boss.id) });
         ponder(boss.id);
-        await line(boss.id, (await sitdown.own(mine ?? "")).say);
+        await hearOut(room, run, boss.id, (await sitdown.own(mine ?? "")).say, { about, log: [{ by: "you", text: mine ?? "(nothing)" }] });
         for (const text of s.lines) await line(boss.id, text);
         if (s.rules) await line(boss.id, s.rules);
         await line(boss.id, s.goal);
+        let asked = false; // did they end on a question of their own?
         for (let turn = 0; turn < sitdown.most; turn++) {
           if (!turn) await line(boss.id, "That's my side of it. What do you say?", { wait: false });
-          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", other: turn ? "That's all" : "Nothing to add" });
+          const text = await ask({ placeholder: "Argue, ask or agree. Enter says it", other: turn ? "That's all" : "Nothing to add", dodge: asked ? () => run.followup.dodge(boss.id) : null });
           if (text === null) break;
           ponder(boss.id);
           const { say, over } = await sitdown.reply(text);
-          await line(boss.id, say, { wait: over });
+          asked = asksBack(say);
+          if (over) await hearOut(room, run, boss.id, say, { about, log: [{ by: "you", text }] });
+          else await line(boss.id, say, { wait: false });
           if (over) break;
         }
         // The one time in the year when it's asked for. Asking and wanting aren't the same.

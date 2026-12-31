@@ -5,9 +5,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "people", "nature", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "google", "files", "ceo", "judge"]) require(`../src/${name}.js`);
-for (const name of ["glossary", "finance-work"]) require(`../src/library/${name}.js`);
-const { FINANCE_WORK, FINBOOKS, GLOSSARY, JOBS, createCalc, createLedger, createDice, createRandom, createPapers, dollars, percent, markParts } = globalThis;
+for (const name of ["rng", "ledger", "people", "nature", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "ceo", "judge"]) require(`../src/${name}.js`);
+for (const name of ["glossary", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small"]) require(`../src/library/${name}.js`);
+const { FINANCE_WORK, FINBOOKS, GLOSSARY, JOBS, createCalc, createLedger, createDice, createRandom, createPapers, dollars, percent, markParts, finbookYear, finbookThree } = globalThis;
 
 const who = { analyst: "Ann Lee", controller: "Con Troller", coo: "Cy Oo", sales: "Sal Es", hrHead: "Hana Rr", development: "Dev Lee" };
 const n = { ceo: "Cee Oh", cfo: "Cef Oh", coo: "Cy Oo", sales: "Sal Es", hr: "Hana Rr" };
@@ -33,7 +33,7 @@ const paperOf = (book, edits) => ({ grid: createCalc(book.sheets, edits).grid(bo
 test("every small job and every brief makes sense wherever it can come up", () => {
   const titles = new Set(JOBS.map((job) => job.title));
   for (const task of FINANCE_WORK) for (const { x, label } of places(task)) {
-    for (const part of ["brief", "ceo", "write", "example", "hint", "master"]) assert.ok(text(task[part], x) && !bad.test(text(task[part], x)), `${label}, ${part}: ${text(task[part], x)}`);
+    for (const part of ["brief", "ceo", "write", "hint", "master"]) assert.ok(text(task[part], x) && !bad.test(text(task[part], x)), `${label}, ${part}: ${text(task[part], x)}`);
     for (const row of text(task.table, x) ?? []) assert.ok(!bad.test(row.join("|")), `${label}: ${row}`);
     for (const [name, value] of task.calc ?? []) assert.ok(Number.isFinite(text(value, x)), `${label}: ${name}`);
     for (const term of task.teach) assert.ok(GLOSSARY[term], `${label}: no meaning for ${term}`);
@@ -66,4 +66,51 @@ test("the best choice can't be told by its length", () => {
   const all = FINANCE_WORK.filter((t) => t.pick);
   const longest = all.filter((t) => t.pick.reduce((a, b) => (b[0].length > a[0].length ? b : a))[1] === 3).length;
   assert.ok(longest / all.length < 0.67, `${longest} of ${all.length}`);
+});
+
+/** What the CFO's own sheet comes to on the line called `label`: its figures, left to right. */
+function solved(id, x) {
+  const book = FINBOOKS[id].book(x, who);
+  const { grid } = paperOf(book, FINBOOKS[id].solve(x));
+  return (label) => {
+    const row = grid.find((cells) => String(cells[0]?.v ?? "").replace(/^!/, "") === label);
+    assert.ok(row, `${id} has a line called ${label}`);
+    return row.slice(1).map((cell) => cell?.v).filter((v) => typeof v === "number");
+  };
+}
+const near = (a, b, label, by = 1e-6) => assert.ok(Math.abs(a - b) <= Math.max(by, Math.abs(b) * by), `${label}: ${a}, and by another road ${b}`);
+
+test("the harder sheets come out the same when they're worked out another way", () => {
+  for (const { x, label } of places(books.loan)) {
+    const line = solved("loan", x);
+    const [sum] = line("What reaches our account").map((v) => v / (1 - x.v.fee));
+    const [a, b] = line("Payment each quarter");
+    for (const [rate, pay, k] of [[x.v.a, a, 3], [x.v.b, b, 7]]) {
+      let owed = sum;
+      let paid = 0;
+      for (let n = 0; n < 20; n++) { const interest = (owed * rate) / 4; owed -= pay - interest; paid += interest; }
+      near(owed, 0, `${label}: owed at the end`, 1e-3);
+      near(line("Quarter 20").at(k), 0, `${label}: owed at the end, on the sheet`, 1e-3);
+      near(line("Interest over the whole of it")[k === 3 ? 0 : 1], paid, label);
+    }
+    // At its real cost, the payments are worth just what reached us.
+    const [real] = line("The real cost, a year");
+    let worth = 0;
+    for (let n = 1; n <= 20; n++) worth += a / (1 + real / 4) ** n;
+    near(worth, sum * (1 - x.v.fee), `${label}: real cost`, 1e-4);
+  }
+  for (const { x, label } of places(books.three)) {
+    const { b, a } = finbookThree(x);
+    near(solved("three", x)("As it stands")[0], finbookYear(b, a)[3].cash, `${label}: cash`, 1e-3);
+  }
+  for (const { x, label } of places(books.tree)) {
+    // Every way it can go, one at a time.
+    const { v } = x;
+    let pilot = -v.trial;
+    for (const good of [true, false]) {
+      const chance = v.odds.map((p, k) => p * (good ? v.good[k] : 1 - v.good[k]));
+      pilot += Math.max(0, chance.reduce((all, p, k) => all + p * v.values[k], 0) * (1 - v.late));
+    }
+    near(solved("tree", x)("Trying it first is worth, less the trial")[0], pilot, label);
+  }
 });

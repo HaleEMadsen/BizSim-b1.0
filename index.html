@@ -23,7 +23,7 @@
         <header id="room" aria-live="polite">Loading…</header>
         <button id="strip" type="button" title="Notebook (J)" hidden></button>
         <button id="ask-oracle" type="button" title="Ask the Oracle (O)" hidden></button>
-        <button id="open-saves" type="button" title="Saved games (K)" hidden aria-label="Saved games"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="#eccf7c" d="M0 0h8v1h1v8H0z" /><path fill="#2e1d17" d="M2 0h4v3H2zM2 5h5v4H2z" /><path fill="#f3e9cd" d="M4 1h1v1H4zM3 6h3v1H3z" /></svg><span>Save</span><kbd>K</kbd></button>
+        <button id="open-saves" type="button" title="Saved games (K)" hidden aria-label="Saved games"><svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="#eccf7c" d="M0 0h8v1h1v8H0z" /><path fill="#2e1d17" d="M2 0h4v3H2zM2 5h5v4H2z" /><path fill="#f3e9cd" d="M4 1h1v1H4zM3 6h3v1H3z" /></svg><span>Saves</span><kbd>K</kbd></button>
         <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
       </div>
       <section id="page" aria-live="polite" hidden></section>
@@ -71,6 +71,7 @@
     <script src="src/desks.js"></script>
     <script src="src/remarks.js"></script>
     <script src="src/talk.js"></script>
+    <script src="src/whispers.js"></script>
     <script src="src/manners.js"></script>
     <script src="src/printing.js"></script>
     <script src="src/staff.js"></script>
@@ -79,6 +80,7 @@
     <script src="src/boards.js"></script>
     <script src="src/orgchart.js"></script>
     <script src="src/scenery.js"></script>
+    <script src="src/critters.js"></script>
     <script src="src/sound.js"></script>
     <script src="src/earshot.js"></script>
     <script src="src/library/world.js"></script>
@@ -101,6 +103,8 @@
     <script src="src/library/surprises.js"></script>
     <script src="src/library/negotiations.js"></script>
     <script src="src/library/glossary.js"></script>
+    <script src="src/library/moneyrules.js"></script>
+    <script src="src/library/salaries.js"></script>
     <script src="src/library/intrigue.js"></script>
     <script src="src/library/crises.js"></script>
     <script src="src/library/sidelining.js"></script>
@@ -108,26 +112,46 @@
     <script src="src/library/undercurrents.js"></script>
     <script src="src/library/concepts.js"></script>
     <script src="src/library/finance-ideas.js"></script>
+    <script src="src/library/primers.js"></script>
+    <script src="src/library/asks.js"></script>
     <script src="src/library/finance-work.js"></script>
+    <script src="src/library/finance-work-manager.js"></script>
+    <script src="src/library/finance-work-deputy.js"></script>
+    <script src="src/library/finance-work-small.js"></script>
     <script src="src/library/finance-office.js"></script>
+    <script src="src/library/finance-office-talks.js"></script>
+    <script src="src/library/finance-office-later.js"></script>
     <script src="src/library/ambitions.js"></script>
     <script src="src/library/inbox.js"></script>
+    <script src="src/library/odds.js"></script>
+    <script src="src/library/turnover.js"></script>
+    <script src="src/library/happenings.js"></script>
+    <script src="src/library/disaster.js"></script>
     <script src="src/library/outside.js"></script>
+    <script src="src/library/finance-outside.js"></script>
     <script src="src/library/trade.js"></script>
+    <script src="src/library/trades.js"></script>
     <script src="src/library/mannerisms.js"></script>
     <script src="src/library/routines.js"></script>
     <script src="src/library/lives.js"></script>
+    <script src="src/library/friction.js"></script>
+    <script src="src/library/occasions.js"></script>
+    <script src="src/library/gossip.js"></script>
     <script src="src/orgplan.js"></script>
     <script src="src/zip.js"></script>
     <script src="src/papers.js"></script>
     <script src="src/workbooks.js"></script>
     <script src="src/formula.js"></script>
     <script src="src/finbooks.js"></script>
+    <script src="src/bookmaker.js"></script>
+    <script src="src/finbooks-manager.js"></script>
+    <script src="src/finbooks-deputy.js"></script>
     <script src="src/reports.js"></script>
     <script src="src/ceo.js"></script>
     <script src="src/judge.js"></script>
     <script src="src/career.js"></script>
     <script src="src/knowledge.js"></script>
+    <script src="src/knowhow.js"></script>
     <script src="src/meetings.js"></script>
     <script src="src/journal.js"></script>
     <script src="src/pacing.js"></script>
@@ -144,6 +168,7 @@
     <script src="src/crisis.js"></script>
     <script src="src/sidelined.js"></script>
     <script src="src/reading.js"></script>
+    <script src="src/followup.js"></script>
     <script src="src/podium.js"></script>
     <script src="src/negotiation.js"></script>
     <script src="src/parley.js"></script>
@@ -152,6 +177,9 @@
     <script src="src/aftermath.js"></script>
     <script src="src/dealings.js"></script>
     <script src="src/inbox.js"></script>
+    <script src="src/turnover.js"></script>
+    <script src="src/happenings.js"></script>
+    <script src="src/disaster.js"></script>
     <script src="src/outside.js"></script>
     <script src="src/exit.js"></script>
     <script src="src/recall.js"></script>
@@ -162,9 +190,16 @@
     <script src="src/routines.js"></script>
     <script src="src/smalltalk.js"></script>
     <script src="src/almanac.js"></script>
+    <script src="src/intent.js"></script>
+    <script src="src/waiting.js"></script>
+    <script src="src/interruptions.js"></script>
+    <script src="src/clashes.js"></script>
+    <script src="src/occasions.js"></script>
+    <script src="src/wallet.js"></script>
     <script src="src/run.js"></script>
     <script src="src/epilogue.js"></script>
     <script src="src/verdict.js"></script>
+    <script src="src/debrief.js"></script>
     <script src="src/store.js"></script>
     <script src="src/dom.js"></script>
     <script src="src/saves.js"></script>
@@ -179,10 +214,14 @@
     <script src="src/sheets.js"></script>
     <script src="src/oracle.js"></script>
     <script src="src/replay.js"></script>
+    <script src="src/debriefpage.js"></script>
     <script src="src/shrine.js"></script>
     <script src="src/bargain.js"></script>
     <script src="src/inboxpage.js"></script>
     <script src="src/wondering.js"></script>
+    <script src="src/frictionpage.js"></script>
+    <script src="src/icons.js"></script>
+    <script src="src/walletpage.js"></script>
     <script src="src/desk.js"></script>
     <script src="src/skillspage.js"></script>
     <script src="src/notebook.js"></script>
@@ -192,20 +231,24 @@
     <script src="src/trailpage.js"></script>
     <script src="src/podiumpage.js"></script>
     <script src="src/bust.js"></script>
+    <script src="src/bearing.js"></script>
     <script src="src/rooms.js"></script>
     <script src="src/speech.js"></script>
     <script src="src/stage.js"></script>
     <script src="src/sittings.js"></script>
     <script src="src/financescenes.js"></script>
     <script src="src/outsidescenes.js"></script>
+    <script src="src/unplannedscenes.js"></script>
     <script src="src/haggle.js"></script>
     <script src="src/speaking.js"></script>
     <script src="src/privately.js"></script>
     <script src="src/scenes.js"></script>
     <script src="src/chat.js"></script>
     <script src="src/decor.js"></script>
+    <script src="src/festoons.js"></script>
     <script src="src/places.js"></script>
     <script src="src/title.js"></script>
+    <script src="src/curios.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

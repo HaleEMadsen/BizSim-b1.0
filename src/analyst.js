@@ -25,24 +25,25 @@
   }
 
   /** `run` is what this needs of the game: see where run.js makes it. */
-  function createAnalyst({ state, id, boss, career, crew, roll, live, ask, post, quarter, task }) {
+  function createAnalyst({ money = false, state, id, boss, career, crew, roll, live, ask, post, quarter, task }) {
+    const chief = money ? "CFO" : "CEO";
     const me = () => state.analyst?.person ?? null;
     const jobs = () => state.analyst?.jobs ?? [];
     const jobFor = (key) => jobs().find((job) => job.key === key) ?? null;
     let writing = null; // the job being written up just now
     const busy = () => jobs().find((job) => job.status === "working") ?? null;
 
-    /** They start on the first of the month after the player is made Chief of Staff. */
+    /** They start on the first of the month after the player is made Chief of Staff, or FP&A Manager. */
     function hire() {
-      if (state.analyst || career.state.level < 2) return false;
+      if (state.analyst || career.state.level < (money ? 1 : 2)) return false;
       const d = roll("analyst");
       const [name, sex] = d.pick(NAMES.filter(([full]) => !crew.people.some((p) => p.name === full)));
-      const person = createStranger({ dice: d, id, name, sex, title: "Analyst to the Chief of Staff", age: "young", dept: "executive", lean: { openness: 5, extraversion: -5, conscientiousness: 8 } });
+      const person = createStranger({ dice: d, id, name, sex, title: money ? "Junior Analyst, Finance" : "Analyst to the Chief of Staff", age: "young", dept: "executive", lean: { openness: 5, extraversion: -5, conscientiousness: 8 } });
       // The careful tend to be the able ones, here as elsewhere.
       person.traits.competence = Math.round(clamp(person.traits.competence * 0.8 + person.traits.conscientiousness * 0.25, 5, 97));
       person.outside = false;
       state.analyst = { person, m: state.month, jobs: [], growth: 0 };
-      post({ from: boss.id, subject: "Somebody of your own", kind: "note", text: `A Chief of Staff who does everything alone is a very well-paid apprentice. So as of today you have an analyst. ${name} starts this morning, upstairs, and answers to you.\n\nYou'll find them on your computer, under Your analyst. Give them things. Tell them what it's for and what you want back. Then read what they send you, because it reaches me with your name on it, and I shan't ask whose sum it was.\n\nI don't know yet whether ${person.first} is any good. That's for you to find out, and partly for you to decide.\n\n${boss.first}` });
+      post({ from: boss.id, subject: "Somebody of your own", kind: "note", text: money ? `A manager with nobody to manage is only an associate with a longer title. So as of today you have an analyst. ${name} starts this morning, and answers to you.\n\nYou'll find them on your computer, under Your analyst. The small jobs you may hand over, if you like. The spreadsheets you'll build yourself, because I want them in your hands and not only in your inbox. Say what a thing is for and what you want back. Then check it, line by line, before it comes to me: it arrives with your name on it, and I shan't ask whose sum it was.\n\nYou'll find that telling somebody how to do it takes longer than doing it. The first four times, anyway. I know this because of you.\n\n${boss.first}` : `A Chief of Staff who does everything alone is a very well-paid apprentice. So as of today you have an analyst. ${name} starts this morning, upstairs, and answers to you.\n\nYou'll find them on your computer, under Your analyst. Give them things. Tell them what it's for and what you want back. Then read what they send you, because it reaches me with your name on it, and I shan't ask whose sum it was.\n\nI don't know yet whether ${person.first} is any good. That's for you to find out, and partly for you to decide.\n\n${boss.first}` });
       return true;
     }
 
@@ -53,8 +54,8 @@
       const t = task(key);
       if (busy()) return { ok: false, why: `${me().first} is busy with something else.` };
       if (work.kind === "parley") return { ok: false, why: "Nobody else can sit in that chair for you." };
-      if (work.kind === "board" || t.make || t.check) return { ok: false, why: "This one has to be made by whoever will be asked about it." };
-      return { ok: true, why: t.lvl ? "The CEO sent this to you in confidence." : work.critical > 2 ? "The CEO said that this one matters." : "" };
+      if (work.kind === "board" || t.make || t.check || t.book) return { ok: false, why: "This one has to be made by whoever will be asked about it." };
+      return { ok: true, why: t.lvl ? `The ${chief} sent this to you in confidence.` : work.critical > 2 ? `The ${chief} said that this one matters.` : "" };
     }
 
     const skill = () => {
@@ -187,9 +188,9 @@
       if (!claude) return plain;
       const grade = skill() > 0.68 ? "You're good: clear, specific, and you mention what could go wrong." : skill() > 0.5 ? "You're decent: mostly clear, a little generic, and you leave out one consideration that matters." : "You're weak: vague, padded, a bit pompous, with one reason that doesn't follow.";
       try {
-        const { text } = await claude([{ role: "user", content: `You are ${name}, a young analyst working for the Chief of Staff at a small business software company. Write a draft answer for them to check and hand to the CEO. ${grade}
+        const { text } = await claude([{ role: "user", content: `You are ${name}, a young analyst working for the ${money ? "FP&A Manager" : "Chief of Staff"} at a small business software company. Write a draft answer for them to check and hand to the ${chief}. ${grade}
 
-WHAT THE CEO ASKED
+WHAT THE ${chief} ASKED
 ${t.brief}${t.table ? `\n${t.table.map((row) => row.join(" | ")).join("\n")}` : ""}
 ${t.write || t.ask || "Explain the reasoning."}
 HOW YOU WERE BRIEFED: ${JSON.stringify(job.brief)}${job.comment ? `\nYOUR FIRST DRAFT CAME BACK WITH THIS COMMENT: ${JSON.stringify(job.comment)}` : ""}
@@ -252,10 +253,10 @@ Three to six sentences of plain prose, in the first person. No greeting, no head
     }
 
     const SAY = {
-      credit: (p) => [`You told the CEO that ${p.first} did the work.`, `"Really? You said that?" ${p.first} looks two inches taller.`],
+      credit: (p) => [`You told the ${chief} that ${p.first} did the work.`, `"Really? You said that?" ${p.first} looks two inches taller.`],
       coach: (p, job) => [`You went through it together, line by line.`, job.slips.length ? `"I see. I never thought to check that." ${p.first} has written it down.` : `"So it was right. I wasn't sure." It's worth knowing when you've got something right, too.`],
       nothing: (p) => ["You said nothing.", `${p.first} assumes that it was fine. Or that it was dreadful. They'll have settled on dreadful by Thursday.`],
-      blame: (p) => [`You told the CEO that the mistakes were ${p.first}'s.`, `"It had your name on it," said the CEO. By lunchtime ${p.first} had heard about it.`],
+      blame: (p) => [`You told the ${chief} that the mistakes were ${p.first}'s.`, `"It had your name on it," said the ${chief}. By lunchtime ${p.first} had heard about it.`],
     };
     /** What you tell them afterwards. It decides how good they'll be next time. */
     function feedback(key, how) {

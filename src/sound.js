@@ -19,18 +19,19 @@
   ];
   const SCALE = [65, 67, 69, 72, 74, 77, 79]; // F major pentatonic, for the tune
 
-  // How each room sounds: the music's volume and brightness, chatter, keyboards.
+  // How each room sounds: the music's volume and brightness, and the murmur of people talking.
   const ROOMS = {
-    lobby: { music: 0.8, bright: 3800, murmur: 0.035, keys: 0 },
-    break: { music: 1, bright: 6000, murmur: 0.06, keys: 0 },
-    executive: { music: 0.45, bright: 1300, murmur: 0.008, keys: 0.15, fire: true },
-    conference: { music: 0.35, bright: 1000, murmur: 0.012, keys: 0 },
-    cfo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
-    coo: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
-    sales: { music: 0.5, bright: 1700, murmur: 0.034, keys: 0.8 },
-    hr: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
-    servers: { music: 0.12, bright: 600, murmur: 0.004, keys: 0 },
-    storage: { music: 0.2, bright: 700, murmur: 0.004, keys: 0 },
+    lobby: { music: 0.8, bright: 3800, murmur: 0.035 },
+    break: { music: 1, bright: 6000, murmur: 0.06 },
+    executive: { music: 0.45, bright: 1300, murmur: 0.008, fire: true },
+    conference: { music: 0.35, bright: 1000, murmur: 0.012 },
+    cfo: { music: 0.5, bright: 1700, murmur: 0.022 },
+    coo: { music: 0.5, bright: 1700, murmur: 0.022 },
+    sales: { music: 0.5, bright: 1700, murmur: 0.034 },
+    hr: { music: 0.5, bright: 1700, murmur: 0.022 },
+    servers: { music: 0.12, bright: 600, murmur: 0.004 },
+    yard: { music: 0.12, bright: 900, murmur: 0.01 },
+    storage: { music: 0.2, bright: 700, murmur: 0.004 },
   };
 
   /** The band, able to play into any audio context. */
@@ -119,6 +120,7 @@
     let local = null; // everything that belongs to the room the player is in
     let muted = false;
     let hushed = false; // while somebody is speaking to the player's face
+    let settled = false; // at their own desk, where other people's talk doesn't reach them
     let room = "executive";
     let nextBar = 0;
     let barNumber = 0;
@@ -188,11 +190,9 @@
       babble(now);
     }
 
-    /** Keyboards, the fire, a cup set down: whatever this room has. Returns when to look again. */
+    /** The fire, a cup set down: whatever this room has. Returns when to look again. */
     function smallSounds(at) {
-      const { keys, fire } = ROOMS[room];
-      if (Math.random() < keys * 0.8)
-        band.hiss(at, { freq: 2400 + Math.random() * 1500, q: 3, level: 0.006 + Math.random() * 0.007, length: 0.035, to: master });
+      const { fire } = ROOMS[room];
       if (fire && Math.random() < 0.5)
         band.hiss(at, { freq: 900 + Math.random() * 2500, q: 2, level: 0.01 + Math.random() * 0.03, length: 0.03, to: master });
       if (room === "break" && Math.random() < 0.012) clink(at);
@@ -219,7 +219,14 @@
       talkers = [];
       music.gain.setTargetAtTime(level * 1.9, now, 0.4);
       tone.frequency.setTargetAtTime(bright, now, 0.4);
-      murmur.gain.setTargetAtTime(voices, now, 0.4);
+      murmur.gain.setTargetAtTime(settled ? 0 : voices, now, 0.4);
+    }
+
+    /** The player is at their own desk, or has got up from it. */
+    function settle(on) {
+      if (settled === on) return;
+      settled = on;
+      if (ctx) murmur.gain.setTargetAtTime(on ? 0 : ROOMS[room].murmur, ctx.currentTime, 0.4);
     }
 
     const EFFECTS = {
@@ -231,6 +238,74 @@
         band.hiss(at + 0.36, { freq: 240, q: 1, level: 0.11, length: 0.14, to });
         band.tone(at + 0.37, { freq: 125, bend: 78, level: 0.07, length: 0.13, to });
         band.hiss(at + 0.4, { freq: 1700, q: 4, level: 0.03, length: 0.03, to });
+      },
+      // A bell on the wall, for as long as it takes to be annoying.
+      alarm(at, to) {
+        for (let n = 0; n < 10; n++) {
+          band.tone(at + n * 0.11, { type: "square", freq: 940, level: 0.028, attack: 0.004, length: 0.09, to });
+          band.tone(at + n * 0.11, { freq: 2350, level: 0.02, attack: 0.002, length: 0.1, to });
+        }
+      },
+      // Everything that hums, stopping.
+      dark(at, to) {
+        band.tone(at, { type: "sawtooth", freq: 120, bend: 28, level: 0.05, attack: 0.01, length: 1.1, to });
+        band.hiss(at, { freq: 260, q: 1, level: 0.08, length: 0.2, to });
+      },
+      wings(at, to) {
+        for (let n = 0; n < 5; n++) band.hiss(at + n * 0.075, { freq: 900, q: 1.2, level: 0.05, attack: 0.02, length: 0.06, to });
+      },
+      bark(at, to) {
+        for (const t of [0, 0.22]) band.tone(at + t, { type: "sawtooth", freq: 420, bend: 190, level: 0.04, attack: 0.008, length: 0.1, to });
+      },
+      // The player's own way through a door, in two halves: the handle and the hinge as the room
+      // fades, and the door falling shut behind them in the next one.
+      open(at, to) {
+        band.hiss(at, { freq: 1900, q: 3, level: 0.2, length: 0.03, to });
+        band.hiss(at + 0.06, { freq: 1300, q: 4, level: 0.16, length: 0.04, to });
+        band.tone(at + 0.09, { type: "triangle", freq: 290, bend: 410, level: 0.012, attack: 0.07, length: 0.2, to });
+        band.hiss(at + 0.08, { freq: 480, q: 0.7, level: 0.07, attack: 0.08, length: 0.22, to });
+      },
+      shut(at, to) {
+        band.hiss(at, { freq: 380, q: 0.7, level: 0.07, attack: 0.12, length: 0.2, to });
+        band.hiss(at + 0.17, { freq: 230, q: 0.9, level: 0.34, length: 0.15, to });
+        band.tone(at + 0.17, { freq: 120, bend: 72, level: 0.16, length: 0.15, to });
+        band.hiss(at + 0.22, { freq: 1700, q: 4, level: 0.14, length: 0.03, to });
+      },
+      // A line or so, at somebody else's keyboard: runs of keys, with a thought between them.
+      typing(at, to) {
+        let when = at;
+        for (let n = 8 + Math.floor(Math.random() * 14); n > 0; n--) {
+          band.hiss(when, { freq: 2300 + Math.random() * 1300, q: 2.2, level: 0.05 + Math.random() * 0.035, attack: 0.002, length: 0.03, to });
+          band.hiss(when, { freq: 420, q: 1.5, level: 0.05, attack: 0.002, length: 0.035, to });
+          when += 0.075 + Math.random() * 0.09 + (Math.random() < 0.14 ? 0.3 : 0);
+        }
+      },
+      // A desk telephone, which somebody gets to on the first or the second ring.
+      phone(at, to) {
+        const rings = Math.random() < 0.6 ? 1 : 2;
+        for (let r = 0; r < rings; r++) for (let n = 0; n < 12; n++)
+          band.tone(at + r * 1.7 + n * 0.055, { freq: n % 2 ? 1150 : 920, level: 0.03, attack: 0.008, length: 0.075, to });
+        band.hiss(at + (rings - 1) * 1.7 + 0.95, { freq: 900, q: 1.5, level: 0.08, length: 0.05, to });
+      },
+      // The bell on the reception desk.
+      bell(at, to) {
+        for (const [freq, level, length] of [[2093, 0.05, 1.1], [4190, 0.02, 0.6], [5870, 0.01, 0.3]]) band.tone(at, { freq, level, attack: 0.002, length, to });
+      },
+      ticker(at, to) {
+        for (let n = 0; n < 22; n++) if (n % 7 !== 6) band.hiss(at + n * 0.085, { freq: 1900, q: 3, level: 0.09, attack: 0.002, length: 0.025, to });
+      },
+      // Water, and the bubble that comes up after it.
+      cooler(at, to) {
+        band.hiss(at, { freq: 1100, q: 0.8, level: 0.03, attack: 0.15, length: 1.5, to });
+        for (const wait of [1.6, 1.78]) band.tone(at + wait, { freq: 190, bend: 420, level: 0.06, attack: 0.02, length: 0.14, to });
+      },
+      globe(at, to) {
+        for (let n = 0; n < 12; n++) band.hiss(at + n * (0.05 + n * 0.012), { freq: 1500, q: 4, level: 0.05, length: 0.02, to });
+      },
+      // Three numbers and a handle.
+      safe(at, to) {
+        for (let n = 0; n < 14; n++) band.hiss(at + n * 0.07 + Math.floor(n / 5) * 0.25, { freq: 2700, q: 5, level: 0.07, attack: 0.002, length: 0.02, to });
+        band.hiss(at + 1.75, { freq: 260, q: 1, level: 0.25, length: 0.12, to });
       },
       slide(at, to) {
         band.hiss(at, { freq: 180, q: 0.9, level: 0.1, attack: 0.08, length: 0.4, to });
@@ -345,7 +420,7 @@
     // How loud each is beside the rest. What tells you something is plain to hear, what you do a
     // hundred times a day hardly is, and nothing of anybody else's is louder than your own.
     const MIX = {
-      step: 0.65, paper: 0.8, door: 0.8, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
+      step: 0.65, paper: 0.8, door: 0.8, open: 1.5, shut: 0.8, typing: 3.4, phone: 1.7, ticker: 2, globe: 2.6, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
       print: 0.75, jam: 0.9, gas: 0.8, sneeze: 0.9, hello: 0.9, sent: 0.85, mail: 1.15, month: 0.95, quarter: 1, promotion: 1.1, gong: 0.9,
     };
     let trims = null; // the gain for each, made when it's first needed
@@ -429,7 +504,7 @@
       return muted;
     }
 
-    return { start, enter, effect, chatter, toggle, hush, isMuted: () => muted };
+    return { start, enter, settle, effect, chatter, toggle, hush, isMuted: () => muted };
   }
 
   Object.assign(globalThis, { createSound, createBand, SONG_BAR: BAR });

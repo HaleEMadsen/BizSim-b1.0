@@ -61,7 +61,7 @@
     glance({ state, income }) {
       const now = income();
       return {
-        title: "Company at a glance",
+        title: state.firm ? `${state.firm} at a glance` : "Company at a glance",
         rows: [
           ["Month", state.date ? `${state.date}, ${state.month} of ${state.months}` : `${state.month} of ${state.months}`],
           ["Annual recurring revenue", money(now.revenue * 12)],

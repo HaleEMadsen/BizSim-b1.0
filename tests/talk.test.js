@@ -1,7 +1,7 @@
 // Run with:  node --test
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const name of ["world", "relations", "repute", "people", "nature", "desks", "remarks", "talk", "manners", "printing", "staff", "company"]) {
+for (const name of ["world", "relations", "repute", "people", "nature", "desks", "remarks", "talk", "library/gossip", "whispers", "manners", "printing", "staff", "company"]) {
   if (name === "world") require("../assets/data.js");
   require(`../src/${name}.js`);
 }

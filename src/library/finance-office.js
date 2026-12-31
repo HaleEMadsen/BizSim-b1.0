@@ -55,7 +55,8 @@
   // Pay in thousands. `bar` is what it takes to go up: the quarter from which, the CFO's trust,
   // the average over recent work, and how long since the last time.
   const CFO_LADDER = {
-    job: "CFO", levels: [{ title: "Finance Associate", pay: 64 }, { title: "FP&A Manager", pay: 118 }, { title: "Deputy CFO", pay: 210 }],
+    // Under the CFO at every step, bonus and shares included: see salaries.js. `were` is what it paid before.
+    job: "CFO", were: [64, 118, 210], levels: [{ title: "Finance Associate", pay: 60 }, { title: "FP&A Manager", pay: 102 }, { title: "Deputy CFO", pay: 145 }],
     bars: [{ from: 4, trust: 57, form: 66, wait: 0 }, { from: 14, trust: 78, form: 78, wait: 7 }],
     weight: 1.5, // there is less work than the CEO sets, so each piece counts for more
   };

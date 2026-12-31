@@ -118,7 +118,7 @@
       }
 
       const view = createSheetView({ book, edits: sheet.edits, known: sheet.known, onChange: (keys) => { save(); push(keys); } });
-      live = { key, pull };
+      live = { key, pull, view, box };
       if (online === null) google.ready().then((yes) => { online = yes; links(); });
       links();
       box.append(make("h3", {}, t.redo ? "Your sheet, as you left it" : "The sheet"), make("p", {}, `Fill in the yellow cells of the tab called "${book.hand}". Begin a formula with =, and press a cell to point at it. It's kept as you go.`), view.node, row, status,
@@ -159,7 +159,11 @@
       return box;
     }
 
-    return { panel, gather, beside, context, reset: () => { live = null; books.clear(); } };
+    /** Where in the sheet the player is, if one's on the screen, and how to get back there. */
+    const where = () => (live?.box.isConnected ? { key: live.key, ...live.view.where() } : null);
+    const back = (spot) => spot && live?.key === spot.key && live.box.isConnected && live.view.back(spot);
+
+    return { panel, where, back, settle: () => live?.box.isConnected && live.view.finish(), gather, beside, context, reset: () => { live = null; books.clear(); } };
   }
 
   globalThis.createSheets = createSheets;

@@ -1,6 +1,6 @@
 // The org chart in the lobby, drawn from the people who actually work here this time. The
 // CEO is at the top, the four who report to the CEO each head a column, and below each of
-// them come the team leads with their own people. Lines join everyone to their boss.
+// them come the team leads with their own people. The player hangs from their own boss. Lines join everyone to their boss.
 {
   const DEPARTMENTS = [
     ["cfo", "Finance"], ["coo", "Operations"], ["sales", "Sales & Marketing"], ["hr", "People & Legal"],
@@ -41,8 +41,12 @@
     };
   }
 
-  /** Fill `parent` with the chart. `portrait` draws the face of someone, or of the player. */
-  function drawOrgChart(parent, people, portrait, standing = "Apprentice to the CEO") {
+  /**
+   * Fill `parent` with the chart. `portrait` draws the face of someone, or of the player, who
+   * hangs from `boss`: the CEO, unless they're told otherwise. `interim` is whether that boss is
+   * only standing in, and `lately` what has changed: [{ text, when }], the newest first.
+   */
+  function drawOrgChart(parent, people, portrait, standing = "Apprentice to the CEO", boss = null, { interim = false, lately = [] } = {}) {
     const add = (to, tag, name, text = "") => {
       const node = to.appendChild(document.createElement(tag));
       node.className = name;
@@ -57,29 +61,36 @@
       add(words, "span", "", title);
       return box;
     };
+    const titleOf = (p) => p.job.title + (interim && p === boss ? " (interim)" : "");
     const { ceo, departments } = hierarchy(people);
     const chart = add(parent, "div", "chart");
     const top = add(chart, "div", "top");
-    card(top, ceo, ceo.job.title, ceo.name, "ceo");
-    card(top, null, standing, "You", "you");
+    card(top, ceo, titleOf(ceo), ceo.name, "ceo");
+    const mine = departments.find(({ head }) => head === boss);
+    if (!mine) card(top, null, standing, "You", "you");
     const columns = add(chart, "div", "columns");
     for (const { id, name, head, size, teams } of departments) {
       const column = add(columns, "section", `department ${id}`);
-      add(column, "h3", "", name).append(add(column, "small", "", `${size} people`));
-      card(column, head, head.job.title, head.name, "head");
+      add(column, "h3", "", name).append(add(column, "small", "", `${size + (id === mine?.id ? 1 : 0)} people`));
+      card(column, head, titleOf(head), head.name, "head");
       const list = add(column, "div", "teams");
+      if (id === mine?.id) card(add(list, "div", "team mine"), null, standing, "You", "lead you");
       for (const team of teams) {
         const box = add(list, "div", "team");
         card(box, team.lead, team.lead.job.title, team.lead.name, "lead");
         const reports = add(box, "ul", "reports");
         for (const who of team.reports) {
-          const row = add(reports, "li", "");
-          row.append(portrait(who));
-          add(row, "span", "name", who.name);
-          add(row, "span", "title", (SHORT[who.job.title] || who.job.title) + (who.remote ? "*" : ""));
+          const row = add(reports, "li", who.vacant ? "vacant" : "");
+          if (!who.vacant) row.append(portrait(who));
+          add(row, "span", "name", who.vacant ? "Vacant" : who.name);
+          add(row, "span", "title", (SHORT[who.job.title] || who.job.title) + (who.remote && !who.vacant ? "*" : ""));
         }
       }
     }
+    if (!lately.length) return;
+    const list = add(add(parent, "div", "lately"), "ul", "");
+    list.before(Object.assign(document.createElement("h3"), { textContent: "Lately" }));
+    for (const { text, when } of lately) add(list, "li", "", ` ${text}`).prepend(Object.assign(document.createElement("small"), { textContent: when }));
   }
 
   Object.assign(globalThis, { hierarchy, drawOrgChart });

@@ -13,7 +13,7 @@
     const { people } = crew;
     const every = Object.values(INBOX).flat();
     const from = (item) => every.find((x) => x.id === item.noise);
-    const sender = (title) => people.filter((p) => p.job.title === title);
+    const sender = (title) => people.filter((p) => p.job.title === title && !p.vacant);
     const mail = () => run.mail();
 
     function send(kind, d) {
@@ -29,7 +29,7 @@
         return { name: p?.name ?? "Somebody", text };
       });
       return run.post({
-        from: inside?.id ?? null, subject: x.subject, text: x.text, kind: kind === "buried" ? "buried" : kind === "phish" ? "stranger" : "noise", noise: x.id, thread,
+        from: inside?.id ?? null, subject: x.subject, text: run.light ? x.text.replace(/\bCEO's (office|apprentice)\b/g, "CFO's $1") : x.text, kind: kind === "buried" ? "buried" : kind === "phish" ? "stranger" : "noise", noise: x.id, thread,
         sender: inside ? null : { name: x.who.boss ? boss.name : x.who.name, address: x.who.address }, until: kind === "buried" ? run.month() : null, reply: null,
       });
     }
@@ -61,7 +61,7 @@
       if (x < 0.42) send("noise", d);
       else if (x < 0.52) send("pitches", d);
       else if (x < 0.57 && m > 4) send("phish", d);
-      else if (x < 0.65 && m > 3 && !run.light) send("buried", d);
+      else if (x < 0.65 && m > 3) send("buried", d);
       if (d.chance(0.16)) aside(d);
     }
 

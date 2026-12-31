@@ -52,7 +52,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
 
   const MODEL_OF_BUSINESS = "It sells business software by subscription (SaaS). Customers are other companies, who pay every month or year for as long as they stay. So it spends money up front to win and set up a customer, and earns it back over time. It has its own salespeople and marketing, engineers who build and run the software, support staff who keep customers, and the usual finance, legal and people functions.";
   /** The org chart in words: names and jobs, and who answers to whom. */
-  function orgChart(people, finance = false) {
+  function orgChart(people, finance = false, firm = null) {
     const say = (p) => `${p.name} (${p.job.title})`;
     const boss = people.find((p) => p.job.rank === 4);
     const heads = people.filter((p) => p.job.rank === 3);
@@ -64,7 +64,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
       });
       return `- ${say(head)} reports to the CEO. ${teams.join("; ")}.`;
     });
-    return `${say(boss)} runs it and answers to a board. The player is the ${finance ? "CFO" : "CEO"}'s apprentice, with no authority over anybody.\n${lines.join("\n")}\n${MODEL_OF_BUSINESS}`;
+    return `${firm ? `The company is called ${firm}. ` : ""}${say(boss)} runs it and answers to a board. The player is the ${finance ? "CFO" : "CEO"}'s apprentice, with no authority over anybody.\n${lines.join("\n")}\n${MODEL_OF_BUSINESS}`;
   }
 
   /** Without Claude: whatever the glossary has. */
@@ -75,7 +75,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
   }
 
   /** `people()` is everyone on the org chart. `ask()` is Claude, or null. */
-  function createHelper({ ask, people = () => [] }) {
+  function createHelper({ ask, people = () => [], firm = () => null }) {
     const latest = []; // what has been said, for whoever doesn't keep it themselves
 
     /** What kinds of picture can be shown, or null where none can. */
@@ -105,7 +105,7 @@ You may explain how a spreadsheet function works, with an example from somewhere
         return `${turn.content}${numbers.length ? `\n[They show you picture ${numbers.join(" and ")} of the ${shown.length} attached.]` : ""}${lost > 0 ? "\n[They showed you a picture here that you can no longer see.]" : ""}`;
       };
       const crew = people();
-      const rules = RULES.replace("{facts}", () => (crew.length ? orgChart(crew, finance) : MODEL_OF_BUSINESS)) + (finance ? FINANCE : "");
+      const rules = RULES.replace("{facts}", () => (crew.length ? orgChart(crew, finance, firm()) : MODEL_OF_BUSINESS)) + (finance ? FINANCE : "");
       const messages = turns.map((turn, n) => ({ role: turn.role, content: turn.role === "user" ? label(turn, n) : turn.content }));
       messages[0].content = `${rules}\n\nThe player says:\n${messages[0].content}`;
       try {

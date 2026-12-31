@@ -10,7 +10,7 @@
   const settle = (value, ...args) => (typeof value === "function" ? value(...args) : value);
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-  const caseOf = (id) => (id.startsWith("own-pay") ? OWN_PAY : NEGOTIATIONS.find((c) => c.id === id));
+  const caseOf = (id) => (id.startsWith("own-pay-cfo") ? OWN_PAY_CFO : id.startsWith("own-pay") ? OWN_PAY : NEGOTIATIONS.find((c) => c.id === id));
 
   /** "$164K", "$12.5K". */
   const figure = (value) => `${value < 0 ? "\u2212" : ""}$${Math.abs(Math.round(value * 10) / 10).toLocaleString("en-US")}K`;
@@ -160,7 +160,7 @@
     };
     return `You are playing ONE person in a negotiation, in a business training game. Stay in character.
 YOU ARE ${them.name}, ${them.job.title}${s.firm ? ` (${s.firm})` : kase.own ? "" : " at this software company"}. In manner you are ${temper}. ${s.goodwill > 65 ? "You have taken to the person opposite." : s.goodwill < 38 ? "The person opposite has annoyed you." : ""}
-OPPOSITE YOU: ${kase.own ? "your own apprentice, just promoted, who is asking for better pay. You are the CEO and have to be persuaded." : "the CEO's apprentice, who speaks for the software company."} ${situation}
+OPPOSITE YOU: ${kase.own ? "your own apprentice, just promoted, who is asking for better pay. You are the ${them.job.title} and have to be persuaded." : "an apprentice of the management's, who speaks for the software company."} ${situation}
 WHAT IT'S ABOUT: ${terms}. The formal figure is "${kase.term}". ${env.side > 0 ? "You want it LOWER; they want it higher." : "You want it HIGHER; they want it lower."}
 
 WHAT YOU PRIVATELY KNOW, and never admit in so many words:
@@ -196,7 +196,7 @@ Answer with one line of JSON and nothing else:
    * Run a sitting. `ask()` is Claude, or null. `d` are dice for what needn't be repeatable.
    * say() resolves to { text, face, move } once they've answered.
    */
-  function createTable({ kase, state: s, them, ask = () => null, d, situation = "", names }) {
+  function createTable({ chief = "CEO", kase, state: s, them, ask = () => null, d, situation = "", names }) {
     const { env, seen } = s;
     let busy = false;
     const line = (by, text, rest = {}) => s.lines.push({ by, text, ...rest });
@@ -346,7 +346,8 @@ Answer with one line of JSON and nothing else:
       return s.over;
     }
 
-    return { state: s, kase, names, them, begin, say, accept, leave, describe: (deal) => describe(kase, env, deal), busy: () => busy };
+    return {
+      chief, state: s, kase, names, them, begin, say, accept, leave, describe: (deal) => describe(kase, env, deal), busy: () => busy };
   }
 
   // ---- afterwards

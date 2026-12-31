@@ -5,12 +5,15 @@
 // anything else held sitting down use it.
 //
 //   const stage = createStage({ root, person, look, speech, title, present, kind });
-//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on
+//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on, or round a full table the talk does
 //   const text = await stage.ask({ placeholder });       // the player's words, or null
 //   stage.ponder(id);                                    // while somebody thinks
 {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PAUSED = "Four seconds of silence and it's their turn. A shorter pause is yours to use.";
+
+  // Round a full table the talk goes on by itself, a moment after each line. Anywhere else it waits.
+  const BREATH = 1200;
 
   /** What a sentence does to a face. */
   function moodOf(text) {
@@ -103,22 +106,15 @@
     const moods = {};
     const camera = {};
     let running = 0;
+    let full = 0; // how long the line is that's being said
+    const turned = {}; // which way each head is turned, as it takes a moment to turn
     function act({ id }, side, towards) {
-      const t = still ? 0 : performance.now() / 1000;
-      const s = (id % 17) * 1.7;
       const mine = speaker === id;
-      const listening = speech.listening();
-      const flap = [0, 1, 2, 1, 3, 1, 2, 0, 1, 2][Math.floor(t * 9 + s) % 10];
-      let gaze = -side * 0.7;
-      if (towards !== null && phase === "speaking" && !mine) gaze = Math.max(-1, Math.min(1, (towards - side) * 1.2));
-      const thinking = phase === "thinking" && mine;
-      if (thinking) gaze = Math.sin(t * 0.9) > 0 ? 0.9 : -0.5;
-      return {
-        mouth: phase === "speaking" && mine ? (still ? 2 : flap) : 0, blink: !still && (t + s * 1.3) % (3.4 + (s % 1.3)) < 0.13,
-        gaze: Math.round(gaze * 3) / 3, turn: Math.round(-side * 6) / 6,
-        down: thinking ? -1 : kind !== "office" && listening && Math.floor(t / 4 + s) % 6 === 0 ? 1.6 : 0,
-        mood: thinking ? "think" : listening ? ["calm", "think", "doubt"][Math.floor(t / 5 + s) % 3] : moods[id] ?? "calm",
-      };
+      const shown = words.textContent;
+      const letter = !mine || phase !== "speaking" ? null : still ? "a" : shown.length < full ? shown.at(-1) : "aomeu tia"[Math.floor(performance.now() / 110) % 9];
+      const pose = bearing({ id, traits: person(id).traits, t: still ? 0 : performance.now() / 1000, phase, mine, listening: speech.listening(), side, towards, mood: moods[id], letter, alone: cast.length === 1 });
+      turned[id] = still || turned[id] === undefined ? pose.turn : turned[id] + (pose.turn - turned[id]) * 0.35;
+      return { ...pose, blink: pose.blink && !still, gaze: Math.round(pose.gaze * 3) / 3, turn: Math.round(turned[id] * 6) / 6 };
     }
     function frame() {
       if (!canvas.isConnected) return running && clearInterval(running);
@@ -153,15 +149,17 @@
 
     let saying = 0; // which line it is, so that an old one can't meddle with a new one
 
-    /** One line: spoken and written, and on when it has been said or when the player says. */
-    function line(id, text, { wait = true, mood = moodOf(text) } = {}) {
+    /** One line: spoken and written, and on when it has been said or when the player says. `hold` waits for the player even round a full table. */
+    function line(id, text, { wait = true, hold = false, mood = moodOf(text) } = {}) {
       face(id);
       moods[id] = mood;
+      full = text.length;
       const mine = ++saying;
       const current = () => mine === saying && canvas.isConnected;
       more.replaceChildren();
       words.classList.remove("thinking");
       words.textContent = "";
+      words.classList.toggle("long", text.length > 240);
       speech.quiet();
       phase = "idle";
       // Read before? Then it's there at once, and there's a way on to whatever's new.
@@ -211,6 +209,7 @@
             shown += letters;
             at = Math.min(text.length, Math.floor(shown));
             words.textContent = text.slice(0, at);
+            words.scrollTop = words.scrollHeight;
             return at >= text.length ? finish() : undefined;
           }, 28);
         };
@@ -234,7 +233,7 @@
           if (said === true) {
             phase = "idle";
             finish();
-            if (wait) setTimeout(() => current() && leave(), 450);
+            if (wait && !hold && kind === "table") setTimeout(() => current() && leave(), BREATH);
             return;
           }
           complain(said.trouble);
@@ -271,9 +270,10 @@
 
     /**
      * The player's turn, with what was last said still on the screen. Resolves to their words,
-     * or null if they press the other button, `other`.
+     * or null if they press the other button, `other`. With `dodge`, there's a third button, for not
+     * answering a straight question: it's called, and the answer is null.
      */
-    function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", most = 700, patience, hint } = {}) {
+    function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", dodge = null, most = 700, patience, hint } = {}) {
       Skim.run(false);
       return new Promise((resolve) => {
         const done = (text) => {
@@ -284,7 +284,7 @@
         const go = () => box.value.trim() && done(box.value.trim().slice(0, Math.max(most, 2000)));
         const box = make("textarea", { rows: 3, maxLength: most, placeholder, "aria-label": "Your words", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!box.readOnly) go(); } } });
         const it = mic(box, { send: go, patience, hint });
-        more.replaceChildren(it.node, box, make("div", { className: "row" }, make("button", { type: "button", onclick: go }, say), other && make("button", { type: "button", onclick: () => done(null) }, other)));
+        more.replaceChildren(it.node, box, make("div", { className: "row" }, make("button", { type: "button", onclick: go }, say), other && make("button", { type: "button", onclick: () => done(null) }, other), dodge && make("button", { type: "button", className: "plain", onclick: () => { dodge(); done(null); } }, "Dodge the question (they'll mind)")));
         space(it);
         it.focus();
       });

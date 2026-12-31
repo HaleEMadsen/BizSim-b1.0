@@ -22,27 +22,29 @@
   const CLOSE = /\b(that's (all|it|everything)|we're done|meeting('s| is) (over|closed|adjourned)|let's (stop|finish|end|close) (there|here)|thank you all|thanks,? everyone|thanks,? all|we can stop)\b/i;
   const RUDE = /\b(shut up|idiot|stupid|nobody cares|boring|waste of|useless|ridiculous|pathetic)\b/i;
 
-  function createChairing({ state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder, headOf, post, quarter, learnTerms, seen = [] }) {
+  function createChairing({ money = false, state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder, headOf, post, quarter, learnTerms, seen = [] }) {
     state.chaired ??= [];
     const list = state.chaired;
-    const caseOf = (item) => AGENDAS.find((a) => a.id === item.id);
+    const occasions = money ? FINANCE_AGENDAS : AGENDAS;
+    const area = money ? "conduct" : "management";
+    const caseOf = (item) => occasions.find((a) => a.id === item.id);
     const names = () => Object.fromEntries(["cfo", "coo", "sales", "hr"].map((dept) => [dept, headOf(dept).name]));
     const person = (id) => crew.people[id];
 
     // ---- when
 
-    /** Once as Associate, some time after settling in. About every second quarter as Chief of Staff. */
+    /** Once as Associate, some time after settling in. About every second quarter as Chief of Staff. In finance, about once a year from the first promotion. */
     function plan(n) {
       const { level, promotions } = career.state;
       if (!level || list.some((item) => item.n === n)) return;
       const d = roll(`chair-${n}`);
       const since = n - (promotions.at(-1)?.n ?? 0);
       const last = list.at(-1);
-      const due = level === 1 ? !list.length && since >= 1 && (since >= 3 || n >= 19 || d.chance(0.45)) : !last || n - last.n >= 3 || (n - last.n === 2 && d.chance(0.8));
+      const due = money ? (last ? n - last.n >= 5 - level : since >= 1 && n > 4) && n % 4 !== 0 : level === 1 ? !list.length && since >= 1 && (since >= 3 || n >= 19 || d.chance(0.45)) : !last || n - last.n >= 3 || (n - last.n === 2 && d.chance(0.8));
       if (!due) return;
       const places = d.shuffle([1, 2]).filter((k) => !pacing.busy((n - 1) * 3 + k));
       if (!places.length) return; // enough going on; next quarter will do
-      const free = AGENDAS.filter((a) => !list.some((item) => item.id === a.id));
+      const free = occasions.filter((a) => !list.some((item) => item.id === a.id));
       const choice = d.weighted(free, (a) => (seen.includes(`@${a.id}`) ? 0.15 : 1));
       if (choice) list.push({ id: choice.id, n, m: (n - 1) * 3 + places[0], status: "later" });
     }
@@ -57,7 +59,8 @@
         post({ from: boss.id, subject: `Yours to run: ${a.title}`, kind: "chair", chair: list.indexOf(item), text: `${a.why(names())}\n\n${first ? "It's your meeting, so I won't be in it. Choose what's on the agenda and who's in the room, and remember that every person you invite is an hour of somebody's pay. Come out with decisions, a name beside each, and a date." : "The usual terms: your room, your agenda, and I'm not in it. I'll ask later what came of it."}\n\n${boss.first}` });
       }
     }
-    const waiting = () => list.filter((item) => item.status === "waiting");
+    // One that was broken off, when the game was closed in the middle of it, is still to be finished.
+    const waiting = () => list.filter((item) => item.status === "waiting" || item.now);
 
     // ---- before
 
@@ -101,7 +104,15 @@
       }
       item.script = d.shuffle(acts);
       const early = d.pick(here);
-      return hear(item, [{ who: early.id, text: d.pick(["Morning. Is this the one about the thing?", "I've got another one of these at half past, so.", "Are we waiting for somebody, or is this it?", "I'll be honest, I didn't see an agenda. Was there an agenda?"]) }]);
+      return (item.now = hear(item, [{ who: early.id, text: d.pick(["Morning. Is this the one about the thing?", "I've got another one of these at half past, so.", "Are we waiting for somebody, or is this it?", "I'll be honest, I didn't see an agenda. Was there an agenda?"]) }]));
+    }
+    /** Back into a meeting that was broken off, where it was: nobody gets to start again. */
+    async function resume(item) {
+      const last = item.lines.at(-1);
+      if (last.who !== "you") return item.now;
+      item.lines.pop(); // the room hadn't answered yet
+      item.turns--;
+      return turn(item, last.text);
     }
     function hear(item, lines) {
       for (const { who, text } of lines) item.lines.push({ who, text });
@@ -160,7 +171,7 @@
         try {
           const cast = here.map((p) => `- id ${p.id}: ${p.name}, ${p.job.title}. ${manner(p, item)}`).join("\n");
           const quiet = item.quiet !== null ? person(item.quiet) : null;
-          const { text: said } = await claude([{ role: "user", content: `You are the room in a business simulation that teaches people to run meetings. The player, the CEO's ${career.title().replace(/ to the CEO/, "")}, is in the chair. You read what they said, and then speak for the people round the table.
+          const { text: said } = await claude([{ role: "user", content: `You are the room in a business simulation that teaches people to run meetings. The player, ${money ? `a ${career.title()} who works for the CFO` : `the CEO's ${career.title().replace(/ to the CEO/, "")}`}, is in the chair. You read what they said, and then speak for the people round the table.
 
 WHAT THE MEETING IS FOR: ${a.why(names())}
 AGENDA: ${item.agenda.map((id) => `${id} = ${itemOf(a, id).text}${item.settled[id] ? " (settled)" : ""}`).join("; ")}. Being discussed: ${item.talk}.
@@ -246,7 +257,7 @@ Answer with one line of JSON and nothing else:
       const over = did.close || item.left <= 0 || item.turns >= MOST;
       if (item.fact === "hidden" && !note && !over && (item.talk === a.quiet.item || item.turns === 3)) note = `${person(item.quiet).name} ${a.quiet.hint}.`;
       item.left = Math.max(0, item.left);
-      return { ...hear(item, spoken), over, note, late: !did.close && over };
+      return (item.now = { ...hear(item, spoken), over, note, late: !did.close && over });
     }
 
     const describe = ({ kind, other }) => ({ ramble: "telling a long, pointless story", clash: `picking a quarrel${other !== undefined ? ` with ${person(other).first}` : ""}`, nod: "agreeing warmly that 'somebody' should do it, and meaning nobody", detour: "bringing up something that isn't on the agenda at all", sulk: "sulking, with folded arms and short answers" })[kind];
@@ -303,7 +314,7 @@ Answer with one line of JSON and nothing else:
       item.score = score;
       item.note = words.slice(0, 700);
       item.due = Math.min(59, state.month + 1 + (roll(`chair-due-${item.id}`).chance(0.4) ? 1 : 0));
-      career.record({ key: `chair-${item.id}`, title: `Running a meeting: ${a.title}`, area: "management", score, critical: 2, n, size: 2 });
+      career.record({ key: `chair-${item.id}`, title: `Running a meeting: ${a.title}`, area, score, critical: 2, n, size: 2 });
       for (const p of alive(item)) crew.think(p, Math.max(-2, Math.min(3, (score - 50) / 14)) - (late ? 1 : 0));
       if (score >= 82) career.moment(n, "good", `You ran a meeting that people came out of knowing what to do: "${a.title}".`);
       journal.scene({
@@ -315,6 +326,7 @@ Answer with one line of JSON and nothing else:
       if (item.fact !== "heard") learned.push(TROUBLES.quiet.learn);
       const terms = learnTerms(a.teach);
       item.lines = []; // the journal has them
+      delete item.now;
       delete item.script;
       delete item.trouble;
       return { score, parts, late, lesson: a.ceo, learned, terms };
@@ -322,9 +334,10 @@ Answer with one line of JSON and nothing else:
 
     /** Never held. Everyone waited for the invitation. */
     function miss(item) {
+      if (item.now) return void finish(item); // it was held, up to a point
       item.status = "missed";
       const a = caseOf(item);
-      career.skip({ key: `chair-${item.id}`, title: `Running a meeting: ${a.title}`, area: "management", critical: 2, n: quarter() });
+      career.skip({ key: `chair-${item.id}`, title: `Running a meeting: ${a.title}`, area, critical: 2, n: quarter() });
       post({ from: boss.id, subject: "The meeting that wasn't", kind: "note", text: `I asked three people how your meeting had gone, and each of them asked me which one. If you couldn't fit it in, that's a thing to tell me. If you didn't fancy it, that's a thing to get over.\n\n${boss.first}` });
     }
 
@@ -374,7 +387,7 @@ Answer with one line of JSON and nothing else:
         }
         const score = Math.round(30 + (done / core.length) * 65);
         item.came = done;
-        career.record({ key: `after-${item.id}`, title: `What came of it: ${a.title}`, area: "management", score, critical: 1, n: Math.ceil(m / 3), size: 1 });
+        career.record({ key: `after-${item.id}`, title: `What came of it: ${a.title}`, area, score, critical: 1, n: Math.ceil(m / 3), size: 1 });
         const lead = done === 3 ? "I asked what had come of your meeting. All of it, as it happens. I'd forgotten that they could do that." : done === 2 ? "I asked what had come of your meeting. Two things out of three, and that's above the national average." : done === 1 ? "I asked what had come of your meeting. One thing did." : "I asked what had come of your meeting. The answer took a while, and it was 'nothing'.";
         if (blame) {
           blame.open = true;
@@ -420,7 +433,7 @@ Answer with one line of JSON and nothing else:
       return say;
     }
 
-    return { list, plan, open, waiting, choices, begin, turn, board, finish, miss, followUp, answers, answer, titleOf: (item) => caseOf(item).title, most: MOST };
+    return { list, plan, open, waiting, choices, begin, resume, turn, board, finish, miss, followUp, answers, answer, titleOf: (item) => caseOf(item).title, most: MOST };
   }
 
   globalThis.createChairing = createChairing;

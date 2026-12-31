@@ -791,6 +791,11 @@ def room_walls(posts):
     room["solids"].append([0, 0, W, 56])
 
 
+def block(x, y, w, h):
+    """Something that can't be walked on, and that nobody can stand behind."""
+    room["solids"].append([x, y, w, h])
+
+
 def add_exit(to, face, zone, arrive, hit):
     """`zone` triggers the exit, `arrive` is where people enter, `hit` is clickable."""
     room["exits"].append({"to": to, "face": face, "zone": zone, "arrive": arrive, "hit": hit})
