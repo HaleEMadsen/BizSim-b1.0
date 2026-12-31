@@ -30,7 +30,7 @@
       let given;
       if (s.choices) given = { pick: await choose(put, s.choices) };
       else {
-        given = { text: (await ask({ placeholder: "They're all looking at you. Enter says it", most: 500 })) ?? "" };
+        given = { text: (await ask({ placeholder: "They're all looking at you. Enter says it", most: 500, other: null, dodge: () => run.followup.dodge(s.ask.who) })) ?? "" };
         ponder(s.ask.who);
       }
       const out = await run.outside.answer(item, given);

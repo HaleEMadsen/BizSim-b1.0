@@ -96,6 +96,7 @@
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const dealings = createDealings((state.dealings ??= {}), quiet);
     const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
+    const followup = createFollowup({ ask, crew, boss, career, person, live, situation: () => situation() });
     // Everyday friction: see each of these.
     const intent = createIntent((state.intent ??= {}), { ...quiet, live, finish: (work, words) => explain(work, words) });
     const waiting = createWaiting((state.owing ??= {}), quiet);
@@ -1317,7 +1318,7 @@ Answer with one line of JSON and nothing else:
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
       recall, learn, master, hint: (key) => hintFor(state.work[key]?.help, task(key)), primer,
-      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
+      hard, chairing, podium, followup, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

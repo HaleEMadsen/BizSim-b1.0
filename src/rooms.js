@@ -10,11 +10,19 @@
   /** A person, drawn once for each expression and size. */
   function bust(look, s, pose) {
     if (!numbers.has(look)) numbers.set(look, ++looks);
-    const key = `${numbers.get(look)}/${s.toFixed(3)}/${pose.mouth}${pose.blink}${pose.gaze}/${pose.down}/${pose.turn}${pose.mood}`;
+    const key = `${numbers.get(look)}/${s.toFixed(3)}/${pose.mouth}${pose.blink}${pose.gaze}/${pose.down}/${pose.turn}${pose.mood}${pose.nod ?? 0}`;
     if (!cache.has(key)) {
       if (cache.size > 600) cache.clear();
-      cache.set(key, drawBust(look, s, pose));
+      cache.set(key, drawBust(look, s, { ...pose, hand: null }));
     }
+    return cache.get(key);
+  }
+
+  /** Their hands, over the rest of them. */
+  function arms(look, s, hand, side) {
+    if (!numbers.has(look)) numbers.set(look, ++looks);
+    const key = `${numbers.get(look)}/${s.toFixed(3)}/${hand}${side}`;
+    if (!cache.has(key)) cache.set(key, drawBust(look, s, { hand, side }));
     return cache.get(key);
   }
 
@@ -76,7 +84,9 @@
     }
     function person({ look, x, y, s, pose }) {
       const image = bust(look, s * u, pose);
-      ctx.drawImage(image, X(x) - Math.round(image.width / 2), Y(y) - image.height + 1);
+      const [left, top] = [X(x + (pose.sway ?? 0) * s) - Math.round(image.width / 2), Y(y) - image.height + 1 + Math.round((0.7 - (pose.rise ?? 0)) * s * u)];
+      ctx.drawImage(image, left, top);
+      if (pose.hand) ctx.drawImage(arms(look, s * u, pose.hand, pose.side), left, top - Math.round((pose.lift ?? 0) * s * u));
     }
     function chart(x, y, w, h) {
       box(x - 3, y - 3, w + 6, h + 6, C.w1);

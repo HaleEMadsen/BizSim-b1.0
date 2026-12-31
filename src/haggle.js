@@ -125,7 +125,7 @@
           }
         }
         if (answer.move === "yes") effect("hello");
-        await stage.line(them.id, answer.text, { wait: Boolean(s.over), mood: { happy: "warm", irritated: "stern", upset: "stern", startled: "doubt" }[s.lines.at(-1).face] });
+        await stage.line(them.id, s.over ? settled(answer.text) : answer.text, { wait: Boolean(s.over), mood: { happy: "warm", irritated: "stern", upset: "stern", startled: "doubt" }[s.lines.at(-1).face] });
       }
       if (!practice) keep();
     }
