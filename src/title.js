@@ -261,8 +261,9 @@
   /**
    * The whole screen. `onLeave` is called as they set off, and `onStart` gets { mode, role, outlook } once the apprentice is inside.
    */
-  function createTitle({ screen, onLeave, onStart }) {
-    let earlier = null; // a game to go on with: { text, over }
+  function createTitle({ screen, onLeave, onStart, onSaves }) {
+    let earlier = null; // a game to go on with: { text }
+    let saved = 0; // how many saves there are
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const street = createStreet(screen.querySelector("canvas"), still);
     const menu = screen.querySelector(".menu");
@@ -302,7 +303,9 @@
           chosen.resume = true;
           leave();
         });
-        menu.replaceChildren(...(!step && earlier ? [again] : []), make("h2", { textContent: !step && earlier ? "Or start somewhere new" : asked.title }), options, ...(step ? [back] : []));
+        const others = make("button", { type: "button", className: "shelf", textContent: saved ? "Saved games" : "Restore a saved game" });
+        others.addEventListener("click", onSaves);
+        menu.replaceChildren(...(!step ? [...(earlier ? [again] : []), others] : []), make("h2", { textContent: !step && earlier ? "Or start somewhere new" : asked.title }), options, ...(step ? [back] : []));
         if (!step && earlier) {
           again.focus();
           return;
@@ -315,8 +318,8 @@
       go.addEventListener("click", leave);
       menu.replaceChildren(
         make("h2", { textContent: "You’re hired" }),
-        make("p", { textContent: `You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour.${earlier ? " The job you have now will be forgotten." : ""}` }),
-        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, C starts a chat, E begs pardon. O asks the Oracle how you did. Your work is on the computer at your desk." }),
+        make("p", { textContent: `You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour.${earlier ? " The job you have now is kept, under Saved games." : ""}` }),
+        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, C starts a chat, E begs pardon. O asks the Oracle how you did. K saves a moment you can come back to. Your work is on the computer at your desk." }),
         go, back,
       );
       go.focus();
@@ -350,15 +353,19 @@
 
     street.resize();
     show(0);
-    /** There's a game to go on with. */
-    function offer(game) {
+    /** What there is to go on with, if anything, and how many saves in all. Leaves alone somebody who is half way through the questions. */
+    function offer(game, count) {
       earlier = game;
+      saved = count;
+      if (step || leaving) return;
+      delete chosen.resume;
       street.back();
       menu.hidden = false;
-      leaving = false;
       show(0);
     }
-    return { update, resize: street.resize, offer };
+    /** Something went wrong on the way in. */
+    const trouble = (text) => menu.prepend(make("p", { role: "alert", textContent: text }));
+    return { update, resize: street.resize, offer, trouble };
   }
 
   Object.assign(globalThis, { createTitle });
