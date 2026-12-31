@@ -142,7 +142,8 @@
       const b = run.hard.brief(item);
       const lead = b.role === "lead";
       const first = run.person(b.who).first;
-      const [row, chosen] = pressed(lead ? "Ask them in" : "Go in", "Not yet");
+      const begun = run.hard.begun(item);
+      const [row, chosen] = pressed(begun ? "Go back in" : lead ? "Ask them in" : "Go in", "Not yet");
       show("card", make("article", {}, make("p", { className: "over" }, lead ? "Yours to do" : "Sitting in"), make("h2", {}, b.title), faceBadge(run, portrait, b.who),
         make("h3", {}, "What's been decided"), make("p", {}, b.decided), make("h3", {}, "What you know"), make("ul", {}, b.facts.map((x) => make("li", {}, x))),
         lead ? make("section", {}, make("h3", {}, "Your limits"), make("p", {}, b.bounds), make("p", { className: "note" }, `You speak first. You can say up to ${b.most} things, and stop whenever it's done.`)) : make("p", { className: "note" }, `You're there to watch ${run.person(b.by).first} do it. Say nothing unless somebody turns to you.`), row));
@@ -152,8 +153,10 @@
       const { line, ponder, ask } = stage(run, b.title, b.present);
       let out;
       if (lead) {
-        let now = run.hard.begin(item);
-        for (let turn = 0; ; turn++) {
+        if (begun) ponder(b.who);
+        let now = begun ? await run.hard.resume(item) : run.hard.begin(item);
+        for (let turn = begun ? 1 : 0; ; turn++) {
+          keep(); // what has been said has been said
           await line(b.who, now.text, { wait: Boolean(now.done) });
           if (now.done) break;
           const text = await ask({ placeholder: turn ? "What do you say? Enter says it" : "It's yours. Enter says it", other: turn ? (b.outside ? "End the call" : "End it there") : null });

@@ -232,3 +232,18 @@ test("slides are found however the file comes wrapped", () => {
     assert.equal(Buffer.from(googleParts.bytesIn(result)).toString().slice(0, 4), "%PDF");
   assert.equal(googleParts.bytesIn({ content: [{ type: "text", text: "No such file" }] }), null);
 });
+
+test("closing the game after the talk doesn't buy a second one", async () => {
+  require("../src/speaking.js");
+  globalThis.slidePictures = async () => [];
+  const run = start({ seed: 2 });
+  const item = untilAsked(run);
+  Object.assign(item, { floor: { parts: TALK.parts, seconds: 200, spoken: true }, answered: [] });
+  const heard = [];
+  const stage = { line: async (who, text) => heard.push(text), ponder() {}, ask: async () => "Because it costs forty hours a month." };
+  let kept = 0;
+  await playPodium({ stage, speech: {}, run, item, keep: () => kept++ }); // there's no floor to stand on here: it would throw
+  assert.equal(item.status, "done");
+  assert.ok(item.said.includes("weekly report") && item.qa.length === run.podium.asked(item) && kept > item.qa.length);
+  assert.ok(!item.floor && !item.answered && !heard.some((text) => /Phones away/.test(text)));
+});

@@ -91,6 +91,25 @@ test("an unkind word costs, silence costs little, and a botched talk gets about"
   assert.ok((await run.hard.aside(quiet, "")).silent);
 });
 
+test("closing the game in the middle of a hard conversation doesn't start it again", async () => {
+  const run = start(6);
+  await until(run, 5);
+  const item = stage(run, "not-good-enough", "lead");
+  run.hard.begin(item);
+  assert.ok(!run.hard.begun(item));
+  const said = await run.hard.reply(item, "Get over it.");
+  const again = start(6, "bull", JSON.parse(JSON.stringify(run.save())));
+  const same = again.hard.list.find((x) => x.id === item.id && x.status === "waiting");
+  assert.ok(again.hard.begun(same));
+  assert.equal((await again.hard.resume(same)).text, said.text);
+  // Closed before they'd answered: the player's words stand, and are answered once.
+  same.lines.push({ who: "you", text: "I mean it." });
+  assert.ok((await again.hard.resume(same)).text);
+  assert.equal(same.lines.filter((l) => l.who === "you").length, 2);
+  assert.ok((await again.hard.close(same)).score <= 30);
+  assert.ok(!again.hard.begun(same));
+});
+
 test("whoever is let go is gone the month after, and a save keeps all of it", async () => {
   const run = start(8);
   await until(run, 5);
