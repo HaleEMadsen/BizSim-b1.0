@@ -2097,7 +2097,7 @@
       attend(dt);
     }
 
-    /** A new month or quarter: fresh workloads, and desks to match. Nothing calls it yet. */
+    /** A new month or quarter: fresh workloads, and desks to match. */
     function newRound() {
       crew.newRound();
       desks.newPeriod();
@@ -2121,12 +2121,12 @@
 
     return {
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
-      greet: (player) => speakUp(player, manners.greet(player)), excuseMe: (player) => speakUp(player, manners.excuseMe(player)), schedule, startChat(player) {
-        const chat = manners.startChat(player);
+      greet: (player) => speakUp(player, manners.greet(player)), excuseMe: (player) => speakUp(player, manners.excuseMe(player)), schedule, startChat(player, matters) {
+        const chat = manners.startChat(player, matters);
         speakUp(player, chat?.who);
         return chat;
       },
-       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor,
+       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
       meeting: () => meeting,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       cake: () => (party && party.guests.some((p) => p.room === "break") ? table : null),

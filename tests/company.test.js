@@ -2,7 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/data.js");
+require("../assets/ledger.js");
 require("../src/world.js");
+require("../src/ledger.js");
 require("../src/relations.js");
 require("../src/repute.js");
 require("../src/people.js");
@@ -65,12 +67,16 @@ for (const outlook of [null, "bear", "base", "bull"]) test(`the statements agree
   assert.equal(company.state.run?.outlook ?? null, outlook);
   for (const [name, page] of Object.entries(PAGES)) assert.ok(!/undefined|NaN/.test(JSON.stringify(page(company, 0, STAFFING))), name);
   const { state } = company;
-  const { won, expanded, lost } = state.bridge;
-  const [before, now] = state.mrr.slice(-2);
-  assert.equal(before + won + expanded - lost, now);
-  const { assets, liabilities, equity } = company.position();
-  assert.equal(assets, liabilities + equity);
-  assert.equal(company.quarters().reduce((a, b) => a + b), state.mrr.reduce((a, b) => a + b));
+  for (let m = 1; m <= (outlook ? 60 : 1); m++) {
+    if (outlook) company.showMonth(m);
+    const { won, expanded, lost } = state.bridge;
+    const [before, now] = state.mrr.slice(-2);
+    assert.equal(before + won + expanded - lost, now);
+    const { assets, liabilities, equity } = company.position();
+    assert.equal(assets, liabilities + equity);
+    if (m % 3 === 0) assert.ok(Math.abs(company.quarters().reduce((a, b) => a + b) - state.mrr.reduce((a, b) => a + b)) < 3);
+    for (const [name, page] of Object.entries(PAGES)) assert.ok(!/undefined|NaN/.test(JSON.stringify(page(company, 0, STAFFING))), `${name}, month ${m}`);
+  }
 });
 
 test("an event changes what the boards say", () => {

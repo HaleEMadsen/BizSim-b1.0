@@ -21,6 +21,7 @@
   const message = document.getElementById("message");
 
   const images = {};
+  const sheets = {}; // the art for people, in stand-in colours
   function load(name, src = `assets/${name}.png`) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -44,11 +45,31 @@
   const sound = createSound();
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
-  const company = createCompany();
-  const crew = createPeople();
-  const looks = [PLAYER_LOOK, ...crew.people.map((who) => lookOf(who))]; // one row of art each
-  const staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
-  for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
+  // The company, its people and the career in progress. New ones for each game: see begin().
+  let [company, crew, staff, run] = [null, null, null, null];
+  let choices = null; // from the title screen
+  const store = createStore();
+  let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
+
+  /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
+  function dress() {
+    const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
+    Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors].map(look)]));
+  }
+
+  /** Start a career, or go on with a saved one. */
+  function begin(asked, saved = null) {
+    choices = asked;
+    company = createCompany();
+    company.open(choices);
+    const seed = saved?.run.seed ?? Math.floor(Math.random() * 2 ** 31);
+    crew = createPeople(createRandom(seedFrom(seed, "crew")));
+    run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null });
+    staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    if (saved) staff.warnings(saved.warnings);
+    for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
+    dress();
+  }
 
   function playerBlocked(x, y) {
     if (!isFree(room(), x, y)) return true;
@@ -88,6 +109,7 @@
     const [ax, ay, w, h] = use.area;
     player.face = facing(ax + w / 2 - player.x, ay + h / 2 - player.y, h);
     if (use.info) openPage(use);
+    else if (use.kind === "my-desk") sitDown();
     else if (use.sit) {
       player.sitting = use;
       use.taken = true; // so no colleague heads for the same seat
@@ -111,7 +133,8 @@
     departments: Object.entries(NAMES).map(([id, name]) => [
       name, crew.people.filter((p) => p.job.dept === id).length + (id === "executive" ? 1 : 0),
     ]),
-    total: crew.people.length + 1,
+    total: Math.max(company.state.headcount, crew.people.length + 1),
+    upstairs: Math.max(0, company.state.headcount - crew.people.length - 1),
     remote: crew.people.filter((p) => p.remote).length,
   });
   const page = document.getElementById("page");
@@ -145,7 +168,7 @@
     page.replaceChildren();
     add(page, "h2", heading);
     page.classList.toggle("wide", Boolean(chart));
-    if (chart) drawOrgChart(page, crew.people, portrait);
+    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title());
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
@@ -173,28 +196,60 @@
     message.hidden = true;
     held = [];
     route = null;
-    const minutes = Math.max(1, Math.round(clock / 60));
     fired.querySelector(".quote").textContent = text;
     fired.querySelector(".reason").textContent = `Reason given: ${reason}.`;
-    fired.querySelector(".service").textContent = `Length of service: ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    fired.querySelector(".service").textContent = `Length of service: ${run.state.month} ${run.state.month === 1 ? "month" : "months"}.`;
     fired.querySelector(".signed").textContent = `${by}, Chief Executive Officer`;
+    desk.close(true);
+    notebook.close();
     fired.hidden = false;
+    run.dismissed = true;
+    run.state.phase = "fired";
+    run.career.moment(run.quarter(), "bad", `Dismissed: ${reason.replace(/\.$/, "")}.`);
+    keep();
     fired.querySelector("button").focus();
     sound.effect("door");
   }
-  fired.querySelector("button").addEventListener("click", () => location.reload());
+  fired.querySelector("button").addEventListener("click", () => {
+    fired.hidden = true;
+    theEnd();
+  });
 
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
   const chat = createChat({
-    staff,
+    staff: () => staff,
     player: () => you,
     launch: ({ person, ...rest }) =>
-      createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, ...rest }),
-    onEnd: () => canvas.focus(),
+      createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
+    topics: (who) => run.topics(who),
+    onTold(who, { told, tip, line }) {
+      const topic = told && run.topics(who).find(({ key }) => key === told);
+      if (topic) {
+        run.hear(who, topic, line);
+        sound.effect("paper");
+      }
+      if (tip) run.tipped(who, line);
+      keep();
+    },
+    onEnd: () => {
+      canvas.focus();
+      keep();
+    },
   });
+  /** What the round system adds to somebody's side of a conversation: see talk.js. */
+  function officeOf(who) {
+    const tip = Math.random() < 0.4 ? run.tipFrom(who) : null;
+    const months = run.state.month;
+    const voice = who.job.rank === 4 ? run.ceo.voice : "";
+    return () => ({
+      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
+      standing: run.career.state.level ? `The CEO's former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? "The CEO's new apprentice, who has just started" : `The CEO's apprentice, ${months} months into the job`,
+    });
+  }
+
   function startChat() {
     if (change || reading || task) return;
-    const start = staff.startChat(you);
+    const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text ? (topic.key === "surprise" ? 2 : 1) : 0), 0));
     if (!start) {
       say("Nobody is close enough to talk to.");
       return;
@@ -203,6 +258,8 @@
     talkTo(start);
   }
   function talkTo(start) {
+    desk.close(true);
+    notebook.close();
     held = [];
     route = null;
     message.hidden = true;
@@ -214,6 +271,138 @@
   function closePage() {
     page.hidden = true;
     reading = null;
+  }
+
+  // ---- the career: the computer, the notebook, the months and the meetings
+
+  let lastKept = 0;
+  let toKeep = 0;
+  /** Save. Typing asks for it `soon`; everything else happens at once. */
+  function keep(soon = false) {
+    clearTimeout(toKeep);
+    if (!run?.state.month) return null;
+    if (soon) {
+      toKeep = setTimeout(() => keep(), 2500);
+      return null;
+    }
+    lastKept = clock;
+    return store.keep("game", { choices, run: run.save(), warnings: staff.warnings() });
+  }
+  addEventListener("pagehide", () => keep());
+
+  const desk = createDesk({
+    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude() }),
+    keep, onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+  });
+  function sitDown(app, item) {
+    held = [];
+    route = null;
+    message.hidden = true;
+    chat.end();
+    sound.effect("paper");
+    desk.open(app, item);
+  }
+
+  /** Straight back to your own desk, from wherever you are. */
+  function toDesk(then = null) {
+    const use = rooms.executive.uses.find(({ kind }) => kind === "my-desk");
+    if (player.sitting) standUp();
+    chat.end();
+    change = { to: "executive", t: 0, done: false, at: use.at, then };
+  }
+
+  const notebook = createNotebook({
+    strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
+    whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
+    openWork: (key) => toDesk(() => sitDown("work", key)),
+    onReport: () => keep(), onClose: () => canvas.focus(),
+  });
+  function openNotebook() {
+    if (change || scenes.isOpen() || desk.isOpen()) return;
+    held = [];
+    route = null;
+    closePage();
+    chat.end();
+    message.hidden = true;
+    notebook.open();
+  }
+
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, effect: (kind) => sound.effect(kind) });
+
+  async function endMonth() {
+    chat.end();
+    const { meeting } = run.endMonth();
+    keep();
+    if (meeting) await closeQuarter();
+    else await nextMonth();
+  }
+
+  /** The meeting, unless it has been held, and then the CEO's note. */
+  async function closeQuarter() {
+    if (!run.state.meetings.some(({ n }) => n === run.quarter())) await scenes.meeting(run, keep);
+    scenes.writing(run, `${run.boss.first} is ${run.quarter() % 4 ? "writing you a note" : "writing your yearly review"}`);
+    const words = await run.closeQuarter();
+    run.post({ from: run.boss.id, subject: words.review ? `Your review, year ${words.n / 4}` : "The quarter", text: words.review ? `${words.note}\n\n${words.review.summary}\n\nGoal: ${words.review.goal}` : words.note });
+    keep();
+    await scenes.quarter(run, words);
+    if (words.fired) await theEnd();
+    else await nextMonth();
+  }
+
+  async function nextMonth() {
+    const now = run.goOn();
+    if (!now) return theEnd();
+    staff.newRound();
+    if (now.departures.length) dress();
+    await openMonth(now);
+  }
+
+  async function openMonth(now) {
+    keep();
+    await scenes.month(run, now);
+    canvas.focus();
+    if (now.month === 1) say("Your computer is on your desk. Press Enter beside it. J is your notebook.");
+  }
+
+  /** The verdict, and then another go. */
+  async function theEnd() {
+    if (!run.state.verdict) {
+      scenes.writing(run, `${run.boss.first} is going through your file`);
+      const { data, words } = await finalVerdict(run);
+      run.state.verdict = { data, words };
+      const seen = [...run.state.used, ...run.state.usedSurprises.map((id) => `!${id}`)];
+      career = { seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
+      store.keep("career", career);
+      keep();
+    }
+    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1));
+    clearTimeout(toKeep);
+    run.state.month = 0; // nothing more to save
+    await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
+    location.reload();
+  }
+
+  /** From the title screen, into the office. */
+  async function arrive(asked) {
+    await loaded;
+    if (earlier && !offered) return offer(); // found late: nobody loses a career by accident
+    const cases = ["bear", "base", "bull"];
+    const saved = asked.resume ? earlier : null;
+    if (saved) begin(saved.choices, saved);
+    else {
+      // A surprise is seldom the same company as last time.
+      const last = career.runs.at(-1)?.history;
+      const open = cases.filter((id) => HISTORIES[id] !== last || Math.random() < 0.2);
+      begin(asked.outlook === "surprise" ? { ...asked, outlook: open[Math.floor(Math.random() * open.length)] } : asked);
+    }
+    start.hidden = true;
+    canvas.focus();
+    const { phase } = run.state;
+    if (!saved) await openMonth(run.begin());
+    else if (phase === "meeting") await closeQuarter();
+    else if (phase === "closing") await nextMonth();
+    else if (phase !== "work") await theEnd();
+    else say(`${run.ledger.nameOf(run.state.month)}. Where were we?`);
   }
 
   /** Chairs are entered from the side, so from the back it takes a few steps. */
@@ -310,6 +499,11 @@
 
   addEventListener("keydown", (e) => {
     if (!fired.hidden) return;
+    if (scenes.isOpen()) return scenes.key(e);
+    if (desk.isOpen() || notebook.isOpen()) {
+      if (e.code === "Escape") (desk.isOpen() ? desk : notebook).close();
+      return;
+    }
     running = e.shiftKey;
     if (e.code === "KeyM" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchSound();
     if (start.hidden && ["Enter", "NumpadEnter", "Space"].includes(e.code)) {
@@ -323,7 +517,12 @@
       startChat();
       return;
     }
-    const words = { KeyG: staff.greet, KeyE: excuseMe }[e.code];
+    if (e.code === "KeyJ" && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      openNotebook();
+      return;
+    }
+    const words = { KeyG: (you) => staff.greet(you), KeyE: excuseMe }[e.code];
     if (words && start.hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speak(words);
     const face = KEYS[e.code];
     if (face && chat.person() && !chat.active()) chat.end();
@@ -344,7 +543,7 @@
   });
 
   canvas.addEventListener("pointerdown", (e) => {
-    if (change || !fired.hidden) return;
+    if (change || !fired.hidden || !run) return;
     if (reading) {
       closePage();
       return;
@@ -380,7 +579,7 @@
     clock += dt;
     if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active()), running });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen()), running });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
@@ -391,6 +590,14 @@
     const heard = staff.printer(roomId)?.takeSound();
     if (heard) sound.effect(heard);
     const disturbed = staff.takeInterruption();
+    const urgent = run.tick(dt);
+    if (urgent === "starts") {
+      sound.effect("hello");
+      say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
+      desk.refresh();
+    } else if (urgent === "minute") say("One minute left to report back.");
+    else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    if (clock - lastKept > 60) keep();
     if (disturbed) say(LINES.interrupting(disturbed));
     const remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
@@ -409,9 +616,14 @@
       change.t += dt;
       if (change.t >= FADE && !change.done) {
         change.done = true;
-        enter(change.to, roomId);
+        enter(change.to, change.at ? undefined : roomId);
+        if (change.at) Object.assign(player, { x: change.at[0], y: change.at[1], face: "up" });
       }
-      if (change.t >= FADE * 2) change = null;
+      if (change.t >= FADE * 2) {
+        const { then } = change;
+        change = null;
+        then?.();
+      }
       return;
     }
     moveCover(dt);
@@ -1028,7 +1240,9 @@
       requestAnimationFrame(frame);
       return;
     }
-    if (fired.hidden) update(dt);
+    if (!run) return requestAnimationFrame(frame);
+    if (fired.hidden && !scenes.isOpen()) update(dt);
+    notebook.update();
     draw();
     const [x, y] = headOfPartner;
     chat.update(dt, [(x - view.x) * view.zoom, (y - view.y) * view.zoom]);
@@ -1045,12 +1259,21 @@
   const titleScreen = createTitle({
     screen: start,
     onLeave: () => sound.start(),
-    onStart: (choices) => {
-      company.open(choices);
-      start.hidden = true;
-      canvas.focus();
-    },
+    onStart: arrive,
   });
+  let earlier = null; // the game in progress, once it has been found
+  let offered = false;
+  const loaded = store.load().then((kept) => {
+    if (kept.career) career = kept.career;
+    if (!kept.game?.run) return;
+    earlier = kept.game;
+    offer();
+  });
+  function offer() {
+    offered = true;
+    const { month, history, phase } = earlier.run;
+    titleScreen.offer({ text: ["over", "fired"].includes(phase) ? "Your verdict is waiting." : `${createLedger(history).nameOf(month)}, year ${Math.ceil(month / 12)}` });
+  }
   addEventListener("resize", titleScreen.resize);
 
   const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
@@ -1059,7 +1282,7 @@
     ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
   ]).then(
     () => {
-      Object.assign(images, dressEveryone(images, looks));
+      for (const name of Object.keys(FIGURES)) sheets[name] = images[name];
       addEventListener("resize", resize);
       resize();
       enter(roomId);

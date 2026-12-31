@@ -6,7 +6,7 @@
     <title>BizSim</title>
     <meta
       name="claude:search"
-      content="BizSim, a 16-bit pixel-art business simulator in the style of a classic overworld RPG. Walk an apprentice around a rustic software company office, from the lobby to the executive office, conference room, break room and four departments, in eight directions with WASD, the arrow keys or by clicking, and press Enter to sit down, pour a coffee or read the org chart while colleagues work at their desks. Warm oak, walnut and forest green."
+      content="BizSim, a 16-bit pixel-art business simulator in the style of a classic overworld RPG. Walk an apprentice around a rustic software company office, from the lobby to the executive office, conference room, break room and four departments, in eight directions with WASD, the arrow keys or by clicking, and press Enter to sit down, pour a coffee or read the org chart while colleagues work at their desks. Play five years as the CEO’s apprentice: assignments, timed surprises, quarterly meetings, reviews, promotion and a final verdict. Warm oak, walnut and forest green."
     />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=VT323&display=swap" />
     <link rel="stylesheet" href="src/style.css" />
@@ -20,6 +20,7 @@
         <div class="menu"></div>
       </div>
       <header id="room" aria-live="polite">Loading…</header>
+      <button id="strip" type="button" title="Notebook (J)" hidden></button>
       <button id="sound" type="button" aria-label="Sound" title="Sound (M)">♪</button>
       <section id="page" aria-live="polite" hidden></section>
       <section id="fired" role="alertdialog" aria-labelledby="fired-title" hidden>
@@ -29,7 +30,7 @@
         <p class="service"></p>
         <p>Your desk has been cleared. This took no time, as there was nothing on it.</p>
         <p class="signed"></p>
-        <button type="button">Apply somewhere else</button>
+        <button type="button">See how it went</button>
       </section>
       <section id="chat" aria-label="Conversation" hidden>
         <header><span class="who"></span><button type="button" class="leave" aria-label="End conversation" title="End conversation (Esc)">×</button></header>
@@ -37,12 +38,19 @@
         <form>
           <input type="text" maxlength="240" autocomplete="off" aria-label="Say something" placeholder="Say something. Esc to leave" />
         </form>
+        <div class="subjects" hidden></div>
         <p class="notice" hidden></p>
       </section>
+      <aside id="notebook" tabindex="-1" aria-label="Notebook" hidden></aside>
+      <section id="desk" aria-label="Your computer" hidden></section>
+      <section id="scene" tabindex="-1" hidden></section>
       <p id="message" role="status" hidden></p>
     </main>
     <script src="assets/data.js"></script>
     <script src="assets/figures.js"></script>
+    <script src="assets/ledger.js"></script>
+    <script src="src/rng.js"></script>
+    <script src="src/ledger.js"></script>
     <script src="src/world.js"></script>
     <script src="src/relations.js"></script>
     <script src="src/repute.js"></script>
@@ -60,6 +68,33 @@
     <script src="src/orgchart.js"></script>
     <script src="src/scenery.js"></script>
     <script src="src/sound.js"></script>
+    <script src="src/library/world.js"></script>
+    <script src="src/library/story-winner.js"></script>
+    <script src="src/library/story-plodder.js"></script>
+    <script src="src/library/story-bear.js"></script>
+    <script src="src/library/finance.js"></script>
+    <script src="src/library/people.js"></script>
+    <script src="src/library/strategy.js"></script>
+    <script src="src/library/operations.js"></script>
+    <script src="src/library/assistance.js"></script>
+    <script src="src/library/surprises.js"></script>
+    <script src="src/library/glossary.js"></script>
+    <script src="src/library/intrigue.js"></script>
+    <script src="src/orgplan.js"></script>
+    <script src="src/ceo.js"></script>
+    <script src="src/judge.js"></script>
+    <script src="src/career.js"></script>
+    <script src="src/knowledge.js"></script>
+    <script src="src/meetings.js"></script>
+    <script src="src/run.js"></script>
+    <script src="src/epilogue.js"></script>
+    <script src="src/verdict.js"></script>
+    <script src="src/store.js"></script>
+    <script src="src/dom.js"></script>
+    <script src="src/helper.js"></script>
+    <script src="src/desk.js"></script>
+    <script src="src/notebook.js"></script>
+    <script src="src/scenes.js"></script>
     <script src="src/chat.js"></script>
     <script src="src/title.js"></script>
     <script src="src/game.js"></script>

@@ -255,13 +255,14 @@
       sign();
     }
 
-    return { draw, resize, enter: () => (entering = 0.001), gone: () => entering > (still ? 0.3 : 2.2) };
+    return { draw, resize, enter: () => (entering = 0.001), back: () => (entering = 0), gone: () => entering > (still ? 0.3 : 2.2) };
   }
 
   /**
    * The whole screen. `onLeave` is called as they set off, and `onStart` gets { mode, role, outlook } once the apprentice is inside.
    */
   function createTitle({ screen, onLeave, onStart }) {
+    let earlier = null; // a game to go on with: { text, over }
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const street = createStreet(screen.querySelector("canvas"), still);
     const menu = screen.querySelector(".menu");
@@ -296,7 +297,16 @@
       const asked = STEPS[step];
       if (asked) {
         const options = make("div", { className: "options" }, ...asked.options.map(option));
-        menu.replaceChildren(make("h2", { textContent: asked.title }), options, ...(step ? [back] : []));
+        const again = make("button", { type: "button", className: "go on" }, make("b", { textContent: "Go on with your job" }), make("span", { textContent: earlier?.text ?? "" }));
+        again.addEventListener("click", () => {
+          chosen.resume = true;
+          leave();
+        });
+        menu.replaceChildren(...(!step && earlier ? [again] : []), make("h2", { textContent: !step && earlier ? "Or start somewhere new" : asked.title }), options, ...(step ? [back] : []));
+        if (!step && earlier) {
+          again.focus();
+          return;
+        }
         const before = asked.options.findIndex(({ id }) => id === chosen[asked.key]);
         options.children[Math.max(0, before)].focus();
         return;
@@ -305,8 +315,8 @@
       go.addEventListener("click", leave);
       menu.replaceChildren(
         make("h2", { textContent: "You’re hired" }),
-        make("p", { textContent: "You are the CEO’s new apprentice. Your desk is ready, and so is the gossip." }),
-        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. G says hello, E excuse me, C starts a chat." }),
+        make("p", { textContent: `You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour.${earlier ? " The job you have now will be forgotten." : ""}` }),
+        make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Shift hurries. Enter uses things. J opens your notebook. G says hello, E excuse me, C starts a chat. Your work is on the computer at your desk." }),
         go, back,
       );
       go.focus();
@@ -340,7 +350,15 @@
 
     street.resize();
     show(0);
-    return { update, resize: street.resize };
+    /** There's a game to go on with. */
+    function offer(game) {
+      earlier = game;
+      street.back();
+      menu.hidden = false;
+      leaving = false;
+      show(0);
+    }
+    return { update, resize: street.resize, offer };
   }
 
   Object.assign(globalThis, { createTitle });

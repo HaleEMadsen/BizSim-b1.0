@@ -201,9 +201,9 @@
     /**
      * The player wants a word. Returns null with nobody about, or { who, line, patience, spare }:
      * their opening words, and how many answers they are good for, 0 if they turn the player
-     * away.
+     * away. `matters(who)` is how good a reason there is to see them: 1 for work of theirs, 2 for an emergency.
      */
-    function startChat(player) {
+    function startChat(player, matters = () => 0) {
       const to = visit?.near && visit.room === player.room ? visit.who : whoIsBy(player, 70);
       if (!to) return null;
       const { traits } = to.who;
@@ -219,17 +219,18 @@
       if (to.talk || step?.meeting || step?.huddle || step?.friend || step?.attend || hosting(to)) return turnedAway("elsewhere");
       if (to.nap) feel(to, "startled");
       to.nap = 0;
-      if (to.who.regard < -45) return turnedAway("cold-shoulder");
+      const reason = matters(to.who);
+      if (to.who.regard < -45 && reason < 2) return turnedAway("cold-shoulder");
       const crowded = isWoman(to) && crowds(player, to, wariness(to));
-      const will = willingness(to) - (crowded ? 12 * wariness(to) : 0) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0);
-      if (will <= 0) {
+      const will = willingness(to) - (crowded ? 12 * wariness(to) : 0) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0) + reason * 15;
+      if (will <= 0 && reason < 2) {
         to.refusedAt = clock;
         return turnedAway("busy");
       }
       to.withPlayer = true;
       to.fidget = null;
       attendTo(to, player);
-      return { who: to, line: remarks.plain(crowded ? "opening-close" : "opening", tone), patience: Math.round(3 + will / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
+      return { who: to, line: remarks.plain(crowded ? "opening-close" : "opening", tone), patience: Math.round(3 + Math.max(0, will) / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     /** Stay put and look at them. */
@@ -996,7 +997,7 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null };
+    return { update, greet, excuseMe, hurt, confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null, warnings: (n) => (n === undefined ? toldByCeo : (toldByCeo = n)) };
   }
 
   globalThis.createManners = createManners;

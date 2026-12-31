@@ -1,0 +1,110 @@
+# How the five years work
+
+Spoilers from here on, including which real companies the histories come from.
+
+A run is 20 quarters of three months. Nothing is on a clock except the surprises, so a quarter
+takes as long as the player likes; it's written to take about half an hour.
+
+## What never changes, and what does
+
+| The same every time | Different every time |
+| --- | --- |
+| The company's results in each of the three histories | Who works there, and what they're like |
+| The world events, on their real dates | The CEO's temperament, one of six |
+| The 20 big decisions of each history | Which general assignments come up, and when |
+| What each decision led to | Surprises, office dramas, who leaves, what you're asked in meetings |
+
+In apprentice mode nothing the player does changes the company. It changes the player's marks,
+the CEO's trust, and what people think of them. The page says so at the end.
+
+## A month
+
+1. A card with the date, the news and who has come and gone.
+2. Work arrives by post. Do it at the computer, in any order. Heads of department have views on
+   it, and asking them adds up to 4 points and shows both sides.
+3. Perhaps a surprise: four to six minutes to find out what's going on and report back.
+4. "Call it a month" on the calendar. Whatever was due and isn't done counts as not handed in.
+
+Every third month ends in a meeting, and every twelfth in a bigger one with three directors.
+The player can ask two questions, and is always asked one.
+
+## Assignments
+
+There are 60 story decisions (20 for each history), 141 general assignments and 31 surprises.
+A quarter has one story, two to six general ones and, usually, one surprise. A general assignment
+is picked by how well it suits the company's position that month, by what has been set lately,
+and by what earlier runs have used. Two runs of the same history share just under half of their
+general assignments. Two different histories share fewer.
+
+Each has some of: sums, a choice, an order, a split of 100 points, a page with mistakes to find,
+and a few sentences of reasoning. Sums and choices are marked by rule. Claude Sonnet marks the
+reasoning against what the CEO would look for; without Claude, the words are checked for the
+same points and the page says that it's only that.
+
+`tests/library.test.js` checks that the best choice can't be told by its length. It could, once.
+
+## Trust, promotion, warnings
+
+Trust starts around 45 and moves by a few points per piece of work, more for work that matters,
+and faster down than up. There are two promotions at most:
+
+| | Not before | Trust | Average of the last 14 | Then |
+| --- | --- | --- | --- | --- |
+| Associate to the CEO | quarter 5 | 63 | 68, a little more under a strict CEO | Some harder, more private assignments |
+| Chief of Staff | quarter 12, and 6 after the first | 76 | 76, likewise | More of them |
+
+A warning in the last year rules it out. Everyone hears of a promotion. Friends are pleased,
+and team leads who are short on kindness resent it.
+
+Nobody is dismissed for poor work. A warning is for leaving at least 60% of a quarter undone
+(or handing in nonsense), and the third such quarter ends the run. Harassment and abuse end it
+through HR, as described in [people.md](people.md).
+
+## What people know
+
+`src/knowledge.js` gives everyone only what they could have learned: from their job, their
+team, what they overheard, or gossip, which loses detail with each step. The CFO knows the cash;
+an engineer doesn't. One of about fifteen office dramas may be running in the background. Somebody honest
+who likes the player may, once a quarter, take them aside with something useful.
+
+## Quill
+
+The assistant on the computer. Basic is Claude Haiku and Advanced is Claude Sonnet. It isn't
+told anything about the company, and is asked to teach the method and not hand over the answer.
+
+## What Claude does
+
+| What | Model | How often |
+| --- | --- | --- |
+| Conversations, questions in meetings, writing to the CEO | Haiku | Each line |
+| Marking written answers | Sonnet | Once per assignment |
+| Yearly review, final verdict | Sonnet | Five times, and once |
+| The CEO's private thoughts, and up to three assignments of the CEO's own | Haiku | Once a quarter |
+
+Everything else is written in advance, so a run uses few tokens. Without Claude the whole game
+still plays, with plainer answers.
+
+## Real, inferred, invented
+
+Each story decision has a `basis`:
+
+- **real**: the company did face it, as shown in filings or the press.
+- **inferred**: the filings show the effect, and the reasoning is a reading of it.
+- **invented**: made up, to teach something the record doesn't cover.
+
+Quarterly results are the real ones, scaled to a company of 46 people. Monthly figures are
+interpolated so that they add up to them. Budgets, the pipeline, tickets, uptime and turnover are
+invented to fit. World events, interest rates, unemployment and inflation are real; what each does to
+the company is a reading. Every conversation, person and general assignment is invented. The verdict tells the
+player which stories were which.
+
+| Title screen | History | Company |
+| --- | --- | --- |
+| Bull case | `winner` | HubSpot, 2015 to 2019 |
+| Base case | `plodder` | Box, February 2016 to January 2021 |
+| Bear case | `cautionary-tale` | LivePerson, 2019 to 2023 |
+
+## Saving
+
+By itself, after everything that matters. On claude.ai it's kept in the player's private part of the
+page's database and follows them between computers. Elsewhere it's in the browser. One game at a time.

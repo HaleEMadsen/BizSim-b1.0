@@ -10,14 +10,17 @@
     rate_limited: "Too much talk at once. Give it a minute.",
   };
 
-  /** `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. */
-  function createChat({ staff, player, launch, onEnd }) {
+  /**
+   * `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. `topics(who)` is what they could be asked about, and `onTold`
+   * hears it when they have been. `staff()` is everyone in the office, who change with each game. */
+  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {} }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
     const form = bubble.querySelector("form");
     const box = bubble.querySelector("input");
     const name = bubble.querySelector(".who");
     const notice = bubble.querySelector(".notice");
+    const subjects = bubble.querySelector(".subjects");
     let ask = null; // Claude, once it is known to be there
     let talk = null;
     let closing = 0; // seconds until the bubble goes, once the last word is said
@@ -31,7 +34,22 @@
       words.textContent = line;
       words.classList.remove("thinking");
       form.hidden = over;
+      offer(over);
       closing = over ? 2.2 + line.length / 18 : 0;
+    }
+
+    /** Their work and yours, where the two meet: click to ask. */
+    function offer(over) {
+      const list = over || !talk?.live || talk.hearing ? [] : topics(talk.person.who).filter((topic) => !topic.heard && !talk.asked.has(topic.key));
+      subjects.hidden = !list.length;
+      subjects.replaceChildren(...list.slice(0, 3).map((topic) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `Ask about: ${topic.title}`;
+        button.className = topic.key === "surprise" ? "urgent" : "";
+        button.addEventListener("click", () => say(`What can you tell me about this: ${topic.title}?`, topic));
+        return button;
+      }));
     }
 
     /** `start` comes from manners.js: who answered, what they said and how long they'll stay. */
@@ -41,7 +59,7 @@
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;
-      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, ask: () => ask }), hearing, verdict: null };
+      talk = { person: who, live: patience > 0, talk: patience > 0 && launch({ person: who, patience, opener: line, spare, hearing, ask: () => ask }), hearing, verdict: null, asked: new Set() };
       show(line, !talk.live);
       box.value = "";
       if (talk.live) box.focus();
@@ -50,6 +68,7 @@
 
     function ponder() {
       waiting = true;
+      subjects.hidden = true;
       words.textContent = "";
       words.classList.add("thinking");
     }
@@ -75,9 +94,9 @@
       if (live) {
         const offence = held.unexplained();
         held.finish();
-        if (hearing) staff.closeHearing(verdict, player());
-        else staff.endChat(person);
-        if (offence) staff.accuse(person, offence, player());
+        if (hearing) staff().closeHearing(verdict, player());
+        else staff().endChat(person);
+        if (offence) staff().accuse(person, offence, player());
       }
       onEnd();
     }
@@ -98,26 +117,31 @@
       notice.hidden = false;
     }
 
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const text = box.value.trim();
+      say(box.value.trim());
+    });
+    async function say(text, topic = null) {
       if (!text || waiting || !talk?.live) return;
+      if (topic) talk.asked.add(topic.key);
       const now = talk;
       box.value = "";
       notice.hidden = true;
       ponder();
-      const { say, end: over, failed, offence, slip, verdict } = await now.talk.reply(text);
+      const { say: line, end: over, failed, offence, slip, verdict, told, tip } = await now.talk.reply(text, topic);
+      if (told || tip) onTold(now.person.who, { told, tip, line });
       // Walking off before they answer doesn't unsay it.
-      if (offence && !now.hearing) staff.accuse(now.person, offence, player());
+      if (offence && !now.hearing) staff().accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;
-      if (slip && !now.hearing) staff.slip(now.person, slip, player());
+      if (slip && !now.hearing) staff().slip(now.person, slip, player());
       if (talk !== now || now.cut) return; // it ended in the meantime
       waiting = false;
       now.verdict = verdict;
       warn(NO_USE.includes(failed) ? "not_granted" : failed);
-      show(say, over);
+      show(line, over);
       if (over) document.getElementById("game").focus();
-    });
+      else if (topic) box.focus();
+    }
     // The game's own keys don't work while typing, and Escape always gets you out.
     bubble.addEventListener("keydown", (e) => {
       // With nothing typed, the arrow keys still walk: a step back can save a conversation.
@@ -151,6 +175,8 @@
       open, end, cutOff, update,
       person: () => talk?.person ?? null,
       /** In a conversation, rather than just being told no. */
+      /** Claude, or null: the rest of the game asks through here. */
+      claude: () => ask,
       active: () => Boolean(talk?.live),
       thinking: () => waiting,
     };

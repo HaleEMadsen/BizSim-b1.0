@@ -234,7 +234,31 @@
       return Math.round(Math.min(100, Math.max(1, score)));
     }
 
+    /** `p` is somebody new. They know their own team a little, and everyone else by sight. */
+    function renew(p) {
+      for (const q of people) {
+        allies[p.id].delete(q.id);
+        allies[q.id].delete(p.id);
+        enemies[p.id].delete(q.id);
+        enemies[q.id].delete(p.id);
+        if (p === q) continue;
+        const tie = TIES.find(([applies]) => applies(p, q))[1] * 0.45;
+        knows[p.id][q.id] = { depth: Math.max(0.02, tie + between(-0.04, 0.06)), from: null };
+        knows[q.id][p.id] = { depth: Math.max(0.02, tie + between(-0.04, 0.06)), from: null };
+        for (const [a, b] of [[p, q], [q, p]]) {
+          slant[a.id][b.id] = charm(b) * 8;
+          misread[a.id][b.id] = Object.fromEntries(Object.keys(PLAIN).map((t) => [t, normal() * 22]));
+        }
+      }
+      strikes[p.id] = 0;
+      const [friend] = people.filter((q) => q !== p && sameDept(p, q)).map((q) => ({ q, score: affinity(p, q) })).sort((x, y) => y.score - x.score);
+      if (friend) befriend(p, friend.q);
+    }
+
     return {
+      renew,
+      /** How well `a` knows `b`, from 0 to 1. */
+      familiar: (a, b) => knows[a.id][b.id].depth,
       allies: (p) => [...allies[p.id]].map((id) => people[id]),
       enemies: (p) => [...enemies[p.id]].map((id) => people[id]),
       isAlly, isEnemy, gossip, indiscretion, opinion, sway, complain, standing, output,

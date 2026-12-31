@@ -25,7 +25,8 @@
     const clamp = (value) => Math.max(-100, Math.min(100, value));
     const known = people.map(() => []); // what each has seen or heard: { text, from, hops }
 
-    for (const p of people) {
+    people.forEach(meet);
+    function meet(p) {
       const [why, by] = random() < HAVE_ONE ? HUNCHES[Math.floor(random() * HUNCHES.length)] : [null, 0];
       p.hunch = why;
       // The CEO picked the apprentice, and would rather have been right.
@@ -66,7 +67,13 @@
      */
     const cases = [];
 
-    return { cases, learn, passOn, think, known: (p) => known[p.id] };
+    /** Somebody new has the desk. They know nothing of the player but what they are told. */
+    function renew(p) {
+      known[p.id].length = 0;
+      meet(p);
+    }
+
+    return { renew, cases, learn, passOn, think, known: (p) => known[p.id] };
   }
 
   Object.assign(globalThis, { createRepute });
