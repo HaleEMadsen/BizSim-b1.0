@@ -46,6 +46,7 @@
   const room = () => rooms[roomId];
 
   const sound = createSound();
+  const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
   const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter });
   let lastMail = 0; // the newest letter that has been announced
   // The player as colleagues see them: the same object throughout, so they can watch it.
@@ -56,9 +57,16 @@
   const store = createStore({ describe: aboutGame, onChange: () => offer() });
   let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
 
+  const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
+  const closeUps = new Map(); // the same looks, for when you're face to face
+  function closeUp(p) {
+    const key = `${p.id}/${p.name}`;
+    if (!closeUps.has(key)) closeUps.set(key, look(p));
+    return closeUps.get(key);
+  }
   /** Dress everybody afresh: at the start, and when somebody new takes a desk. */
   function dress() {
-    const look = (p) => lookOf(p, createRandom(seedFrom(run.seed, `look-${p.name}`)));
+    closeUps.clear();
     Object.assign(images, dressEveryone(sheets, [PLAYER_LOOK, ...[...crew.people, ...run.directors, ...run.outsiders()].map(look)]));
   }
 
@@ -352,7 +360,7 @@
   const desk = createDesk({
     root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
   });
   function sitDown(app, item) {
     held = [];
@@ -375,7 +383,7 @@
     strip: document.getElementById("strip"), book: document.getElementById("notebook"), run: () => run, portrait, toDesk,
     whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
     openWork: (key) => toDesk(() => sitDown("work", key)),
-    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onOne: (item) => sitWithBoss(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
+    onCrisis: () => warroom.open(), onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item) => toDesk(() => sitDown("work", `podium:${item.id}`)), onOne: (item) => sitWithBoss(item), onWord: () => privateWord(), onCounsel: (item) => seeCounsel(item), onReport: () => keep(), onClose: () => canvas.focus(),
   });
   const warroom = createWarroom({
     panel: document.getElementById("warroom"), run: () => run, portrait, places: PLACES_HERE, whereIs: (who) => staff.people.find((p) => p.who === who)?.room ?? null,
@@ -449,7 +457,7 @@
       return;
     }
     if (!plain || e.repeat || typing()) return;
-    if (e.code === "KeyP" && start.hidden && fired.hidden) {
+    if (e.code === "KeyP" && start.hidden && fired.hidden && !scenes.isOpen()) {
       stop();
       pause(true);
     } else if (e.code === "KeyX") {
@@ -497,7 +505,7 @@
     notebook.open();
   }
 
-  const scenes = createScenes({ root: document.getElementById("scene"), portrait, effect: (kind) => sound.effect(kind) });
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind) });
 
   /** Into the room for a negotiation, and back to its page on the computer. */
   async function intoTalks(key, practice) {
@@ -524,6 +532,15 @@
     if (player.sitting) standUp();
     await scenes.chair(run, item, keep);
     canvas.focus();
+  }
+  /** In front of the heads of department, or of an empty room, and back to the page about it. */
+  async function present(item, how) {
+    const mine = run;
+    desk.close();
+    clearAway();
+    await scenes.present(run, item, { ...how, keep });
+    if (mine !== run) return;
+    sitDown("work", `podium:${item.id}`);
   }
   /** Something for the CEO's ears only. */
   async function privateWord() {
@@ -763,7 +780,7 @@
     soundButton.setAttribute("aria-pressed", String(!muted));
   }
   function switchSound() {
-    sound.toggle();
+    if (sound.toggle()) speech.quiet();
     showSound();
   }
   soundButton.addEventListener("click", () => {

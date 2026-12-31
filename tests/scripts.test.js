@@ -23,3 +23,23 @@ test("every rule in the stylesheet is closed before the next begins", () => {
   });
   assert.equal(depth, 0);
 });
+
+test("no two files give the page the same name", () => {
+  // The later one would quietly replace the earlier, as once happened to conversations.
+  const given = new Map();
+  for (const dir of ["src", "src/library"]) for (const name of readdirSync(join(root, dir)).filter((file) => file.endsWith(".js"))) {
+    const code = readFileSync(join(root, dir, name), "utf8");
+    const names = [...code.matchAll(/globalThis\.(\w+) = /g)].map(([, word]) => word);
+    for (const [, list] of code.matchAll(/Object\.assign\(globalThis, \{([\s\S]*?)\}\);\n/g)) {
+      let depth = 0;
+      const flat = [...list].filter((c) => (/[{([]/.test(c) ? ++depth && false : /[})\]]/.test(c) ? depth-- && false : !depth)).join("");
+      names.push(...flat.split(",").map((part) => part.trim().split(":")[0].trim()).filter((word) => /^\w+$/.test(word)));
+    }
+    for (const word of new Set(names)) {
+      if (new RegExp(`${word} (\\?\\?|\\|\\|)|\\.\\.\\.\\(?(globalThis\\.)?${word}\\b`).test(code)) continue; // it adds to a list on purpose
+      assert.ok(!given.has(word), `${word} is in both ${given.get(word)} and ${name}`);
+      given.set(word, name);
+    }
+  }
+  assert.ok(given.has("talkParts") && given.has("tableParts"));
+});

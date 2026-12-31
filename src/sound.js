@@ -118,6 +118,7 @@
     let band, master, music, tone, murmur;
     let local = null; // everything that belongs to the room the player is in
     let muted = false;
+    let hushed = false; // while somebody is speaking to the player's face
     let room = "executive";
     let nextBar = 0;
     let barNumber = 0;
@@ -134,7 +135,7 @@
       if (ctx || !Context) return;
       ctx = new Context();
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.7;
+      master.gain.value = loudness();
       const limiter = ctx.createDynamicsCompressor();
       master.connect(limiter).connect(ctx.destination);
       music = ctx.createGain();
@@ -409,9 +410,17 @@
       return at + length + (Math.random() < 0.16 ? 0.25 + Math.random() * 0.4 : 0.02 + Math.random() * 0.05);
     }
 
+    const loudness = () => (muted ? 0 : hushed ? 0.16 : 0.7);
+    /** Turn the office down so that somebody can be heard, and up again. */
+    function hush(on) {
+      if (hushed === on) return;
+      hushed = on;
+      if (ctx) master.gain.setTargetAtTime(loudness(), ctx.currentTime, on ? 0.12 : 0.5);
+    }
+
     function toggle() {
       muted = !muted;
-      if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.7, ctx.currentTime, 0.05);
+      if (ctx) master.gain.setTargetAtTime(loudness(), ctx.currentTime, 0.05);
       try {
         localStorage.setItem("bizsim-muted", muted ? "yes" : "no");
       } catch {
@@ -420,7 +429,7 @@
       return muted;
     }
 
-    return { start, enter, effect, chatter, toggle, isMuted: () => muted };
+    return { start, enter, effect, chatter, toggle, hush, isMuted: () => muted };
   }
 
   Object.assign(globalThis, { createSound, createBand, SONG_BAR: BAR });

@@ -22,13 +22,13 @@
     const found = written.found ?? [];
     const [had, missed] = [found.find((f) => f.ok), found.find((f) => !f.ok)];
     const keep = written.strong
-      || (best?.score > 0.9 ? `You got ${named(best)} right.` : "")
+      || (best?.score > 0.9 ? (best.kind === "pick" ? "You chose well." : `You got ${named(best)} right.`) : "")
       || (had && `You thought of this: ${lower(had.label)}.`)
       || (legwork ? "You went and asked before you answered." : "")
       || (parts.length || found.length ? "You handed it in. That's more than some do." : "");
     const wrong = worst && worst.score < 0.9 ? worst : null;
     const fix = written.better
-      || (wrong && (sealed ? `Go back over ${named(wrong)}.` : wrong.kind === "pick" ? brief(wrong.why) : `Go back over ${named(wrong)}. ${brief(wrong.kind === "calc" ? wrong.note : "", 120)}`.trim()))
+      || (wrong && (sealed ? `Go back over ${named(wrong)}.` : wrong.kind === "pick" ? brief(wrong.why) : /^left blank/i.test(wrong.note ?? "") ? `Don't leave ${named(wrong)} blank. A rough figure beats none.` : `Go back over ${named(wrong)}. ${brief(wrong.kind === "calc" ? wrong.note : "", 120)}`.trim()))
       || (missed && `Say something next time about this: ${lower(missed.label)}.`)
       || (hunch?.points < 0 ? brief(hunch.say) : "")
       || (keep ? "Nothing worth your time. Do it again next month." : "");

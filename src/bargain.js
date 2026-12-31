@@ -66,7 +66,7 @@
     function said(run, item) {
       const kase = caseOf(item.id);
       const { env, sit } = item.talks;
-      const deal = (d) => talkParts.describe(kase, env, d);
+      const deal = (d) => tableParts.describe(kase, env, d);
       return make("details", { className: "said" }, make("summary", {}, "Everything that was said"), sit.lines.map((l) => make("p", { className: l.by }, make("b", {}, `${l.by === "you" ? "You" : item.talks.who.name.split(" ")[0]}: `), l.text || (l.took ? "Agreed." : l.left ? "(You got up and left.)" : ""), l.by === "you" && l.offer ? make("i", {}, ` [${l.took ? "Took" : l.final ? "Final offer" : "Offer"}: ${deal(l.offer)}]`) : l.ask ? make("i", {}, ` [Asking: ${deal(l.ask)}]`) : "")));
     }
 
@@ -74,7 +74,7 @@
     function envelope(item) {
       const kase = caseOf(item.id);
       const { env, sit, prep, result: r } = item.talks;
-      const deal = (d) => talkParts.describe(kase, env, d);
+      const deal = (d) => tableParts.describe(kase, env, d);
       const wanted = kase.trades.find((t) => t.id === env.wants);
       const rows = [["", "Figure"], [kase.own ? "What the letter said" : "The CEO's limit", figureOf(env.limit)], ["The first thing they asked for", figureOf(env.first)], ["The furthest they'd have gone, on the figure alone", figureOf(env.reserve)]];
       if (r.deal) rows.push(["Where you settled", figureOf(r.deal.price)]);
@@ -117,7 +117,7 @@
       if (last?.talks.sit?.over) {
         run.parley.practised(item.key);
         const { result: r } = last.talks;
-        box.append(make("h4", {}, "Your last rehearsal"), make("p", {}, `${r.deal ? `You agreed ${talkParts.describe(kase, last.talks.env, r.deal)}. ` : "There was no deal. "}Out of 100: the result ${r.outcome}, how you went about it ${r.conduct}.`), envelope(last), points(r), debrief(run, last), said(run, last));
+        box.append(make("h4", {}, "Your last rehearsal"), make("p", {}, `${r.deal ? `You agreed ${tableParts.describe(kase, last.talks.env, r.deal)}. ` : "There was no deal. "}Out of 100: the result ${r.outcome}, how you went about it ${r.conduct}.`), envelope(last), points(r), debrief(run, last), said(run, last));
       }
       put(box);
     }

@@ -82,14 +82,14 @@ Answer with one line of JSON and nothing else: {"say": "your words aloud, one to
       const kind = !text.trim() ? "silent" : DODGES.test(text) ? "dodges" : OWNS.test(text) ? "owns" : "plain";
       const plain = { say: d.pick(HEARD[kind]), moved: { owns: 1, dodges: -1, plain: 0, silent: -0.5 }[kind], goal: null };
       if (kind === "silent") return moved(plain);
-      s.turns.push({ by: "you", text: text.slice(0, 700) });
+      s.turns.push({ by: "you", text: text.slice(0, 1600) });
       return moved(await speak(s, "They've just told you how they think that their year went. Say in one or two sentences how that matches what you've written, and where they're too hard or too easy on themselves. Don't give the whole review yet. \"goal\" must be null.", plain));
     }
 
     /** They answer back, or ask. Resolves to { say, goal, over }. */
     async function reply(text) {
       const s = state.sitdown;
-      s.turns.push({ by: "you", text: text.slice(0, 700) });
+      s.turns.push({ by: "you", text: text.slice(0, 1600) });
       s.replies++;
       const d = roll(`sit-reply-${s.n}-${s.replies}`);
       const { review } = s.words;

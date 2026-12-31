@@ -2,7 +2,7 @@
 /** Sit through a negotiation. `well` prepares, asks, trades and knows when to stop. */
 async function haggle(table, well = true) {
   const { state: s, state: { env } } = table;
-  const { worthOf } = globalThis.talkParts;
+  const { worthOf } = globalThis.tableParts;
   table.begin();
   if (!well) {
     await table.say({ text: "That's stupid, you greedy liar." });

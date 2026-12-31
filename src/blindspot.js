@@ -146,7 +146,7 @@ Answer with one line of JSON and nothing else: {"names": 0, "vague": false, "pro
 
 THE APPRENTICE SAYS
 <said>
-${text.slice(0, 900).replace(/<\/?said>/gi, "")}
+${text.slice(0, 1600).replace(/<\/?said>/gi, "")}
 </said>` }], { model: "claude-haiku-5-5", modelTier: "quick", effort: "low", cache: false });
           const data = JSON.parse(said.slice(said.indexOf("{"), said.lastIndexOf("}") + 1));
           for (const key of ["names", "proof", "tact"]) if (Number.isFinite(Number(data[key]))) read[key] = Math.max(0, Math.min(1, Number(data[key])));

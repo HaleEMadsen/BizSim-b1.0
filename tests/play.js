@@ -38,6 +38,19 @@ async function favours(run, well = true) {
 async function drama(run, well = true) {
   if (run.crises.active()) await crisis(run, well);
   await favours(run, well);
+  await presentations(run, well);
+}
+
+/** Whatever has to be said standing up, with what each idea means in the player's head, or nothing in it. */
+async function presentations(run, well = true) {
+  for (const item of run.podium.waiting()) {
+    const looks = (item.looks ?? globalThis.CAPSTONES.find((c) => c.id === item.theme).looks).map((l) => l.split("|")[1]);
+    const ideas = item.terms.map((term) => `${term}: ${globalThis.GLOSSARY[term]}`).join(" ");
+    const talk = { parts: [well ? `We should do one thing, and I recommend it. ${looks.join(", and then ")}. ${ideas}` : "Er, so, right."], seconds: 0, spoken: false, pages: item.kind === "capstone" && well ? [{ text: "One thing" }, { text: "What it costs" }] : [] };
+    const qa = [];
+    while (qa.length < run.podium.asked(item)) qa.push({ ...(await run.podium.question(item, talk, qa)), answer: well ? `${ideas} In this company that comes to about a tenth of what we spend, because most of the cost is people.` : "" });
+    await run.podium.mark(item, talk, qa);
+  }
 }
 
 /** The private question after a meeting. `right` answers as somebody who saw it all. */
@@ -50,4 +63,4 @@ async function private_(run, right = true) {
   return run.reading.answer(item.k, right ? { lead: id(u.lead), hid: id(u.hid), text: "When somebody asked for a date there was a pause and a joke. I might be wrong, but it seemed like an answer to me." } : { lead: wrong, hid: wrong, text: "They're a liar" });
 }
 
-module.exports = { crisis, favours, drama, after: private_ };
+module.exports = { crisis, favours, presentations, drama, after: private_ };

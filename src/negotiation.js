@@ -408,5 +408,5 @@ Answer with one line of JSON and nothing else:
     return { score: Math.round(clamp(base + Math.max(0, 72 - base) * excuse, 0, 100)), eased: excuse };
   }
 
-  Object.assign(globalThis, { sealEnvelope, openTalks, createTable, reckonTalks: reckon, markTalks, bestDeal, caseOf, figureOf: figure, namesFor, talkParts: { worthOf, theirs, mostOf, demand, overhear, describe, rulesFor, slips, figuresIn } });
+  Object.assign(globalThis, { sealEnvelope, openTalks, createTable, reckonTalks: reckon, markTalks, bestDeal, caseOf, figureOf: figure, namesFor, tableParts: { worthOf, theirs, mostOf, demand, overhear, describe, rulesFor, slips, figuresIn } });
 }

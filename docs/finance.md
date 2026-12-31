@@ -53,6 +53,12 @@ One of five temperaments, all willing to teach. One-on-ones come twice a month i
 has a short lesson, a question back, the player's own questions, and one line to keep. None is marked, and missing one costs a
 little trust.
 
+## Standing up
+
+There's one presentation in the year, sometimes two, on something a CFO would send an apprentice to explain. It's to the CFO and the
+other heads, and the quarter it falls in has one small job fewer. Big news may bring a two-minute briefing: what happened, what it does to our
+money, and what everybody should do about it. One-on-ones, incidents, meetings and the review are face to face, and can be spoken.
+
 ## The office
 
 Five incidents in the year, one of them only somebody being odd. The choices are marked, and the CFO says what the
