@@ -998,53 +998,232 @@ blockquote .you {
 }
 .screen {
   display: grid;
-  grid-template: auto 1fr / 190px 1fr;
-  width: min(1160px, 100%);
-  height: min(800px, 100%);
+  position: relative;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: min(1320px, 100%);
+  height: min(860px, 100%);
   min-height: 0;
-  border: 8px solid #cdb78e;
-  outline: 3px solid #2e1d17;
-  background: #f3e9cd;
+  border: 10px solid #2b2a2e;
+  outline: 3px solid #17161a;
+  background: #17161a;
+  box-shadow: 0 0 0 5px #45434a;
+  animation: power 0.24s steps(6);
 }
-.screen > header {
+@keyframes power {
+  from {
+    transform: scale(0.5, 0.004);
+    filter: brightness(3);
+  }
+  60% {
+    transform: scale(1, 0.01);
+    filter: brightness(2);
+  }
+}
+.desktop {
+  position: relative;
+  grid-area: 1 / 1;
+  overflow: auto;
+}
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.shelf {
   display: flex;
-  position: static;
-  grid-column: 1 / -1;
-  gap: 16px;
-  align-items: center;
-  padding: 5px 8px 5px 14px;
-  border: 0;
-  background: #31543f;
-  color: #f3e9cd;
-  pointer-events: auto;
+  position: relative;
+  gap: 20px;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 100%;
+  padding: 20px;
 }
-.screen .clock {
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 116px);
   flex: 1;
-  font-size: 20px;
+  gap: 10px 6px;
+  max-width: 620px;
 }
-.screen nav {
+#desk .icons button {
   display: flex;
   flex-direction: column;
-  padding: 8px;
-  overflow: auto;
-  background: #e6d6b0;
-}
-#desk nav button {
-  display: flex;
-  justify-content: space-between;
+  gap: 5px;
   align-items: center;
-  padding: 4px 10px;
+  padding: 8px 4px 5px;
+  border: 0;
+  background: none;
+  color: #fffdf4;
+  line-height: 1;
+  text-shadow: 2px 2px 0 #2e1d17, -1px -1px 0 #2e1d17, 1px -1px 0 #2e1d17, -1px 1px 0 #2e1d17;
+}
+#desk .icons button:hover {
+  background: rgba(46, 29, 23, 0.35);
+}
+.icons span {
+  position: relative;
+}
+.icons .app-icon {
+  width: 60px;
+  height: 60px;
+}
+.app-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+}
+.icons .app-icon {
+  transition: transform 0.08s steps(2);
+}
+#desk .icons button:is(:hover, :focus-visible) .app-icon {
+  transform: translateY(-3px);
+}
+.icons i,
+.taskbar nav i {
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 2px solid #2e1d17;
+  background: #c8372d;
+  color: #fff;
+  font-size: 18px;
+  font-style: normal;
+  line-height: 1;
+  text-align: center;
+  text-shadow: none;
+}
+.icons i {
+  position: absolute;
+  top: -7px;
+  right: -11px;
+}
+.sticky {
+  flex: 0 1 290px;
+  padding: 10px 16px 14px;
+  border-top: 12px solid #e3bd4d;
+  background: #f6dc7e;
+  box-shadow: 4px 4px 0 rgba(46, 29, 23, 0.45);
+}
+.sticky h3 {
+  margin: 0;
+}
+.sticky ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#desk .sticky button {
+  min-height: 0;
+  padding: 5px 0;
   border: 0;
   background: none;
   color: #2e1d17;
+  line-height: 1.05;
   text-align: left;
 }
-#desk nav button:hover {
-  background: #cdb78e;
+#desk .sticky button::before {
+  content: "\25a1\00a0";
 }
-#desk nav button.on {
-  background: #2e1d17;
-  color: #eccf7c;
+#desk .sticky button:hover {
+  text-decoration: underline;
+}
+.window {
+  display: grid;
+  z-index: 1;
+  grid-area: 1 / 1;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  margin: 12px 14px;
+  border: 3px solid #2e1d17;
+  background: #f3e9cd;
+  box-shadow: 5px 5px 0 rgba(23, 22, 26, 0.45);
+}
+.titlebar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 5px 4px 10px;
+  background: #3a3940;
+  color: #fffdf4;
+}
+.titlebar b {
+  flex: 1;
+  font-weight: 400;
+}
+#desk .titlebar button {
+  width: 40px;
+  min-height: 32px;
+  padding: 0;
+  border-color: #17161a;
+  background: #55535c;
+  line-height: 1;
+}
+#desk .titlebar button:hover {
+  background: #6f6c78;
+}
+#desk .titlebar .shut {
+  background: #a43f2c;
+}
+#desk .titlebar .shut:hover {
+  background: #c8503a;
+}
+.taskbar {
+  display: flex;
+  z-index: 2;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 8px;
+  border-top: 3px solid #17161a;
+  background: #3a3940;
+  color: #fffdf4;
+}
+.taskbar .clock {
+  display: grid;
+  line-height: 0.95;
+  text-align: right;
+  white-space: nowrap;
+}
+#desk .taskbar .clock small {
+  color: #cfcbd6;
+}
+.taskbar nav {
+  display: flex;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+}
+#desk .taskbar button {
+  flex: none;
+  min-height: 40px;
+  padding: 3px 12px;
+  border-width: 2px;
+  border-color: #17161a;
+  background: #55535c;
+  color: #fffdf4;
+}
+#desk .taskbar button:hover {
+  background: #6f6c78;
+}
+#desk .taskbar button.on {
+  border-color: #eccf7c;
+}
+#desk .taskbar .close {
+  background: #84412c;
+}
+#desk .taskbar nav button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 9px;
+}
+.taskbar .app-icon {
+  width: 30px;
+  height: 30px;
 }
 nav i {
   min-width: 24px;
@@ -1802,15 +1981,29 @@ legend {
     padding: 0;
   }
   .screen {
-    grid-template: auto auto 1fr / 1fr;
     border-width: 0;
   }
-  .screen nav {
-    flex-direction: row;
+  .shelf {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    padding: 12px;
   }
-  #desk nav button {
-    gap: 6px;
-    white-space: nowrap;
+  .icons {
+    flex: none;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    align-self: stretch;
+  }
+  .sticky {
+    flex: none;
+    align-self: stretch;
+  }
+  .window {
+    margin: 0;
+    border-width: 0;
+  }
+  .taskbar nav span,
+  .taskbar .clock small {
+    display: none;
   }
   .pane {
     padding: 14px;
@@ -3186,4 +3379,156 @@ legend {
 .replies .you {
   outline: 0;
   border: 0 !important;
+}
+
+/* the player's own money */
+.worth {
+  display: grid;
+  margin-top: 16px;
+}
+.worth strong {
+  font: 600 46px/1.1 "Pixelify Sans", monospace;
+}
+.tiles b + small {
+  font-size: 18px;
+}
+.cash strong {
+  white-space: nowrap;
+}
+#desk .bars.cash > div {
+  grid-template-columns: 230px minmax(60px, 1fr) 90px 270px;
+}
+.worths td + td {
+  padding-left: 26px;
+}
+.pane.money .figure-chart {
+  max-width: 820px;
+}
+.worths tbody tr:last-child > * {
+  border-top: 2px solid #7a4d33;
+  font-size: 24px;
+}
+.payslip {
+  max-width: 740px;
+  margin-top: 14px;
+  padding: 0 20px 14px;
+  border: 2px solid #9fb09a;
+  background: #fffdf4;
+}
+.payslip > :is(header, footer) {
+  display: flex;
+  position: static;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  border: 0;
+  background: #dbe5d3;
+  color: #2e1d17;
+  pointer-events: auto;
+}
+.payslip > footer {
+  flex-wrap: wrap;
+  margin-bottom: -14px;
+}
+.payslip > footer strong {
+  margin-left: auto;
+  font: 600 30px/1.1 "Pixelify Sans", monospace;
+}
+.payslip > footer small {
+  width: 100%;
+  text-align: right;
+}
+.payslip table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.payslip :is(th, td) {
+  padding: 6px 0;
+  border-bottom: 1px solid #dfe3d3;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.payslip td,
+.payslip th:not(:first-child) {
+  padding-left: 18px;
+  text-align: right;
+  white-space: nowrap;
+}
+.payslip th small {
+  display: block;
+  max-width: 46ch;
+  line-height: 1.05;
+}
+.dials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px 28px;
+  margin-top: 12px;
+}
+.dial {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.dial span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+}
+.dial b {
+  color: #31543f;
+}
+#desk .dial input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: #31543f;
+  cursor: pointer;
+}
+.dial small {
+  line-height: 1.05;
+}
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 12px;
+}
+.picks label {
+  display: grid;
+  flex: 0 1 380px;
+  min-width: 0;
+}
+.picks select {
+  width: 100%;
+}
+.figure-chart .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+}
+.pane .row input[type="number"] {
+  width: 120px;
+}
+@media (max-width: 760px) {
+  #desk .bars.cash > div {
+    grid-template-columns: 1fr 70px 84px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: none;
+  }
 }
