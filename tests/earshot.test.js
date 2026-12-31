@@ -90,7 +90,7 @@ test("a stray keyboard or telephone is heard from people at work, and only now a
     const heard = { typing: 0, phone: 0 };
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const ears = createEarshot({ rooms, effect: (name, { gain }) => (heard[name]++, assert.ok(gain >= 0.2)), chatter() {}, random });
+    const ears = createEarshot({ rooms, effect: (name, { gain }) => (heard[name]++, assert.ok(gain >= 0.4)), chatter() {}, random });
     const p = somebody(1, { home: { seat }, seated: seat, ...more });
     for (let t = 0; t < 1800; t += 0.5) ears.update(0.5, { room: "break", x: 230, y: 200, atDesk }, { inRoom: () => [p] });
     return heard;

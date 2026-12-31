@@ -22,7 +22,7 @@
 
   // Seconds between one stray noise of work and the next. Any more often, and it's a call centre.
   const STRAY = { typing: [16, 42], phone: [110, 280] };
-  const FAINT = 0.2; // and they carry: nobody has to be standing over the desk
+  const FAINT = 0.4; // and they carry: any quieter, and the music covers them
 
   /**
    * `effect(name, place)`, `chatter(list)` and `settle(on)` are sound.js's. Call `update` every

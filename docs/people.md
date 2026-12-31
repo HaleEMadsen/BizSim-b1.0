@@ -328,7 +328,25 @@ talking to cuts in three times in ten, and so does anyone with a complaint for a
 **Speaking first.** Now and then somebody near the player says something first, and waits 11
 seconds for an answer (C). It is about twelve times as likely if one of the player's open
 assignments touches their work. The outgoing do it more, as do those who like the player, and
-the busy less. Nobody does it twice in seven minutes. Walking on without a word is noticed.
+the busy less. Nobody does it twice in seven minutes. In the break room, once the player has been
+there 20 seconds, somebody sociable speaks up about once in five minutes *(chosen)*, and may have
+gossip to pass on. The heads and the CEO seldom do it for a new apprentice, and more as the
+player rises. At the player's own desk only work is reason enough. E excuses you, and costs
+nothing. Saying nothing, or walking on, costs regard, and the touchy remember it.
+
+**Carrying on.** For two and a half minutes after a chat both sides know that they've just
+spoken. Somebody who is too busy for strangers still takes one more question, and a second, and
+says politely at the third that they must get on. That doesn't hold if it ended badly. A friendly
+greeting is good for a short word for 40 seconds, and busy people don't smile at you first and
+refuse you afterwards *(chosen)*.
+
+**Overhearing.** Now and then two colleagues on a break fall to gossiping: about once in ten
+minutes that the player spends in the break room, and rarely elsewhere *(chosen)*. Within 64
+pixels every word is plain, and up to 112 there are scraps. Nearly half of it is idle. Some is
+rumour, and false. Feuds, alliances and what they know from their work are true. How near the
+player may come depends on how far they trust them and how much it matters. Too near, and they
+change the subject. After the third time, word gets round that the player listens in. They stop
+at once if whoever it's about walks in. What was heard to the end is in the notebook.
 
 **The talk of the office.** Small news goes from friend to friend. Big news everybody has heard:
 a departure, a scandal that comes out, job cuts, a headline, and above all what happens to the

@@ -101,7 +101,7 @@
       const { state: books, income } = company;
       const m = run.state.month;
       const d = dice(`tape-${m}`);
-      const at = (name, base) => [name, `${(base * (0.85 + d.random() * 0.3)).toFixed(1)} times its revenue`];
+      const at = (name, base) => [name, `${(base * (0.85 + d.random() * 0.3)).toFixed(1)}\u00d7 revenue`];
       const rivals = [at(RIVALS.big, 6.2), at(RIVALS.old, 2.6)];
       const low = Math.min(...rivals.map(([, text]) => parseFloat(text)));
       const { operating, investing, financing } = books.cashFlow;
@@ -110,7 +110,7 @@
       const months = net < 0 ? Math.floor(books.balance.cash / -net) : null;
       return {
         title: "The tape",
-        rows: [...rivals, ["Us, if anybody asked", `${size(income().revenue * 12 * low)}, at the lower of those`], ["Our cash, at this month's rate", months === null ? "Growing" : months > 60 ? "Lasts for years" : `Gone in ${months} ${months === 1 ? "month" : "months"}`]],
+        rows: [...rivals, ["Us, if anybody asked", `${size(income().revenue * 12 * low)}, at the lower`], ["Our cash, at this month's rate", months === null ? "Growing" : months > 60 ? "Lasts for years" : `Gone in ${months} ${months === 1 ? "month" : "months"}`]],
         note: "It still prints what the market would pay for a firm like ours. Under the figures somebody in Finance keeps two of their own up to date, in pencil. They're the two that a buyer would ask for first.",
         term: ["Revenue multiple", "What a business sells for, divided by a year of its revenue. Growing firms fetch more. It's a guide, and not an offer."],
       };
