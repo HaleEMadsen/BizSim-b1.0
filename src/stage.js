@@ -5,12 +5,15 @@
 // anything else held sitting down use it.
 //
 //   const stage = createStage({ root, person, look, speech, title, present, kind });
-//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on
+//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on, or round a full table the talk does
 //   const text = await stage.ask({ placeholder });       // the player's words, or null
 //   stage.ponder(id);                                    // while somebody thinks
 {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PAUSED = "Four seconds of silence and it's their turn. A shorter pause is yours to use.";
+
+  // Round a full table the talk goes on by itself, a moment after each line. Anywhere else it waits.
+  const BREATH = 1200;
 
   /** What a sentence does to a face. */
   function moodOf(text) {
@@ -162,6 +165,7 @@
       more.replaceChildren();
       words.classList.remove("thinking");
       words.textContent = "";
+      words.classList.toggle("long", text.length > 240);
       speech.quiet();
       phase = "idle";
       // Read before? Then it's there at once, and there's a way on to whatever's new.
@@ -211,6 +215,7 @@
             shown += letters;
             at = Math.min(text.length, Math.floor(shown));
             words.textContent = text.slice(0, at);
+            words.scrollTop = words.scrollHeight;
             return at >= text.length ? finish() : undefined;
           }, 28);
         };
@@ -234,7 +239,7 @@
           if (said === true) {
             phase = "idle";
             finish();
-            if (wait) setTimeout(() => current() && leave(), 450);
+            if (wait && kind === "table") setTimeout(() => current() && leave(), BREATH);
             return;
           }
           complain(said.trouble);

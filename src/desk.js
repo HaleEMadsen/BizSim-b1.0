@@ -56,7 +56,7 @@
       viewing = item;
       const todo = run.open().length + run.sidelined.waiting().length + run.podium.waiting().length + (run.finance?.waiting().length ?? 0);
       const unread = run.unread();
-      clock.textContent = `${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
+      clock.textContent = `${run.state.firm} · ${run.ledger.nameOf(run.state.month)} · Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`;
       side.replaceChildren(...APPS.filter(([id]) => id !== "analyst" || run.analyst.me()).map(([id, label]) => {
         const count = id === "post" ? unread : id === "work" ? todo : id === "analyst" ? run.analyst.jobs().filter((job) => job.status === "back").length : 0;
         return make("button", { type: "button", className: id === app ? "on" : "", "aria-current": id === app ? "page" : null, onclick: () => show(id) }, label, count ? make("i", {}, String(count)) : null);
@@ -97,7 +97,7 @@
       const box = make("div", { className: "choices" });
       const { blame } = item;
       if (blame?.open) box.append(...run.chairing.answers(item).map(([how, text]) => make("button", { type: "button", onclick: () => { run.chairing.answer(item, how); keep(); show("post", viewing); } }, text)));
-      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: "You sent the CEO your note.", own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
+      else if (blame?.reply) box.append(make("p", { className: "note" }, { note: `You sent the ${run.ceo.job} your note.`, own: "You took it on yourself.", deny: "You said that they'd been told." }[blame.how]), badge(run, portrait, run.boss.id), make("p", {}, blame.reply));
       else if (item.status === "missed") box.append(make("p", { className: "note" }, "You never held it."));
       return box;
     }
@@ -616,11 +616,24 @@
       root.hidden = true;
       if (!quiet) onClose();
     }
+    /** What's on the screen, as plain data, so that the page can be loaded again under the player's hands. */
+    function where() {
+      if (root.hidden || !run) return null;
+      const item = typeof viewing === "string" || typeof viewing === "number" ? viewing : null;
+      return { app, item, draft: app === "work" && item ? structuredClone(run.state.work[item]?.draft ?? null) : null, top: pane.scrollTop, cell: sheets.where() };
+    }
+    function back(spot) {
+      const work = spot.draft && current().state.work[spot.item];
+      if (work?.status === "open") work.draft = spot.draft; // it may be a second or two newer than the save
+      open(spot.app, spot.item);
+      sheets.back(spot.cell);
+      pane.scrollTop = spot.top;
+    }
     root.addEventListener("keydown", (e) => {
       e.stopPropagation(); // typing here mustn't walk the apprentice about
       if (e.key === "Escape") close();
     });
-    return { open, close, isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); quills.reset(); helper.forget(); } };
+    return { open, close, where, back, settle: () => !root.hidden && sheets.settle(), isOpen: () => !root.hidden, typing: () => root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName), refresh: () => !root.hidden && show(), reset: () => { sheets.reset(); quills.reset(); helper.forget(); } };
   }
 
   /** Look through the post, what people have said about the work, the player's own notes and their conversations. */

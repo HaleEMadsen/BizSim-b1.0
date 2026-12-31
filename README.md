@@ -9,10 +9,9 @@ you came, and in the version on claude.ai you can copy them to your own Google D
 them there, and hand the real file in. There are meetings, negotiations, surprises, reviews, perhaps a promotion, and a verdict that tells you
 which real company you were in. [How the five years work](docs/rounds.md) (spoilers).
 
-Or start as the CFO's apprentice instead: a Finance Associate with fewer jobs and harder ones. There are four large
-spreadsheets in the first year, built with your own formulas inside the game or in Google Sheets, a mentor who
-sees you twice a month, and a second go at anything that didn't come off. The first of its three stages is
-built, and your save waits there for the next. [How it works](docs/finance.md) (spoilers).
+Or start as the CFO's apprentice instead: a Finance Associate with fewer jobs and harder ones. There are seventeen
+large spreadsheet jobs in five years, from closing the books to buying a business of your own, and the CFO teaches you
+across the desk the whole way. [How it works](docs/finance.md) (spoilers).
 
 It all happens in a walkable office. You can explore the
 lobby, executive office, conference room, break room and four departments. One of them
@@ -36,7 +35,7 @@ claude.ai; a downloaded copy only makes small talk, and marks your writing by ru
 Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Press **K** to save a moment you can come back to, switch between careers, or
-download a backup of them all. Run or hang about, and people notice.
+download a backup of them all. Click a save, there or on the title screen, and you're in it. You can resign there too, and go straight to the end. Run or hang about, and people notice.
 **H** lists the keys, **P** pauses, **F** takes you to a room you've already been in, and **X**
 closes whatever's open. The note in the top right corner, or **M**, turns the sound off and on.
 
@@ -69,11 +68,12 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/workbooks.js`, `src/reports.js`, `src/zip.js` | The spreadsheets, the heads' reports, and turning a workbook into an Excel file |
 | `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
+| `src/knowhow.js`, `src/library/trades.js` | What each colleague knows from their job: the work, this month's figures, what we sell, and who does what |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
-| `src/finance.js`, `src/library/finance-work.js`, `src/library/finance-office.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents and staff meetings, the briefs, and the ideas under them |
-| `src/finbooks.js` | The six large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
+| `src/finance.js`, `src/library/finance-work*.js`, `src/library/finance-office*.js`, `src/library/finance-outside.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents, visitors and staff meetings, what came of the player's advice, the briefs, and the ideas under them |
+| `src/finbooks*.js`, `src/bookmaker.js` | The eighteen large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
 | `src/formula.js`, `src/sheet.js`, `src/sheets.js` | The spreadsheet inside the game: working out formulas, the grid, and tying it to a real Google Sheet |
-| `src/financescenes.js` | The screens for one-on-ones and incidents, and the end of the first year |
+| `src/financescenes.js` | The screens for one-on-ones and incidents |
 | `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
 | `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
@@ -94,6 +94,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/podiumpage.js`, `src/speaking.js`, `src/deck.js` | Their page on the computer, the front of the room, and reading the player's slides |
 | `assets/pdf/` | [pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174, which draws the slides. Apache licence, included |
 | `src/replay.js` | Arguing a decision again after the verdict |
+| `src/debrief.js`, `src/debriefpage.js` | The sealed file, with everything that was hidden, and questions to the Oracle once a run is over |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
 | `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |

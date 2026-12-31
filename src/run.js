@@ -41,12 +41,15 @@
       version: 1, seed, history: ledger.history, month: 0, phase: "work", work: {}, order: [], used: [], asked: [], mail: [], nextMail: 1,
       terms: [], surprise: null, surprises: [], usedSurprises: [], twists: {}, left: [], tips: {}, knowledge: null, career: null, meetings: [], prefs: {}, wishes: [], played: 0,
     };
+    state.firm ??= firmName(seed); // games from before it had a name get one too
+    books.firm = state.firm;
     if (money) state.track = "cfo";
     const live = createDice(Math.random); // for what needn't be repeatable
     // Whoever has come since the start is remembered as they were, not rolled again.
     for (const { id, now } of state.left) Object.assign(crew.replace(person(id), createRandom(id)), { heavy: false }, structuredClone(now));
     const lore = createKnowledge({ crew, dice: live, saved: state.knowledge, spare: boss });
     state.knowledge = lore.state;
+    const knowhow = createKnowhow({ crew, company, state: () => state, seed, papers: () => papers() });
     const career = createCareer(ceo, state.career, money ? CFO_LADDER : undefined);
     state.career = career.state;
     const journal = createJournal((state.journal ??= {}), () => state.month);
@@ -82,11 +85,11 @@
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
     pacing.offer("sidelining", { share: 2, most: roll("sidelinings").pick([1, 2, 2]), from: 5, to: 17 });
-    const analyst = createAnalyst({ state, id: ANALYST, boss, career, crew, roll, live, ask, post: (item) => post(item), quarter, task: (key) => task(key) });
+    const analyst = createAnalyst({ money, state, id: ANALYST, boss, career, crew, roll, live, ask, post: (item) => post(item), quarter, task: (key) => task(key) });
     const blindspot = createBlindspot({ state: (state.blindspot ??= {}), ceo, boss, crew, lore, career, buzz, headOf, roll, post: (item) => post(item), now: () => state.month, quarter, busy: (m) => pacing.busy(m) });
     // A weakness that takes a whole career to see belongs to the CEO's own apprentice.
     if (money) Object.assign(blindspot, { voice: () => ceo.voice, cold: () => false, overheard: () => null, mayAsk: () => false, reveal: () => null });
-    const chairing = createChairing({ state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder: (title) => holder(title), headOf, post: (item) => post(item), quarter, learnTerms: (list) => learnTerms(list), seen });
+    const chairing = createChairing({ money, state, crew, boss, roll, ask, career, lore, journal, buzz, pacing, holder: (title) => holder(title), headOf, post: (item) => post(item), quarter, learnTerms: (list) => learnTerms(list), seen });
     const worked = () => finished().map((w) => (w.kind === "surprise" ? w : { ...w, askable: Object.keys(task(w.key)?.views ?? {}).length > 0 }));
     const lessons = createLessons({ state: (state.lessons ??= {}), career, boss, ask, voice: blindspot.voice, journal, work: worked });
     const sitdown = createSitdown({ state, ceo, boss, crew, career, roll, ask, voice: blindspot.voice, cold: blindspot.cold, situation: () => situation(), post: (item) => post(item) });
@@ -94,7 +97,7 @@
     const trail = createTrail({ state, crew, career, quarter });
     const trouble = createTrouble({ state, crew, boss, roll, live, ask, ceo, career, journal, buzz, pacing, trail, ledger, post: (item) => post(item), give: (...x) => give(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), holder: (title) => holder(title) });
     const stories = STORIES[ledger.history];
-    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, fewer: (n) => podium.inQuarter(n) }) : null;
+    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, presenting: (n) => podium.inQuarter(n), chairing: (n) => chairing.list.at(-1)?.n === n, talks: (...x) => parley.set(...x) }) : null;
 
     // Life besides the work: see each of these.
     const almanac = createAlmanac({ state, seed, ledger, people, career, open: () => open() });
@@ -247,7 +250,10 @@
 
     /** Choose the coming quarter's work, to suit how the company is doing. */
     function plan(n) {
-      if (finance) return finance.plan(n);
+      if (finance) {
+        chairing.plan(n);
+        return finance.plan(n);
+      }
       const d = roll(`plan-${n}`);
       const first = (n - 1) * 3 + 1;
       const story = stories[n - 1];
@@ -343,7 +349,7 @@
       for (const other of state.left) if (other.id === id) other.now = {};
       state.left.push({ ...note, now: structuredClone({ sex, age, race, heavy, first, last, name: called, traits, politics }) });
       const day = lore.whoIs(gone.job.team ? `team:${gone.job.team}` : "heads").filter((p) => p !== gone);
-      lore.add({ m: state.month, text: `${name} has left. ${gone.name} has taken over as ${gone.job.title}.`, knowers: day });
+      lore.add({ m: state.month, text: `${name} has left. ${gone.name} has taken over as ${gone.job.title}.`, knowers: day, about: [gone.id] });
       buzz.stir({ key: `left-${state.month}-${id}`, text: `${name}, the ${note.title}, has left${why === "plot" ? ", and not quietly" : ""}. ${gone.name} has the job now.`, heat: gone.job.rank > 2 ? 3 : gone.job.rank > 1 || why === "plot" ? 2 : 1, about: [id] });
       return { ...note, successor: gone.name };
     }
@@ -401,16 +407,14 @@
       aftermath.month(m);
       dealings.month(m);
       inbox.month(m);
-      outside.month(m);
       if (finance) finance.month(m);
-      else {
-        hard.open(m);
-        chairing.open(m);
-        chairing.followUp(m);
-        blindspot.month(m);
-      }
+      outside.month(m);
+      if (!finance) hard.open(m);
+      chairing.open(m);
+      chairing.followUp(m);
+      if (!finance) blindspot.month(m);
       podium.open(m);
-      const joined = finance ? false : analyst.hire();
+      const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
       return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...podium.waiting().filter((item) => item.given === m).map((item) => `${podium.titleOf(item)}: a presentation, due by the end of ${ledger.nameOf(item.due).split(" ")[0]}`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
@@ -436,7 +440,7 @@ ${l.first} ${l.last}` });
         from: boss.id, subject: "Your first day", kind: "note",
         text: `${{ mentor: "Welcome. I'm glad you're here.", coach: "You made it! Good.", professor: "Welcome. You'll find that most of what matters here isn't written down.", operator: "You're here. Good.", showman: "Here you are at last! I've told everyone about you. Some of it's true.", hawk: "You're on time. Keep it up." }[ceo.style]}\n\nHere's how it works. I send you things I'm really thinking about. You tell me what you'd do, and why. I'll decide what the company does, so you can't break anything but your own reputation. I read everything.\n\nThere's a computer on your desk with the books, the news and the people in it. There's an assistant on it called Quill, who's good at explaining things and has a low opinion of most of them. It knows our org chart and little else about us. For that, get up and ask. The people out there know things that the numbers don't.\n\nEvery third month we all sit down together. Each year the board comes too.\n\nWork at your own pace. Now and then I'll need something quickly, and you'll know, because I'll say so. If you can't manage something, tell me. I mind silence more than I mind a no.\n\n${boss.first}`,
       });
-      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", light: true, text: `Welcome. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
+      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", light: true, text: `Welcome to ${state.firm}. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
     }
 
     const OPENERS = { finance: "cfo", law: "hr", people: "hr", market: "sales", operations: "coo" };
@@ -454,15 +458,15 @@ ${l.first} ${l.last}` });
 
     const parley = createParley({
       state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, learnTerms, buzz, pacing, ask,
-      situation: () => situation(), firstId: ANALYST + 1,
+      situation: () => situation(), firstId: ANALYST + 1, money,
     });
-    const outside = createOutside((state.outside ??= {}), { ...quiet, ambitions, firstId: ANALYST + 1 + parley.folk.length });
+    const outside = createOutside((state.outside ??= {}), { ...quiet, ambitions, taken: (m) => Boolean(finance?.booked(m)), firstId: ANALYST + 1 + parley.folk.length });
 
     // ---- doing the work
 
     const situation = () => {
       const c = ledger.facts(state.month);
-      return `It is ${c.date}. Revenue last quarter was ${dollars(c.rev)}, ${percent(Math.abs(c.yoy))} ${c.yoy >= 0 ? "above" : "below"} a year earlier. The net result was ${dollars(c.net)}. There is ${dollars(c.cash)} in the bank and ${c.heads} people work here. Your apprentice (${career.title()}) has been here ${state.month} ${state.month === 1 ? "month" : "months"}.`;
+      return `The company is called ${state.firm}. It is ${c.date}. Revenue last quarter was ${dollars(c.rev)}, ${percent(Math.abs(c.yoy))} ${c.yoy >= 0 ? "above" : "below"} a year earlier. The net result was ${dollars(c.net)}. There is ${dollars(c.cash)} in the bank and ${c.heads} people work here. Your apprentice (${career.title()}) has been here ${state.month} ${state.month === 1 ? "month" : "months"}.`;
     };
 
     /** Hand something in. Resolves to its result, which stays in the record. */
@@ -514,7 +518,7 @@ ${l.first} ${l.last}` });
       finance?.heard(work, work.result);
       if (work.kind === "trouble") trouble.decided(work);
       analyst.handedIn(key, answer, work.result.score);
-      if (!finance) aftermath.consider(work, whole);
+      if (!sealed(key)) aftermath.consider(work, whole);
       if (work.answer.text) inbox.sent({ to: boss.name, subject: `Re: ${work.title}`, text: work.answer.text });
       return work.result;
     }
@@ -560,7 +564,9 @@ ${l.first} ${l.last}` });
     /** The mark is final now, so the answers may be seen, and it counts as a lesson learned or missed. */
     function settled(work) {
       work.sealed = false;
-      if (work.result) work.result.echo = learn(work, work.result.plain ?? work.result.raw ?? work.result.score);
+      if (!work.result) return;
+      work.result.echo = learn(work, work.result.plain ?? work.result.raw ?? work.result.score);
+      aftermath.consider(work, task(work.key));
     }
     /** A second go that never came in leaves the first as it was. */
     function restore(work) {
@@ -916,7 +922,7 @@ Reply with the words of your email and nothing else.`;
       if (plan.board?.tried) {
         const { hits, used } = plan.board;
         const guessed = [30, 58, 80, 100][hits];
-        career.record({ key: `asked-${n}`, title: `Guessing what the board would ask: ${hits} of 3`, area: "strategy", score: used || !hits ? guessed : guessed * 0.7, critical: 1, n, size: 1 });
+        career.record({ key: `asked-${n}`, title: `Guessing what the board would ask: ${hits} of 3`, area: finance ? "conduct" : "strategy", score: used || !hits ? guessed : guessed * 0.7, critical: 1, n, size: 1 });
         if (hits === 3 && used) career.moment(n, "good", "The board asked its three worst questions, and the CEO answered all three in your words.");
         crew.think(boss, used ? hits : -1);
       }
@@ -948,7 +954,7 @@ Your nature: ${Nature.describe(who)}. It shows in how long you talk, how kindly,
 What has been said so far:
 ${plan.lines.map((line) => `${person(line.who).name}: ${line.text}`).join("\n")}
 ${view ? `Your own view on "${stories[quarter() - 1].title}": ${view}` : ""}
-What you know from your work:\n${id < people.length ? lore.known(who, 5).filter((f) => f.secret < 1).map((f) => `- ${f.text}`).join("\n") : "- Only what the board has been told."}
+${id < people.length ? `${knowhow.brief(who).work}\n` : ""}What you know from your work:\n${id < people.length ? lore.known(who, 5).filter((f) => f.secret < 1).map((f) => `- ${f.text}`).join("\n") : "- Only what the board has been told."}
 
 The ${ceo.job}'s apprentice asks you, in front of everyone: ${JSON.stringify(text.slice(0, 700))}
 Answer as this person would, aloud: one to three short sentences, frank, specific and natural. If it isn't your subject, say whose it is. Don't invent figures. Reply with the words alone.` }], TALK);
@@ -989,7 +995,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
           crew.think(p, Math.max(-5, Math.min(4, p.regard / 14 - Math.max(0, envy))));
         }
         lore.add({ m: state.month, text: `The apprentice has been made ${title}.`, knowers: people });
-        if (!finance) parley.promoted(n);
+        parley.promoted(n);
         buzz.stir({ key: `promoted-${n}`, text: `The apprentice has been made ${title}. Some think that it's deserved, and some think that it's early.`, heat: 3, you: true });
       }
       if (outcome.warning) buzz.stir({ key: `warned-${n}`, text: `The apprentice has had a formal warning from the ${ceo.job}, for leaving most of the quarter's work undone.`, heat: 2, you: true });
@@ -1010,6 +1016,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       const trend = average - (career.state.trail.at(-2)?.average ?? average);
       if (fired) return "I've warned you twice about leaving the work undone. I don't mind mistakes. I've made all of mine in public. But I can't teach somebody who isn't there. Please clear your desk today. I'm sorry that it ended this way, and I think you could have done it.";
       if (warning) return `This is a formal warning, and I don't enjoy writing it. Most of this quarter's work never reached me. If something's wrong, tell me and we'll sort it out. If you'd rather not be here, tell me that too. ${career.state.warnings.length > 1 ? "It's the second time. There won't be a third." : "What I can't work with is silence."}`;
+      if (promotion && finance && career.state.level > 1) return `I wrote this one by hand first, and then found that I couldn't read it. From today you're ${promotion.title}, at $${promotion.pay}K a year. When I'm not here, you're me. So the work changes again. There's less of it, and most of it only comes round once: a loan, an investor, a company that wants to be bought. I can't check it all for you, because I'm no longer sure that I'd see more than you do. You'll be tempted to know everything. Don't. Know who knows, and ask them before they need to be asked. We'll still talk, once a quarter. I'd miss it.`;
       if (promotion && finance) return `I've been going back through your year, looking for a reason to wait. I couldn't find one. From today you're ${promotion.title}, at $${promotion.pay}K a year. Up to now, I've asked you what happened. From now on, I'll be asking you what's going to. You'll also have to get other people to give you their numbers on time, and it's harder than any spreadsheet. We'll go on talking, only less often. You'll find that you've begun to do my half of the conversation yourself.`;
       if (promotion) return career.state.level === 1
         ? `I've been putting this off, as I wanted to be sure that it wasn't just a good month. It isn't. From today you're ${promotion.title}, at $${promotion.pay}K a year. What changes: I'll ask you things that I've been keeping to myself, and I'll sometimes send you where I'd have gone. What doesn't: I still read everything. Some people will be pleased for you. Notice who isn't, and be kind to them. They've been here longer.`
@@ -1111,7 +1118,8 @@ Answer with one line of JSON and nothing else:
     async function aside(n) {
       const claude = ask();
       if (!claude || n > 18) return;
-      const twisty = !finance && Object.keys(state.twists).length < 3 && n > 1 && roll(`twist-${n}`).chance(0.3);
+      const twisty = Object.keys(state.twists).length < (finance ? 2 : 3) && n > (finance ? 3 : 1) && roll(`twist-${n}`).chance(finance ? 0.2 : 0.3);
+      const areas = finance ? ["books", "costs", "cash", "capital", "conduct"] : ["finance", "strategy", "market", "people", "management", "law", "operations", "communication"];
       const said = (boss.lastTalk || []).join("\n");
       const chosen = state.order.filter((key) => ledger.quarterOf(state.work[key].given) === n).map((key) => state.work[key]?.answer?.text).filter(Boolean).slice(-3).map((text) => `- ${text.slice(0, 220)}`).join("\n");
       try {
@@ -1124,7 +1132,7 @@ ${said ? `Your last chat with them:\n${said}` : ""}
 Decide privately what to do about them. You may mention them to one or two of these people: ${Object.keys(HEADS).filter((dept) => headOf(dept) !== boss).map((dept) => `${headOf(dept).name} (${HEADS[dept]})`).join(", ")}. Only if there's something worth saying.
 ${twisty ? "This time also think up one small assignment of your own that nobody would expect, growing out of something they wrote or said, or a gap you noticed. It must be answerable in writing from the office, without inventing figures or changing what the company does. If nothing suggests itself, use null." : "Set \"twist\" to null."}
 Answer with one line of JSON and nothing else:
-{"tell": [{"name": "who", "what": "what you say about the apprentice, third person, one sentence", "warm": -3 to 3}], "twist": null or {"title": "three to six words", "brief": "two to four sentences to them, in your voice", "looks": ["three things a good answer would show, each under eight words"], "view": "what you'd think a good answer is, two sentences", "area": "one of finance, strategy, market, people, management, law, operations, communication"}}` }], TALK);
+{"tell": [{"name": "who", "what": "what you say about the apprentice, third person, one sentence", "warm": -3 to 3}], "twist": null or {"title": "three to six words", "brief": "two to four sentences to them, in your voice", "looks": ["three things a good answer would show, each under eight words"], "view": "what you'd think a good answer is, two sentences", "area": "one of ${areas.map((id) => (finance ? `${id} (${AREAS[id].toLowerCase()})` : id)).join(", ")}"}}` }], TALK);
         const data = read(text);
         for (const { name, what, warm } of (Array.isArray(data.tell) ? data.tell : []).slice(0, 2)) {
           const p = Object.keys(HEADS).map(headOf).find((q) => typeof name === "string" && name.includes(q.last));
@@ -1133,7 +1141,7 @@ Answer with one line of JSON and nothing else:
           crew.think(p, Math.max(-3, Math.min(3, Number(warm) || 0)));
         }
         const t = twisty && data.twist;
-        if (t && clip(t.brief, 900) && AREAS[t.area]) {
+        if (t && clip(t.brief, 900) && areas.includes(t.area)) {
           const id = `t${n}`;
           state.twists[id] = { title: clip(t.title, 60) || "Something of my own", brief: clip(t.brief, 900), looks: (Array.isArray(t.looks) ? t.looks : []).map((l) => clip(l, 70).replace(/\|/g, "/")).filter(Boolean).slice(0, 4), ceo: clip(t.view, 600), area: t.area, write: "Your answer.", teach: [], size: 2, critical: 2 };
           give({ kind: "twist", id }, Math.min(59, n * 3 + 2));
@@ -1153,16 +1161,19 @@ Answer with one line of JSON and nothing else:
       return out;
     }
 
+    /** The player has had enough. It ends the run where it stands, as being fired does. */
+    function resign() {
+      if (!state.month || ["over", "fired", "resigned"].includes(state.phase)) return false;
+      state.phase = "resigned";
+      career.moment(quarter(), "note", `You resigned, in ${ledger.nameOf(state.month)}.`);
+      return true;
+    }
+
     /** On to the next month, or to the end. */
     function goOn() {
-      if (state.phase === "fired") return null;
+      if (["fired", "resigned"].includes(state.phase)) return null;
       if (last()) {
         state.phase = "over";
-        return null;
-      }
-      // The next stage isn't built. The run waits here, with everything in it, until it is.
-      if (finance?.last(state.month)) {
-        state.phase = "paused";
         return null;
       }
       state.phase = "work";
@@ -1201,10 +1212,10 @@ Answer with one line of JSON and nothing else:
     }
 
     return {
-      dealings, finance, sealed, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
+      dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote,
       recall, learn, master, help: (key) => helpText(state.work[key]?.help, task(key)),
-      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, ambitions, aftermath, inbox, outside, exit,
+      hard, chairing, podium, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,

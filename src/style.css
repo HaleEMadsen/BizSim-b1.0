@@ -306,6 +306,17 @@ main:has(#page.wide:not([hidden])) #hud {
   border-top: 2px dashed var(--line);
   content: "";
 }
+/* In a department, they're joined to its head as the team leads are. */
+.team .you {
+  justify-self: auto;
+  margin-left: 0;
+}
+.team .you::before {
+  display: none;
+}
+.team.mine::after {
+  border-top-style: dashed;
+}
 .columns {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -546,8 +557,15 @@ main:has(#page.wide:not([hidden])) #hud {
 #start .option[aria-disabled]:focus-visible {
   border-color: #cdb78e;
 }
-#start .options:has(:nth-child(4)) .option {
-  flex-basis: 195px;
+/* On a line of its own, in the middle: the margins use up the rest of it. */
+#start .option.alone {
+  margin-inline: max(0px, calc(50% - 115px));
+}
+#start .games {
+  display: grid;
+  flex: 0 0 100%;
+  gap: 10px;
+  justify-items: center;
 }
 #start .back {
   position: fixed;
@@ -1531,7 +1549,9 @@ legend {
   background: #f3e9cd;
 }
 #scene.verdict article {
+  box-sizing: border-box;
   width: min(1060px, 100%);
+  min-width: 0;
 }
 #scene .story,
 #scene details {
@@ -1586,7 +1606,9 @@ legend {
 }
 #scene.meeting {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* A share of the screen and nothing to do with the words, so that nobody shrinks as they talk. */
+  grid-template-rows: 50% minmax(0, 1fr);
+  overflow: hidden;
   background: #452a1f;
 }
 .wall {
@@ -1689,8 +1711,11 @@ legend {
   }
 }
 .speech {
-  min-height: 196px;
-  padding: 14px clamp(14px, 6vw, 90px) 18px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px clamp(14px, 6vw, 90px) 14px;
   border-top: 4px solid #2e1d17;
   background: #f3e9cd;
 }
@@ -1699,13 +1724,22 @@ legend {
   font-weight: 400;
 }
 #scene .words {
+  flex: 0 1 auto;
   min-height: 2.4em;
   margin-top: 2px;
+  overflow-y: auto;
   font-size: 28px;
   line-height: 1.1;
 }
+#scene .words.long {
+  max-width: 92ch;
+  font-size: 23px;
+}
 .more {
   display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: auto;
 }
 #scene .next {
   min-height: 34px;
@@ -2022,9 +2056,10 @@ legend {
   color: #2e1d17;
 }
 #scene.meeting:has(.haggle) {
-  grid-template-rows: minmax(150px, 1fr) auto max-content;
+  grid-template-rows: clamp(130px, 22%, 240px) minmax(0, 1fr);
 }
 #scene:has(.haggle) .words {
+  flex: none;
   min-height: 0;
   font-size: 24px;
 }
@@ -2125,6 +2160,16 @@ legend {
 .replay textarea {
   margin-top: 10px;
 }
+.sealed summary {
+  font-size: 26px;
+}
+.asking form input {
+  flex: 1;
+  min-width: 0;
+}
+.asking .mine {
+  margin-top: 18px;
+}
 #scene details > select {
   width: 100%;
   max-width: 480px;
@@ -2204,6 +2249,15 @@ legend {
   min-width: 0;
 }
 @media (max-width: 760px) {
+  #scene.meeting:not(:has(.haggle)) {
+    grid-template-rows: 40% minmax(0, 1fr);
+  }
+  #scene .words {
+    font-size: 24px;
+  }
+  .more textarea {
+    height: 62px;
+  }
   .wall:has(.agenda) {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -2633,6 +2687,21 @@ legend {
   font-weight: 400;
   font-size: 24px;
 }
+#saves .saves .load {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 2px;
+  padding: 4px 8px 6px;
+  border: 2px solid transparent;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+#saves .saves .load:hover,
+#saves .saves .load:focus-visible {
+  border-color: #38543c;
+  background: #e6d6b0;
+}
 .saves .row {
   gap: 6px 16px;
   margin-top: 8px;
@@ -2649,9 +2718,6 @@ legend {
 }
 #scene .speech .words {
   margin-bottom: 8px;
-}
-.room-talk .speech {
-  min-height: min(290px, 42vh);
 }
 #scene .voicebox {
   margin: 0;

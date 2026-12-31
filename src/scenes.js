@@ -41,7 +41,7 @@
       const work = run.open().filter((w) => w.given === change.month);
       const [row, done] = pressed(change.month === 1 ? "Get to work" : "Start the month");
       show("card", make("article", {},
-        make("p", { className: "over" }, quarterName(change.quarter)), make("h2", {}, change.name),
+        make("p", { className: "over" }, `${run.state.firm} · ${quarterName(change.quarter)}`), make("h2", {}, change.name),
         change.news.length ? make("section", {}, make("h3", {}, "In the papers"), change.news.map((e) => make("p", {}, make("b", {}, `${e.title}. `), e.text))) : null,
         change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
         make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") || title.startsWith("One-on-one") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
@@ -277,10 +277,11 @@
     }
     const label = (n) => `Y${Math.ceil(n / 4)}Q${((n - 1) % 4) + 1}`;
 
-    async function verdict(run, { data: d, words, epilogue }, earlier = [], replay = null) {
+    async function verdict(run, { data: d, words, epilogue }, earlier = [], replay = null, debrief = null) {
+      const file = debrief && openFile(run);
       const closed = Math.min(20, run.books.closed || Math.floor(run.state.month / 3) || 0);
       const quarters = Array.from({ length: run.state.phase === "over" ? 20 : closed }, (_, k) => run.ledger.quarter(k + 1));
-      const [row, done] = pressed("Play again");
+      const [row, done] = pressed("Play again", "Keep this, and go to the title screen");
       const stories = run.finished().filter((w) => w.kind === "story");
       const LABEL = { real: "This happened.", inferred: "Read between the lines of the filings.", invented: "Made up, to teach something." };
       const tiles = [
@@ -289,12 +290,12 @@
         d.surely?.count && ["Sure, and right", `${d.surely.said}% / ${d.surely.right}%`], d.surprises.count && ["Against the clock", String(d.surprises.average)], d.meetings.count && ["In meetings", String(d.meetings.average)], ["Asked around on", `${d.asked} jobs`], ["Terms met", String(d.terms)], run.trail.promises.length && ["Promises kept", `${run.trail.tally().kept} of ${run.trail.tally().kept + run.trail.tally().broken}`],
       ].filter(Boolean);
       show("verdict", make("article", {},
-        make("p", { className: "over" }, d.parting ? "Eight in the morning, a cardboard box" : d.fired ? "How it ended" : "Five years later"), make("h1", {}, d.rank),
+        make("p", { className: "over" }, d.parting ? "Eight in the morning, a cardboard box" : d.fired ? "How it ended" : d.resigned ? "Your letter of resignation is on the desk" : "Five years later"), make("h1", {}, d.rank),
         make("p", { className: "lead" }, `${d.title}. ${d.meaning}`),
         make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), ...paragraphs(words.letter), words.pattern ? make("p", {}, words.pattern) : null),
         ...(reference(run) ?? []),
         d.parting ? make("section", {}, make("h2", {}, "What you could have seen coming"), signsOf(d.parting.signs)) : null,
-        make("section", {}, make("h2", {}, "Your five years"), make("div", { className: "tiles" }, tiles.map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
+        make("section", {}, make("h2", {}, d.months >= 60 ? "Your five years" : d.months === 1 ? "Your month" : `Your ${d.months} months`), make("div", { className: "tiles" }, tiles.map(([name, value]) => make("div", {}, make("small", {}, name), make("b", {}, value)))),
           d.trail.length > 1 ? make("div", { className: "charts" },
             dataChart(d.trail.map((t) => [label(t.n), t.average, `${t.done} handed in`]), { title: "Your average mark, quarter by quarter", range: [0, 100], format: (v) => String(Math.round(v)) }),
             dataChart(d.trail.map((t) => [label(t.n), t.trust]), { title: `How far the ${run.ceo.job} trusted you`, range: [0, 100], format: (v) => String(Math.round(v)), mark: d.promotions.map((p) => ({ at: d.trail.findIndex((t) => t.n === p.n), text: "Promoted" })).filter((p) => p.at >= 0) })) : null,
@@ -308,20 +309,23 @@
         d.rules?.list.length ? make("section", {}, make("h2", {}, "Your own rules"), make("p", {}, d.rules.points > 1 ? "You mostly took your own advice, and it counted in your favour." : d.rules.points < -1 ? "You gave yourself good advice and didn't take it. That counted against you, a little." : "Here's what you told yourself, and what you did."),
           d.rules.list.map((r) => make("div", { className: `part ${r.kept === null ? "" : r.kept >= 0.6 ? "right" : "wrong"}` }, make("b", {}, `\u201c${r.text}\u201d`), make("small", {}, ` Year ${r.from}. ${r.kept === null ? "Nobody can say" : r.kept >= 0.8 ? "Kept" : r.kept >= 0.6 ? "Mostly kept" : r.kept >= 0.35 ? "Kept when it was easy" : "Not kept"}`), make("p", {}, r.why)))) : null,
         d.chaired?.length ? make("section", {}, make("h2", {}, "Meetings you ran"), make("ul", {}, d.chaired.map((c) => make("li", {}, `${c.title}: ${c.score}${c.came === null ? "" : `. ${["Nothing came of it", "One thing in three got done", "Two things in three got done", "Everything got done"][c.came]}`}.`)))) : null,
+        run.finance?.kept().length ? make("section", {}, make("h2", {}, "Across the desk"), make("p", {}, `What ${run.boss.first} told you, and you wrote down.`), make("details", {}, make("summary", {}, `${run.finance.kept().length} things worth keeping`), make("dl", {}, run.finance.kept().flatMap((k) => [make("dt", {}, k.title), make("dd", {}, k.text)])))) : null,
         d.flaw ? make("section", {}, make("h2", {}, `What nobody said about ${run.boss.first}`), make("p", {}, make("b", {}, `${d.flaw.name}. `), d.flaw.what), make("p", {}, d.flaw.ending)) : null,
         motives(run),
         make("section", {}, make("h2", {}, "What they say about you"), make("div", { className: "voices" }, d.voices.map((v) => make("blockquote", {}, faceBadge(run, portrait, v.id), make("p", {}, v.say))))),
-        make("section", { className: "reveal" }, make("p", { className: "over" }, "Where you really were"), make("h1", {}, epilogue.name), make("p", { className: "lead" }, `${epilogue.outcome} ${epilogue.years}.`), make("p", {}, epilogue.text),
+        make("section", { className: "reveal" }, make("p", { className: "over" }, `${run.state.firm} was really`), make("h1", {}, epilogue.name), make("p", { className: "lead" }, `${epilogue.outcome} ${epilogue.years}.`), make("p", {}, epilogue.text),
           make("h3", {}, "Why"), make("ul", {}, epilogue.why.map((x) => make("li", {}, x))), make("h3", {}, "How much was luck"), make("p", {}, epilogue.luck),
           quarters.length > 1 ? make("div", { className: "charts" }, dataChart(quarters.map((q) => [label(q.n), q.revenue]), { title: "Revenue each quarter", kind: "bar", format: moneyShort }), dataChart(quarters.map((q) => [label(q.n), q.net]), { title: "Net result", kind: "bar", format: moneyShort })) : null,
           stories.length ? make("details", {}, make("summary", {}, "The big decisions, and which of them were real"), stories.map((w) => { const s = run.stories[w.id]; return make("div", { className: "part" }, make("b", {}, `${quarterName(w.id + 1)}: ${w.title}`), make("p", {}, `${LABEL[s.basis] ?? ""}${s.later ? ` ${s.later[1]}` : ""}`)); })) : null,
           make("p", { className: "note" }, `${epilogue.sources} The people, the conversations and most of the assignments are invented. The company went the way it did whatever you answered: only your own story was yours to change.`)),
         run.trouble.untold().length ? make("section", {}, make("h2", {}, "What you never found out"), run.trouble.untold().map((x) => make("div", { className: "part" }, make("b", {}, x.title), make("p", {}, x.keeper ? `${x.keeper} knew. \u201c${x.text}\u201d` : x.text)))) : null,
+        debrief ? debrief.secrets(run, file) : null,
+        debrief ? debrief.questions(run, { data: d, words, epilogue }, file) : null,
         replay && stories.length ? replay.section(run) : null,
         earlier.length ? make("section", {}, make("h2", {}, "Earlier careers"), dataTable([["Company", "Ended as", "Months", "Average"], ...earlier.slice(-6).reverse().map((r) => [EPILOGUE[r.history]?.name ?? "", r.rank, String(r.months), String(r.average)])])) : null,
-        row));
+        row, make("p", { className: "note" }, "Playing again clears this career, with this page and what you asked. Keep it, and it stays under Saved games on the title screen.")));
       root.focus();
-      await done;
+      return (await done) === 1;
     }
 
     return { ...sittings, ...finance, ...outside, present, hard, haggle, moment, counsel, reading, parting, month, meeting, quarter, writing, verdict, hide, key: (e) => onKey?.(e), isOpen: () => !root.hidden };

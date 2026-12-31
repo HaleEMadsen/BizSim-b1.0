@@ -63,7 +63,7 @@ The notes in the detail are what somebody typed at the time. Ask the people, too
     clues: [["Financial Planning Analyst", "I type the notes, and I type what I'm told. Some of what I'm told is nonsense. The big ones are true, mostly."]],
     teach: ["Variance analysis", "Flexible budget", "Fixed and variable costs", "Non-recurring item"] });
 
-  add("invest", "capital", { q: [3, 3], book: "invest", size: 3, critical: 3, share: 0.35, title: "Two investments, one budget", concepts: ["a-dollar-later", "sunk"],
+  add("invest", "capital", { q: [3, 7], book: "invest", size: 3, critical: 3, share: 0.35, title: "Two investments, one budget", concepts: ["a-dollar-later", "sunk"],
     brief: (x) => `${x.n.coo} wants to buy our own servers. ${x.n.sales} wants to build a scheduling module. Each has told me that theirs is obviously the better one. We've money for one of them.
 
 Both proposals are in the second tab. Build me the cash that each would bring, year by year, after tax. Then the net present value, the internal rate of return and the payback. Be careful: some of what was said in the meeting doesn't belong in the model, and I'd like you to notice which.
@@ -79,7 +79,7 @@ Fair warning. The measures won't agree with one another. That's why I picked the
     clues: [["Engineering Lead", "The module is five months' work if nothing else breaks. Something else will break."]],
     teach: ["Net present value", "Internal rate of return", "Payback period", "Sunk cost", "Free cash flow"] });
 
-  add("value", "capital", { q: [3, 3], book: "value", size: 3, critical: 2, share: 0.35, title: "What's Kestrel worth?", concepts: ["worth-is-future-cash", "a-dollar-later"],
+  add("value", "capital", { q: [3, 7], book: "value", size: 3, critical: 2, share: 0.35, title: "What's Kestrel worth?", concepts: ["worth-is-future-cash", "a-dollar-later"],
     brief: (x) => `There's a small firm called Kestrel Scheduling whose owner would like to retire. They've named a price: $${K(x.v.ask)}K for the shares. They arrived at it, I'm told, on a boat.
 
 I want to know what it's worth to somebody sober. Do it two ways. First, the cash it will make, brought back to today at what an owner would want to earn. Second, what other people have paid for firms like it. All we know is in the second tab.
@@ -223,7 +223,7 @@ How many do they need before we stop losing money? And how wrong can they afford
     clues: [["Engineering Lead", "We paid overtime in one week to fix something that we shouldn't have broken. It's in there. I hoped you'd ask me and not the CFO."]],
     teach: ["Variance analysis", "Materiality"] });
 
-  add("f-prepay", "cash", { q: [2, 4], size: 1, title: "A discount for paying early", concepts: ["a-dollar-later", "price-of-money"],
+  add("f-prepay", "cash", { q: [2, 8], size: 1, title: "A discount for paying early", concepts: ["a-dollar-later", "price-of-money"],
     roll: (d) => ({ month: d.int(10, 30) * 100, off: d.pick([4, 5, 8, 10, 12]), rate: d.pick([8, 10, 12]) }),
     brief: (x) => `Sales wants to offer customers ${x.v.off}% off if they pay for the whole year today, and not month by month. The usual price is $${K(x.v.month)} a month, paid on the first of each month.
 
@@ -238,7 +238,7 @@ A dollar today is worth more than a dollar in December. But how much more? Our m
     views: { sales: "Ten percent off, and they sign the same day. You can't put a price on the same day.", hr: "Mind the refund clause. They'll all ask for one." },
     teach: ["Time value of money", "Present value", "Cost of capital"] });
 
-  add("f-ageing", "cash", { q: [2, 4], size: 1, title: "Who isn't going to pay?", concepts: ["a-sale-is-not-cash", "the-right-month"],
+  add("f-ageing", "cash", { q: [2, 8], size: 1, title: "Who isn't going to pay?", concepts: ["a-sale-is-not-cash", "the-right-month"],
     roll: (d) => ({ rows: [d.int(60, 90) * 10, d.int(20, 40) * 10, d.int(8, 18) * 10, d.int(4, 12) * 10] }),
     brief: "Customers owe us money. Most of them will pay. Some won't, and we don't yet know which. But we do know how these things go: the longer a bill has been lying about, the worse its chances.\n\nHere's what's owed, by how late it is, with what has gone unpaid in the past. How much should we expect never to see?",
     table: (x) => [["How late", "Owed, $K", "Never paid, in the past"], ["Not due yet", String(x.v.rows[0]), "1%"], ["1 to 30 days", String(x.v.rows[1]), "5%"], ["31 to 90 days", String(x.v.rows[2]), "20%"], ["More than 90 days", String(x.v.rows[3]), "50%"]],
@@ -254,7 +254,7 @@ A dollar today is worth more than a dollar in December. But how much more? Our m
     clues: [["Customer Success Lead", "When a good payer goes quiet, their usage has generally gone quiet first. I can look that up for you."]],
     teach: ["Accounts receivable", "Allowance for doubtful accounts", "Bad debt"] });
 
-  add("f-units", "costs", { q: [2, 4], size: 1, title: "Is a customer worth it?", concepts: ["what-a-customer-is-worth", "leaving-compounds"],
+  add("f-units", "costs", { q: [2, 8], size: 1, title: "Is a customer worth it?", concepts: ["what-a-customer-is-worth", "leaving-compounds"],
     roll: (d) => { const pays = d.int(15, 30) * 100; const margin = d.pick([0.7, 0.75, 0.8]); const back = d.int(12, 26); return { pays, margin, cost: Math.round((pays * margin * back) / 1000) * 1000, churn: d.pick([1.5, 2, 2.5, 3, 4]) }; },
     brief: (x) => `Forget the company for a minute. Take one customer.
 
@@ -271,7 +271,7 @@ When do we get our money back? And does it ever become worth it?`,
     views: { sales: "The next hundred will cost more than the last hundred. The easy ones have been picked." },
     teach: ["Unit economics", "Customer acquisition cost", "Customer lifetime value", "Churn"] });
 
-  add("f-wacc", "capital", { q: [3, 4], size: 1, title: "What does our money cost?", concepts: ["price-of-money"],
+  add("f-wacc", "capital", { q: [3, 8], size: 1, title: "What does our money cost?", concepts: ["price-of-money"],
     roll: (d) => ({ safe: d.pick([2, 2.5, 3]), beta: d.pick([1.2, 1.4, 1.5]), extra: d.pick([5, 6]), debt: d.pick([6, 7, 8]), tax: 25, share: d.pick([20, 25, 30]) }),
     brief: (x) => `Before we judge any investment, we need to know what our money costs. It isn't free, and that includes the money that our owners put in. They could've bought a hotel.
 
@@ -287,7 +287,7 @@ A government bond pays ${x.v.safe}%. Shares in general pay ${x.v.extra} points m
     views: { coo: "So it makes money, and we won't do it, because it doesn't make enough money. And people say that Operations is difficult." },
     teach: ["Weighted average cost of capital", "Cost of equity", "Capital asset pricing model", "Opportunity cost"] });
 
-  add("f-covenant", "capital", { q: [3, 4], size: 1, critical: 2, title: "What we promised the bank", concepts: ["price-of-money"],
+  add("f-covenant", "capital", { q: [3, 10], size: 1, critical: 2, title: "What we promised the bank", concepts: ["price-of-money"],
     roll: (d) => { const interest = d.int(6, 12) * 10; const cover = d.pick([3.6, 4, 4.4, 4.8]); return { interest, profit: Math.round(interest * cover), need: 3, now: d.int(26, 36) * 100, soon: d.int(16, 21) * 100, floor: 1.2 }; },
     brief: (x) => `Say that we'd borrowed, with two promises in the small print. Profit before interest and tax must be at least ${x.v.need} times the interest. And what we can turn into cash within a year must be at least ${x.v.floor} times what we have to pay within a year.
 
@@ -304,7 +304,7 @@ Are we keeping our promises? And how bad would a bad year have to be?`,
     master: "Because by the time that a payment is missed, there's little left to share. The promises give them a warning while the business is still worth saving, and the right to be at the table. They also stop us from quietly borrowing more, or paying it all out to the owners. For us the useful figure is how far we can fall, so I'd put it in the monthly report next to profit.",
     teach: ["Covenant", "Interest cover", "Current ratio", "Leverage"] });
 
-  add("f-npv", "capital", { q: [3, 3], first: true, size: 1, title: "Money that arrives later", concepts: ["a-dollar-later"],
+  add("f-npv", "capital", { q: [3, 9], first: true, size: 1, title: "Money that arrives later", concepts: ["a-dollar-later"],
     roll: (d) => { const cost = d.int(9, 15) * 10; return { cost, a: Math.round(cost * d.between(0.42, 0.48)), rate: d.pick([8, 10, 12]) }; },
     brief: (x) => `A warm-up for something larger that's coming your way. A machine costs $${x.v.cost}K today and saves us $${x.v.a}K at the end of each of the next three years. Then it dies.
 
@@ -318,7 +318,7 @@ Three times ${x.v.a} is ${x.v.a * 3}, and that's more than ${x.v.cost}. So it pa
     master: "Three years of savings aren't one pile of money. The third one is three years away, and meanwhile I could've put a smaller sum to work and had the same by then. So I count each at what I'd need today to match it. The simple sum answers \"how much will arrive?\" Mine answers \"what is it worth to have it promised?\"",
     teach: ["Net present value", "Discount rate", "Time value of money"] });
 
-  add("f-claims", "conduct", { q: [1, 4], size: 1, title: "Somebody's lunch", concepts: ["two-pairs-of-hands"],
+  add("f-claims", "conduct", { q: [1, 9], size: 1, title: "Somebody's lunch", concepts: ["two-pairs-of-hands"],
     brief: "The month's expense claims. The controller has stared at them for so long that they've stopped meaning anything. Our rule: receipts for everything over $25, a second signature from $1,000, and no claims for what the company card has paid.\n\nMark the ones that you'd send back. Politely.",
     spot: { ask: "Mark what you'd question.", rows: [["Dinner with a customer, four people, $268. Receipt, names and purpose", 0, "Hungry people, but honest ones."], ["Train to a customer, $84, receipt lost, the same as last month's fare", 0, "It wants a note on it, but it's plausible and it matches. Don't spend $90 chasing $84."], ["Mileage: 212 miles to a customer who is 40 miles away", 1, "Unless they went by way of Canada."], ["Office chair, $995, and on the next day another chair, $995", 1, "Two chairs, each five dollars under the limit. It may be innocent. The limit was there to make somebody ask."], ["Hotel, two nights, $390. It's on the company card statement too", 1, "Paid twice, if we let it. Usually it's a mistake. Always ask as if it were."], ["Conference ticket, $1,450, signed by the head of department", 0, "Dear, dull and in order."], ["Taxi, $23, no receipt", 0, "Under the limit. That's what limits are for."], ["\"Team morale\", $310, a receipt from a bar at 1:40 on a Sunday morning", 1, "Morale was evidently high. Whose was it?"]] },
     write: "Two of these might be the same honest person being careless. How do you ask, without calling anybody a thief?",
@@ -343,7 +343,7 @@ Three times ${x.v.a} is ${x.v.a * 3}, and that's more than ${x.v.cost}. So it pa
     clues: [["Legal Counsel", "There's a letter with that ninety-day one. I asked to see it. I was told that it was \"just a courtesy\"."]],
     teach: ["Revenue recognition", "Cut-off", "Deferred revenue"] });
 
-  add("f-dso", "cash", { q: [2, 4], size: 1, title: "Our money, in their pockets", concepts: ["a-sale-is-not-cash", "cash-runs-out"],
+  add("f-dso", "cash", { q: [2, 8], size: 1, title: "Our money, in their pockets", concepts: ["a-sale-is-not-cash", "cash-runs-out"],
     roll: (d) => ({ days: d.pick([7, 10, 12]) }),
     brief: (x) => { const q = closed(x); return `Last quarter we billed our customers for ${x.$(q.revenue)}, near enough, and at the end of it they owed us ${x.$(q.receivables)}. We owed our own suppliers ${x.$(q.payables)}.
 
@@ -359,7 +359,7 @@ Call a quarter 91 days. How many days of sales are sitting in other people's poc
     clues: [["Controller", "A third of our late bills went out late. I've mentioned it before. I mention it every quarter."]],
     teach: ["Days sales outstanding", "Working capital", "Cash conversion cycle"] });
 
-  add("f-bridge", "costs", { q: [3, 4], size: 1, title: "Where did the growth come from?", concepts: ["why-it-differs"],
+  add("f-bridge", "costs", { q: [3, 10], size: 1, title: "Where did the growth come from?", concepts: ["why-it-differs"],
     roll: (d) => { const was = d.int(20, 40) * 10; const price = d.int(18, 30) * 100; return { was, price, now: was + d.int(2, 6) * 10, up: price + d.pick([-100, 100, 150, 200]) }; },
     brief: (x) => `A division of another firm tells its board that revenue "grew nicely". Last year it had ${x.v.was} customers at $${K(x.v.price)} each. This year it has ${x.v.now} at $${K(x.v.up)}.
 
@@ -374,7 +374,7 @@ Split the change in two: how much came from having more customers, and how much 
     views: { sales: "I'd take the customers. You can always raise the price on people. You can't raise it on nobody." },
     teach: ["Price-volume analysis", "Price elasticity", "Operating leverage"] });
 
-  add("f-board", "conduct", { q: [1, 4], size: 1, title: "Three figures for the board", concepts: ["big-enough-to-matter", "answer-first"],
+  add("f-board", "conduct", { q: [1, 10], size: 1, title: "Three figures for the board", concepts: ["big-enough-to-matter", "answer-first"],
     brief: (x) => { const q = closed(x); return `The board gets forty pages from us, and reads one. I want to try something: three figures, and one plain sentence for each.
 
 Last quarter's are below. Choose three. I don't want the three that make us look good, and I don't want the three that make you look clever. I want the three that somebody who owns part of this company would lie awake about.${q.net < 0 ? "" : " Yes, even when we're making money."}`; },

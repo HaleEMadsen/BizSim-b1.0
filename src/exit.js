@@ -19,7 +19,7 @@
     const { people } = crew;
 
     /** Only for those who see it through. Nobody asks a person with a cardboard box how it was. */
-    const due = () => !run.light && run.phase() === "over" && !state.done;
+    const due = () => run.phase() === "over" && !state.done;
 
     const asker = () => run.headOf("hr");
     const others = () => people.filter((p) => p !== boss && !p.remote);
@@ -59,9 +59,10 @@
       const { trust, level } = career.state;
       const form = career.form(200) ?? 0;
       const score = trust * 0.5 + form * 0.4 + level * 7 - (state.answers?.loud ? 4 : 0);
-      const done = career.state.results.filter((r) => !r.skipped && !/^(ease|reading|meeting|asked|visit)-/.test(r.key));
+      const done = career.state.results.filter((r) => !r.skipped && !/^(ease|reading|meeting|asked|visit|incident)-/.test(r.key));
       const best = done.slice().sort((a, b) => b.score * (0.8 + b.critical * 0.1) - a.score * (0.8 + a.critical * 0.1))[0] ?? null;
-      const skills = career.skills().filter((s) => s.count > 1).sort((a, b) => b.average - a.average);
+      // A finance reference speaks of finance.
+      const skills = career.skills().filter((s) => s.count > 1 && (!run.light || ["books", "costs", "cash", "capital", "conduct"].includes(s.area))).sort((a, b) => b.average - a.average);
       const missed = career.state.results.filter((r) => r.skipped && !r.excused).length;
       const liked = people.filter((p) => p.regard > 20).length - people.filter((p) => p.regard < -20).length;
       const worked = run.aftermath.all().filter((x) => x.how === "well").at(-1) ?? null;

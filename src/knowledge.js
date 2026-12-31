@@ -12,10 +12,10 @@
     const head = (dept) => people.find((p) => p.job.rank === 3 && p.job.dept === dept);
     const ceo = people.find((p) => p.job.rank === 4);
 
-    /** `text` is known at first hand to `knowers`. `garbled` is how it sounds third hand. */
-    function add({ m, text, garbled = null, knowers, secret = 0, about = [], keep = false }) {
+    /** `text` is known at first hand to `knowers`. `garbled` is how it sounds third hand. A newer fact of the same `kind` puts the older out of mind. */
+    function add({ m, text, garbled = null, knowers, secret = 0, about = [], keep = false, kind = null }) {
       if (!knowers.length) return null;
-      const fact = { id: state.next++, m, text, garbled, secret, about, keep, knowers: Object.fromEntries(knowers.map((p) => [p.id, [null, 0]])) };
+      const fact = { id: state.next++, m, text, garbled, secret, about, keep, kind, knowers: Object.fromEntries(knowers.map((p) => [p.id, [null, 0]])) };
       state.facts.push(fact);
       return fact;
     }
@@ -47,8 +47,8 @@
         ["dept:hr", c.cutting ? "The company's getting smaller. HR has been told to say as little as possible until it's settled." : c.hiring ? "We're hiring, and it's taking about two months to fill each job." : "Hiring's quiet. The few jobs that open are filled from inside."],
         ["team:Legal", dice.pick(["Someone has signed something without showing Legal. Again.", "A customer's lawyer has been arguing about one comma for a week.", "The audit's coming, and three departments haven't sent their papers."])],
       ];
-      for (const [word, text] of news) add({ m, text, knowers: whoIs(word).filter((p) => p.job.rank < 4) });
-      add({ m, text: `Everyone at the top knows the figures: revenue was ${dollars(c.rev)} last quarter, ${direction(c.rev, c.lastRev)} on the one before.`, knowers: whoIs("heads") });
+      for (const [word, text] of news) add({ m, text, kind: word, knowers: whoIs(word).filter((p) => p.job.rank < 4) });
+      add({ m, text: `Everyone at the top knows the figures: revenue was ${dollars(c.rev)} last quarter, ${direction(c.rev, c.lastRev)} on the one before.`, kind: "results", knowers: whoIs("heads") });
       if (story) add({ m, text: `The CEO's biggest question at the moment is this: ${story}.`, knowers: whoIs("heads") });
     }
 
@@ -62,6 +62,7 @@
           // Nobody spreads the story they're in.
           if (fact.about.includes(teller.id) && fact.secret) continue;
           for (const friend of crew.allies(teller)) {
+            if (fact.about.includes(friend.id) && !fact.secret) continue; // nobody is told their own news
             if (fact.knowers[friend.id] || friend === ceo && fact.secret) continue;
             if (dice.random() < crew.indiscretion(teller, friend) * ease) fact.knowers[friend.id] = [teller.id, hops + 1];
           }
@@ -75,8 +76,9 @@
 
     /** What somebody might let slip, newest first: [{ text, from, hops, secret }]. */
     function known(p, most = 7) {
-      return state.facts
-        .filter((f) => f.knowers[p.id])
+      const mine = state.facts.filter((f) => f.knowers[p.id]);
+      return mine
+        .filter((f) => !f.kind || !mine.some((g) => g.kind === f.kind && g.m > f.m))
         .map((f) => {
           const [from, hops] = f.knowers[p.id];
           return { id: f.id, m: f.m, text: hops > 1 && f.garbled ? f.garbled : f.text, from: from === null ? null : people[from].name, hops, secret: f.secret, own: f.about[0] === p.id };
@@ -102,7 +104,7 @@
         const cast = intrigue.cast(crew, dice);
         if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4 || p === spare) || busy.has(cast.a.id)) continue;
         state.used.push(intrigue.id);
-        state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])) });
+        state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])), names: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, { name: p.name, first: p.first }])) });
         return;
       }
     }
@@ -139,7 +141,26 @@
       return seen;
     }
 
-    return { state, add, whoIs, routine, spread, forget, known, vacate, plots, head, ceo };
+    /**
+     * For the debrief: every drama so far, told from outside. `left` holds the ids of those who've
+     * gone, since an older save doesn't say who sat at that desk when it happened.
+     */
+    function reveal(left = []) {
+      return state.plots.filter((plot) => plot.stage && (plot.names || !Object.values(plot.cast).some((id) => left.includes(id)))).map((plot) => {
+        const cast = plot.names ?? castOf(plot);
+        const { stages } = INTRIGUES.find((i) => i.id === plot.id);
+        const lines = stages.slice(0, plot.stage).flatMap((stage) => {
+          const told = (stage.tell ?? []).map(([who, text]) => ({ who, text: text(cast) }));
+          const outside = told.filter(({ text }) => !/\byou(r|rs|rself)?\b/i.test(text));
+          const inside = outside.length ? [] : told.filter(({ who }) => cast[who]).slice(0, 1);
+          return [...outside.map(({ text }) => text), ...inside.map(({ who, text }) => `What ${cast[who].name} knew: \u201c${text}\u201d`), ...(stage.leaves ? [`${cast[stage.leaves].name} left.`] : [])];
+        });
+        const end = !plot.over ? "It was still going on at the end." : plot.stage < stages.length ? "It went no further, because somebody in it left." : null;
+        return { id: plot.id, names: [...new Set(Object.values(cast).slice(0, 2).map(({ name }) => name))], text: [...new Set(lines), ...(end ? [end] : [])].join(" ") };
+      });
+    }
+
+    return { state, add, whoIs, routine, spread, forget, known, vacate, plots, reveal, head, ceo };
   }
 
   globalThis.createKnowledge = createKnowledge;
