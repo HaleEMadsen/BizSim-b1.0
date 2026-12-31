@@ -438,6 +438,20 @@ main:has(#page.wide:not([hidden])) #hud {
   color: #7a4d33;
   text-overflow: ellipsis;
 }
+.reports .vacant {
+  padding-left: 27px;
+  color: #a5512f;
+  font-style: italic;
+}
+.lately ul {
+  margin: 0;
+  padding: 0;
+  font-size: 17px;
+  list-style: none;
+}
+.lately small {
+  color: #7a4d33;
+}
 /* On a short screen the tree matters more than the lesson. */
 @media (max-height: 820px) {
   #page.wide .term {

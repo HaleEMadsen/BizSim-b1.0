@@ -168,7 +168,7 @@ ${file.kind === "leering" && !own ? doubtful(crew, p, file, warnings) : ""}- You
     const { state } = company;
     const money = p.job.dept === "cfo" || p.job.rank >= 3;
     const facts = [
-      `The firm makes business software. It has ${Math.max(people.length, state.headcount ?? 0)} people, ${people.filter((q) => q.remote).length} of whom work from home. It is ${state.date ?? `month ${state.month}`}.`,
+      `The firm makes business software. It has ${Math.max(people.length, state.headcount ?? 0)} people, ${people.filter((q) => q.remote && !q.vacant).length} of whom work from home. It is ${state.date ?? `month ${state.month}`}.`,
       p.job.team === "Engineering" || p.job.team === "Product" ? `Sprint ${state.boards.sprint.round}: ${state.boards.sprint.todo} cards to do, ${state.boards.sprint.doing} in progress.` : "",
       p.job.team === "Customer Success" ? `About ${state.service.tickets.at(-1)} support tickets came in this week.` : "",
       p.job.dept === "sales" ? `This month: ${state.pipeline.meetings} sales meetings, ${state.pipeline.signed} deals signed.` : "",

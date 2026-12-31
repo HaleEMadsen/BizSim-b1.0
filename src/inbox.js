@@ -13,7 +13,7 @@
     const { people } = crew;
     const every = Object.values(INBOX).flat();
     const from = (item) => every.find((x) => x.id === item.noise);
-    const sender = (title) => people.filter((p) => p.job.title === title);
+    const sender = (title) => people.filter((p) => p.job.title === title && !p.vacant);
     const mail = () => run.mail();
 
     function send(kind, d) {

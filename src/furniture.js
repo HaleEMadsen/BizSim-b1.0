@@ -130,6 +130,21 @@
     unmoved: ({ temper }) => pick(UNMOVED[temper]),
     interrupting: (how) => pick(INTERRUPTING[how]),
     running: ({ temper }) => pick(RUNNING[temper]),
+    // The fire alarm, and being counted on the grass.
+    alarm: (outside) => (outside ? "The fire alarm. You\u2019re in the yard already, which is either luck or experience." : "The fire alarm! Leave everything. Go through the lobby and out by the front door, into the yard. F shows the way, and Shift runs."),
+    alarmed: (phase) => (phase === "back" ? "Everybody\u2019s on the way back in. Give them a minute." : pick(["Not now. The bell\u2019s going.", "\u201cOutside! We can talk outside!\u201d", "\u201cIs it a drill? It\u2019s a drill. Is it a drill?\u201d"])),
+    counted: (how, { who, seconds, all }) => ({
+      quick: `${who.name} ticks you off the list first. \u201c${Math.round(seconds)} seconds. Remember this one, everybody.\u201d Everyone\u2019s out after ${all}.`,
+      fine: `${who.name} counts twice and gets the same number both times. You took ${Math.round(seconds)} seconds, and everybody was out after ${all}.`,
+      last: `${who.name}: \u201cAnd there\u2019s our last one.\u201d Everybody\u2019s looking at you. ${Math.round(seconds)} seconds.`,
+      missing: `Through the window you can hear ${who.name} read out your name. Then again. Then a third time, more slowly, as one does for the relatives.`,
+    })[how],
+    sight: {
+      pigeon: "There\u2019s a pigeon in here. It\u2019s walking about as if it had been asked to look into something.",
+      dog: "There\u2019s a dog in the lobby. It looks up at you, decides that you aren\u2019t the one it\u2019s waiting for, and looks at the door again.",
+      plants: "Plants. Everywhere. Somebody\u2019s voice comes from behind the third row: \u201cHello?\u201d",
+      dark: "The lights go out. Somewhere, somebody says \u201cooh\u201d.",
+    },
     hovering: () =>
       pick([
         "\u201cOh. Er. Never mind. Another time.\u201d",

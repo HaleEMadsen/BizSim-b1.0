@@ -91,6 +91,11 @@
       for (const plot of state.plots) if (Object.values(plot.cast).includes(p.id)) plot.over = true;
     }
 
+    /** Somebody has moved to another desk, and takes along what they know. */
+    function follow(from, to) {
+      for (const f of state.facts) if (f.knowers[from.id]) f.knowers[to.id] = f.knowers[from.id];
+    }
+
     // ---- the dramas
 
     const castOf = (plot) => Object.fromEntries(Object.entries(plot.cast).map(([role, id]) => [role, people[id]]));
@@ -100,7 +105,7 @@
       const busy = new Set(state.plots.filter((p) => !p.over).flatMap((p) => Object.values(p.cast)));
       for (const intrigue of dice.shuffle(fresh).slice(0, 4)) {
         const cast = intrigue.cast(crew, dice);
-        if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4 || p === spare) || busy.has(cast.a.id)) continue;
+        if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4 || p === spare || p.vacant) || busy.has(cast.a.id)) continue;
         state.used.push(intrigue.id);
         state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])), names: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, { name: p.name, first: p.first }])) });
         return;
@@ -158,7 +163,7 @@
       });
     }
 
-    return { state, add, whoIs, routine, spread, forget, known, vacate, plots, reveal, head, ceo };
+    return { state, add, whoIs, routine, spread, forget, known, vacate, follow, plots, reveal, head, ceo };
   }
 
   globalThis.createKnowledge = createKnowledge;

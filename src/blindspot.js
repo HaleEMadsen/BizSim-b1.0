@@ -32,7 +32,14 @@
       const d = roll("blindspot");
       Object.assign(state, { id: d.weighted(FLAWS, (f) => Math.max(0.1, f.draw(boss, ceo.style)) ** 1.5).id, mended: 0, shown: [], talks: [], coldUntil: 0, later: null, last: 0 });
     }
-    const flaw = FLAWS.find((f) => f.id === state.id);
+    let flaw = FLAWS.find((f) => f.id === state.id);
+    /** There's somebody else in the chair, with a weakness of their own. */
+    function renew(m) {
+      const d = roll(`blindspot-${m}`);
+      (state.before ??= []).push({ name: flaw.name, mended: state.mended, told: state.talks.some((t) => t.named) });
+      flaw = d.weighted(FLAWS.filter((f) => f !== flaw), (f) => Math.max(0.1, f.draw(boss, ceo.style)) ** 1.5);
+      Object.assign(state, { id: flaw.id, mended: 0, shown: [], talks: [], coldUntil: 0, later: null, last: m });
+    }
     const names = () => Object.fromEntries(["cfo", "coo", "sales", "hr"].map((dept) => [dept, headOf(dept).name]));
     const cold = () => now() <= state.coldUntil;
 
@@ -165,7 +172,7 @@ ${text.slice(0, 1600).replace(/<\/?said>/gi, "")}
     }
 
     return {
-      state, month, tell, overheard, cold,
+      state, month, tell, overheard, cold, renew,
       get flaw() { return { id: flaw.id, name: flaw.name, manner: flaw.manner, what: flaw.what, mended: state.mended }; },
       opening: () => (cold() ? "You again. Briefly, please." : SAY.opens[ceo.style]),
       /** Once a quarter is plenty for anybody. */
@@ -177,7 +184,7 @@ ${text.slice(0, 1600).replace(/<\/?said>/gi, "")}
         const told = state.talks.filter((t) => t.named);
         return {
           name: flaw.name, what: flaw.what, signs: state.shown.length,
-          ending: state.mended >= 0.5 ? "You saw it, you said it, and the CEO got better at it. Few people ever do that for the person they work for." : told.length ? "You saw it and said so. It didn't take, or not in time. That happens with true things." : state.talks.some((t) => t.how !== "vague") ? "You raised a weakness with the CEO, though not this one. The evidence was in their emails, and in what the heads let slip." : "You never raised it. Perhaps you didn't see it, or perhaps you thought better of it. Both are common.",
+          ending: `${state.mended >= 0.5 ? "You saw it, you said it, and the CEO got better at it. Few people ever do that for the person they work for." : told.length ? "You saw it and said so. It didn't take, or not in time. That happens with true things." : state.talks.some((t) => t.how !== "vague") ? "You raised a weakness with the CEO, though not this one. The evidence was in their emails, and in what the heads let slip." : "You never raised it. Perhaps you didn't see it, or perhaps you thought better of it. Both are common."}${(state.before ?? []).map((x) => ` The one before had a different weakness: \u201c${x.name.toLowerCase()}\u201d.${x.mended >= 0.5 ? " You'd helped with that." : x.told ? " You'd said so." : ""}`).join("")}`,
         };
       },
     };

@@ -93,25 +93,34 @@
     const seed = saved?.run.seed ?? drawn ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
     run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
-    staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
     if (run.finance) {
       const { at } = rooms.cfo.uses.find(mine);
       Object.assign(player, { x: at[0], y: at[1], face: "up" });
       enter("cfo");
     }
-    if (saved) staff.warnings(saved.warnings);
-    staff.follow({ routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
+    openOffice(saved?.warnings);
     // A game from before anybody kept count: they've been round the ordinary rooms by now.
     run.state.visited ??= run.state.month > 1 ? ORDINARY.slice() : [];
     noted(roomId);
-    boxes = null;
     lastMail = run.state.mail.at(-1)?.id ?? 0;
-    for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
     dress();
+  }
+
+  let desksTaken = ""; // who had none to sit at when the office was last filled
+  const without = () => crew.people.filter((p) => p.vacant).map((p) => p.id).join();
+  /** Fill the office: at the start, and again when a desk has become vacant or is taken after all. */
+  function openOffice(warnings) {
+    staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    if (warnings) staff.warnings(warnings);
+    staff.follow({ routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
+    desksTaken = without();
+    boxes = null;
+    for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
   }
 
   function playerBlocked(x, y) {
     if (!isFree(room(), x, y)) return true;
+    if (staff.drill()) return false; // everybody squeezes past everybody
     const now = feet(player.x, player.y);
     const next = feet(x, y);
     // Someone already standing on you never traps you: only new contact blocks.
@@ -180,7 +189,7 @@
     ]),
     total: Math.max(company.state.headcount, crew.people.length + 1),
     upstairs: Math.max(0, company.state.headcount - crew.people.length - 1),
-    remote: crew.people.filter((p) => p.remote).length,
+    remote: crew.people.filter((p) => p.remote && !p.vacant).length,
   });
   const page = document.getElementById("page");
   const opened = new Map(); // how often each thing has been read, so shelves have more to say
@@ -213,7 +222,7 @@
     page.replaceChildren();
     add(page, "h2", heading);
     page.classList.toggle("wide", Boolean(chart));
-    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title(), run.boss);
+    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title(), run.boss, { interim: run.turnover.interim(), lately: run.turnover.lately().slice(0, 6).map(({ m, text }) => ({ text, when: run.ledger.nameOf(m) })) });
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
@@ -311,6 +320,7 @@
 
   function startChat() {
     if (change || reading || task) return;
+    if (staff.drill()) return say(LINES.alarmed(staff.drill()));
     const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text && !topic.key.startsWith("odd:") ? (topic.key === "surprise" || topic.key.startsWith("crisis:") ? 2 : 1) : 0), 0));
     if (!start) {
       say("Nobody is close enough to talk to.");
@@ -578,12 +588,15 @@
 
   /** Somebody stops you before you've sat down. */
   async function stopped() {
+    if (run.disaster.pending()) await scenes.calamity(run, keep);
     const item = run.trouble.pending();
     if (item) await scenes.moment(run, item, keep, google);
     const outsider = run.outside.pending();
     if (outsider) await scenes.visit(run, outsider, keep);
     const odd = run.finance?.pending();
     if (odd) await scenes.incident(run, odd, keep);
+    const silly = run.happenings.pending();
+    if (silly) await scenes.happening(run, silly, keep);
     canvas.focus();
   }
 
@@ -618,9 +631,10 @@
   async function nextMonth() {
     const now = run.goOn();
     if (!now) return theEnd();
-    staff.newRound();
+    if (without() === desksTaken) staff.newRound();
+    else openOffice(staff.warnings());
     boxes = null;
-    if (now.departures.length || now.joined) dress();
+    if (now.departures.length || now.joined || now.started.length) dress();
     store.keep("career", (career = { ...career, read: Skim.save() }));
     await openMonth(now);
   }
@@ -659,7 +673,7 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`), ...run.happenings.state.list.map(({ id }) => `?${id}`)];
       career = { ...career, read: Skim.save(), seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
@@ -770,6 +784,7 @@
   /** Say something to whoever is nearest, with a nod in their direction. */
   function speak(words) {
     if (change || reading || you.greeting) return;
+    if (staff.drill()) return say(LINES.alarmed(staff.drill()));
     const to = words(you);
     you.greeting = 1.1;
     sound.effect("hello");
@@ -940,6 +955,7 @@
     } else Object.assign(you, { x: player.x, y: player.y, face: player.face, pose: null });
     staff.update(dt, you);
     earshot.update(dt, { ...you, partner: chat.person() }, staff);
+    unplanned(dt);
     const newest = run.state.mail.at(-1)?.id ?? 0;
     if (newest !== lastMail) sound.effect("mail");
     lastMail = newest;
@@ -975,7 +991,8 @@
     const notice = staff.takeNotice();
     if (notice?.kind === "cut-in") {
       if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
-    } else if (notice && notice.who) say(LINES[notice.kind](notice));
+    } else if (notice?.kind === "drill") say(LINES.counted(run.happenings.counted(notice), notice));
+    else if (notice && notice.who) say(LINES[notice.kind](notice));
     let remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
     if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
@@ -1044,6 +1061,33 @@
     }
     const idle = !player.sitting && !change && !task && !reading;
     target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
+  }
+
+  // ---- what nobody planned: see happenings.js
+
+  let ringing = 0; // until the bell goes again
+  let sighted = ""; // what was last pointed out to the player
+  function unplanned(dt) {
+    if (run.happenings.alarm() && !change && !chat.active()) {
+      // It goes for whoever is at a computer as well, though not in the middle of a sentence.
+      if (desk.isOpen() && !desk.typing()) desk.close();
+      if (!you.using && staff.evacuate()) {
+        run.happenings.sound();
+        [route, ringing] = [null, 0];
+        say(LINES.alarm(roomId === "yard"));
+      }
+    }
+    if (staff.drill() === "out" && (ringing -= dt) <= 0) {
+      ringing = 1.7;
+      sound.effect("alarm");
+    }
+    const sight = run.happenings.sight();
+    const mark = sight ? `${run.state.month}/${sight.what}` : "";
+    if (sight && mark !== sighted && (sight.room ?? roomId) === roomId && !change && !desk.isOpen()) {
+      sighted = mark;
+      sound.effect({ pigeon: "wings", dog: "bark", dark: "dark" }[sight.what] ?? "bump");
+      say(LINES.sight[sight.what]);
+    }
   }
 
   // The furniture hiding a way out, if this room has any: how far it has slid open, 0 to 1.
@@ -1638,6 +1682,7 @@
       ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
       ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
       ...boardParts(ctx, room(), company),
+      ...critterParts(ctx, { roomId, room: room(), clock, sight: run.happenings.sight(), damage: run.disaster.damage(), alarm: staff.drill() === "out", player, outside: run.almanac.outside() }),
       ...room().fronts.map((f, n) => {
         const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
         return { y: f.base, draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, x, f.y, f.w, f.h) };

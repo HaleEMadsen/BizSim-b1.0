@@ -71,7 +71,8 @@
 
     function plain(b) {
       const { tone, best, strong, worked, missed, liked } = b;
-      const lines = [`To whoever reads this,`, `The bearer of this letter worked in my office for five years, and leaves as ${career.title()}.`];
+      const since = run.reign(); // the boss may have come later than the player did
+      const lines = [`To whoever reads this,`, `The bearer of this letter worked in ${since ? "this" : "my"} office for five years, ${since ? `the last of them for me, since ${run.ledger.nameOf(since.m)}, ` : ""}and leaves as ${career.title()}.`];
       const body = [];
       if (tone.id !== "cool") {
         if (best && best.score >= 60) body.push(`The piece of work I remember is \u201c${best.title}\u201d. I've had worse from people with three times the pay.`);
@@ -92,7 +93,7 @@
       const claude = run.ask();
       if (claude && b.tone.id !== "cool") {
         try {
-          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, ${boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of five years is leaving, as ${career.title()}. Write their reference: a real one, as an experienced boss writes it, 90 to 140 words, to an unknown reader. Never give their name: say "they".
+          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, ${boss.job.title} of a small business software company. You are ${run.ceo.voice}.${run.reign() ? ` You've been their boss only since ${run.ledger.nameOf(run.reign().m)}, after ${run.reign().was}.` : ""} Your apprentice of five years is leaving, as ${career.title()}. Write their reference: a real one, as an experienced boss writes it, 90 to 140 words, to an unknown reader. Never give their name: say "they".
 
 WHAT YOU MAY SAY, and nothing beyond it
 Best work: ${b.best ? `"${b.best.title}" (${Math.round(b.best.score)}/100)` : "nothing stands out"}.${b.worked ? ` You followed their advice on "${b.worked.title}" and it worked: ${b.worked.told}` : ""}

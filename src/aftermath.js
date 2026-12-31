@@ -184,7 +184,7 @@ Answer with one line of JSON and nothing else:
         if (x.how === "well") career.moment(n, "good", `"${item.title}": ${boss.first} took your advice, and it worked.`);
         if (x.how === "badly") career.moment(n, x.sound ? "good" : "bad", `"${item.title}": ${boss.first} took your advice, and it failed. ${x.sound ? "It was the right call all the same." : "You learned why."}`);
         if (x.how !== "partly") run.buzz.stir({ key: `after-${item.k}`, text: `What the apprentice suggested about "${item.title}" ${x.how === "well" ? "was tried, and it worked" : "was tried, and it had to be stopped"}.`, heat: 1, you: true, about: [item.by.id] });
-        run.post({ from: boss.id, subject: `What became of it: ${item.title}`, kind: "after", after: item.k, text: `${item.announced ? "You'll remember this one. I said that I'd use it." : "You may not know that I used this one. I ought to have said so at the time."}\n\n${words.told}\n\n${boss.first}` });
+        run.post({ from: boss.id, subject: `What became of it: ${item.title}`, kind: "after", after: item.k, text: `${run.reign()?.m > item.m ? `This was before my time. It's in the file that ${run.reign().was} left me, and I thought you'd want to know.` : item.announced ? "You'll remember this one. I said that I'd use it." : "You may not know that I used this one. I ought to have said so at the time."}\n\n${words.told}\n\n${boss.first}` });
       }
     }
 

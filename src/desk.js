@@ -16,7 +16,7 @@
     const d = createDice(createRandom(seedFrom(run.seed, `pay-${p.name}`)));
     const [low, high] = PAY[p.job.rank];
     const boost = /Engineer|Developer|Engineering/.test(p.job.title) ? 24 : 0;
-    const joined = run.state.left.filter((x) => x.id === p.id).at(-1)?.n;
+    const joined = run.state.left.filter((x) => x.id === p.id && !x.up).at(-1)?.n; // whoever moved up was here before
     const before = joined ? 0 : Math.round(d.between(p.job.rank * 0.4, p.job.rank * 2 + (p.age === "old" ? 4 : 1)) * 10) / 10;
     const years = joined ? (run.state.month - joined) / 12 : before + (run.state.month - 1) / 12;
     return { pay: d.int(low, high, 2) + boost, years: years < 1 ? "Under a year" : `${Math.floor(years)} ${Math.floor(years) < 2 ? "year" : "years"}` };
@@ -549,7 +549,7 @@
         const facts = publicFacts(run, p);
         const boss = p.job.rank === 4 ? null : run.crew.people.find((q) => (p.job.rank === 3 ? q.job.rank === 4 : q.job.dept === (p.job.dept === "lobby" ? "hr" : p.job.dept) && (p.job.rank === 2 ? q.job.rank === 3 : q.job.rank === 2 && q.job.team === (p.job.dept === "lobby" ? "Office" : p.job.team))));
         put(make("button", { type: "button", className: "link", onclick: () => show("people") }, "← Everyone"), make("div", { className: "profile" }, portrait(p), make("div", {}, make("h2", {}, p.name), make("p", {}, p.job.title))),
-          dataTable([["", ""], ["Team", p.job.team ?? "Leads the department"], ["Works", p.remote ? "From home" : "In the office"], ["Here for", facts.years], [p.job.rank > 2 ? "Total pay, from the filing" : "Pay band for the job", p.job.rank > 2 ? `$${facts.pay}K a year` : `$${Math.floor(facts.pay / 10) * 10}K to $${Math.floor(facts.pay / 10) * 10 + 20}K a year`], ["Reports to", boss?.name ?? "The board"]]),
+          dataTable([["", ""], ["Team", p.job.team ?? "Leads the department"], ["Works", p.vacant ? "Hasn't started yet" : p.remote ? "From home" : "In the office"], ["Here for", facts.years], [p.job.rank > 2 ? "Total pay, from the filing" : "Pay band for the job", p.job.rank > 2 ? `$${facts.pay}K a year` : `$${Math.floor(facts.pay / 10) * 10}K to $${Math.floor(facts.pay / 10) * 10 + 20}K a year`], ["Reports to", boss?.name ?? "The board"]]),
           spoken(p),
           make("p", { className: "note" }, "What people are like isn't in here. You'd have to meet them."));
         wondering.about(p);
