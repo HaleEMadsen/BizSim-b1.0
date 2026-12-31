@@ -8,6 +8,9 @@
   globalThis.FURNITURE = {
     sofa: { say: () => pick(SIT) },
     chair: { say: () => pick(SIT) },
+    bench: { say: () => pick(["Fresh air. It's free, so nobody has put it in the budget.", "Slightly damp. You've committed now.", "From here the company looks like a building."]) },
+    "front-door": { say: () => "The way out. It's open, and that's what makes staying a decision." },
+    muster: { say: () => "FIRE ASSEMBLY POINT. Somebody has added, in pencil: \u201cand gossip\u201d." },
     stool: { say: () => "The stool discourages long breaks. Clever." },
     "first-frame": { say: ({ title }) => `Your first piece of work that anybody praised: "${title}". Framed at your own expense.` },
     "my-desk": { say: () => "Your desk. The inbox is empty. Savour it." },

@@ -27,7 +27,7 @@
       else {
         const known = Object.keys(rooms).filter((id) => visited().includes(id));
         const missing = SEEN.filter((id) => !known.includes(id)).length;
-        panel.replaceChildren(top("Go to"), make("div", { className: "rooms" }, known.map((id, n) => make("button", { type: "button", disabled: id === here(), onclick: () => { close(); go(id); } }, make("kbd", {}, String((n + 1) % 10)), rooms[id].title))),
+        panel.replaceChildren(top("Go to"), make("div", { className: "rooms" }, known.map((id, n) => make("button", { type: "button", disabled: id === here(), onclick: () => { close(); go(id); } }, n < 10 ? make("kbd", {}, String((n + 1) % 10)) : make("span", {}, ""), rooms[id].title))),
           make("p", { className: "note" }, missing ? "Only rooms you've been in. Whoever you're after, you'll still have to find." : "Whoever you're after, you'll still have to find."));
       }
       panel.setAttribute("aria-label", which === "keys" ? "Keys" : "Go to a room");

@@ -2,6 +2,9 @@
 // size) are spread over their months here, and every screen, board and assignment reads
 // them from the same place. The player can't change any of it: that is the point.
 //
+// One career in fifteen or so has a disaster in it (see disaster.js). strike() works it into
+// every quarter from then on, so that the books still agree with each other to the dollar.
+//
 // What the filings don't give is made up to agree with them: customers, churn, the split of
 // a quarter into months, sales figures and the budget. docs/rounds.md lists which is which.
 {
@@ -26,7 +29,9 @@
   };
 
   function createLedger(history) {
-    const { before, opening, quarters } = LEDGER[history];
+    const { before, opening } = LEDGER[history];
+    let { quarters } = LEDGER[history];
+    let struck = null; // { n, m, uptime, leaving } once a disaster has been worked in
     const shape = CHARACTER[history];
     const last = (name, n) => {
       for (let k = n; k > 0; k--) if (quarters[k - 1][name] !== null) return quarters[k - 1][name];
@@ -106,8 +111,9 @@
         customers: { total, won: signed, lost: Math.max(1, Math.round((lost * 1000) / pays)), pays: Math.round(pays) },
         retention: Math.round((1 + (along(shape.growth, t) - along(shape.churn, t)) * 12) * 1000) / 1000,
         pipeline: { leads: Math.round(signed * 17 * cycle), meetings: Math.round(signed * 4.4 * cycle), proposals: Math.round(signed * 1.7 * cycle), signed, cover: Math.round(along(shape.cover, t) * cycle * 10) / 10 },
-        turnover: Math.round(along(shape.turnover, t)), uptime: Math.round((along(shape.uptime, t) + 0.02 * Math.sin(m * 2.3)) * 100) / 100,
-        tickets: Math.round(total * 0.11 * (1 + 0.2 * Math.sin(m * 1.1))),
+        turnover: Math.round(along(shape.turnover, t) + (struck && m >= struck.m && m < struck.m + 12 ? struck.leaving : 0)),
+        uptime: struck?.m === m ? struck.uptime : Math.round((along(shape.uptime, t) + 0.02 * Math.sin(m * 2.3)) * 100) / 100,
+        tickets: Math.round(total * 0.11 * (1 + 0.2 * Math.sin(m * 1.1)) * (struck?.m === m ? 4 : struck?.m === m - 1 ? 2.2 : 1)),
       };
     }
 
@@ -136,7 +142,68 @@
       };
     }
 
+    /**
+     * Something terrible happens at the start of quarter `n`. Customers leave, a good part of
+     * the equipment is gone, there's a bill that the insurer pays only a year later, and if the
+     * money would run out there's an emergency loan. Everything balances: what the result loses is
+     * what the balance sheet loses, less what is owed.
+     */
+    function strike({ n, uptime = 88.4, leaving = 9 }) {
+      if (struck) return;
+      const real = quarters;
+      const was = (name, k) => { for (let j = k; j > 0; j--) if (real[j - 1][name] !== null) return real[j - 1][name]; return opening[name] ?? 0; };
+      const round = Math.round;
+      const hold = was("cash", n - 1) + (n > 1 ? real[n - 2].securities ?? 0 : opening.securities ?? 0); // the money there was
+      const size = real[n - 1].revenue;
+      const lost = round(was("equipment", n - 1) * 0.55 * (was("equipment", n - 1) > size * 2 ? 0.15 : 1)); // leases don't float away
+      const claim = round(size * 0.35);
+      let [due, off, debt, spent] = [0, 0, 0, 0]; // against what would have been: customers owe, prepaid, borrowed, cash
+      const made = [];
+      quarters = real.map((q, at) => {
+        const k = at + 1 - n;
+        if (k < 0) return q;
+        const f = [0.68, 0.56, 0.62, 0.69, 0.75, 0.8, 0.84][k] ?? Math.min(0.92, 0.84 + (k - 6) * 0.01);
+        const out = { ...q, revenue: round(q.revenue * f), service: round(q.service * (0.35 + 0.65 * f)), selling: round(q.selling * (k ? f * 0.97 : 0.85)), research: round(q.research * (k ? 0.12 + f * 0.86 : 0.98)), admin: round(q.admin * (k ? 0.3 + f * 0.7 : 1.04)) };
+        // The clearing up, and making it good to customers. A business with more money had more to lose.
+        const bill = k === 0 ? lost + round(size * 0.22 + hold * 0.2) - claim : k === 1 ? round(size * 0.12 + hold * 0.1) : 0;
+        out.other = q.other + bill;
+        out.operating = out.revenue - out.service - out.selling - out.research - out.admin - out.other;
+        const worse = out.operating - q.operating;
+        out.net = q.net + worse;
+        const [dueNow, offNow] = [round(was("receivables", at + 1) * (f - 1)), round(was("deferred", at + 1) * (f - 1) * 0.7)];
+        // What it does to cash: the result, less what was only written off, and what customers no longer owe or prepay.
+        const operations = worse + (k === 0 ? lost - claim : 0) + (k === 3 ? claim : 0) - (dueNow - due) + (offNow - off);
+        const rebuilt = k === 1 || k === 2 ? round(lost / 2) : 0;
+        [due, off] = [dueNow, offNow];
+        out.operations = q.operations + operations;
+        out.investing = rebuilt ? (q.investing ?? 0) - rebuilt : q.investing;
+        spent += operations - rebuilt;
+        const plain = was("cash", at + 1) + (q.securities ?? 0);
+        const month = round((out.service + out.selling + out.research + out.admin) / 3);
+        const short = Math.max(0, round(month * 1.1) - (plain + spent + debt)); // a bank lends five weeks' worth
+        debt += short;
+        if (short) out.financing = (q.financing ?? 0) + short;
+        const money = plain + spent + debt;
+        out.securities = q.securities === null ? null : Math.max(0, Math.min(q.securities, round(money * (q.securities / Math.max(1, plain)))));
+        out.cash = money - (out.securities ?? 0);
+        out.receivables = was("receivables", at + 1) + due;
+        out.deferred = was("deferred", at + 1) + off;
+        const kit = -lost + (k >= 1 ? round(lost / 2) : 0) + (k >= 2 ? round(lost / 2) : 0);
+        out.equipment = was("equipment", at + 1) + kit;
+        out.debt = debt ? was("debt", at + 1) + debt : q.debt;
+        out.assets = was("assets", at + 1) + spent + debt + due + kit + (k < 3 ? claim : 0);
+        out.liabilities = was("liabilities", at + 1) + off + debt;
+        out.headcount = round(q.headcount * ([1, 0.88, 0.8, 0.79, 0.8, 0.82, 0.84][k] ?? Math.min(0.92, 0.84 + (k - 6) * 0.01)));
+        made[at] = out.revenue;
+        const ago = at >= 4 ? made[at - 4] ?? real[at - 4].revenue : before[at];
+        out.yoy = round((out.revenue / ago - 1) * 10000) / 10000;
+        return out;
+      });
+      struck = { n, m: n * 3 - 2, uptime, leaving };
+    }
+
     return {
+      strike, struck: () => struck,
       history, months: LENGTH, quarters: quarters.length, quarterOf, placeOf, nameOf, keyOf, dateOf, month, quarter, facts,
       revenueOf, revenueIn, opening: { ...opening, cash: liquid(0) },
       /** Revenue for the twelve months up to `m`, oldest first. */

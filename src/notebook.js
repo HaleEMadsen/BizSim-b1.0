@@ -3,7 +3,7 @@
 // place to report back. J opens it anywhere in the office.
 {
   const time = (seconds) => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds) % 60)).padStart(2, "0")}`;
-  const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
+  const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room", yard: "the front yard" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
   function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onPodium, onWord, onCounsel, onCrisis, onOne, onReport, onClose }) {

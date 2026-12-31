@@ -3,7 +3,7 @@
 {
   const { COMPASS, findPath } = World;
   // How odd it looks to stand around, by room. Your own office and a seat are safe.
-  const LOITERING = { executive: 0, lobby: 0.45, break: 0.25, storage: 0.8, servers: 0.8 };
+  const LOITERING = { executive: 0, lobby: 0.45, yard: 0, break: 0.25, storage: 0.8, servers: 0.8 };
   const ENOUGH = 22; // oddness that brings most people over, at one point a second
   const MOST = 34; // as odd as anyone can look
   const GRACE = 5; // oddness nobody holds against you

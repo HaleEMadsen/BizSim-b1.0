@@ -109,8 +109,8 @@
       }
     });
     if (roomId === "lobby" && level > 2) add(328.2, () => {
-      dot("#c79a3e", 180, 313, 40, 1); // brass on the doormat
-      dot("#c79a3e", 180, 332, 40, 1);
+      dot("#c79a3e", 185, 318, 30, 1); // brass on the doormat
+      dot("#c79a3e", 185, 330, 30, 1);
     });
 
     if (roomId === own.room) {

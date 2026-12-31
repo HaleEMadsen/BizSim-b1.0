@@ -318,6 +318,17 @@ def reception(cx, y):
     )
 
 
+def front_doors(cx):
+    """The way out to the yard: two oak doors, folded back against their posts."""
+    south_exit(cx, "yard")
+    top = 336
+    for x, handle in ((cx - 28, cx - 23), (cx + 20, cx + 22)):
+        box(x, top - 9, 9, 25, "oak0")
+        rect(x + 1, top - 8, 7, 1, "oak2")
+        rect(x + 2, top - 5, 5, 8, "sky")
+        rect(handle, top + 7, 2, 3, "br2")
+
+
 def lobby():
     begin(400, 352)
     shell([16, 80, 144, 256, 320, 384])
@@ -333,19 +344,7 @@ def lobby():
     clock = 36, 50, 16, 13
     use("clock", clock, place(lambda: grandfather_clock(36, 14), 63, clock))
     compass(200, 228)
-    # front entrance, closed for now
-    rect(176, 336, 48, 16, "oak0")
-    rect(176, 336, 48, 1, "wal0")
-    rect(177, 337, 46, 1, "oak2")
-    rect(199, 336, 2, 16, "ink")
-    for x in (194, 203):
-        rect(x, 343, 3, 3, "br2")
-    for x in (168, 223):
-        box(x, 329, 9, 23, "wal2")
-        rect(x + 1, 330, 7, 1, "wal3")
-    box(179, 313, 42, 20, "g1", "g0")
-    rect(182, 316, 36, 14, "g2")
-    rect(183, 317, 34, 12, "g1")
+    front_doors(200)
     use("front-door", (176, 336, 48, 16), None, [200, 328])
     reception(200, 138)
     rug(24, 146, 92, 70, "r")
@@ -714,6 +713,131 @@ def servers():
     return finish()
 
 
+def yard():
+    """Outside the front door: a lawn, a path and a sign that says where to stand in a fire."""
+    W, H = 480, 336
+    begin(W, H)
+    # grass, and the path across it
+    rect(0, 56, W, H - 56, "g3")
+    for _ in range(420):
+        x, y = random.randint(16, W - 20), random.randint(60, H - 20)
+        rect(x, y, random.randint(1, 3), 1, random.choice(["g4", "g4", "g2"]))
+    for x, y in ((60, 250), (118, 92), (402, 118), (330, 288), (190, 300), (440, 236)):
+        for dx, dy, c in ((0, 0, "br2"), (4, 2, "cr2"), (9, -1, "br2"), (6, 6, "cr2")):
+            dot(x + dx, y + dy, c)
+    rect(208, 56, 64, H - 56, "st0")
+    for r, y in enumerate(range(56, H, 10)):
+        for x in range(208 - (r % 2) * 8, 272, 16):
+            left, right = max(x, 209), min(x + 15, 271)
+            if right > left:
+                rect(left, y, right - left, 9, "st2" if (x + r * 3) % 5 else "st1")
+    # the front of the building
+    stones(0, 0, W, 48)
+    rect(0, 0, W, 9, "wal1")
+    rect(0, 8, W, 1, "ink")
+    rect(0, 1, W, 1, "wal3")
+    rect(0, 48, W, 8, "st0")
+    rect(0, 55, W, 1, "ink")
+    shadow(0, 56, W, 5)
+    for x in (48, 112, 176, 304, 368, 432):
+        box(x - 17, 13, 34, 27, "wal2")
+        rect(x - 14, 16, 28, 21, "navy2")
+        rect(x - 14, 16, 28, 4, "sky")
+        polygon([(x - 10, 34), (x - 2, 20), (x + 2, 20), (x - 6, 34)], "sky")
+        rect(x - 1, 16, 2, 21, "wal2")
+        rect(x - 14, 26, 28, 2, "wal2")
+        rect(x - 19, 40, 38, 3, "wal3")
+        rect(x - 16, 43, 32, 5, "le1")
+        for dx in range(-14, 15, 4):
+            rect(x + dx, 41, 2, 3, "g2" if dx % 8 else "tc2")
+    box(212, 12, 56, 44, "wal1")
+    rect(216, 18, 48, 38, "ink")
+    rect(218, 20, 44, 36, "wal0")
+    rect(222, 30, 36, 26, "oak1")
+    rect(222, 30, 36, 2, "wal0")
+    for x in (216, 256):
+        rect(x, 19, 8, 37, "oak0")
+        rect(x + 1, 22, 6, 16, "sky")
+        rect(x + (5 if x < 240 else 1), 42, 2, 4, "br2")
+    polygon([(206, 18), (274, 18), (268, 6), (212, 6)], "g1")
+    for x in range(212, 270, 12):
+        rect(x, 7, 6, 11, "g2")
+    rect(206, 18, 69, 2, "g0")
+    block(0, 0, W, 56)
+    add_exit("lobby", "up", [218, 56, 44, 8], [240, 74], [210, 8, 60, 52])
+    # the street, beyond a hedge
+    for x in range(0, W, 12):
+        if not 200 <= x <= 272:
+            ellipse(x - 3, H - 24, x + 15, H + 4, "g0")
+    for x in range(0, W, 12):
+        if not 200 <= x <= 272:
+            ellipse(x - 2, H - 23, x + 14, H + 4, "g1")
+            rect(x + 2, H - 19, 5, 1, "g3")
+            rect(x + 7, H - 14, 4, 1, "g2")
+    for x in (0, W - 16):
+        for y in range(56, H - 12, 12):
+            ellipse(x - 2, y, x + 17, y + 16, "g0")
+            ellipse(x - 1, y + 1, x + 16, y + 15, "g1")
+            rect(x + 4, y + 4, 5, 1, "g3")
+            rect(x + 8, y + 9, 4, 1, "g2")
+    rect(208, H - 16, 64, 16, "wal1")
+    for x in range(210, 272, 8):
+        box(x, H - 24, 5, 24, "wal3")
+    rect(208, H - 18, 64, 3, "wal2")
+    for x, y in ((70, 150), (410, 172), (52, 296)):
+        put_tree(x, y)
+    put_bench(118, 196)
+    put_bench(330, 196)
+    # where to stand
+    area = 284, 86, 12, 5
+    use("muster", area, place(muster_sign, 91, area), [290, 104])
+    return finish()
+
+
+def put_tree(cx, bottom):
+    def draw():
+        shadow(cx - 14, bottom - 6, 30, 7)
+        box(cx - 4, bottom - 28, 8, 28, "wal2")
+        rect(cx - 3, bottom - 27, 2, 26, "wal3")
+        crown = ((0, -58, 17), (-13, -46, 14), (13, -46, 14), (0, -40, 16))
+        for dx, dy, r in crown:
+            ellipse(cx + dx - r - 1, bottom + dy - r - 1, cx + dx + r + 1, bottom + dy + r + 1, "g0")
+        for dx, dy, r in crown:
+            ellipse(cx + dx - r, bottom + dy - r, cx + dx + r, bottom + dy + r, "g1")
+        for n in range(38):
+            dx, dy = (n * 17) % 44 - 22, (n * 11) % 48 - 72
+            if any((dx - a) ** 2 + (dy - b) ** 2 < (r - 3) ** 2 for a, b, r in crown):
+                rect(cx + dx, bottom + dy, 4, 2, "g3" if dx + dy < -52 else "g2")
+
+    area = cx - 5, bottom - 8, 10, 8
+    use("tree", area, place(draw, bottom, area))
+
+
+def put_bench(x, y):
+    def draw():
+        shadow(x, y + 14, 46, 6)
+        for dx in (3, 37):
+            rect(x + dx, y + 2, 4, 17, "ink")
+        for dy in (0, 5):
+            box(x, y + dy, 44, 5, "oak1")
+            rect(x + 1, y + dy + 1, 42, 1, "oak3")
+        box(x - 1, y + 11, 46, 5, "oak2")
+        rect(x, y + 12, 44, 1, "oak3")
+
+    area = x, y + 8, 44, 10
+    n = place(draw, y + 18, area)
+    for left in (x + 1, x + 22):
+        use("bench", area, n, [left + 10, y + 26], ["down", left, y - 4, y + 18.5], [left + 10, y + 12])
+
+
+def muster_sign():
+    rect(289, 74, 2, 17, "ink")
+    box(280, 58, 20, 18, "g2", "g0")
+    for dx, dy in ((3, 3), (14, 3), (3, 12), (14, 12)):
+        rect(280 + dx, 58 + dy, 3, 3, "cr2")
+    rect(288, 65, 4, 5, "cr2")
+
+
 ROOMS = {
     "lobby": ("Lobby", lobby),
     "executive": ("Executive Office", executive),
@@ -725,4 +849,5 @@ ROOMS = {
     "break": ("Break Room", break_room),
     "storage": ("Storage Closet", storage),
     "servers": ("Server Room", servers),
+    "yard": ("Front Yard", yard),
 }

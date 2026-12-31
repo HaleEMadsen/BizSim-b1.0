@@ -10,7 +10,7 @@
   const PLACES = {
     executive: "the CEO's office", lobby: "the lobby", cfo: "the Finance department", coo: "the Operations department",
     sales: "the Sales & Marketing department", hr: "the People & Legal department", conference: "the conference room",
-    break: "the break room", storage: "the storage closet", servers: "the server room",
+    break: "the break room", storage: "the storage closet", servers: "the server room", yard: "the yard outside the front door",
   };
 
   const step = (value, levels) => levels[Math.min(levels.length - 1, Math.floor((Math.max(1, value) - 1) / (100 / levels.length)))];

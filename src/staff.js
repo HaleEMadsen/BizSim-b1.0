@@ -111,6 +111,7 @@
     const notices = []; // things the player should see that don't end a conversation
     // What the month brings, from run.js: who has which routine, and whose birthday it is.
     let almanac = { routine: () => null, birthday: () => null, holiday: () => false };
+    let drill = null; // the fire alarm, while everybody's out: see evacuate()
     const rituals = new Map(); // seconds until each next does what they always do
     let feted = false; // whether this month's cake has been cut
 
@@ -1724,6 +1725,7 @@
     // Bad news slows people down, and a temper speeds them up.
     const GAIT = { upset: 0.8, irritated: 1.15 };
     function pace(who) {
+      if (drill) return PACE * (drill.phase === "back" ? 1.25 : 1.8);
       // On the way to tell somebody off, or tell on them: the more highly strung, the faster.
       const visit = who.plan.find((step) => step.confront)?.confront;
       if (visit?.climbed) return PACE * (visit.walked ? 2.15 : 1.7); // the boss, and then the boss in pursuit
@@ -1777,6 +1779,7 @@
 
     /** Whoever `who` would walk into at (x, y). People already touching may step apart. */
     function inTheWay(who, player, x, y) {
+      if (drill) return null; // thirty people and one door: everybody squeezes past
       const next = feet(x, y);
       const now = feet(who.x, who.y);
       const hits = (p) => {
@@ -1836,6 +1839,12 @@
         return false;
       }
       if (step.wait !== undefined) return (step.wait -= dt) <= 0;
+      if (step.muster) {
+        step.there ||= walkTo(who, step, step.muster, dt, null);
+        if (step.there) who.face = step.face;
+        return false; // until they're sent back in
+      }
+      if (step.resume) return (step.there ||= walkTo(who, step, step.resume, dt, null)) && resume(who);
       if (step.getUp) {
         if (who.talk) who.talk = who.talk.with.talk = null;
         if (playerOn(who, who.home.seat.aisle, player)) return false;
@@ -1862,7 +1871,7 @@
         else heldUp(who, hit, dt, player);
         if (!exitAt(rooms[who.room], who.x, who.y, who.face)) return false;
         Object.assign(who, arrival(rooms[step.exit], who.room), { room: step.exit });
-        onEntrance(who);
+        if (!drill) onEntrance(who);
         return true;
       }
       if (step.home) {
@@ -2136,7 +2145,110 @@
       most: MOST_WITH_COURIERS,
     });
 
+    // ---- everybody out
+
+    /** Where each of them stands on the grass: with their own department, more or less. */
+    const GATHER = { executive: [300, 122], lobby: [300, 122], cfo: [150, 122], coo: [130, 262], sales: [370, 142], hr: [350, 262] };
+    function places() {
+      const free = [];
+      for (let y = 110; y <= 290; y += 19)
+        for (let x = 34 + ((y / 19) % 2 ? 9 : 0); x <= 446; x += 19)
+          if (isFree(rooms.yard, x, y) && Math.abs(x - 240) > 26 && isFree(rooms.yard, x, y - 8)) free.push([x, y]);
+      return new Map(people.map((p) => {
+        const [cx, cy] = GATHER[p.home.room] ?? GATHER.lobby;
+        const near = ([x, y]) => Math.hypot(x - cx, y - cy);
+        const [spot] = free.sort((a, b) => near(a) - near(b)).splice(0, 1);
+        return [p, spot];
+      }));
+    }
+
+    /**
+     * The alarm goes. Everybody drops what they're doing, and goes on with it afterwards from
+     * where they left off: until then the rest of the office stands still. False if somebody
+     * is in the middle of something with the player.
+     */
+    function evacuate() {
+      if (drill || people.some((p) => p.withPlayer)) return false;
+      const marshal = people.find((p) => p.who.job.title === "Office Manager") ?? pick(people);
+      const spots = places();
+      drill = { phase: "out", clock: 0, marshal, spots, kept: new Map(), player: null, next: 0, called: 0 };
+      // Somebody always wants to finish an email first.
+      const late = [...people].filter((p) => p !== marshal).sort((a, b) => off(a, "conscientiousness") - off(b, "conscientiousness") + between(-0.6, 0.6)).slice(0, 2);
+      for (const p of people) {
+        const { room, x, y, face, seated, plan, talk, carry, bubble, fidget } = p;
+        drill.kept.set(p, { room, x, y, face, seated, plan, talk, carry, bubble, fidget });
+        const wait = p === marshal ? 0 : late.includes(p) ? between(13, 20) : between(0.3, 5) - off(p, "conscientiousness");
+        Object.assign(p, { talk: null, carry: p === marshal, bubble: false, fidget: null, plan: [] });
+        if (seated?.sofa) Object.assign(p, { seated: null, x: seated.sofa.at[0], y: seated.sofa.at[1] });
+        else if (seated) p.plan.push({ getUp: true });
+        p.plan.unshift({ wait });
+        const stop = p === marshal ? rooms.yard.uses.find((u) => u.kind === "muster").at : spots.get(p);
+        p.plan.push(...route(room, "yard"), { muster: stop, face: p === marshal ? "down" : faceTo({ x: stop[0], y: stop[1] }, { x: 290, y: 104 }) });
+      }
+      return true;
+    }
+
+    /** Back exactly where they were, doing what they were doing. */
+    function resume(who) {
+      Object.assign(who, drill.kept.get(who));
+      drill.kept.delete(who);
+      return false; // their old plan is theirs again, and its first step isn't finished
+    }
+
+    function sendBack() {
+      drill.phase = "back";
+      drill.clock = 0;
+      for (const p of people) {
+        const { room, seated, x, y } = drill.kept.get(p);
+        const to = seated?.sofa ? seated.sofa.at : seated ? p.home.seat.aisle : [x, y];
+        p.bubble = false;
+        p.plan = [{ wait: between(0, 9) }, ...route("yard", room), { resume: to }];
+      }
+    }
+
+    function runDrill(dt, player) {
+      drill.clock += dt;
+      for (const who of people) {
+        who.moving = false;
+        who.nod = Math.max(0, who.nod - dt);
+        if (who.mood && (who.mood.seconds -= dt) <= 0) who.mood = null;
+        if (drill.phase === "back" && !drill.kept.has(who)) continue;
+        if (who.plan.length && act(who, who.plan[0], dt, null)) who.plan.shift();
+        updateGaze(who, dt);
+      }
+      const out = (p) => Boolean(p.plan[0]?.muster && p.plan[0].there);
+      if (drill.phase !== "back" && player?.room === "yard") drill.player ??= drill.clock;
+      if (drill.phase === "back") {
+        // Whoever is still on the stairs, so to speak, when nobody can see them, is taken as read.
+        if (drill.clock > 45) for (const p of [...drill.kept.keys()]) if (p.room !== player?.room || drill.clock > 80) resume(p);
+        if (!drill.kept.size) drill = null;
+        return;
+      }
+      if (drill.clock > 55) for (const p of people) if (!out(p) && (p.room !== player?.room || drill.clock > 80)) {
+        const step = p.plan.at(-1);
+        Object.assign(p, { room: "yard", x: step.muster[0], y: step.muster[1], seated: null, plan: [step] });
+      }
+      // A little talk on the grass.
+      if ((drill.next -= dt) <= 0) {
+        drill.next = between(1.6, 3.2);
+        const here = people.filter(out);
+        for (const p of here) p.bubble = false;
+        for (let k = 0; k < here.length / 7; k++) {
+          const p = favour(here, talkative);
+          p.bubble = "talk";
+          const mate = here.find((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 26);
+          if (mate) lookAt(mate, p, 2);
+        }
+      }
+      if (drill.phase === "out" && people.every(out) && (drill.player !== null || drill.clock > 75)) {
+        drill.phase = "count";
+        drill.called = drill.clock;
+        notices.push({ kind: "drill", who: drill.marshal.who, seconds: drill.player, all: Math.round(drill.clock) });
+      } else if (drill.phase === "count" && drill.clock - drill.called > 14) sendBack();
+    }
+
     function update(dt, player) {
+      if (drill) return runDrill(dt, player);
       clock += dt;
       nextTrip -= dt;
       if (nextTrip <= 0) {
@@ -2219,6 +2331,10 @@
 
     /** A new month or quarter: fresh workloads, and desks to match. */
     function newRound() {
+      if (drill) {
+        for (const p of [...drill.kept.keys()]) resume(p);
+        drill = null;
+      }
       crew.newRound();
       desks.newPeriod();
       rituals.clear();
@@ -2255,7 +2371,8 @@
         return chat;
       },
        endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
-      meeting: () => meeting,
+      meeting: () => (drill ? null : meeting),
+      evacuate, drill: () => drill?.phase ?? null,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       /** Hear from run.js what the month brings. */
       follow: (source) => {

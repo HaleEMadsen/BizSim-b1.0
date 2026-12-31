@@ -30,6 +30,7 @@
     sales: { music: 0.5, bright: 1700, murmur: 0.034, keys: 0.8 },
     hr: { music: 0.5, bright: 1700, murmur: 0.022, keys: 1 },
     servers: { music: 0.12, bright: 600, murmur: 0.004, keys: 0 },
+    yard: { music: 0.12, bright: 900, murmur: 0.01, keys: 0 },
     storage: { music: 0.2, bright: 700, murmur: 0.004, keys: 0 },
   };
 
@@ -231,6 +232,24 @@
         band.hiss(at + 0.36, { freq: 240, q: 1, level: 0.11, length: 0.14, to });
         band.tone(at + 0.37, { freq: 125, bend: 78, level: 0.07, length: 0.13, to });
         band.hiss(at + 0.4, { freq: 1700, q: 4, level: 0.03, length: 0.03, to });
+      },
+      // A bell on the wall, for as long as it takes to be annoying.
+      alarm(at, to) {
+        for (let n = 0; n < 10; n++) {
+          band.tone(at + n * 0.11, { type: "square", freq: 940, level: 0.028, attack: 0.004, length: 0.09, to });
+          band.tone(at + n * 0.11, { freq: 2350, level: 0.02, attack: 0.002, length: 0.1, to });
+        }
+      },
+      // Everything that hums, stopping.
+      dark(at, to) {
+        band.tone(at, { type: "sawtooth", freq: 120, bend: 28, level: 0.05, attack: 0.01, length: 1.1, to });
+        band.hiss(at, { freq: 260, q: 1, level: 0.08, length: 0.2, to });
+      },
+      wings(at, to) {
+        for (let n = 0; n < 5; n++) band.hiss(at + n * 0.075, { freq: 900, q: 1.2, level: 0.05, attack: 0.02, length: 0.06, to });
+      },
+      bark(at, to) {
+        for (const t of [0, 0.22]) band.tone(at + t, { type: "sawtooth", freq: 420, bend: 190, level: 0.04, attack: 0.008, length: 0.1, to });
       },
       slide(at, to) {
         band.hiss(at, { freq: 180, q: 0.9, level: 0.1, attack: 0.08, length: 0.4, to });
