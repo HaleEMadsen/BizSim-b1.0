@@ -86,7 +86,7 @@
           const w = run.state.work[r.key]?.result?.written;
           return `${r.title} (${AREAS[r.area]}, quarter ${r.n}): ${Math.round(r.score)}${w?.better ? `. Could be better: ${w.better}` : ""}`;
         };
-        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, CEO of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.
+        const { text } = await claude([{ role: "user", content: `You are ${run.boss.name}, ${run.boss.job.title} of a small business software company. You are ${run.ceo.voice}. Your apprentice of ${data.months} months is ${data.parting ? "leaving by mutual consent, which wasn't mutual" : data.fired ? "being dismissed" : "finishing their five years"}. Write the final verdict on them: honest, specific, useful to a person who wants to learn business.
 
 THE RECORD (marks out of 100)
 Rank reached: ${data.title}. Overall: ${data.rank}. Average ${data.average} over ${data.done} pieces of work, ${data.skipped} never handed in.

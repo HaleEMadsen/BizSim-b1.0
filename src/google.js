@@ -40,6 +40,8 @@
   }
   const failure = (code, more = "") => Object.assign(new Error(TROUBLE[code] ?? `Google didn't manage it${more ? ` (${more})` : ""}. Try again in a moment.`), { code });
 
+  const tabName = (tab) => `'${tab.replace(/'/g, "''")}'`;
+
   /** `connect` resolves to the connector tools, or to null. */
   function createGoogle({ connect = () => globalThis.claude?.use("mcp") } = {}) {
     let tools;
@@ -95,6 +97,25 @@
         const rows = data?.sheets?.[0]?.data?.[0]?.rowData;
         if (!data?.sheets) throw failure("error");
         return (rows ?? []).map((row) => (row.values ?? []).map((c) => cellOf(c.formattedValue, c.userEnteredValue?.formulaValue)));
+      },
+      /** What was put in each cell of some tabs, not how it looks: { tab: [[{ text, shown }]] }. */
+      async readCells(id, tabs) {
+        const data = await call("Google Sheets", "get_spreadsheet", { spreadsheetId: id, includeGridData: true, ranges: tabs.map((tab) => `${tabName(tab)}!A1:Z120`), fields: ["sheets.properties.title", "sheets.data.rowData.values.userEnteredValue", "sheets.data.rowData.values.effectiveValue"] });
+        if (!data?.sheets) throw failure("error");
+        const plain = (v) => v?.numberValue ?? v?.stringValue ?? v?.boolValue ?? null;
+        return Object.fromEntries(data.sheets.map((sheet, n) => [sheet.properties?.title ?? tabs[n], (sheet.data?.[0]?.rowData ?? []).map((row) => (row.values ?? []).map((c) => ({ text: c.userEnteredValue?.formulaValue ?? plain(c.userEnteredValue), shown: plain(c.effectiveValue) })))]));
+      },
+      /** Put cells in a tab: `cells` is [{ row, col, text }], formulas and values both. */
+      async writeCells(id, tab, cells) {
+        const { typed, address } = formulaParts;
+        for (const [name, list, field, give] of [["update_formulas", cells.filter((c) => c.text.startsWith("=")), "formulas", (c) => c.text], ["update_values", cells.filter((c) => !c.text.startsWith("=")), "values", (c) => typed(c.text) ?? ""]]) {
+          if (!list.length) continue;
+          const [rows, cols] = [list.map((c) => c.row), list.map((c) => c.col)];
+          const [top, left] = [Math.min(...rows), Math.min(...cols)];
+          const block = Array.from({ length: Math.max(...rows) - top + 1 }, () => Array(Math.max(...cols) - left + 1).fill(null));
+          for (const c of list) block[c.row - top][c.col - left] = give(c);
+          await call("Google Sheets", name, { spreadsheetId: id, range: `${tabName(tab)}!${address(top, left)}:${address(Math.max(...rows), Math.max(...cols))}`, [field]: block });
+        }
       },
       async readDoc(id) {
         const data = await call("Google Drive", "read_file_content", { fileId: id });

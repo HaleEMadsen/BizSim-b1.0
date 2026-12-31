@@ -93,7 +93,7 @@
       const claude = ask();
       if (claude && rules.length) {
         try {
-          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, CEO of a small business software company. You are ${voice()}. Your apprentice wrote these rules for themselves:
+          const { text } = await claude([{ role: "user", content: `You are ${boss.name}, ${boss.job.title} of a small business software company. You are ${voice()}. Your apprentice wrote these rules for themselves:
 ${rules.map((r, n) => `${n + 1}. ${JSON.stringify(r.text)}`).join("\n")}
 
 WHAT THEY REALLY DID SINCE, from the record
@@ -141,7 +141,7 @@ Answer with one line of JSON and nothing else:
       state.checks.push(entry);
       career.state.trust = Math.max(0, Math.min(100, career.state.trust + entry.moved));
       if (entry.moved >= 1.5) career.moment(year * 4, "good", "You kept the rules you'd written for yourself. Hardly anybody does.");
-      if (entry.moved <= -1.5) career.moment(year * 4, "bad", "The CEO read you your own rules, and you hadn't kept them.");
+      if (entry.moved <= -1.5) career.moment(year * 4, "bad", "You were read your own rules, and you hadn't kept them.");
       return entry;
     }
 

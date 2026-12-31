@@ -9,6 +9,11 @@ you came, and in the version on claude.ai you can copy them to your own Google D
 them there, and hand the real file in. There are meetings, negotiations, surprises, reviews, perhaps a promotion, and a verdict that tells you
 which real company you were in. [How the five years work](docs/rounds.md) (spoilers).
 
+Or start as the CFO's apprentice instead: a Finance Associate with fewer jobs and harder ones. There are four large
+spreadsheets in the first year, built with your own formulas inside the game or in Google Sheets, a mentor who
+sees you twice a month, and a second go at anything that didn't come off. The first of its three stages is
+built, and your save waits there for the next. [How it works](docs/finance.md) (spoilers).
+
 It all happens in a walkable office. You can explore the
 lobby, executive office, conference room, break room and four departments. One of them
 has a server room, and hides a storage closet. Every new game hires a different 46 colleagues, with characters,
@@ -55,6 +60,10 @@ The note in the top right corner, or **M**, turns the sound off and on.
 | `src/files.js`, `src/google.js` | The Files app, and the way to and from the player's Google Drive |
 | `src/ceo.js`, `src/judge.js`, `src/career.js` | The CEO's temperament, marking, and trust and promotion |
 | `src/knowledge.js`, `src/meetings.js` | Who knows what about the company, and the meetings |
+| `src/finance.js`, `src/library/finance-work.js`, `src/library/finance-office.js`, `src/library/finance-ideas.js` | The finance career: what lands when, the one-on-ones, incidents and staff meetings, the briefs, and the ideas under them |
+| `src/finbooks.js` | The six large spreadsheet jobs: the workbook, how the CFO would build it, and how it's checked |
+| `src/formula.js`, `src/sheet.js`, `src/sheets.js` | The spreadsheet inside the game: working out formulas, the grid, and tying it to a real Google Sheet |
+| `src/financescenes.js` | The screens for one-on-ones and incidents, and the end of the first year |
 | `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
 | `src/mentoring.js`, `src/master.js` | Examples and hints that fade as they're earned, and an excellent answer beside the player's |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |

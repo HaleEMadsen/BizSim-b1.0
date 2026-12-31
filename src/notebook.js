@@ -6,7 +6,7 @@
   const WHERE = { executive: "the CEO's office", lobby: "the lobby", cfo: "Finance", coo: "Operations", sales: "Sales & Marketing", hr: "People & Legal", break: "the break room", conference: "the conference room", storage: "the storage closet", servers: "the server room" };
 
   /** `whereIs(p)` is the room somebody is in now, or null. `toDesk` walks the player back. */
-  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onWord, onCounsel, onCrisis, onReport, onClose }) {
+  function createNotebook({ strip, book, run: current, portrait, whereIs, toDesk, openWork, onHard, onChair, onWord, onCounsel, onCrisis, onOne, onReport, onClose }) {
     let run = null;
     let deciding = false;
     let page = "today";
@@ -27,7 +27,7 @@
       const todo = run.open().length;
       const urgent = run.state.surprise;
       const crisis = Boolean(run.crises.view());
-      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length + run.chairing.waiting().length;
+      const sit = run.hard.waiting().length + run.sidelined.waiting().length + run.trouble.called().length + run.chairing.waiting().length + (run.finance?.waiting().length ?? 0);
       const text = `${run.ledger.nameOf(run.state.month)}|${todo}|${sit}|${run.unread()}|${crisis}|${urgent ? (urgent.over ? "Late" : time(urgent.left)) : ""}`;
       if (text === shown) return;
       shown = text;
@@ -70,12 +70,13 @@
       for (const item of run.trouble.called()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.trouble.titleOf(item)), make("p", {}, "The lawyer wants to hear your side, this month. Bring what you've got in writing."), make("button", { type: "button", onclick: () => { close(); onCounsel(item); } }, "Go and see them")));
       for (const item of run.hard.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.hard.titleOf(item)), make("p", {}, item.role === "lead" ? "You're to do this one yourself, this month." : `Sit in with ${item.by === run.boss.id ? run.boss.first : run.person(item.by).first}, this month.`), make("button", { type: "button", onclick: () => { close(); onHard(item); } }, "I'm ready")));
       for (const item of run.chairing.waiting()) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.chairing.titleOf(item)), make("p", {}, "It's your meeting to run, this month."), make("button", { type: "button", onclick: () => { close(); onChair(item); } }, "Plan it and hold it")));
+      for (const item of run.finance?.waiting() ?? []) nodes.push(make("section", { className: "sitting" }, make("h3", {}, run.finance.titleOf(item)), make("p", {}, `${run.boss.first} has half an hour for you, this month.`), make("button", { type: "button", onclick: () => { close(); onOne(item); } }, "Go and sit down")));
       const open = run.open();
       nodes.push(make("h3", {}, "To do"));
       for (const item of run.sidelined.waiting()) nodes.push(make("ul", { className: "list" }, make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(`ease:${item.n}`); } }, make("b", {}, `A favour for ${item.cast.a.name}`), make("small", {}, item.due <= run.state.month ? "This month" : run.ledger.nameOf(item.due)), make("span", {}, `Might know what's behind it: ${run.sidelined.view(item).who.filter((p) => p.here && !p.told).map((p) => p.name).join(", ") || "nobody else"}`)))));
       if (!open.length) nodes.push(make("p", {}, "Nothing. Call it a month from the calendar on your computer, or have a wander."));
       nodes.push(make("ul", { className: "list" }, open.map((w) => {
-        const views = Object.keys(run.task(w.key).views ?? {}).map((dept) => run.headOf(dept).name);
+        const views = Object.keys(run.task(w.key).views ?? {}).filter((dept) => run.headOf(dept) !== run.boss).map((dept) => run.headOf(dept).name);
         const knows = w.kind === "parley" && !w.talks.sit ? run.task(w.key).asks.map((title) => run.holder(title)?.name).filter((name) => name && name !== w.talks.who.name) : [];
         return make("li", {}, make("button", { type: "button", onclick: () => { close(); openWork(w.key); } }, make("b", {}, w.title), make("small", {}, w.due <= run.state.month ? "This month" : run.ledger.nameOf(w.due)), views.length ? make("span", {}, `Has a view: ${views.join(", ")}`) : knows.length ? make("span", {}, `Might know something: ${knows.join(", ")}`) : null, run.task(w.key).clues ? make("span", {}, `${run.task(w.key).dispute ? "Knows how it's counted" : "Worth asking"}: ${run.task(w.key).clues.map(([title]) => run.knower(title)).filter(Boolean).map((p) => p.name).join(", ")}`) : null));
       })));

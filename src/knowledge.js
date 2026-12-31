@@ -5,7 +5,8 @@
   const KEPT = 9; // months before ordinary news is forgotten
   const deptOf = (p) => (p.job.dept === "lobby" ? "hr" : p.job.dept);
 
-  function createKnowledge({ crew, dice, saved = null }) {
+  /** `spare` is somebody the dramas leave alone, besides the CEO: whoever the player works for. */
+  function createKnowledge({ crew, dice, saved = null, spare = null }) {
     const state = saved ?? { facts: [], next: 1, plots: [], used: [] };
     const { people } = crew;
     const head = (dept) => people.find((p) => p.job.rank === 3 && p.job.dept === dept);
@@ -99,7 +100,7 @@
       const busy = new Set(state.plots.filter((p) => !p.over).flatMap((p) => Object.values(p.cast)));
       for (const intrigue of dice.shuffle(fresh).slice(0, 4)) {
         const cast = intrigue.cast(crew, dice);
-        if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4) || busy.has(cast.a.id)) continue;
+        if (!cast || Object.values(cast).some((p) => !p || p.job.rank === 4 || p === spare) || busy.has(cast.a.id)) continue;
         state.used.push(intrigue.id);
         state.plots.push({ id: intrigue.id, stage: 0, due: m, over: false, cast: Object.fromEntries(Object.entries(cast).map(([role, p]) => [role, p.id])) });
         return;
