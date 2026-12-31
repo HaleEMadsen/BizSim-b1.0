@@ -2172,7 +2172,6 @@ legend {
     margin: 0 10px;
     max-height: 26vh;
   }
-  }
 }
 /* ---- a crisis: the file with everything in it */
 #warroom {
@@ -2495,6 +2494,7 @@ legend {
 }
 .fixes li + li {
   margin-top: 6px;
+}
 
 /* ---- saved games: over the title screen as well as the office */
 #saves {
