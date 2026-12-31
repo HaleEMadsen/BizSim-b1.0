@@ -36,7 +36,7 @@ claude.ai; a downloaded copy only makes small talk, and marks your writing by ru
 Press **Enter** at your own desk to use the computer, and **J** for your notebook. Press **O** to
 ask the Oracle how you came across, or how you went about a piece of work. The game
 saves itself. Press **K** to save a moment you can come back to, switch between careers, or
-download a backup of them all. You can resign there too, and go straight to the end. Run or hang about, and people notice.
+download a backup of them all. Click a save, there or on the title screen, and you're in it. You can resign there too, and go straight to the end. Run or hang about, and people notice.
 **H** lists the keys, **P** pauses, **F** takes you to a room you've already been in, and **X**
 closes whatever's open. The note in the top right corner, or **M**, turns the sound off and on.
 

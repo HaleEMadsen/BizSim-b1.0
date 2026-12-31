@@ -41,6 +41,8 @@
       version: 1, seed, history: ledger.history, month: 0, phase: "work", work: {}, order: [], used: [], asked: [], mail: [], nextMail: 1,
       terms: [], surprise: null, surprises: [], usedSurprises: [], twists: {}, left: [], tips: {}, knowledge: null, career: null, meetings: [], prefs: {}, wishes: [], played: 0,
     };
+    state.firm ??= firmName(seed); // games from before it had a name get one too
+    books.firm = state.firm;
     if (money) state.track = "cfo";
     const live = createDice(Math.random); // for what needn't be repeatable
     // Whoever has come since the start is remembered as they were, not rolled again.
@@ -436,7 +438,7 @@ ${l.first} ${l.last}` });
         from: boss.id, subject: "Your first day", kind: "note",
         text: `${{ mentor: "Welcome. I'm glad you're here.", coach: "You made it! Good.", professor: "Welcome. You'll find that most of what matters here isn't written down.", operator: "You're here. Good.", showman: "Here you are at last! I've told everyone about you. Some of it's true.", hawk: "You're on time. Keep it up." }[ceo.style]}\n\nHere's how it works. I send you things I'm really thinking about. You tell me what you'd do, and why. I'll decide what the company does, so you can't break anything but your own reputation. I read everything.\n\nThere's a computer on your desk with the books, the news and the people in it. There's an assistant on it called Quill, who's good at explaining things and has a low opinion of most of them. It knows our org chart and little else about us. For that, get up and ask. The people out there know things that the numbers don't.\n\nEvery third month we all sit down together. Each year the board comes too.\n\nWork at your own pace. Now and then I'll need something quickly, and you'll know, because I'll say so. If you can't manage something, tell me. I mind silence more than I mind a no.\n\n${boss.first}`,
       });
-      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", light: true, text: `Welcome. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
+      post({ from: headOf("hr").id, subject: "Some things nobody tells you", kind: "note", light: true, text: `Welcome to ${state.firm}. A few practical things.\n\nKnock before you talk to someone who's busy. Say hello to people when it's not because you want something. If you're told something in confidence, it's in confidence.\n\nBeing wrong won't get you fired here. Not working will, and so will treating people badly. That's all of the handbook that matters.\n\n${headOf("hr").first}` });
     }
 
     const OPENERS = { finance: "cfo", law: "hr", people: "hr", market: "sales", operations: "coo" };
@@ -462,7 +464,7 @@ ${l.first} ${l.last}` });
 
     const situation = () => {
       const c = ledger.facts(state.month);
-      return `It is ${c.date}. Revenue last quarter was ${dollars(c.rev)}, ${percent(Math.abs(c.yoy))} ${c.yoy >= 0 ? "above" : "below"} a year earlier. The net result was ${dollars(c.net)}. There is ${dollars(c.cash)} in the bank and ${c.heads} people work here. Your apprentice (${career.title()}) has been here ${state.month} ${state.month === 1 ? "month" : "months"}.`;
+      return `The company is called ${state.firm}. It is ${c.date}. Revenue last quarter was ${dollars(c.rev)}, ${percent(Math.abs(c.yoy))} ${c.yoy >= 0 ? "above" : "below"} a year earlier. The net result was ${dollars(c.net)}. There is ${dollars(c.cash)} in the bank and ${c.heads} people work here. Your apprentice (${career.title()}) has been here ${state.month} ${state.month === 1 ? "month" : "months"}.`;
     };
 
     /** Hand something in. Resolves to its result, which stays in the record. */

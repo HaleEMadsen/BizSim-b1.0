@@ -386,7 +386,11 @@ player which stories were which.
 | Base case | `plodder` | Box, February 2016 to January 2021 |
 | Bear case | `cautionary-tale` | LivePerson, 2019 to 2023 |
 
+In the game the company has an invented name, such as Marlbourne Software. `firmName` in `src/company.js` draws it
+from the game's seed and from nothing else, so it's no clue to the history. The last page says which real company it was.
+
 ## Saving
 
 By itself, after everything that matters. On claude.ai it's kept in the player's private part of the
-page's database and follows them between computers. Elsewhere it's in the browser. One game at a time.
+page's database and follows them between computers. Elsewhere it's in the browser. Going back to a saved moment asks nothing and
+keeps a copy of where that career was, up to the last three.

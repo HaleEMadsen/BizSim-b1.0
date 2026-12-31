@@ -41,7 +41,7 @@
       const work = run.open().filter((w) => w.given === change.month);
       const [row, done] = pressed(change.month === 1 ? "Get to work" : "Start the month");
       show("card", make("article", {},
-        make("p", { className: "over" }, quarterName(change.quarter)), make("h2", {}, change.name),
+        make("p", { className: "over" }, `${run.state.firm} · ${quarterName(change.quarter)}`), make("h2", {}, change.name),
         change.news.length ? make("section", {}, make("h3", {}, "In the papers"), change.news.map((e) => make("p", {}, make("b", {}, `${e.title}. `), e.text))) : null,
         change.departures.length || change.joined ? make("section", {}, make("h3", {}, "In the office"), change.departures.map((d) => make("p", {}, `${d.name} (${d.title}) has left. ${d.successor} has the desk now.`)), change.joined ? make("p", {}, `${run.analyst.me().name} starts today, as your analyst.`) : null) : null,
         make("section", {}, make("h3", {}, "On your desk"), work.length || change.hard?.length ? make("ul", {}, work.map((w) => make("li", {}, w.title)), (change.hard ?? []).map((title) => make("li", {}, title.endsWith("to run") || title.startsWith("One-on-one") ? title : `${title}, in person`))) : make("p", {}, "Nothing new. Finish what you've got.")), row));
@@ -312,7 +312,7 @@
         d.flaw ? make("section", {}, make("h2", {}, `What nobody said about ${run.boss.first}`), make("p", {}, make("b", {}, `${d.flaw.name}. `), d.flaw.what), make("p", {}, d.flaw.ending)) : null,
         motives(run),
         make("section", {}, make("h2", {}, "What they say about you"), make("div", { className: "voices" }, d.voices.map((v) => make("blockquote", {}, faceBadge(run, portrait, v.id), make("p", {}, v.say))))),
-        make("section", { className: "reveal" }, make("p", { className: "over" }, "Where you really were"), make("h1", {}, epilogue.name), make("p", { className: "lead" }, `${epilogue.outcome} ${epilogue.years}.`), make("p", {}, epilogue.text),
+        make("section", { className: "reveal" }, make("p", { className: "over" }, `${run.state.firm} was really`), make("h1", {}, epilogue.name), make("p", { className: "lead" }, `${epilogue.outcome} ${epilogue.years}.`), make("p", {}, epilogue.text),
           make("h3", {}, "Why"), make("ul", {}, epilogue.why.map((x) => make("li", {}, x))), make("h3", {}, "How much was luck"), make("p", {}, epilogue.luck),
           quarters.length > 1 ? make("div", { className: "charts" }, dataChart(quarters.map((q) => [label(q.n), q.revenue]), { title: "Revenue each quarter", kind: "bar", format: moneyShort }), dataChart(quarters.map((q) => [label(q.n), q.net]), { title: "Net result", kind: "bar", format: moneyShort })) : null,
           stories.length ? make("details", {}, make("summary", {}, "The big decisions, and which of them were real"), stories.map((w) => { const s = run.stories[w.id]; return make("div", { className: "part" }, make("b", {}, `${quarterName(w.id + 1)}: ${w.title}`), make("p", {}, `${LABEL[s.basis] ?? ""}${s.later ? ` ${s.later[1]}` : ""}`)); })) : null,

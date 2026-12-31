@@ -557,8 +557,15 @@ main:has(#page.wide:not([hidden])) #hud {
 #start .option[aria-disabled]:focus-visible {
   border-color: #cdb78e;
 }
-#start .options:has(:nth-child(4)) .option {
-  flex-basis: 195px;
+/* On a line of its own, in the middle: the margins use up the rest of it. */
+#start .option.alone {
+  margin-inline: max(0px, calc(50% - 115px));
+}
+#start .games {
+  display: grid;
+  flex: 0 0 100%;
+  gap: 10px;
+  justify-items: center;
 }
 #start .back {
   position: fixed;
@@ -2679,6 +2686,21 @@ legend {
 .saves b {
   font-weight: 400;
   font-size: 24px;
+}
+#saves .saves .load {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 2px;
+  padding: 4px 8px 6px;
+  border: 2px solid transparent;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+#saves .saves .load:hover,
+#saves .saves .load:focus-visible {
+  border-color: #38543c;
+  background: #e6d6b0;
 }
 .saves .row {
   gap: 6px 16px;

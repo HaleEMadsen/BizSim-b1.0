@@ -108,12 +108,14 @@ for (const [where, connect] of [["on claude.ai", online], ["in the browser", off
   const before = store.all().find(({ name }) => name === "Before you went back");
   await store.open(before.id);
   assert.equal((await store.read(store.latest().id)).run.month, 8);
-  assert.equal((await store.read(before.id)).run.month, 4, "and back again");
+  assert.equal((await store.read(before.id)).run.month, 8, "a copy isn't written over by going back to it");
+  const copies = store.all().filter(({ name }) => name === "Before you went back");
+  assert.deepEqual(await Promise.all(copies.map(async ({ id }) => (await store.read(id)).run.month)).then((months) => months.sort()), [4, 8], "and nothing is lost");
   // The verdict clears the career, but not what was saved of it.
   await store.keep("game", null);
   store = await visit();
   assert.equal(store.latest(), null);
-  assert.equal(store.all().length, 2);
+  assert.equal(store.all().length, 3);
   await store.open(point);
   assert.equal((await store.read(store.latest().id)).run.month, 3);
 });
