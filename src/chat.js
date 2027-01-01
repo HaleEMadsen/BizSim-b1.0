@@ -4,6 +4,7 @@
 {
   // Failures that won't go away by trying again.
   const NO_USE = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
+  const TOLD = "bizsim-own-dictation";
   const NOTICES = {
     absent: "Small talk only: real conversation needs the version on claude.ai.",
     not_granted: "Small talk only, until you let the game use Claude.",
@@ -13,13 +14,14 @@
   /**
    * `player()` is where the player is. `onEnd` is called when a conversation is over. `launch` starts a talk: see talk.js. `topics(who)` is what they could be asked about, and `onTold`
    * hears it when they have been. `journal()` keeps what passed, for the Oracle, and `setting(p)` says
-   * where they are and what they were doing. `staff()` is everyone in the office, who change with each game. */
-  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, onSaid = () => {}, journal = () => null, setting = () => ({}), tells = null, onOver = () => {} }) {
+   * where they are and what they were doing. `speech` is the microphone and the voices: talk to them and they talk back,
+   * type and they're quiet. `staff()` is everyone in the office, who change with each game. */
+  function createChat({ staff, player, launch, onEnd, topics = () => [], onTold = () => {}, onSaid = () => {}, journal = () => null, setting = () => ({}), tells = null, onOver = () => {}, speech = SILENCE }) {
     const bubble = document.getElementById("chat");
     const words = bubble.querySelector(".words");
     const seen = bubble.querySelector(".tell"); // what they do, before what they say
     const form = bubble.querySelector("form");
-    const box = bubble.querySelector("input");
+    const box = bubble.querySelector("textarea");
     const name = bubble.querySelector(".who");
     const notice = bubble.querySelector(".notice");
     const subjects = bubble.querySelector(".subjects");
@@ -28,8 +30,14 @@
     let closing = 0; // seconds until the bubble goes, once the last word is said
     let waiting = false;
     let noticed = new Set();
+    let spoke = false; // whether what's in the box was said aloud
+    let aloud = false; // whether they answer aloud: as you last spoke, so they do
+    let voicing = 0; // lines being said
 
-    globalThis.claude?.use("sample").then((sample) => (ask = sample), () => {});
+    const mic = micFor(box, { speech, send: () => say(box.value.trim()), hint: "Four silent seconds send it.", onEnd: (it) => (spoke ||= Boolean(it.text)) });
+    form.prepend(mic.node);
+
+    globalThis.claude?.use("sample").then((sample) => (ask = speech.forgive(sample)), () => {});
 
     /** What they do, before or after the words. `beat` is how long to let it stand alone. */
     function reveal(tell) {
@@ -42,6 +50,14 @@
 
     /** Say `line` for them. With no `patience` left that is the last of it. */
     function show(line, over) {
+      mic.talk.disabled = false;
+      if (aloud && speech.willSpeak()) {
+        voicing++;
+        speech.say(talk.person.who, line).then(({ trouble }) => {
+          voicing--;
+          if (trouble) tellThem(trouble);
+        });
+      }
       words.textContent = line;
       words.classList.remove("thinking");
       form.hidden = over;
@@ -82,11 +98,27 @@
         setTimeout(() => (talk === now || !talk) && words.classList.remove("held"), 800);
       } else words.classList.remove("held");
       box.value = "";
+      spoke = false;
       if (talk.live) box.focus();
+      if (talk.live && speech.deaf()) suggest();
       if (hearing) summon();
     }
 
+    /** Where the game has no microphone the computer may have one. Said once, and never again. */
+    function suggest() {
+      try {
+        if (localStorage.getItem(TOLD)) return;
+        localStorage.setItem(TOLD, "yes");
+      } catch {
+        if (noticed.has(TOLD)) return;
+      }
+      noticed.add(TOLD);
+      tellThem(`To say it aloud here, use ${speechParts.otherWay()}.`);
+    }
+
     function ponder() {
+      if (document.activeElement === mic.talk) box.focus(); // or the game would take the next key for itself
+      mic.talk.disabled = true;
       waiting = true;
       words.classList.remove("held");
       subjects.hidden = true;
@@ -114,6 +146,8 @@
       else if (hearing) journal()?.end({ let_off: "The CEO let you off.", warning: "The CEO gave you a formal warning.", fired: "The CEO fired you." }[verdict] ?? "You walked out before the CEO had finished.");
       else journal()?.end(cut ?? (over ? "They ended it." : waiting ? "You left before they had answered." : "You ended it."));
       talk = null;
+      speech.cancel();
+      if (voicing) speech.quiet();
       waiting = false;
       closing = 0;
       bubble.hidden = true;
@@ -132,6 +166,7 @@
     function cutOff(line, why = "They broke it off.") {
       if (!talk) return;
       talk.cut = why;
+      speech.cancel();
       waiting = false;
       journal()?.heard(line, talk.person.mood?.kind);
       show(line, true);
@@ -142,18 +177,28 @@
       const text = NOTICES[code];
       if (!text || noticed.has(code)) return;
       noticed.add(code);
+      tellThem(text);
+    }
+    function tellThem(text) {
       notice.textContent = text;
       notice.hidden = false;
     }
 
-    form.addEventListener("submit", (e) => {
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
       e.preventDefault();
-      say(box.value.trim());
+      if (box.readOnly) speech.finish();
+      else say(box.value.trim());
     });
+    form.addEventListener("submit", (e) => e.preventDefault());
     async function say(text, topic = null) {
       if (!text || waiting || !talk?.live) return;
       if (topic) talk.asked.add(topic.key);
       const now = talk;
+      if (!topic) aloud = spoke;
+      spoke = false;
+      speech.cancel();
+      speech.quiet();
       box.value = "";
       notice.hidden = true;
       journal()?.said(text);
@@ -184,7 +229,7 @@
       warn(NO_USE.includes(failed) ? "not_granted" : failed);
       show(line, over);
       if (over) document.getElementById("game").focus();
-      else if (topic) box.focus();
+      else if (topic || aloud) box.focus();
     }
     // The game's own keys don't work while typing, and Escape always gets you out.
     bubble.addEventListener("keydown", (e) => {
@@ -197,7 +242,7 @@
     /** Each frame: over the head at (x, y) on the screen, and never off the edge of it. */
     function update(dt, [x, y]) {
       if (!talk) return;
-      if (closing && (closing -= dt) <= 0) {
+      if (closing && !voicing && (closing -= dt) <= 0) {
         end();
         return;
       }

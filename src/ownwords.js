@@ -84,8 +84,9 @@ Reply with one line of JSON and nothing else:
   /**
    * A place to write. `about` is what it's about, so that the words are still there if the page
    * is left and opened again. `send(text)` does the work, and `then` shows what came of it.
+   * With `aloud` it's something you'd say, so there's a microphone: `wordsBox.mic(box, options)`, which game.js gives.
    */
-  function wordsBox({ about, label, placeholder, send, then, button = "Send", busy = "It's being read", most = 900, rows = 4 }) {
+  function wordsBox({ about, label, placeholder, send, then, button = "Send", busy = "It's being read", most = 900, rows = 4, aloud = false }) {
     const status = make("p", { className: "alert", hidden: true, role: "status" });
     const field = make("textarea", { rows, maxLength: most, placeholder, "aria-label": label, value: drafts.get(about) ?? "", oninput: () => drafts.set(about, field.value) });
     const go = make("button", { type: "submit" }, button);
@@ -111,7 +112,7 @@ Reply with one line of JSON and nothing else:
       const job = Promise.resolve(send(text)).finally(() => sending.delete(about));
       sending.set(about, job);
       wait(job);
-    } }, field, status, make("div", { className: "row" }, go));
+    } }, aloud && wordsBox.mic?.(field, { send: () => form.requestSubmit() }).node, field, status, make("div", { className: "row" }, go));
     if (sending.has(about)) wait(sending.get(about));
     return form;
   }

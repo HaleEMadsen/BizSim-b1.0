@@ -164,7 +164,13 @@ main:has(#page.wide:not([hidden])) #hud {
 #chat form {
   margin: 6px 0 0;
 }
-#chat input {
+#chat textarea {
+  display: block;
+  field-sizing: content;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: 7em;
+  resize: none;
   width: 100%;
   padding: 3px 0 1px;
   border: 0;
@@ -174,7 +180,7 @@ main:has(#page.wide:not([hidden])) #hud {
   color: #2e1d17;
   font: inherit;
 }
-#chat input::placeholder {
+#chat textarea::placeholder {
   color: #8c6424;
   opacity: 0.8;
 }
@@ -3822,4 +3828,36 @@ form.own .row {
 }
 #oracle .anything blockquote {
   margin: 8px 0;
+}
+
+/* ---- the microphone, in a passing chat and beside a box for what you'd say */
+#chat .mic {
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+#chat .mic button {
+  min-height: 0;
+  padding: 2px 8px;
+  border: 2px solid #2e1d17;
+  background: #e2cf9f;
+  color: #2e1d17;
+  font: inherit;
+  font-size: 18px;
+}
+#chat .mic button:disabled {
+  opacity: 0.5;
+}
+#chat .mic .plain {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+}
+#chat .mic .hint {
+  color: #6b422d;
+  font-size: 16px;
+}
+#chat .talk.on,
+.own .talk.on {
+  background: #84412c;
+  color: #f3e9cd;
 }

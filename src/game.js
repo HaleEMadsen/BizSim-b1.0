@@ -292,7 +292,9 @@
   });
 
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
+  wordsBox.mic = (box, options) => micFor(box, { speech, ...options });
   const chat = createChat({
+    speech,
     tells,
     onOver: (who, log) => run.wrote(who, log),
     staff: () => staff,
