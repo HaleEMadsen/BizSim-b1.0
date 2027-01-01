@@ -36,6 +36,7 @@
       const chosen = begun ? { people: item.people.map(({ id }) => id) } : await prepare(run, item);
       if (!chosen) return hide();
       effect("door");
+      effect("gather");
       const { line, ponder, ask } = stage(run, run.chairing.titleOf(item), chosen.people);
       const board = make("div", { className: "agenda", "aria-label": "The agenda" });
       root.querySelector(".wall").append(board);

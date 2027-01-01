@@ -29,9 +29,9 @@
     coo: { music: 0.5, bright: 1700, murmur: 0.022 },
     sales: { music: 0.5, bright: 1700, murmur: 0.034 },
     hr: { music: 0.5, bright: 1700, murmur: 0.022 },
-    servers: { music: 0.12, bright: 600, murmur: 0.004 },
-    yard: { music: 0.12, bright: 900, murmur: 0.01 },
-    storage: { music: 0.2, bright: 700, murmur: 0.004 },
+    servers: { music: 0.24, bright: 1500, murmur: 0.004 },
+    yard: { music: 0.2, bright: 1500, murmur: 0.01 },
+    storage: { music: 0.28, bright: 1800, murmur: 0.004 },
   };
 
   /** The band, able to play into any audio context. */
@@ -82,7 +82,9 @@
 
     let tune = 3; // where the tune is in SCALE; it moves by small steps
 
-    function bar(at, number) {
+    /** One bar of the song, as it's played in `room`: see motifs.js. */
+    function bar(at, number, room = null) {
+      const { hats = 1, kick = 1, tune: singing = 1, gain: own = 1, play } = globalThis.MOTIFS?.[room] ?? {};
       const [root, chord] = SONG[number % SONG.length];
       const next = SONG[(number + 1) % SONG.length][0];
       const swing = (eighth) => at + Math.floor(eighth / 2) * BEAT + (eighth % 2 ? BEAT * 0.64 : 0);
@@ -99,11 +101,13 @@
 
       for (let e = 0; e < 8; e++)
         if (e % 2 === 0 || random() < 0.6)
-          hiss(swing(e), { freq: 5200, level: e % 4 === 2 ? 0.02 : 0.011, attack: 0.02, length: 0.16 });
-      tone(at, { freq: 95, bend: 48, level: 0.12, length: 0.16 });
+          if (hats) hiss(swing(e), { freq: 5200, level: (e % 4 === 2 ? 0.02 : 0.011) * hats, attack: 0.02, length: 0.16 });
+      if (kick) tone(at, { freq: 95, bend: 48, level: 0.12 * kick, length: 0.16 });
+      const louder = (voice) => (when, sound) => voice(when, { ...sound, level: sound.level * own });
+      play?.(at, chord, number, { tone: louder(tone), hiss: louder(hiss) });
 
       // The tune comes and goes: two bars on, two bars mostly resting.
-      const talkative = number % 4 < 2 ? 0.5 : 0.12;
+      const talkative = (number % 4 < 2 ? 0.5 : 0.12) * singing;
       for (let e = 0; e < 8; e++) {
         if (random() >= talkative) continue;
         tune = Math.max(0, Math.min(SCALE.length - 1, tune + Math.round(random() * 4 - 2)));
@@ -121,6 +125,7 @@
     let muted = false;
     let hushed = false; // while somebody is speaking to the player's face
     let settled = false; // at their own desk, where other people's talk doesn't reach them
+    let strained = false; // in a room where something is at stake: see strain()
     let titled = false; // on the title screen, which has music of its own: see theme.js
     let theme, curtain; // that music, and what it's faded in and out with
     let room = "executive";
@@ -192,7 +197,7 @@
       }
       if (titled) return;
       while (nextBar < now + 0.6) {
-        band.bar(nextBar, barNumber++);
+        band.bar(nextBar, barNumber++, strained ? null : room);
         nextBar += BAR;
       }
       while (nextSmall < now + 0.2) nextSmall = smallSounds(Math.max(nextSmall, now));
@@ -253,9 +258,19 @@
       local = ctx.createGain();
       local.connect(master);
       talkers = [];
-      music.gain.setTargetAtTime(titled ? 0 : level * 1.9, now, 0.4);
-      tone.frequency.setTargetAtTime(bright, now, 0.4);
+      music.gain.setTargetAtTime(titled ? 0 : level * 1.9 * (strained ? 0.4 : 1), now, 0.4);
+      tone.frequency.setTargetAtTime(strained ? Math.min(bright, 800) : bright, now, 0.4);
       murmur.gain.setTargetAtTime(settled || titled ? 0 : voices, now, 0.4);
+    }
+
+    /** The trio sinks to something heard through a wall while a meeting or bad news lasts. */
+    function strain(on) {
+      if (strained === on) return;
+      strained = on;
+      if (!ctx || titled) return;
+      const { music: level, bright } = ROOMS[room];
+      music.gain.setTargetAtTime(level * 1.9 * (on ? 0.4 : 1), ctx.currentTime, 1);
+      tone.frequency.setTargetAtTime(on ? Math.min(bright, 800) : bright, ctx.currentTime, 1);
     }
 
     /** The player is at their own desk, or has got up from it. */
@@ -303,6 +318,45 @@
           band.tone(at + n * 0.11, { type: "square", freq: 940, level: 0.028, attack: 0.004, length: 0.09, to });
           band.tone(at + n * 0.11, { freq: 2350, level: 0.02, attack: 0.002, length: 0.1, to });
         }
+      },
+      // Moments with something at stake. All low, short and soft-edged, and in the D minor of the
+      // title music, so that they belong to the same story.
+      // People taking their places round a table: a drum under the floor, and an open fifth.
+      gather(at, to) {
+        band.tone(at + 0.4, { freq: 84, bend: 50, level: 0.15, attack: 0.012, length: 1.1, to });
+        for (const [freq, level] of [[146.8, 0.05], [147.5, 0.035], [220, 0.035], [293.7, 0.012]]) band.tone(at + 0.4, { type: "triangle", freq, level, attack: 0.9, length: 3, to });
+        band.tone(at + 1.6, { freq: 84, bend: 50, level: 0.08, attack: 0.012, length: 1.1, to });
+      },
+      // Bad news: two notes that fall by a half step, over a chord that doesn't settle.
+      dread(at, to) {
+        band.tone(at, { freq: 76, bend: 42, level: 0.2, attack: 0.01, length: 1.5, to });
+        for (const [wait, freq, length] of [[0.1, 233.1, 0.9], [0.75, 220, 2.1]]) {
+          band.tone(at + wait, { type: "triangle", freq, level: 0.06, attack: 0.07, length, to });
+          band.tone(at + wait, { type: "triangle", freq: freq / 2, level: 0.05, attack: 0.07, length, to });
+        }
+        for (const freq of [155.6, 156.4]) band.tone(at + 0.75, { type: "triangle", freq, level: 0.028, attack: 0.5, length: 2.3, to });
+      },
+      // Every face at the table turns to the player: a heart, twice.
+      heart(at, to) {
+        for (const beat of [0, 0.95]) {
+          band.tone(at + beat, { freq: 78, bend: 48, level: 0.2, attack: 0.012, length: 0.24, to });
+          for (const [wait, level] of [[0, 0.07], [0.24, 0.045]]) band.tone(at + beat + wait, { freq: 165, bend: 105, level, attack: 0.012, length: 0.16, to }); // for small speakers
+          band.tone(at + beat + 0.24, { freq: 68, bend: 44, level: 0.13, attack: 0.012, length: 0.26, to });
+        }
+      },
+      // Something is wanted at once: three steps up, and no answer to them.
+      hurry(at, to) {
+        [293.7, 349.2, 415.3].forEach((freq, n) => band.tone(at + n * 0.15, { type: "triangle", freq, level: 0.05, attack: 0.012, length: n < 2 ? 0.25 : 1.1, to }));
+        band.tone(at + 0.3, { freq: 84, bend: 50, level: 0.14, attack: 0.012, length: 0.9, to });
+      },
+      // A minute left.
+      clock(at, to) {
+        for (let n = 0; n < 6; n++) band.hiss(at + n * 0.5, { freq: n % 2 ? 1500 : 2100, q: 6, level: 0.16, attack: 0.002, length: 0.04, to });
+        band.tone(at, { type: "triangle", freq: 110, level: 0.05, attack: 1.4, length: 3.2, to });
+      },
+      // And none.
+      gone(at, to) {
+        for (const [wait, freq] of [[0, 174.6], [0.3, 146.8], [0.6, 110]]) band.tone(at + wait, { type: "triangle", freq, level: 0.06, attack: 0.02, length: wait < 0.6 ? 0.5 : 1.5, to });
       },
       // Everything that hums, stopping.
       dark(at, to) {
@@ -478,7 +532,7 @@
     // How loud each is beside the rest. What tells you something is plain to hear, what you do a
     // hundred times a day hardly is, and nothing of anybody else's is louder than your own.
     const MIX = {
-      file: 0.55, step: 0.65, paper: 0.8, door: 0.8, open: 1.5, shut: 0.8, typing: 3.4, phone: 1.7, ticker: 2, globe: 2.6, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
+      gather: 0.5, dread: 0.55, heart: 0.55, hurry: 0.5, clock: 0.8, file: 0.55, step: 0.65, paper: 0.8, door: 0.8, open: 1.5, shut: 0.8, typing: 3.4, phone: 1.7, ticker: 2, globe: 2.6, slide: 0.8, seat: 0.7, stool: 0.65, bump: 0.75, cabinet: 0.75, fridge: 0.75, sink: 0.7, microwave: 0.6, coffee: 0.8,
       print: 0.75, jam: 0.9, gas: 0.8, sneeze: 0.9, hello: 0.9, sent: 0.85, mail: 1.15, month: 0.95, quarter: 1, promotion: 1.1, gong: 0.9,
     };
     let trims = null; // the gain for each, made when it's first needed
@@ -569,7 +623,7 @@
       ctx.resume()?.then(() => Date.now() - asked < 400 && effect(name));
     }
 
-    return { start, enter, overture, press, settle, effect, chatter, toggle, hush, isMuted: () => muted };
+    return { start, enter, overture, press, strain, settle, effect, chatter, toggle, hush, isMuted: () => muted };
   }
 
   Object.assign(globalThis, { createSound, createBand, SONG_BAR: BAR });
