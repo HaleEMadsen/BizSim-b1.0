@@ -81,7 +81,7 @@
     idea: "People who leave are a leak that compounds, and they've mostly decided long before they say so.",
     hint: "Don't look only at who has gone. What did they stop doing first, and who's doing that now?",
     clep: [K, "Target marketing: consumer behaviour"], read: "OpenStax Principles of Marketing: look for customer relationships and retention",
-    works: "cust-loss quiet-customers leaving-or-growing ~signed-or-kept ~two-year-discount ~buy-rival winner:17 !big-cust-call" });
+    works: "cust-loss quiet-customers leaving-or-growing ~signed-or-kept ~two-year-discount ~buy-rival winner:17 !big-cust-call case-leavers" });
 
   add("sunk", { name: "What's spent is spent", by: "ceo",
     idea: "Money already gone can't be saved by sending more after it. Only what happens next counts.",
@@ -93,13 +93,13 @@
     idea: "The cost of a thing is the best other thing you could have done with the same money, people or morning.",
     hint: "It's probably a good idea. Good compared with what? Name the thing we wouldn't be doing.",
     clep: [E, "Basic economic concepts: scarcity and opportunity cost"], read: "OpenStax Principles of Microeconomics: look for opportunity cost",
-    works: "roi-shootout say-no agenda roadmap brand-sponsor inventory-laptops ~breakeven ~travel cautionary-tale:10 cautionary-tale:14 winner:10" });
+    works: "roi-shootout say-no agenda roadmap brand-sponsor inventory-laptops ~breakeven ~travel cautionary-tale:10 cautionary-tale:14 winner:10 ~case-find-out" });
 
   add("odds-and-stakes", { name: "Weigh the odds, and what you can't afford", by: "cfo",
     idea: "Multiply what could happen by how likely it is. Then ask whether you could survive the bad one, whatever the average says.",
     hint: "Write down each outcome, its chance and its price. Which of them could you not live through?",
     clep: [M, "Functional aspects: decision making"], read: PM(2, "Managerial Decision-Making"),
-    works: "option-value insurance choose-for-me travel patent-troll winner:6" });
+    works: "option-value insurance choose-for-me travel patent-troll winner:6 case-alarm" });
 
   add("a-range-not-a-number", { name: "The future is a range", by: "cfo",
     idea: "One number about the future is a guess in a suit. Give a range, say what it rests on, and say what would change it.",
@@ -111,7 +111,7 @@
     idea: "Averages and surveys hide people. Before you believe a figure, ask who never got into it.",
     hint: "Who got counted, who didn't, and would the ones left out have said the same?",
     clep: [K, "Role of marketing in an organization: marketing research"], read: "OpenStax Introductory Business Statistics: look for sampling and bias",
-    works: "survey-trap ab-test average-customer ~queue ~cheap-customers cautionary-tale:19 !award" });
+    works: "survey-trap ab-test average-customer ~queue ~cheap-customers cautionary-tale:19 !award case-training ~case-streak" });
 
   add("the-slowest-step", { name: "Find the slowest step", by: "coo",
     idea: "A line moves at the speed of its slowest step. Improving any other step only builds a bigger pile in front of it.",
@@ -129,13 +129,13 @@
     idea: "If one tired person could cause it, it'll happen again. Change whatever let them.",
     hint: "Suppose that we replaced whoever did it. Would it happen again? Then that wasn't the cause.",
     clep: [M, "Operational aspects: quality management"], read: PM(17, "Organizational Planning and Controlling"),
-    works: "no-again quality-cost tech-debt ~uptime !server-room" });
+    works: "no-again quality-cost tech-debt ~uptime !server-room ~case-training case-find-out" });
 
   add("before-the-fire", { name: "Prepare while it's quiet", by: "coo",
     idea: "On the bad day nobody thinks clearly. Whatever isn't decided and rehearsed beforehand will be decided badly.",
     hint: "It's three in the morning and it has gone wrong. Who does what first, and do they know it now?",
     clep: [I, "Security: controls and disaster recovery"], read: "OpenStax Introduction to Business: look for managing information and its security",
-    works: "security-basics data-breach-plan uptime ~incident-credit cautionary-tale:4 !data-stick !outage-now !evac" });
+    works: "security-basics data-breach-plan uptime ~incident-credit cautionary-tale:4 !data-stick !outage-now !evac ~case-leavers" });
 
   // ---- people
 
@@ -161,7 +161,7 @@
     idea: "Judge everybody by the same questions, chosen beforehand, or you'll hire whoever reminds you of yourself.",
     hint: "What does the job really need? And is everybody being measured against that, or against each other's charm?",
     clep: [M, "Organization and human resources: recruiting and selection"], read: PM(11, "Human Resource Management"),
-    works: "two-candidates diversity-panel hiring-questions bias-review ~promote-who ~friend-hire" });
+    works: "two-candidates diversity-panel hiring-questions bias-review ~promote-who ~friend-hire case-streak ~case-alarm" });
 
   add("kind-and-clear", { name: "Being clear is being kind", by: "hr",
     idea: "Say what you saw, what it did and what has to change, early and in private. Silence is the unkind thing.",

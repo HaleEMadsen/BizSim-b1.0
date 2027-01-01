@@ -31,7 +31,7 @@
     add(safe, 10 - out.length);
     return out.sort((a, b) => (a.name < b.name ? -1 : 1));
   }
-  ceo("case-leavers", "market", { year: 1, q: [2, 3], papers: ["customers"], title: "Who's about to leave us?", concepts: ["leaving-compounds", "before-the-fire"],
+  ceo("case-leavers", "market", { year: 1, q: [2, 3], papers: ["customers"], title: "Who's about to leave us?",
     brief: (x) => `Every time that a customer leaves, somebody here says that they saw it coming. They always say it afterwards.
 
 ${who(x, "sales")} has given me ten names, and there's time to ring about four of them properly this month. Left to ourselves we'd ring whoever shouts loudest. I'd sooner ring the ones who are about to go.
@@ -45,7 +45,7 @@ Everything that we know about them is in the customer workbook. Tell me which, a
     ceo: "A customer leaves twice. First they stop using it, and some months later they stop paying. We only ever notice the second time.\n\nSo: how many of the seats that they pay for are in use, and how soon is the contract up? Those two together. The tickets fooled me for years. Somebody who complains is somebody who still hopes. You'll ring one or two who were never going to leave, and that's fine. A wasted call costs twenty minutes, and a missed one costs a customer.",
     teach: ["Leading indicator", "Customer health score", "False positive"] });
 
-  ceo("case-training", "strategy", { year: 2, q: [5, 7], title: "Does the training work?", concepts: ["who-is-not-in-the-figures", "mend-the-cause"],
+  ceo("case-training", "strategy", { year: 2, q: [5, 7], title: "Does the training work?",
     roll: (d) => ({ cost: d.int(8, 12) * 10, big: [d.int(37, 38), 9], small: [6, d.int(23, 25)] }),
     brief: (x) => { const [yes, no] = [x.v.big[0] + x.v.small[0], x.v.big[1] + x.v.small[1]]; return `We offer new customers a day's training. Of the fifty who came last year, ${yes} are still with us. Of the fifty who didn't, ${no} are.
 
@@ -62,7 +62,7 @@ Here's all that we've got on those hundred. Should I pay?`; },
     teach: ["Confounding factor", "Control group", "Correlation and causation"] });
 
   const REPS = "ABCDEF".split("");
-  ceo("case-streak", "people", { year: 3, q: [9, 11], title: "The best and the worst", concepts: ["same-test-for-all", "who-is-not-in-the-figures"],
+  ceo("case-streak", "people", { year: 3, q: [9, 11], title: "The best and the worst",
     roll: (d) => {
       const [low, star, slump] = d.shuffle([0, 1, 2, 3, 4, 5]);
       const deals = REPS.map((_, k) => Array.from({ length: 5 }, () => (k === low ? d.int(4, 7) : d.int(9, 15))));
@@ -83,7 +83,7 @@ Before I do something to two people's lives, look at it.`,
     ceo: "Rank any six people every quarter, and somebody must come last. It isn't information. It's arithmetic.\n\nThe star had one great quarter and five ordinary ones, and the one in trouble had one bad quarter and five ordinary ones. I'd expect both of them to be ordinary again by spring, and we'd have promoted one and frightened the other for nothing. The one who needs us has been struggling for a year and a half, and had a slightly better quarter, so nobody looked. I'd start there, and I'd start by asking why.",
     teach: ["Regression to the mean", "Sample size", "Performance management"] });
 
-  ceo("case-find-out", "strategy", { year: 4, q: [13, 15], title: "Twenty thousand dollars to find out", concepts: ["mend-the-cause", "what-you-give-up"],
+  ceo("case-find-out", "strategy", { year: 4, q: [13, 15], title: "Twenty thousand dollars to find out",
     brief: (x) => `New customers sign, log in for a fortnight, and go quiet. Then, a year later, they leave. I've asked why, and I've had three answers from three people, each of them certain.
 
 ${who(x, "sales")} says that the price frightens them once the bill arrives. ${who(x, "coo")} says that it's too hard to set up. ${who(x, "hr")} says that we're signing the wrong people to begin with.
@@ -98,7 +98,7 @@ You have $20,000, six weeks, and about two hundred new customers arriving in tha
     teach: ["Control group", "Value of information", "Pilot"] });
 
   const sieve = (v) => { const bad = v.claims * v.rate / 100; const caught = bad * 0.95; const wrongly = (v.claims - bad) * 0.05; return { bad, caught, wrongly, all: caught + wrongly }; };
-  ceo("case-alarm", "operations", { year: 5, q: [17, 19], title: "Ninety-five percent accurate", concepts: ["odds-and-stakes", "same-test-for-all"],
+  ceo("case-alarm", "operations", { year: 5, q: [17, 19], title: "Ninety-five percent accurate",
     roll: (d) => ({ claims: d.int(5, 9) * 1000, rate: d.pick([1, 2]) }),
     brief: (x) => `Somebody has sold ${who(x, "cfo")} on a program which reads expense claims and rings a bell when one's crooked. It's ninety-five percent accurate. It says so on the box.
 

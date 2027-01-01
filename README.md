@@ -110,7 +110,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/replay.js` | Arguing a decision again after the verdict |
 | `src/debrief.js`, `src/debriefpage.js` | The sealed file, with everything that was hidden, and questions to the Oracle once a run is over |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
-| `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
+| `src/journal.js`, `src/vantage.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what you had to go on, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |
 | `src/parley.js`, `src/bargain.js`, `src/haggle.js` | When negotiations come up and what follows from them, their pages on the computer, and the table itself |
 | `src/chairing.js`, `src/library/agendas.js` | The meetings the player runs, and what comes of them |
@@ -120,6 +120,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/pacing.js` | One limit on drama, shared by everything that makes any |
 | `src/crisis.js`, `src/library/crises.js`, `src/warroom.js` | Breaches, outages and hostile stories: the rules, the cases, and the file they're run from |
 | `src/sidelined.js`, `src/library/sidelining.js`, `src/quietly.js` | Managing somebody out, and being managed out: the rules, the cases and signs, and the pages on the computer |
+| `src/numbers.js`, `src/library/numbers.js` | Doubtful figures that colleagues argue from, in conversation and in meetings, and the notebook's page of questions to ask of one |
+| `src/library/cases.js` | One case a year in each career, where the player decides what the figures show |
 | `src/reading.js`, `src/library/undercurrents.js`, `src/privately.js` | What goes on under a meeting, the CEO's private question about it, and the talk at the door |
 | `src/ambitions.js`, `src/library/ambitions.js` | What the heads of department are really after, how far they'd go for it, and what the player can do about it |
 | `src/aftermath.js`, `src/wondering.js` | Advice that comes back quarters later with its reasons, and the pages for that and for the player's suspicions |
@@ -143,7 +145,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
 | `src/theme.js` | The music on the title screen |
-| `src/motifs.js` | How each room plays the one song, and the two figures that every room shares |
+| `src/motifs.js` | Each room's own music, and the two figures that every room shares |
 | `src/offices.js` | What a department head leaves round their desk and does to the music |
 | `src/sound.js` | The music, room noise, voices and effects, all generated; no audio files |
 | `src/earshot.js` | What you overhear: doors, the break room appliances, stray keyboards and telephones, and distant conversations, by how near they are |

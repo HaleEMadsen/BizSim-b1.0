@@ -74,11 +74,11 @@
     const titleOf = ({ kind, item }) => {
       if (["work", "meeting", "parley", "crisis"].includes(kind)) return item.title;
       if (kind === "pattern") return "How you've been doing";
-      if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
+      if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.mended && item.tag !== "apology" ? ", and an apology" : ""}${item.who ?? item.to ? `: ${(item.who ?? item.to).name}` : ""}`;
       if (item.title) return item.title;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
-    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.some((line) => line.by === "you") ? `${item.lines.filter((line) => line.by === "you").length} things you said` : item.lines.length ? "Said to you" : item.minor ? "Something that happened" : "Seen in passing");
+    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.kind === "incident" ? "Seen in passing" : item.lines.some((line) => line.by === "you") ? `${item.lines.filter((line) => line.by === "you").length} things you said` : item.lines.length ? "Said to you" : item.minor ? "Something that happened" : "Seen in passing");
     const readingOf = ({ item }) => item.reading ?? null;
 
     function fill() {
@@ -86,7 +86,7 @@
       if (subject) return consultation(head);
       const all = subjects();
       const flagged = run.journal.flagged();
-      const nodes = [head, make("p", { className: "note" }, "It sees what anybody watching would have seen, and nothing of what people keep to themselves.")];
+      const nodes = [head, make("p", { className: "note" }, "It sees what anybody watching would have seen, your work and what you had to go on, and nothing of what people keep to themselves.")];
       if (flagged) nodes.push(make("section", { className: "omen" }, make("p", {}, "Something went badly. You may want to look at it while it's fresh."), make("button", { type: "button", onclick: () => choose({ kind: "entry", item: flagged }) }, titleOf({ kind: "entry", item: flagged }))));
       if (all.length > 2) nodes.push(make("button", { type: "button", onclick: () => choose({ kind: "pattern", item: {}, items: subjects().slice(0, 8).reverse() }) }, "How have I been doing lately?"));
       nodes.push(anything());
@@ -105,7 +105,7 @@
       if (asked.run !== run) Object.assign(asked, { run, turns: [] });
       const { turns: said } = asked;
       const log = make("div", { "aria-live": "polite" }, said.map(({ role, content }) => (role === "user" ? make("p", { className: "you" }, make("b", {}, "You: "), content) : make("blockquote", {}, paragraphs(content)))));
-      const line = make("textarea", { rows: 2, maxLength: 1500, placeholder: "What happened, and what should I do about it?", "aria-label": "Ask the Oracle anything" });
+      const line = make("textarea", { rows: 2, maxLength: 1500, placeholder: "How do I go about this? Whom should I see? What did I miss?", "aria-label": "Ask the Oracle anything" });
       const send = make("button", { type: "submit" }, "Ask");
       const form = make("form", { async onsubmit(e) {
         e.preventDefault();
@@ -152,7 +152,7 @@
     function consultation(head) {
       const { item, kind } = subject;
       const nodes = [head, make("button", { type: "button", className: "link", disabled: busy, onclick: () => { subject = null; fill(); } }, "← Ask about something else"), make("h3", {}, titleOf(subject))];
-      if (kind === "entry") nodes.push(make("details", {}, make("summary", {}, "What happened"), item.seen.map((text) => make("p", { className: "note" }, text)), item.lines.map((line) => make("p", { className: line.by }, make("b", {}, `${line.by === "you" ? "You" : line.name || item.who.name.split(" ")[0]}: `), line.text, line.face && make("i", {}, ` (${line.face})`)))));
+      if (kind === "entry") nodes.push(make("details", {}, make("summary", {}, "What happened"), item.near?.length ? make("p", { className: "note" }, `${item.room ? `${item.room.charAt(0).toUpperCase()}${item.room.slice(1)}. ` : ""}Others there: ${item.near.join(", ")}.`) : null, item.seen.map((text) => make("p", { className: "note" }, text)), item.lines.map((line) => make("p", { className: line.by }, make("b", {}, `${line.by === "you" ? "You" : line.name || item.who.name.split(" ")[0]}: `), line.text, line.face && make("i", {}, ` (${line.face})`)))));
       const { reading } = item;
       if (!reading) {
         nodes.push(make("p", { className: "thinking" }, "The Oracle is looking"));

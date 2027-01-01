@@ -29,9 +29,9 @@
     coo: { music: 0.65, bright: 3000, murmur: 0.022 },
     sales: { music: 0.75, bright: 4800, murmur: 0.034 },
     hr: { music: 0.55, bright: 2100, murmur: 0.022 },
-    servers: { music: 0.24, bright: 1500, murmur: 0.004 },
-    yard: { music: 0.2, bright: 1500, murmur: 0.01 },
-    storage: { music: 0.28, bright: 1800, murmur: 0.004 },
+    servers: { music: 0.5, bright: 1500, murmur: 0.004 },
+    yard: { music: 0.5, bright: 1500, murmur: 0.01 },
+    storage: { music: 0.75, bright: 1800, murmur: 0.004 },
   };
 
   /** The band, able to play into any audio context. */
@@ -84,10 +84,13 @@
 
     /** One bar of the song, as it's played in `room`: see motifs.js. */
     function bar(at, number, room = null, taste = null) {
-      const { hats = 1, kick = 1, tune: singing = 1, gain: own = 1, comp = "held", bass: line = "two", beat: time = "brush", play } = globalThis.MOTIFS?.[room] ?? {};
-      const [root, chord] = SONG[number % SONG.length];
-      const next = SONG[(number + 1) % SONG.length][0];
-      const swing = (eighth) => at + Math.floor(eighth / 2) * BEAT + (eighth % 2 ? BEAT * 0.64 : 0);
+      const motif = globalThis.MOTIFS?.[room] ?? {};
+      const { hats = 1, kick = 1, tune: singing = 1, gain: own = 1, comp = "held", bass: line = "two", beat: time = "brush" } = motif;
+      const { bpm = 76, song = SONG, straight = false } = motif;
+      const BEAT = 60 / bpm;
+      const [root, chord] = song[number % song.length];
+      const next = song[(number + 1) % song.length][0];
+      const swing = (eighth) => at + Math.floor(eighth / 2) * BEAT + (eighth % 2 ? BEAT * (straight ? 0.5 : 0.64) : 0);
       const loose = () => random() * (taste?.tight > 0 ? 0.002 : taste?.tight < 0 ? 0.035 : 0.012); // nobody is a metronome
 
       // ---- the chords
@@ -110,6 +113,7 @@
       const lean = next + (next > root ? -1 : 1); // leaning into the next bar
       if (line === "walk") [root, root + 4, root + 7, lean].forEach((note, n) => bass(n, note, 0.16, 0.9));
       else if (line === "drive") for (let e = 0; e < 8; e++) bass(e / 2, e === 7 ? lean : root, e % 2 ? 0.09 : 0.15, 0.4);
+      else if (line === "grind") [0, 0, 12, 0, 10, 0, 7, 10].forEach((up, e) => bass(e / 2, root + up, e % 2 ? 0.09 : 0.14, 0.35, "sawtooth"));
       else if (line === "machine") for (let e = 0; e < 8; e++) bass(e / 2, e % 4 === 3 ? root + 12 : root, 0.045, 0.25, "square");
       else if (line === "pedal") bass(0, root, 0.16, 3.8);
       else if (line === "long") bass(0, root, 0.13, 3);
@@ -145,15 +149,17 @@
         thump(at);
       }
       const louder = (voice) => (when, sound) => voice(when, { ...sound, level: sound.level * own });
-      play?.(at, chord, number, { tone: louder(tone), hiss: louder(hiss) }, taste);
+      motif.play?.(at, chord, number, { tone: louder(tone), hiss: louder(hiss) }, taste);
 
       // The tune comes and goes: two bars on, two bars mostly resting.
       const talkative = (number % 4 < 2 ? 0.5 : 0.12) * singing;
       for (let e = 0; e < 8; e++) {
         if (random() >= talkative) continue;
         tune = Math.max(0, Math.min(SCALE.length - 1, tune + Math.round(random() * 4 - 2)));
-        piano(swing(e) + loose(), SCALE[tune] + 12, 0.035 + random() * 0.012, BEAT * 1.6);
+        // The trio has its scale; a room with chords of its own sticks to their notes.
+        piano(swing(e) + loose(), motif.song ? chord[tune % chord.length] + 12 : SCALE[tune] + 12, 0.035 + random() * 0.012, BEAT * 1.6);
       }
+      return BEAT * 4; // how long it lasted
     }
 
     return { bar, tone, hiss, noise };
@@ -239,8 +245,7 @@
       }
       if (titled) return;
       while (nextBar < now + 0.6) {
-        band.bar(nextBar, barNumber++, strained ? null : room, strained ? null : taste(room));
-        nextBar += BAR;
+        nextBar += band.bar(nextBar, barNumber++, room, taste(room));
       }
       while (nextSmall < now + 0.2) nextSmall = smallSounds(Math.max(nextSmall, now));
       babble(now);
@@ -293,6 +298,7 @@
     const brightOf = (id) => ROOMS[id].bright * (1 + 0.2 * (taste(id)?.lift ?? 0));
 
     function enter(id) {
+      if (id !== room) barNumber = 0; // a room's music starts at its beginning, with the firm's four notes
       room = id;
       if (!ctx) return;
       const { music: level, murmur: voices } = ROOMS[id];

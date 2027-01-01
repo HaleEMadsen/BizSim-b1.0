@@ -41,6 +41,9 @@ About 60% is management accounting and corporate finance, and the rest is financ
 want to know. `tests/finance.test.js` builds every sheet in every quarter and history that it can come up in, and checks
 that the CFO's own version earns full marks.
 
+One small job a year is a case about judging figures, in `src/library/cases.js`: the average that describes nobody, which account
+deserves a call, what 150 claims say about thousands, what the hosting bill should be, and how much cash to keep by.
+
 ## The sheet
 
 It's a small spreadsheet of our own, because Google's can't be shown inside another page. It takes the usual formulas,

@@ -82,9 +82,9 @@
     /** `start` comes from manners.js: who answered, what they said and how long they'll stay. */
     function open(start) {
       if (talk) end();
-      const { who, line, patience, spare, hearing, began = null, before = null } = start;
+      const { who, line, patience, spare, hearing, began = null, before = null, why = null, story = null } = start;
       const tell = hearing || began ? null : tells?.of(who.who, patience > 0 ? "open" : "refused", { mood: who.mood?.kind }) ?? null;
-      journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, ...setting(who) });
+      journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, why, story, ...setting(who) });
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
       bubble.hidden = false;

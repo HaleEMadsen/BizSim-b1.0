@@ -85,6 +85,7 @@ for (const outlook of ["bull", "base", "bear"]) test(`a good run lasts 60 months
   const mean = counts.reduce((a, b) => a + b) / 20;
   assert.ok(mean > 5.5 && mean < 8, `${mean} a quarter`);
   for (const item of run.state.mail) assert.ok(!bad.test(`${item.subject} ${item.text}`), item.text);
+  assert.equal(run.state.order.filter((key) => key.startsWith("lib-case-")).length, 5, "a case a year");
   const areas = new Set(run.career.state.results.map((r) => r.area));
   assert.equal(areas.size, 8, "every subject comes up");
   assert.ok(run.state.terms.length > 150, `${run.state.terms.length} terms`);

@@ -604,7 +604,8 @@
      */
     function disturb(player, how, here = meeting.members.filter(attending)) {
       interrupted = how;
-      manners.noted("meeting", null, `You ${{ entered: "walked in on", stayed: "stayed in the room during", spoke: "talked to somebody in the middle of" }[how]} the ${meeting.title}, and everyone stopped and looked at you.`, how === "entered" && !meeting.disturbed ? 0 : 1);
+      const held = `the ${meeting.title}`;
+      manners.noted("meeting", null, `You ${{ entered: "walked in on", stayed: "stayed in the room during", spoke: "talked to somebody in the middle of" }[how]} ${held}, and everyone stopped and looked at you.${meeting.disturbed ? "" : ` ${meeting.leader.who.name} was running it, with ${here.length} people there.`}`, how === "entered" && !meeting.disturbed ? 0 : 1, { present: here.map((p) => p.who).sort((a, b) => b.job.rank - a.job.rank) });
       meeting.quiet = how === "stayed" ? between(1.5, 2.5) : between(3.5, 5);
       meeting.stare = between(8, 14);
       const worse = Math.min(2.5, 1 + meeting.disturbed * 0.4);
@@ -612,7 +613,7 @@
       for (const p of here) {
         lookAt(p, player, meeting.quiet - between(0, 1.2));
         const temper = Math.max(0.3, 1 + (off(p, "neuroticism") - off(p, "agreeableness")) * 0.5);
-        manners.wrong(p, "meeting");
+        manners.wrong(p, "meeting", 0, { entered: `walking in on ${held}`, stayed: `staying in the room during ${held}`, spoke: `talking in the middle of ${held}` }[how]);
         const before = p.who.regard;
         crew.think(p.who, -RUDENESS[how] * worse * temper);
         p.hurtCost += before - p.who.regard;
@@ -1985,7 +1986,7 @@
       if (step.turn && !step.turn.served) {
         // Their turn at last. If it took a while, an apology wouldn't come amiss.
         step.turn.served = true;
-        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting");
+        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting", 0, `keeping them standing while you talked to ${step.friend.who.name}`);
       }
       if (!step.there) {
         // With the player still planted there, they have their word from where they stood.

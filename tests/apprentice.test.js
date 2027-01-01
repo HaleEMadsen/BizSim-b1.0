@@ -145,6 +145,7 @@ test("five good years: no big job twice, less of it later, and an ending", async
     assert.equal(big.length, 17, `${label}: ${big.map((w) => w.id)}`);
     for (const id of ["close", "plan", "budget", "three", "loan", "tree", "funding", "merger", "owner"]) assert.ok(big.some((w) => w.id === id) || id === "close", `${label}: ${id}`);
     assert.equal(new Set(works.map((w) => w.id)).size, works.length, "nothing twice");
+    assert.equal(works.filter((w) => FINANCE_WORK.find((t) => t.id === w.id).year).length, 5, `${label}: a case a year`);
     const first = works.filter((w) => w.given <= 12).length;
     assert.ok(first >= 13 && first <= 15, `${label}: ${first} in the first year`);
     for (let n = 5; n <= 20; n++) {

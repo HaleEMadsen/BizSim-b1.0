@@ -475,3 +475,24 @@ from the game's seed and from nothing else, so it's no clue to the history. The 
 By itself, after everything that matters. On claude.ai it's kept in the player's private part of the
 page's database and follows them between computers. Elsewhere it's in the browser. Going back to a saved moment asks nothing and
 keeps a copy of where that career was, up to the last three.
+
+## Figures as weapons
+
+Nothing in the game says that it's about statistics. Each month four people, one in each department, are fond of a figure that
+doesn't show what they think it does (`src/library/numbers.js`, 16 of them). They bring it up in conversation and argue from it. They're told what's wrong
+with it, and to give way only if the player puts a finger on that, or asks the question that would bring it out. It earns
+a little trust, the boss hears of it if it was a head of department, and nobody says that one again. In about half the quarterly
+meetings from the second on, except the yearly ones, somebody uses one aloud and the player is asked if it settles the matter.
+In a downloaded copy, without Claude, only the meetings have them.
+
+Once a year there's a case in place of something smaller (`src/library/cases.js`). Who's about to leave is checked against who really does.
+
+| Year | The CEO's case | What's under it |
+| --- | --- | --- |
+| 1 | Who's about to leave us? | Early signs, and noise |
+| 2 | Does the training work? | Comparing like with like |
+| 3 | The best and the worst | Luck and short records |
+| 4 | Twenty thousand dollars to find out | Designing a fair test |
+| 5 | Ninety-five percent accurate | Rare things and false alarms |
+
+The notebook has a page, "When somebody quotes a figure", with eight questions to ask of one and a list of those the player has seen off.

@@ -113,6 +113,11 @@
   /** Fill the office: at the start, and again when a desk has become vacant or is taken after all. */
   function openOffice(warnings) {
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    // Where the player is, and who could see or hear them, nearest first: for the Oracle.
+    run.journal.around(() => ({
+      room: talkParts.PLACES[roomId], desk: desk.isOpen(),
+      near: staff.inRoom(roomId).map((p) => ({ name: p.who.name, title: p.who.job.title, doing: sceneOf(staff, p, staff.now()).doing.replace(/\byour\b/g, "their"), far: Math.hypot(p.x - player.x, p.y - player.y) })).sort((a, b) => a.far - b.far),
+    }));
     if (warnings) staff.warnings(warnings);
     curios = createCurios({ run, crew, staff, company });
     staff.follow({ facts: (who) => run.lore.known(who, 12), routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
@@ -254,6 +259,7 @@
       add(box, "strong", `${term[0]}. `);
       box.append(term[1]);
     }
+    run.journal.looked(`page/${heading}`);
     page.hidden = false;
     page.scrollTop = 0;
     message.hidden = true;
@@ -915,6 +921,7 @@
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     noted(id);
+    run?.journal.looked(`room/${room().title}`);
     title.textContent = room().title;
     sound.enter(id);
     if (from) sound.effect("shut");
@@ -1122,7 +1129,7 @@
     if (clock - lastKept > 15) keep(false, true, clock - lastSent < 60);
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
-    for (const incident of staff.takeIncidents()) run.journal.incident(incident);
+    for (const incident of staff.takeIncidents()) run.journal.incident({ ...incident, room: talkParts.PLACES[roomId] });
     const notice = staff.takeNotice();
     if (notice?.kind === "cut-in") {
       if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
@@ -1144,7 +1151,11 @@
       sound.effect("dread");
       talkTo(remark);
     }
-    else if (remark) say(remark.text || LINES[remark.kind](remark));
+    else if (remark) {
+      const text = remark.text || LINES[remark.kind](remark);
+      say(text);
+      if (["apology", "appeased", "unmoved"].includes(remark.kind)) run.journal.replied(remark.name, text);
+    }
     const words = staff.whispers.takeWords();
     if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {
       say(words.text);
