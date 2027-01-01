@@ -82,7 +82,7 @@ test("the computer begins with a few things and fills up as there's a use for th
     assert.equal(run.state.mail.filter((x) => /on your computer/i.test(x.subject)).length, 1, "one letter, and not three");
     nextMonth(run);
     for (const id of ["books", "sales", "news", "terms"]) assert.ok(run.apps.has(id), id);
-    assert.ok(run.apps.has("scrapbook"), "one that isn't listed is always there");
+    assert.ok(run.apps.has("post") && run.apps.has("analyst"), "one that isn't listed is always there");
     run.apps.opened("news");
     assert.ok(!run.apps.fresh("news"));
     run.apps.opened("slides");
@@ -97,7 +97,8 @@ test("marked work brings the record, and papers bring Files", async () => {
   run.begin();
   await run.submit(run.open()[0].key, { text: "We should wait a quarter, because the cost is certain and the gain isn't.", calc: [], split: [], spot: [], pick: 0 });
   assert.ok(run.apps.has("record") && run.apps.fresh("record"));
-  assert.match(run.state.mail.at(-1).subject, /My record/);
+  const letter = run.state.mail.at(-1);
+  assert.match(`${letter.subject} ${letter.text}`, /My record/);
 });
 
 test("a game from before this keeps everything it had", () => {

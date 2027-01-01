@@ -109,7 +109,7 @@
     const earlier = Boolean(saved && !saved.apps); // a game from before the computer filled up by degrees
     // For somebody new: the manners people put on, and a computer that fills up by degrees.
     const guise = globalThis.createWelcome?.({ people, left: () => state.left, month: () => state.month }) ?? null;
-    const apps = globalThis.createApps?.((state.apps ??= {}), { run: () => ({ state, open, finished, task, trouble, podium, finance }), post: (item) => post(item), holder: (title) => holder(title), month: () => state.month, old: earlier }) ?? null;
+    const apps = globalThis.createApps?.((state.apps ??= {}), { run: () => ({ state, open, finished, task, trouble, podium, finance, whole: () => self }), post: (item) => post(item), holder: (title) => holder(title), month: () => state.month, old: earlier }) ?? null;
     const occasions = createOccasions((state.occasions ??= {}), { ledger, roll, seed, month: () => state.month, shut: disaster.shut });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -1397,7 +1397,7 @@ Answer with one line of JSON and nothing else:
     remembered(asks, "question", (out, [plan, id, text]) => ({ title: `Asking ${person(id).name} in the ${plan.title.toLowerCase()}`, who: person(id), lines: [you(text), them(out.say)] }));
     const { askAbout: heardAbout, question: heardQuestion } = asks;
 
-    return {
+    const self = {
       dealings, finance, sealed, knowhow, redo, reveal, mayRedo: (key) => sealed(key) && state.phase === "work" && state.work[key].done === state.month,
       almanac, routines, smalltalk, wrote, wallet,
       recall, learn, master, hint: (key) => hintFor(state.work[key]?.help, task(key)), primer,
@@ -1415,6 +1415,7 @@ Answer with one line of JSON and nothing else:
       begin: () => openMonth(),
       unread: () => inbox.unread(),
     };
+    return self;
   }
 
   Object.assign(globalThis, { createRun, HEADS });

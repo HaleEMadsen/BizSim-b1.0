@@ -10,6 +10,7 @@
     trail: { name: "In writing", by: 2, need: (run) => run.trouble.called().length > 0, what: "Somewhere to note what was said, and when. Legal asked me to give it to everybody." },
     money: { name: "My money", by: 2, need: () => false, what: "Your payslips, and what becomes of them. Nobody else here can open it. I can't either, before you ask." },
     record: { name: "My record", by: null, need: (run) => done(run) > 0, what: "Everything that you've handed in, and how it went." },
+    scrapbook: { name: "Scrapbook", by: null, need: (run) => Boolean(globalThis.scrapbookOf?.(run.whole()).any), what: "The good days and the bad ones, glued in as they happen. I didn't choose the glue." },
     terms: { name: "Glossary", by: 3, need: (run) => done(run) > 1, what: "The words that everybody uses and nobody explains, as you come across them." },
     books: { name: "The books", by: 3, need: (run) => !run.finance && working(run, "finance"), what: "The company's figures on one page: what comes in, what goes out, and what's left." },
     sales: { name: "Customers", by: 3, need: (run) => !run.finance && working(run, "market"), what: "Who buys from us, who's about to, and who's stopped." },

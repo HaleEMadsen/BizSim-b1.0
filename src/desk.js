@@ -59,7 +59,7 @@
     // In the order they stand on the desktop, down each column.
     const APPS = [
       ["post", "Inbox", () => post()], ["work", "Work", () => work()], ["month", "Calendar", () => calendar()], ["files", "Files", () => files.page(viewing, put, heading)], ["books", "The books", () => books()], ["slides", "Slides", () => slides()], ["sales", "Customers", () => customers()], ["people", "People", () => staff()], ["analyst", "Your analyst", () => helped.page(put, heading)], ["quill", "Quill", () => quill()], ["money", "My money", () => money.page(viewing)],
-      ["record", "My record", () => record()], ["news", "World news", () => news()], ["terms", "Glossary", () => terms()], ["trail", "In writing", () => paper.page(put, heading)],
+      ["record", "My record", () => record()], ["scrapbook", "Scrapbook", () => scrapbook()], ["news", "World news", () => news()], ["terms", "Glossary", () => terms()], ["trail", "In writing", () => paper.page(put, heading)],
     ];
     const here = () => APPS.filter(([id]) => (id !== "analyst" || run.analyst.me()) && (id !== "money" || run.wallet) && (run.apps?.has(id) ?? true));
     const icon = (id) => appIcon(id, { month: Number(run.ledger.keyOf(run.state.month).slice(5, 7)) });
@@ -681,7 +681,12 @@
       const sure = run.surely();
       if (sure.count) put(make("h3", {}, "How sure you were, and how right"), dataTable([["When you said", "Times", "You were right"], ...sure.rows.map((r) => [r.label, String(r.count), r.count ? `${r.right}%` : "\u2013"])]), make("p", {}, sure.say));
       if (state.reviews.length) put(make("h3", {}, "Yearly reviews"), state.reviews.slice().reverse().map((r) => make("article", { className: "story" }, make("h3", {}, `Year ${r.n / 4}: ${r.overall}`), make("p", {}, r.summary), make("p", {}, make("b", {}, "Goal: "), r.goal))));
-      if (state.moments.length) put(make("h3", {}, "Moments"), make("ul", { className: "moments" }, state.moments.slice().reverse().map((x) => make("li", { className: x.kind }, make("small", {}, `Year ${Math.ceil(x.n / 4)}, quarter ${((x.n - 1) % 4) + 1}`), ` ${x.text}`))));
+    }
+
+    function scrapbook() {
+      put(...heading("Scrapbook", "What you'd show a friend, and what you wouldn't."));
+      if (!scrapbookOf(run).any) return put(nothing("scrapbook", "Nothing glued in yet. Do something worth remembering, one way or the other."));
+      put(...scrapbookPage(run, { open: (link) => show("work", link) }));
     }
 
     // ---- Quill: see quill.js
