@@ -122,9 +122,15 @@
   /** From the door to the last question. `pages` are the slides, from deck.js. */
   async function playPodium({ stage, speech, run, item, pages = [], rehearse = false, keep, effect = () => {} }) {
     const { podium, boss } = run;
-    if (!rehearse) await stage.line(boss.id, item.kind === "briefing" ? "Quiet, please. You've all heard something. Now hear what happened." : "Right. Phones away. You have the floor, and we have the questions.", { mood: "calm" });
-    const talk = await theFloor({ stage, speech, pages, minutes: podium.minutesOf(item), card: item.card?.trim(), title: rehearse ? "An empty room" : "The floor is yours" });
+    // Closed in the middle of the questions? The talk has been given, and the questions go on.
+    const given = rehearse ? null : item.floor;
+    if (!rehearse && !given) await stage.line(boss.id, item.kind === "briefing" ? "Quiet, please. You've all heard something. Now hear what happened." : "Right. Phones away. You have the floor, and we have the questions.", { mood: "calm" });
+    const talk = given ? { ...given } : await theFloor({ stage, speech, pages, minutes: podium.minutesOf(item), card: item.card?.trim(), title: rehearse ? "An empty room" : "The floor is yours" });
     if (!talk) return false;
+    if (!rehearse && !given) {
+      Object.assign(item, { floor: { ...talk }, answered: [] });
+      keep();
+    }
     talk.pages = pages.map(({ text }) => ({ text }));
     if (rehearse) {
       const friend = run.analyst.me() ?? run.headOf("coo");
@@ -136,19 +142,26 @@
       return true;
     }
     const pictures = slidePictures(pages).catch(() => []);
-    const qa = [];
-    for (let n = 0; n < podium.asked(item); n++) {
+    const qa = item.answered;
+    for (let n = qa.length; n < podium.asked(item); n++) {
       stage.ponder(n ? qa[n - 1].who : boss.id);
       const q = await podium.question(item, talk, qa);
       await stage.line(q.who, q.text, { wait: false });
-      qa.push({ ...q, answer: (await stage.ask({ placeholder: "Your answer. Enter says it", most: 900, other: "I don't know" })) ?? "I don't know." });
+      const answer = await stage.ask({ placeholder: "Your answer. Enter says it", most: 900 });
+      qa.push({ ...q, answer });
+      keep();
+      stage.ponder(q.who);
+      const { line: noticed } = await run.followup.weigh(q.who, q.text, answer);
+      if (noticed) await stage.line(q.who, noticed);
     }
     stage.ponder(boss.id);
     talk.images = await pictures;
     const result = await podium.mark(item, talk, qa);
+    delete item.floor;
+    delete item.answered;
     keep();
     if (result.score >= 65) effect("quarter");
-    await stage.line(boss.id, result.remark);
+    await hearOut(stage, run, boss.id, result.remark, { about: `Their presentation, "${podium.titleOf(item)}", which has just finished`, onSaid: keep });
     return true;
   }
 

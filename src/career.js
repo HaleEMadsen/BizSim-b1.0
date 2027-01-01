@@ -21,8 +21,11 @@
   const LADDER = { job: "CEO", levels: LEVELS, bars: [{ from: 5, trust: 63, form: 68, wait: 0 }, { from: 12, trust: 76, form: 76, wait: 6 }], weight: 1 };
 
   function createCareer(ceo, saved = null, ladder = LADDER) {
-    const { levels, bars, weight } = ladder;
+    const { levels, bars, weight, were } = ladder;
     const state = saved ?? { trust: 44 + ceo.regard * 0.4, level: 0, results: [], warnings: [], promotions: [], moments: [], trail: [], reviews: [], refusals: 0 };
+    // Finance's pay was once set too high. What somebody talked their way up to then comes down with it.
+    if (saved && were && !saved.scaled && saved.pay) saved.pay = Math.round((saved.pay * levels[saved.level].pay) / were[saved.level]);
+    if (were) state.scaled = true;
 
     const moment = (n, kind, text) => state.moments.push({ n, kind, text });
 

@@ -92,7 +92,7 @@
         const t = turnOf(now.turns[now.picks.filter((p) => p.step === "turn").length]);
         Object.assign(page, { ask: t.title, from: run.headOf(t.from).id, says: settle(t.text, x), choices: shuffled(t.pick, t.id) });
       }
-      if (step === "call") Object.assign(page, { ask: "A reporter's on the line", says: settle(callOf(now.call).ask, x), choices: shuffled(callOf(now.call).pick, now.call), ringing: now.ringing });
+      if (step === "call") Object.assign(page, { ask: "A reporter's on the line", says: settle(callOf(now.call).ask, x), ways: callOf(now.call).pick.map(([text, points, then], id) => ({ id, text, then, points })), ringing: now.ringing });
       if (step === "amend") Object.assign(page, { ask: "Some of what we said was wrong", bites: now.bites, choices: shuffled(CRISIS_AMENDS, "amend") });
       if (step === "after") page.cause = settle(from.cause, x);
       return page;
@@ -128,18 +128,18 @@
     }
 
     /** One of the choices, by its place in the library. -1 is letting the telephone ring out. */
-    function choose(n) {
+    function choose(n, own = null) {
       const { now } = state;
       const step = now?.steps[now.step];
       const from = source(now?.id);
       const pool = { move: () => from.move.pick, after: () => from.after.pick, turn: () => turnOf(now.turns[now.picks.filter((p) => p.step === "turn").length]).pick, call: () => callOf(now.call).pick, amend: () => CRISIS_AMENDS }[step]?.();
       if (!pool) return null;
       const chosen = pool[n] ?? ["You let it ring", 0, "'The company did not respond to a request for comment.' It was the last line, and the one people remember."];
-      now.picks.push({ step, title: step === "turn" ? turnOf(now.turns[now.picks.filter((p) => p.step === "turn").length]).title : step === "call" ? "The reporter" : step === "amend" ? "The correction" : step === "move" ? "The first hour" : "Afterwards", text: chosen[0], points: chosen[1], why: chosen[2], best: pool.find((p) => p[1] === 3)[0] });
+      now.picks.push({ step, title: step === "turn" ? turnOf(now.turns[now.picks.filter((p) => p.step === "turn").length]).title : step === "call" ? "The reporter" : step === "amend" ? "The correction" : step === "move" ? "The first hour" : "Afterwards", text: own?.text ?? chosen[0], points: own?.points ?? chosen[1], why: own?.back ?? chosen[2], best: pool.find((p) => p[1] === 3)[0] });
       now.clock += Math.round(pace(from).ask / 2);
       next(now);
       if (now.step >= now.steps.length) return { over: true, result: finish() };
-      return { over: false, why: chosen[2], points: chosen[1] };
+      return { over: false, why: own?.back ?? chosen[2], points: own?.points ?? chosen[1] };
     }
 
     /** How well what was stated fits what was known. From 0 to 1, and what will come back. */

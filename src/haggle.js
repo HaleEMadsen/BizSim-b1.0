@@ -8,6 +8,7 @@
   async function playHaggle({ stage, table, keep, effect = () => {}, practice = false }) {
     const { state: s, kase, them } = table;
     const { env } = s;
+    const chief = table.chief ?? "CEO";
     const { worthOf, figuresIn } = tableParts;
     let price = ""; // what's typed and not yet said, kept from one turn to the next
     let extras = [];
@@ -42,7 +43,7 @@
           const added = cost ? `, and ${figureOf(cost)} for what you're throwing in` : "";
           total.classList.toggle("over", !kase.own && worth < -1e-6);
           total.textContent = kase.own ? `${figureOf(value)} a year${added ? `, less ${figureOf(cost)} for what you give` : ""}. The letter says ${figureOf(env.limit)}.`
-            : `${figureOf(value)}${added}. ${worth < -1e-6 ? `That's ${figureOf(-worth)} past the CEO's limit.` : worth < 1e-6 ? "That's exactly at the CEO's limit." : `That's ${figureOf(worth)} better than the CEO's limit.`}`;
+            : `${figureOf(value)}${added}. ${worth < -1e-6 ? `That's ${figureOf(-worth)} past the ${chief}'s limit.` : worth < 1e-6 ? `That's exactly at the ${chief}'s limit.` : `That's ${figureOf(worth)} better than the ${chief}'s limit.`}`;
           return null;
         }
         const offer = make("fieldset", { className: "offer", hidden: !open }, make("legend", {}, "A formal offer"),
@@ -54,10 +55,10 @@
           offer.hidden = !open;
           toggle.textContent = open ? "Only talk" : "Make an offer";
           toggle.setAttribute("aria-expanded", String(open));
-          send.textContent = open ? "Offer it" : "Say it";
+          send.hidden = !open;
           (open ? figure : words).focus();
         } }, open ? "Only talk" : "Make an offer");
-        const send = make("button", { type: "submit" }, open ? "Offer it" : "Say it");
+        const send = make("button", { type: "submit", hidden: !open }, "Offer it"); // words need only Enter
         const trouble = make("p", { className: "alert", role: "status", hidden: !note }, note);
         const complain = (text) => {
           trouble.hidden = false;
@@ -87,7 +88,7 @@
           }
         });
         const cell = (label, text) => make("div", {}, make("small", {}, label), make("b", {}, text));
-        const strip = make("div", { className: "terms" }, cell(s.last ? "Their last word" : "They're asking", table.describe(s.ask)), s.offer ? cell("Your last offer", table.describe(s.offer)) : null, cell(kase.own ? "The letter" : "The CEO's limit", figureOf(env.limit)));
+        const strip = make("div", { className: "terms" }, cell(s.last ? "Their last word" : "They're asking", table.describe(s.ask)), s.offer ? cell("Your last offer", table.describe(s.offer)) : null, cell(kase.own ? "The letter" : `The ${chief}'s limit`, figureOf(env.limit)));
         sum();
         stage.put(...[strip, face() ? make("p", { className: "note" }, face()) : null, it.node, form].filter(Boolean));
         stage.space(it);
@@ -124,7 +125,7 @@
           }
         }
         if (answer.move === "yes") effect("hello");
-        await stage.line(them.id, answer.text, { wait: Boolean(s.over), mood: { happy: "warm", irritated: "stern", upset: "stern", startled: "doubt" }[s.lines.at(-1).face] });
+        await stage.line(them.id, s.over ? settled(answer.text) : answer.text, { wait: Boolean(s.over), mood: { happy: "warm", irritated: "stern", upset: "stern", startled: "doubt" }[s.lines.at(-1).face] });
       }
       if (!practice) keep();
     }

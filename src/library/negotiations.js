@@ -21,7 +21,7 @@
   // ---- people who might leave
 
   add("star-developer", "people", { insider: ["Developer", "DevOps Engineer"], side: -1, unit: "$K", term: "Salary, a year", span: 0.17, step: 1,
-    limit: (d) => d.int(152, 176, 2), title: "The one who might leave", leaves: true, critical: 3,
+    limit: (d) => d.int(130, 146, 2), title: "The one who might leave", leaves: true, critical: 3,
     brief: (n) => `${n.them} has an offer from somewhere bigger and has asked to talk. They're the best we have at what they do. Go and keep them if you can. You may go to ${n.limit} a year and not a dollar more: everyone else's pay is measured against it. You know what else we can offer.`,
     open: (n) => `Thanks for making time. I'll be straight with you. I've been offered ${n.ask}, and I'd have to be a bit mad not to take it.`,
     trades: [
@@ -36,7 +36,7 @@
     lesson: "People quote money because it's the polite reason. Ask what made them pick up the phone. If you can fix that, you'll pay less, and they'll still be here in a year. If you can only match the number, you've bought six months.", teach: ["Counter-offer", "Key person risk", "BATNA"] });
 
   add("star-seller", "people", { insider: ["Account Executive"], side: -1, unit: "$K", term: "Base salary, a year", span: 0.18, step: 1,
-    limit: (d) => d.int(88, 104, 2), title: "Our best closer has had a phone call", leaves: true, critical: 3,
+    limit: (d) => d.int(80, 92, 2), title: "Our best closer has had a phone call", leaves: true, critical: 3,
     brief: (n) => `${n.them} closes more than anybody, and a rival has noticed. They want a bigger base or they're off. I'll go to ${n.limit} base and no further, or the other sellers will be in here by lunchtime. Remember that you're negotiating with someone who does this for a living.`,
     open: (n) => `Good, they've sent someone sensible. Look, I love it here. But the other lot are offering ${n.ask} base, plus commission. You see my problem.`,
     trades: [
@@ -51,7 +51,7 @@
     lesson: "Sellers open high because it costs them nothing, and they respect you for not flinching. What matters is to find the part of the offer that they'd boast about, and the part they'd really use. They're seldom the same.", teach: ["Anchoring", "Commission", "Interests, not positions"] });
 
   add("star-lead", "management", { insider: ["Engineering Lead", "Product Manager", "Marketing Lead", "Customer Success Lead"], side: -1, unit: "$K", term: "Salary, a year", span: 0.15, step: 1, q: [4, 20],
-    limit: (d) => d.int(168, 194, 2), title: "A resignation, not quite handed in", leaves: true, critical: 3,
+    limit: (d) => d.int(144, 164, 2), title: "A resignation, not quite handed in", leaves: true, critical: 3,
     brief: (n) => `${n.them} left a sealed envelope on my desk and asked for it back an hour later. I think we both know what was in it. Find out what it'd take. My limit is ${n.limit}. If they go, a whole team starts wondering why.`,
     open: (n) => `So you know about the envelope. All right. If I'm to stay, it has to be worth it. I had ${n.ask} in mind. I've done the sums on what I'd be worth elsewhere.`,
     trades: [
@@ -269,6 +269,17 @@
     clues: [["HR Lead", "fallback"], ["Chief Financial Officer", "key"]],
     ours: "The letter as it stands. It's a decent letter.",
     lesson: "Nobody has ever thought less of someone for asking well. Asking well means a number, a reason that's about the work and not about your rent, and then silence. Those who apologize while asking get the apology accepted.", teach: ["Compensation", "Anchoring", "BATNA"] };
+
+  // The same talk, when it's the CFO who has to find the money.
+  globalThis.OWN_PAY_CFO = { ...OWN_PAY, area: "conduct",
+    trades: OWN_PAY.trades.map((t) => ({ ...t, ...({
+      review: { clue: "The CFO never minds paying for results. It's paying for promises that they can't stand." },
+      scope: { plain: "If you took the insurance and the leases off my hands, for good, I could defend a better number to the CEO. And to myself.", clue: "The insurance renewals ruin the CFO's spring every year. They'd pay to be rid of them. You didn't hear that from me." },
+      quiet: { clue: "After the last raise in Finance, three people were at the CFO's door by noon. It's the talk that they dread." },
+    }[t.id] ?? {}) })),
+    bluffs: [["The budget's closed.", "It's the CFO's own budget, and they'd left some room for exactly this."], ["I've never moved on a letter before.", "They'd moved twice."]],
+    clues: [["HR Lead", "fallback"], ["Controller", "key"]],
+    lesson: "You of all people ought to ask well. You know what the job's worth, what it'd cost me to replace you, and what I've left in the budget. A number, a reason that's about the work, and then silence. Whoever fills the silence pays for it." };
 
   globalThis.FIRMS = {
     customer: ["Harrow & Pike Logistics", "Bluewater Clinics", "Fenwick Tools", "Corley Foods", "Redbank Insurance", "Alder Home Loans"],

@@ -188,7 +188,7 @@
       const firsts = NAMES[p.sex];
       const heritage = p.race === "brown" && random() < 0.8;
       p.first = unused(heritage ? HERITAGE[p.sex] : firsts[p.age]) || unused(Object.values(firsts).flat());
-      p.last = unused(heritage ? HERITAGE.last : SURNAMES);
+      p.last = unused(heritage ? HERITAGE.last : SURNAMES) || unused(SURNAMES) || pick(SURNAMES);
       taken.add(p.first).add(p.last);
       p.name = `${p.first} ${p.last}`;
     }
@@ -258,7 +258,19 @@
       stream = before;
       return p;
     }
-    return { people, newRound, ...relations, ...repute, replace };
+
+    /** `p` moves up to the desk of `to`, taking along who they are, whom they know and what they think. */
+    function promote(p, to) {
+      for (const name of [to.first, to.last]) taken.delete(name);
+      const { sex, age, race, heavy, first, last, name, traits, politics, regard, hunch, lastTalk, memory } = p;
+      Object.assign(to, { sex, age, race, heavy, first, last, name, traits: { ...traits }, politics, regard, hunch, lastTalk, memory });
+      relations.inherit(p, to);
+      repute.known(to).splice(0, Infinity, ...repute.known(p));
+    }
+    /** Names that somebody has, whatever became of the desk they had them at. */
+    const keepNames = () => people.forEach((p) => taken.add(p.first).add(p.last));
+
+    return { people, newRound, ...relations, ...repute, replace, promote, keepNames };
   }
 
   Object.assign(globalThis, { createPeople, charm, TRAITS, JOBS });

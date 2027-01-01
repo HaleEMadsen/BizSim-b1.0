@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 globalThis.GLOSSARY = { Churn: "Customers leaving." };
-for (const name of ["journal", "buzz", "oracle", "helper"]) require(`../src/${name}.js`);
+for (const name of ["journal", "buzz", "vantage", "oracle", "helper"]) require(`../src/${name}.js`);
 const { createJournal, createOracle, createHelper, oracleParts, quillParts } = globalThis;
 const ruth = { name: "Ruth Vaughn", job: { title: "Controller", rank: 2, dept: "cfo", team: "Accounting" }, traits: { neuroticism: 91 }, regard: -37 };
 
@@ -35,7 +35,7 @@ test("a pleasant chat raises no flag, and a talk that never began isn't kept", (
   journal.said("How long have you been here?");
   journal.heard("Six years, and every one of them in March.", "happy");
   journal.end("You ended it.");
-  assert.equal(journal.entries.length, 1);
+  assert.equal(journal.entries.filter((e) => !e.minor).length, 1);
   assert.equal(journal.flagged(), null);
 });
 
@@ -80,4 +80,106 @@ test("Quill knows who reports to whom, no figures, and is shown the latest pictu
   await quill.answer("Plain");
   assert.equal("images" in calls.at(-1).options, false);
   assert.match(quillParts.RULES, /hierarchy/);
+});
+
+test("what is only said to you is remembered, without crowding out what you did", async () => {
+  const journal = createJournal({}, () => 2);
+  journal.begin({ who: ruth, line: "I've made a mess of the invoices.", room: "here", doing: "working", first: true });
+  assert.equal(journal.end("You ended it."), null);
+  assert.match(oracleParts.retell(journal.entries[0]), /made a mess of the invoices/);
+  for (let n = 0; n < 200; n++) journal.note({ title: `Ruth came to your desk ${n}`, who: ruth, lines: [{ by: "them", text: `n${n}` }], seen: ["The player said not now."] });
+  journal.scene({ who: ruth, room: "here", seen: [], lines: [] });
+  assert.equal(journal.entries.length, 161);
+
+  let prompt = "";
+  const claude = async (messages) => ((prompt = messages[0].content), { text: "Hear them out." });
+  const run = { state: { month: 2, mail: [{ m: 2, from: 1, by: "Ruth Vaughn", subject: "About the invoices", text: "I sent forty twice.", kind: "note", read: false }] }, ledger: { nameOf: () => "February" }, journal };
+  const oracle = createOracle({ ask: () => claude });
+  const { say } = await oracle.counsel(run, [{ role: "user", content: "What do I do about Ruth?" }]);
+  assert.equal(say, "Hear them out.");
+  assert.match(prompt, /I sent forty twice/);
+  assert.match(prompt, /came to your desk|came to the player's desk/);
+  assert.doesNotMatch(prompt, /neurotic|regard/);
+});
+
+test("something from long ago is brought back in full when it's asked about", async () => {
+  require("../src/debrief.js");
+  const journal = createJournal({}, () => 2);
+  journal.note({ title: "Ruth came to your desk", who: ruth, lines: [{ by: "them", text: "The supplier ledger is out by forty thousand." }] });
+  for (let n = 0; n < 100; n++) journal.note({ title: `Something ${n}`, seen: ["Nothing much."] });
+  let prompt = "";
+  const oracle = createOracle({ ask: () => async (messages) => ((prompt = messages[0].content), { text: "Yes." }) });
+  const run = { state: { month: 2 }, ledger: { nameOf: () => "February" }, journal };
+  await oracle.counsel(run, [{ role: "user", content: "Hello" }]);
+  assert.doesNotMatch(prompt, /out by forty thousand/);
+  await oracle.counsel(run, [{ role: "user", content: "What did Ruth tell me?" }]);
+  assert.match(prompt, /out by forty thousand/);
+});
+
+const connor = { name: "Connor Quinn", job: { title: "Accountant", rank: 1, dept: "cfo", team: "Accounting" }, traits: { neuroticism: 12 }, regard: 9 };
+const walkedIn = (journal) => journal.incident({ kind: "meeting", who: null, text: "You walked in on the Finance department meeting, and everyone stopped and looked at you.", grave: 0, room: "the conference room", present: [ruth, connor] });
+const sorry = (who, more) => ({ kind: "apology", who, text: `You apologised to ${who.name}, at once. They accepted it.`, grave: 0, forgiven: true, ...more });
+
+test("an apology joins what it was for, with the words, and the Oracle is told of both", async () => {
+  const journal = createJournal({}, () => 1);
+  const slip = walkedIn(journal);
+  assert.equal(journal.incident(sorry(connor, { cause: "meeting" })), slip, "one story");
+  journal.replied("Connor Quinn", "You: \u201cForgive me, everyone.\u201d\n\u201cIt happens. Once.\u201d");
+  assert.equal(journal.entries.length, 1);
+  const told = oracleParts.retell(slip);
+  assert.match(told, /in the conference room/);
+  assert.match(told, /Ruth Vaughn \(Controller\), Connor Quinn \(Accountant\)/);
+  assert.match(told, /PLAYER: "Forgive me, everyone\."\nCONNOR: "It happens\. Once\."/);
+  assert.doesNotMatch(JSON.stringify(slip), /neurotic|regard/);
+  const byRule = oracleParts.plainly(slip);
+  assert.match(byRule.awkward[0].what, /held up a meeting/);
+  assert.match(byRule.good[0].what, /apologised/);
+  // For something else, or to somebody else, it stands alone, and still says what it was for.
+  const other = journal.incident(sorry(ruth, { cause: "bump" }));
+  assert.notEqual(other, slip);
+  assert.match(oracleParts.plainly(other).awkward[0].what, /walked into/);
+});
+
+test("the Oracle sees a small moment with what led to it, and the player's history with those people", async () => {
+  let month = 1;
+  const journal = createJournal({}, () => month);
+  journal.scene({ who: ruth, room: "here", seen: [], lines: [{ by: "you", text: "How does the close work?" }, { by: "them", text: "Slowly." }] });
+  month = 2;
+  walkedIn(journal);
+  // As an older save has it: nothing says what it was for.
+  const apology = journal.incident(sorry(connor));
+  journal.scene({ who: connor, room: "here", seen: [], lines: [{ by: "you", text: "No hard feelings?" }, { by: "them", text: "None." }] });
+  month = 3;
+  walkedIn(journal);
+  const run = { state: { month: 3 }, ledger: { nameOf: (m) => `month ${m}` }, journal };
+  const { text } = oracleParts.threadOf(run, apology);
+  assert.match(text, /JUST BEFORE IT[^]*walked in on the Finance department meeting[^]*AFTER IT[^]*No hard feelings/);
+  assert.match(text, /Connor Quinn \(Accountant\), known since month 2\. In all, the player disturbed a meeting twice, apologised once, talked once/);
+  let prompt = "";
+  const oracle = createOracle({ ask: () => async (messages) => ((prompt = messages[0].content), { text: '{"verdict":"Small."}' }) });
+  await oracle.judge(run, { kind: "entry", item: apology });
+  assert.equal(prompt.split("No hard feelings").length, 2, "told once");
+  assert.match(text, /disturbed a meeting: twice, lately in month 2, month 3/);
+});
+
+test("cards and habits outlast the entries, count courtesies, and are made for an older save", () => {
+  const state = {};
+  const journal = createJournal(state, () => 4);
+  walkedIn(journal);
+  journal.incident(sorry(connor, { cause: "meeting" }));
+  for (let n = 0; n < 3; n++) assert.equal(journal.incident({ kind: "greeted", who: connor, text: "", grave: 0 }), null);
+  assert.equal(journal.entries.length, 1);
+  assert.match(journal.card("Connor Quinn").moments[0].text, /apology followed, and was accepted/);
+  for (let n = 0; n < 130; n++) journal.scene({ who: ruth, room: "here", seen: [], lines: [{ by: "you", text: `Question ${n}?` }] });
+  assert.ok(!journal.entries.some((e) => e.tag === "meeting"), "the entry itself has gone");
+  const run = { state: { month: 4 }, ledger: { nameOf: (m) => `month ${m}` }, journal };
+  assert.match(oracleParts.cardFor(run, "Connor Quinn"), /disturbed a meeting once, had an apology accepted once, said hello 3 times\.\n\* month 4: the player walked in on/i);
+  assert.match(oracleParts.habitsOf(run), /said hello: 3 times/);
+  assert.equal(journal.card("Ruth Vaughn").moments.length, 6);
+  assert.ok(oracleParts.around(run, "What about Connor?").includes("WHOM THEY'RE ASKING ABOUT\nConnor Quinn"));
+  assert.ok(JSON.stringify(state.people).length < 4000);
+  assert.doesNotMatch(JSON.stringify(state), /neurotic|regard/);
+  const { people, habits, ...older } = JSON.parse(JSON.stringify(state));
+  const again = createJournal(older, () => 4);
+  assert.equal(again.card("Ruth Vaughn").counts.talk, journal.entries.length);
 });

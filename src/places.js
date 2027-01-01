@@ -3,7 +3,7 @@
 // screen unasked. X, Escape or the same key again closes either.
 {
   const KEYS = [
-    ["WASD", "Walk, or click"], ["Shift", "Hurry"], ["Enter", "Use a thing"], ["C", "Talk"], ["G", "Say hello"], ["E", "Beg pardon"],
+    ["WASD", "Walk, or click"], ["Shift", "Hurry"], ["Enter", "Use a thing"], ["C", "Talk"], ["G", "Say hello"], ["E", "Beg pardon, or excuse yourself"],
     ["J", "Notebook"], ["F", "Go to a room"], ["O", "Oracle"], ["K", "Saved games"], ["P", "Pause"], ["M", "Sound"], ["X", "Close it"], ["H", "This list"],
   ];
   const SEEN = ["executive", "lobby", "conference", "break", "cfo", "coo", "sales", "hr"];
@@ -27,7 +27,7 @@
       else {
         const known = Object.keys(rooms).filter((id) => visited().includes(id));
         const missing = SEEN.filter((id) => !known.includes(id)).length;
-        panel.replaceChildren(top("Go to"), make("div", { className: "rooms" }, known.map((id, n) => make("button", { type: "button", disabled: id === here(), onclick: () => { close(); go(id); } }, make("kbd", {}, String((n + 1) % 10)), rooms[id].title))),
+        panel.replaceChildren(top("Go to"), make("div", { className: "rooms" }, known.map((id, n) => make("button", { type: "button", disabled: id === here(), onclick: () => { close(); go(id); } }, n < 10 ? make("kbd", {}, String((n + 1) % 10)) : make("span", {}, ""), rooms[id].title))),
           make("p", { className: "note" }, missing ? "Only rooms you've been in. Whoever you're after, you'll still have to find." : "Whoever you're after, you'll still have to find."));
       }
       panel.setAttribute("aria-label", which === "keys" ? "Keys" : "Go to a room");

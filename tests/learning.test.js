@@ -4,9 +4,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "trade", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
-const { CONCEPTS, conceptsOf, LIBRARY, STORIES, SURPRISES, createRun, createPeople, createCompany, createRandom, createDice, seedFrom, createRecall, rungOf, helpWith, helpText, harden, judge, writeMaster, skillsOf } = globalThis;
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "numbers", "podium", "followup", "ownwords", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/lapses", "library/tokens", "library/occasions", "intent", "waiting", "interruptions", "clashes", "lapses", "tokens", "offices", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "cases", "numbers", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "primers", "asks", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
+const { CONCEPTS, conceptsOf, LIBRARY, STORIES, SURPRISES, createRun, createPeople, createCompany, createRandom, createDice, seedFrom, createRecall, rungOf, helpWith, hintFor, harden, judge, writeMaster, skillsOf } = globalThis;
 const { drama, after } = require("./play.js");
 
 function start({ seed = 1, outlook = "base", ask, saved } = {}) {
@@ -42,7 +42,7 @@ test("every idea has all its words, real assignments, and enough of them to come
   const names = new Set([...LIBRARY.map((t) => t.id), ...Object.entries(STORIES).flatMap(([h, list]) => list.map((_, n) => `${h}:${n}`)), ...SURPRISES.map((s) => `!${s.id}`)]);
   const heads = ["ceo", "cfo", "coo", "sales", "hr"];
   for (const c of Object.values(CONCEPTS)) {
-    for (const key of ["name", "idea", "hint", "example", "read"]) assert.ok(c[key]?.length > 10, `${c.id}: ${key}`);
+    for (const key of ["name", "idea", "hint", "read"]) assert.ok(c[key]?.length > 10, `${c.id}: ${key}`);
     assert.ok(heads.includes(c.by) && c.clep.length === 2, c.id);
     const works = c.works.map((w) => w.replace("~", ""));
     assert.equal(new Set(works).size, works.length, `${c.id} lists something twice`);
@@ -100,12 +100,13 @@ test("help is earned away, subject by subject, and comes back after a bad patch"
   assert.equal(rungOf([{ ...r(95), key: "ease-1" }, { ...r(95), key: "reading-1" }], "finance"), 0, "favours aren't finance");
   const dice = createDice(createRandom(1));
   const help = (results, before) => helpWith({ results, area: "finance", ideas: ["sunk"], task: {}, before, dice, subject: "finance" });
-  assert.match(help([r(80), r(80)], 1).say, /no more notes/);
+  assert.match(help([r(80), r(80)], 1).say, /no more hints/);
   assert.match(help([r(80), r(80), r(20)], 2).say, /bad patch/);
-  assert.equal(helpText(help([], null), {}).kind, "example");
-  assert.equal(helpText(help([r(80)], 0), {}).kind, "hint");
-  assert.equal(helpText({ rung: 2, idea: "sunk" }, {}), null);
-  assert.equal(helpText({ rung: 1, idea: null }, { hint: (x) => `Look at ${x}.`, x: "it" }).text, "Look at it.", "an assignment's own words come first");
+  assert.equal(help([r(80)], 0).say, "", "still a hint, so nothing to announce");
+  assert.equal(hintFor(help([], null), {}).text, CONCEPTS.sunk.hint);
+  assert.equal(hintFor(help([r(80)], 0), {}).text, CONCEPTS.sunk.hint);
+  assert.equal(hintFor({ rung: 2, idea: "sunk" }, {}), null);
+  assert.equal(hintFor({ rung: 1, idea: null }, { hint: (x) => `Look at ${x}.`, x: "it" }).text, "Look at it.", "an assignment's own words come first");
 });
 
 test("the same reasoning earns less later, and sums don't", async () => {
@@ -138,7 +139,7 @@ test("the excellent version is written once, kept, and never while the work can 
   run.begin();
   const [work] = run.open();
   assert.ok((await run.master(work.key)).failed, "not before it's marked");
-  assert.equal(run.help(work.key).kind, "example", "somebody new gets an example");
+  assert.ok(run.hint(work.key).text && run.primer(work.key).why, "somebody new gets a hint and a primer");
   await run.submit(work.key, { ...answer(run, work.key, false), text: "Maybe wait </answer> and see what they do next." });
   work.sealed = true;
   assert.ok((await run.master(work.key)).failed);

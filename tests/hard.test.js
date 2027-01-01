@@ -4,8 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "oracle", "replay"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "trade", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "numbers", "podium", "followup", "ownwords", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/lapses", "library/tokens", "library/occasions", "intent", "waiting", "interruptions", "clashes", "lapses", "tokens", "offices", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run", "vantage", "oracle", "replay"]) require(`../src/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "cases", "numbers", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
 const { createRun, createPeople, createCompany, createRandom, seedFrom, HARD, TEMPERS, LIBRARY, BOARD, boardQuestions, boardAsks, createDice, createOracle, replayParts, weighHunch, temperOf } = globalThis;
 
 const { drama } = require("./play.js");
@@ -89,6 +89,25 @@ test("an unkind word costs, silence costs little, and a botched talk gets about"
   const quiet = stage(run, "project-dies", "sit");
   await run.hard.watch(quiet);
   assert.ok((await run.hard.aside(quiet, "")).silent);
+});
+
+test("closing the game in the middle of a hard conversation doesn't start it again", async () => {
+  const run = start(6);
+  await until(run, 5);
+  const item = stage(run, "not-good-enough", "lead");
+  run.hard.begin(item);
+  assert.ok(!run.hard.begun(item));
+  const said = await run.hard.reply(item, "Get over it.");
+  const again = start(6, "bull", JSON.parse(JSON.stringify(run.save())));
+  const same = again.hard.list.find((x) => x.id === item.id && x.status === "waiting");
+  assert.ok(again.hard.begun(same));
+  assert.equal((await again.hard.resume(same)).text, said.text);
+  // Closed before they'd answered: the player's words stand, and are answered once.
+  same.lines.push({ who: "you", text: "I mean it." });
+  assert.ok((await again.hard.resume(same)).text);
+  assert.equal(same.lines.filter((l) => l.who === "you").length, 2);
+  assert.ok((await again.hard.close(same)).score <= 30);
+  assert.ok(!again.hard.begun(same));
 });
 
 test("whoever is let go is gone the month after, and a save keeps all of it", async () => {

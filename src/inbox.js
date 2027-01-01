@@ -13,7 +13,7 @@
     const { people } = crew;
     const every = Object.values(INBOX).flat();
     const from = (item) => every.find((x) => x.id === item.noise);
-    const sender = (title) => people.filter((p) => p.job.title === title);
+    const sender = (title) => people.filter((p) => p.job.title === title && !p.vacant);
     const mail = () => run.mail();
 
     function send(kind, d) {
@@ -29,7 +29,7 @@
         return { name: p?.name ?? "Somebody", text };
       });
       return run.post({
-        from: inside?.id ?? null, subject: x.subject, text: x.text, kind: kind === "buried" ? "buried" : kind === "phish" ? "stranger" : "noise", noise: x.id, thread,
+        from: inside?.id ?? null, subject: x.subject, text: run.light ? x.text.replace(/\bCEO's (office|apprentice)\b/g, "CFO's $1") : x.text, kind: kind === "buried" ? "buried" : kind === "phish" ? "stranger" : "noise", noise: x.id, thread,
         sender: inside ? null : { name: x.who.boss ? boss.name : x.who.name, address: x.who.address }, until: kind === "buried" ? run.month() : null, reply: null,
       });
     }
@@ -61,22 +61,23 @@
       if (x < 0.42) send("noise", d);
       else if (x < 0.52) send("pitches", d);
       else if (x < 0.57 && m > 4) send("phish", d);
-      else if (x < 0.65 && m > 3 && !run.light) send("buried", d);
+      else if (x < 0.65 && m > 3) send("buried", d);
       if (d.chance(0.16)) aside(d);
     }
 
-    /** What the player may answer to a message: [[id, words]]. Empty if there's nothing to say. */
+    /** The ways that an answer to a message can go: [[id, words, what comes back]]. Empty if there's nothing to say. */
     function replies(item) {
       if (!item.noise || item.reply || (item.kind === "buried" && item.missed)) return [];
-      return (INBOX.phish.some((x) => x.id === item.noise) ? PHISH_REPLIES : from(item)?.replies ?? []).map(([id, text]) => [id, text]);
+      return (INBOX.phish.some((x) => x.id === item.noise) ? PHISH_REPLIES : from(item)?.replies ?? []).map(([id, text, back]) => [id, text, back]);
     }
-    function reply(id, choice) {
+    function reply(id, choice, own = null) {
       const item = mail().find((x) => x.id === id);
       if (!item || item.reply) return null;
       const phish = INBOX.phish.some((x) => x.id === item.noise);
       const found = (phish ? PHISH_REPLIES : from(item)?.replies ?? []).find(([x]) => x === choice);
       if (!found) return null;
-      const [, text, back, think, terms] = found;
+      const [, usual, came, think, terms] = found;
+      const [text, back] = [own?.text ?? usual, own?.back ?? came];
       item.reply = { choice, text, back };
       const p = item.from === null ? (phish || terms ? sender("IT Support")[0] : null) : people[item.from];
       if (p) crew.think(p, think);

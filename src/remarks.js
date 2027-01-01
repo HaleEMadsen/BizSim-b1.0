@@ -433,7 +433,52 @@
     ["So you're the apprentice. What do they have you doing?", "You walk past here a lot. I assume there's a plan.", "Tell me something. Is it always like this upstairs?"],
     ["Is it me, or is today just ENDLESS?", "Have you heard anything? Nobody tells me anything.", "Please talk to me about something that isn't a spreadsheet."],
   ];
+  const OVERTURE_BREAK = [
+    ["Hiding in here too? I won't tell if you won't.", "Sit, sit. You look as though you've earned it.", "I always come in for a coffee and end up with a conversation. Hello!"],
+    ["Ah. Another one avoiding their desk.", "Don't take the blue mug. People have been spoken to.", "You've found the only room here where nobody makes decisions."],
+    ["Oh good, a person. I've been staring at that microwave for ten minutes.", "Do you ever just stand in here and not go back?", "Is the coffee stronger today, or is it me?"],
+  ];
+  const OVERTURE_GOSSIP = [
+    ["I shouldn't say anything. But since it's you.", "Have you got a second? You'll enjoy this one.", "You didn't hear it from me, dear, but."],
+    ["Here. You're upstairs a lot. Have you heard?", "Close the door. All right, there's no door. Come here.", "I don't gossip. That said."],
+    ["Okay, I have to tell SOMEBODY.", "You won't BELIEVE what I've just heard!", "Has anybody told you? Nobody's told you. Oh, this is good."],
+  ];
+  // The player begged off, politely.
+  const DECLINED = [
+    ["Of course. Another time.", "No, no, you get on. I'll be here.", "Quite right. One of us should be working."],
+    ["Fair enough.", "Suit yourself. It'll keep.", "Busy. Good. Somebody ought to be."],
+    ["Oh! Sorry. No, of course. Sorry.", "Right. Yes. Me too, actually. Oh no, so am I.", "No, fine! It's fine! Go!"],
+  ];
+  const DECLINED_WORK = [
+    ["Of course. Come and find me before you hand it in.", "No rush. You know where I sit."],
+    ["Your deadline, not mine.", "Later, then. Do make it before and not after."],
+    ["All right, but don't leave it! People always leave it!", "Later. Yes. Please actually come, though."],
+  ];
+  // You've come back to somebody you were talking to a minute ago.
+  const AGAIN = [
+    ["Back again? Go on, what did you forget?", "Hello again. Was there something else?", "I thought you had another question in you."],
+    ["Something else?", "Go on.", "And there's more."],
+    ["Oh, you're back. What did I say? Was it wrong?", "Yes? What else?", "Again? No, it's fine. What is it?"],
+  ];
+  const AGAIN_BUSY = [
+    ["One more, then, and I really must get on.", "Go on, quickly. I've only just found my place again."],
+    ["One more. Then I'm working.", "Quick one?"],
+    ["Okay, but QUICKLY, I'm behind as it is.", "One question. One. What is it?"],
+  ];
+  const AGAIN_NO = [
+    ["I've enjoyed it, but I do have to get this done now. Catch me later?", "That's me out of time, dear. Let's pick it up another day."],
+    ["We've talked. Now I've got to earn my keep. Later.", "Save it up. I'll have time when this is done."],
+    ["I'd carry on, but I'm so behind now. Later? Please?", "I can't, sorry, not again, I've got to finish this."],
+  ];
+  // They've said hello, so they can hardly bite your head off, but they've no time.
+  const HELLO_BUSY = [
+    ["I've got about a minute, and it's yours. What is it?", "You've caught me on a bad day, but go on."],
+    ["I've a minute. Not two.", "Make it quick, and I'm all yours."],
+    ["Yes, hi, I'm a bit swamped, but what is it?", "Quickly, then! I'm listening. I'm typing, but I'm listening."],
+  ];
   const POOLS = {
+    "overture-break": OVERTURE_BREAK, "overture-gossip": OVERTURE_GOSSIP, declined: DECLINED, "declined-work": DECLINED_WORK,
+    again: AGAIN, "again-busy": AGAIN_BUSY, "again-no": AGAIN_NO, "hello-busy": HELLO_BUSY,
     "overture-work": OVERTURE_WORK, overture: OVERTURE, fussing: FUSSING, "overture-talk": OVERTURE_TALK,
     "reporting-words": REPORTING_WORDS, burying: BURYING, hearing: HEARING, "hearing-reply": HEARING_REPLY, "hearing-over": HEARING_OVER,
     abused: ABUSED, "opening-close": OPENING_CLOSE, "breaking-off": BREAKING_OFF, "hearing-leer": HEARING_LEER, "hearing-believed": HEARING_BELIEVED, "reporting-woman": REPORTING_WOMAN, "releasing-woman": RELEASING_WOMAN,

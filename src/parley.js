@@ -22,7 +22,7 @@
 
   /** `game` is what this needs of a run: see createRun(). */
   function createParley(game) {
-    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, firstId, pacing } = game;
+    const { state, seen, roll, live, ledger, crew, career, ceo, boss, give, person, post, headOf, firstId, pacing, money = false } = game;
     state.after ??= []; // letters that will come next month
 
     // One person for each case that isn't settled within the house. Their ids and faces never change,
@@ -62,9 +62,14 @@
       give({ kind: "parley", id: kase.id }, first + place);
       return place;
     }
+    /** In finance it isn't drawn here: the CFO decides what there is to agree, and when. See finance.js. */
+    function set(id, month, area) {
+      state.used.push(`parley:${id}`);
+      give({ kind: "parley", id }, month, { area });
+    }
     /** After a promotion there is your own pay to talk about. */
     function promoted(n) {
-      if (n * 3 + 1 <= ledger.months) give({ kind: "parley", id: `own-pay-${career.state.level}` }, n * 3 + 1);
+      if (n * 3 + 1 <= ledger.months) give({ kind: "parley", id: `own-pay-${money ? "cfo-" : ""}${career.state.level}` }, n * 3 + 1);
     }
 
     // ---- who
@@ -97,15 +102,17 @@
     function task(work) {
       seat(work);
       const kase = caseOf(work.id);
-      return { ...kase, key: work.key, brief: work.talks.brief, table: null, papers: null, x: {}, looks: LOOKS, ceo: kase.lesson, write: "Tell me how it went, and why.", views: null, clues: null, asks: kase.clues.map(([title]) => title) };
+      return { ...kase, area: work.area, key: work.key, brief: work.talks.brief, table: null, papers: null, x: {}, looks: LOOKS, ceo: kase.lesson, write: "Tell me how it went, and why.", views: null, clues: null, asks: kase.clues.map(([title]) => asked(title)) };
     }
 
+    /** The CFO sent you, in finance, and won't be asked what they know: the books' keeper will. */
+    const asked = (title) => (money && title === "Chief Financial Officer" ? "Controller" : title);
     /** What somebody here could tell you before you sit down, or null. */
     function clue(work, p, holder) {
       if (work.talks?.sit) return null;
       const kase = caseOf(work.id);
       // Nobody is asked about themselves.
-      const found = kase.clues.find(([title]) => holder(title) === p);
+      const found = kase.clues.find(([title]) => holder(asked(title)) === p);
       if (!found || personOf(work.talks) === p) return null;
       const { env } = work.talks;
       return found[1] === "key" ? kase.trades.find((t) => t.id === env.wants).clue : `What I've picked up about their other choices: ${env.fallback.replace("They'd have", "They would have")}`;
@@ -116,7 +123,7 @@
     function tableFor(kase, talks, practice = false) {
       const them = personOf(talks);
       talks.sit ??= openTalks({ kase, env: talks.env, them, firm: talks.firm, prep: { ...talks.prep }, practice });
-      return createTable({ kase, state: talks.sit, them, ask: game.ask, d: live, situation: game.situation(), names: namesFor(kase, talks.env, them, talks.firm) });
+      return createTable({ chief: ceo.job, kase, state: talks.sit, them, ask: game.ask, d: live, situation: game.situation(), names: namesFor(kase, talks.env, them, talks.firm) });
     }
     /** Sit down, or go back to a talk that was broken off by closing the game. */
     const sit = (key) => tableFor(caseOf(state.work[key].id), state.work[key].talks);
@@ -165,7 +172,7 @@
     function yourLine(work, r) {
       const { env, sit, who } = work.talks;
       const kase = caseOf(work.id);
-      if (r.deal) return `You agreed ${tableParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : r.broke ? `Counting what you threw in, that's past the CEO's limit of ${figureOf(env.limit)}.` : `The CEO's limit was ${figureOf(env.limit)}, and you kept to it.`}`;
+      if (r.deal) return `You agreed ${tableParts.describe(kase, env, r.deal)} with ${who.name}. ${kase.own ? `The letter had said ${figureOf(env.limit)}.` : r.broke ? `Counting what you threw in, that's past the ${ceo.job}'s limit of ${figureOf(env.limit)}.` : `The ${ceo.job}'s limit was ${figureOf(env.limit)}, and you kept to it.`}`;
       return `There's no deal with ${who.name}. ${{ stormed: "They walked out, insulted.", refused: "They turned down your final offer and left.", left: `You got up and left. The last thing on the table was ${tableParts.describe(kase, env, sit.ask)}.`, absent: "You never turned up." }[r.kind]}`;
     }
 
@@ -214,7 +221,7 @@
       const blame = 1 - Math.min(0.75, (told / 100) * 0.5 + eased * 0.6);
       const after = (from, subject, text) => state.after.push({ m: state.month + 1, from: from.id, subject, text });
       if (kase.own) {
-        if (r.deal) career.state.pay = Math.max(career.pay(), r.deal.price);
+        if (r.deal) career.state.pay = Math.max(career.pay(), Math.round((r.deal.price * career.pay()) / talks.env.limit));
         else if (r.kind === "stormed") career.state.trust = Math.max(0, career.state.trust - 5 * blame);
         else if (r.kind === "refused") career.state.trust = Math.max(0, career.state.trust - 1.5 * blame);
         crew.think(boss, Math.max(-5, Math.min(3, (r.goodwill - 50) / 9)));
@@ -267,7 +274,7 @@
       return due.filter((x) => person(x.id).name === x.name).map((x) => depart(x.id, "negotiation"));
     }
 
-    return { folk, find, plan, promoted, seat, task, clue, sit, practise, practised, account, lapse, newMonth, personOf, yourLine };
+    return { folk, find, plan, set, promoted, seat, task, clue, sit, practise, practised, account, lapse, newMonth, personOf, yourLine };
   }
 
   globalThis.createParley = createParley;

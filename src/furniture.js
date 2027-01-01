@@ -1,5 +1,6 @@
 // What the player can use besides the pages in boards.js, and what happens. Only seats,
-// a few curiosities and appliances that take a moment are listed; everything else is
+// a few jokes and appliances that take a moment are listed; the things that repay a closer look
+// are in curios.js, and everything else is
 // scenery (staff may still fiddle with it). `seconds` makes something take time before `say` runs.
 {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -8,6 +9,9 @@
   globalThis.FURNITURE = {
     sofa: { say: () => pick(SIT) },
     chair: { say: () => pick(SIT) },
+    bench: { say: () => pick(["Fresh air. It's free, so nobody has put it in the budget.", "Slightly damp. You've committed now.", "From here the company looks like a building."]) },
+    "front-door": { say: () => "The way out. It's open, and that's what makes staying a decision." },
+    muster: { say: () => "FIRE ASSEMBLY POINT. Somebody has added, in pencil: \u201cand gossip\u201d." },
     stool: { say: () => "The stool discourages long breaks. Clever." },
     "first-frame": { say: ({ title }) => `Your first piece of work that anybody praised: "${title}". Framed at your own expense.` },
     "my-desk": { say: () => "Your desk. The inbox is empty. Savour it." },
@@ -18,7 +22,6 @@
     stores: { say: () => "Paper, toner and nine hundred branded stress balls." },
     archive: { say: () => "Every box says URGENT. The newest is from years ago." },
     gong: { seconds: 1, say: () => "It hums. Nobody looks up. You have not closed a deal." },
-    portrait: { say: () => "The previous CEO. Nobody mentions the previous CEO." },
     printer: {
       seconds: 5,
       say: (printer) =>
@@ -117,7 +120,8 @@
       return `You: ${q(said)}\n${pick(!forgiven && worn ? WORN_OUT : kind)}`;
     },
     pardon: ({ how, temper }) => `You: ${q("Pardon me.")}\n${pick(PARDON[how][temper])}${how === "busy" ? "\nThey\u2019re listening. Press C to talk." : ""}`,
-    overture: ({ name, line }) => `${name}: ${q(line)}\nPress C to answer, or walk on.`,
+    overture: ({ name, line }) => `${name}: ${q(line)}\nPress C to answer, or E to excuse yourself.`,
+    declined: ({ name, line }) => `You: ${q("I\u2019d like to, but I\u2019m in the middle of something.")}\n${name}: ${q(line)}`,
     queueing: ({ who, friend }) => `${who.name} is waiting for a word with ${friend.first}, and has started looking at the clock.`,
     birthday: ({ who }) => pick([`There's cake in the break room. It's ${who.first}'s birthday.`, `Somebody is singing in the break room, badly. It's ${who.first}'s birthday.`, `A cake goes past, with ${who.first}'s name on it. It's nearly spelt right.`]),
     holiday: () => pick(["The holiday party has started in the break room. Somebody has brought a hat.", "There's music in the break room, and a bowl of something red. It's the holiday party."]),
@@ -127,6 +131,21 @@
     unmoved: ({ temper }) => pick(UNMOVED[temper]),
     interrupting: (how) => pick(INTERRUPTING[how]),
     running: ({ temper }) => pick(RUNNING[temper]),
+    // The fire alarm, and being counted on the grass.
+    alarm: (outside) => (outside ? "The fire alarm. You\u2019re in the yard already, which is either luck or experience." : "The fire alarm! Leave everything. Go through the lobby and out by the front door, into the yard. Hold Shift to run."),
+    alarmed: (phase) => (phase === "back" ? "Everybody\u2019s on the way back in. Give them a minute." : pick(["Not now. The bell\u2019s going.", "\u201cOutside! We can talk outside!\u201d", "\u201cIs it a drill? It\u2019s a drill. Is it a drill?\u201d"])),
+    counted: (how, { who, seconds, all }) => ({
+      quick: `${who.name} ticks you off the list first. \u201c${Math.round(seconds)} seconds. Remember this one, everybody.\u201d Everyone\u2019s out after ${all}.`,
+      fine: `${who.name} counts twice and gets the same number both times. You took ${Math.round(seconds)} seconds, and everybody was out after ${all}.`,
+      last: `${who.name}: \u201cAnd there\u2019s our last one.\u201d Everybody\u2019s looking at you. ${Math.round(seconds)} seconds.`,
+      missing: `Through the window you can hear ${who.name} read out your name. Then again. Then a third time, more slowly, as one does for the relatives.`,
+    })[how],
+    sight: {
+      pigeon: "There\u2019s a pigeon in here. It\u2019s walking about as if it had been asked to look into something.",
+      dog: "There\u2019s a dog in the lobby. It looks up at you, decides that you aren\u2019t the one it\u2019s waiting for, and looks at the door again.",
+      plants: "Plants. Everywhere. Somebody\u2019s voice comes from behind the third row: \u201cHello?\u201d",
+      dark: "The lights go out. Somewhere, somebody says \u201cooh\u201d.",
+    },
     hovering: () =>
       pick([
         "\u201cOh. Er. Never mind. Another time.\u201d",

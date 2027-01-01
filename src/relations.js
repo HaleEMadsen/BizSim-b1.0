@@ -255,8 +255,25 @@
       if (friend) befriend(p, friend.q);
     }
 
+    /** `to` is now the person that `from` was, at another desk. */
+    function inherit(from, to) {
+      renew(to);
+      for (const q of people) {
+        if (q === from || q === to) continue;
+        for (const ties of [allies, enemies]) {
+          ties[to.id][ties[from.id].has(q.id) ? "add" : "delete"](q.id);
+          ties[q.id][ties[q.id].has(from.id) ? "add" : "delete"](to.id);
+        }
+        for (const table of [knows, slant, misread]) {
+          table[to.id][q.id] = structuredClone(table[from.id][q.id]);
+          table[q.id][to.id] = structuredClone(table[q.id][from.id]);
+        }
+      }
+      strikes[to.id] = strikes[from.id];
+    }
+
     return {
-      renew,
+      renew, inherit,
       /** How well `a` knows `b`, from 0 to 1. */
       familiar: (a, b) => knows[a.id][b.id].depth,
       allies: (p) => [...allies[p.id]].map((id) => people[id]),

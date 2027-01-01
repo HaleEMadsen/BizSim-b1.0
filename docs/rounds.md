@@ -9,10 +9,10 @@ takes as long as the player likes; it's written to take about half an hour.
 
 | The same every time | Different every time |
 | --- | --- |
-| The company's results in each of the three histories | Who works there, and what they're like |
+| The company's results in each of the three histories, unless there's a disaster | Who works there, what they're like, and who leaves |
 | The world events, on their real dates | The CEO's temperament, one of six |
 | The 20 big decisions of each history | Which general assignments come up, and when |
-| What each decision led to | Surprises, office dramas, who leaves, what you're asked in meetings |
+| What each decision led to | Surprises, office dramas, odd things, what you're asked in meetings |
 
 In apprentice mode nothing the player does changes the company. It changes the player's marks,
 the CEO's trust, and what people think of them. The page says so at the end.
@@ -62,8 +62,12 @@ questions. The board asks three, of which some were on the list.
   they seem to be about. An idea counts as missed under 60, by first-year standards. Three quarters later (two, if it's missed again) an assignment that turns
   on it takes the place of an ordinary one, from another subject if possible, and never more than one a quarter. Nothing says so until it's marked.
   Right twice, in different quarters, and it's settled. Story decisions and surprises count too, though they come when they come.
-- **Mentors who back off.** In a subject that's new, whoever knows it best works through an example about something else entirely. After a couple
-  of decent pieces it's a hint, and then nothing but a date. It goes by subject and by marks, not by the calendar, and poor work brings the notes back.
+- **What to hand in.** Under every note from the boss is a plain list of what to work out, choose and write. The page puts it together from the
+  assignment, and `src/library/asks.js` has the parts that need saying in words.
+- **A primer on the subject.** What it is, why it matters to somebody running a business, who does it, and where it's learned. Each finance job
+  has its own, and the rest go by the idea underneath. It's open the first time and folded up after that. They're in `src/library/primers.js`.
+- **Mentors who back off.** In a subject that's new, whoever knows it best adds a hint, until a few pieces have gone well. It goes by subject and
+  by marks, not by the calendar, and poor work brings the hints back.
 - **An excellent answer.** Once work is marked, a button has Claude write what an excellent apprentice would have handed in, with the same figures,
   and say where the two part. It's written once and kept.
 - **Harder marking.** From the second year, good written reasoning earns 3 points less each year, and 3 less for each promotion: an 85 in the first year is a 70
@@ -83,6 +87,30 @@ How people take it follows from their character (`src/library/tempers.js`). Ther
 disagreeable and careless may say wild things. The highly strung and careful ask for it in writing and mention a lawyer.
 Others bargain, cry, go cold, ask why, threaten to talk, or are gracious. No slurs, violence or threats of harm.
 Whoever is let go leaves at the end of the month, and a talk that went badly becomes the talk of the office.
+
+## Small frictions
+
+None of these is a drama, and none falls on the same piece of work as another.
+
+- **Half an instruction.** Some small assignments arrive as a vague line or two. The brief stays hidden until the
+  player asks what it's for, or says back what they think is wanted. The first try can earn full marks and the second fewer;
+  after two the boss writes it all out anyway. The mark counts under Communication, or Judgement in the finance career.
+  How often it happens depends on the boss's style and how organised they are. So does whether they notice by themselves,
+  after four to ten minutes. If they do, it isn't marked. Two months apart at least, nine in a career at most.
+- **A figure that somebody else has.** The brief has a hole in it. The careless forget to send it; the others take a few
+  minutes. A reminder may work, saying why and by when works better, and copying the boss in always works and is remembered.
+  Going to see them works too, unless they can't stand the player. If it still isn't there at the end of the month, the
+  work moves on a month. Trust drops a little only if the player never chased it. Five in a career at most.
+- **"Got a sec?"** In rather more than half of all months, somebody comes by while the computer is open. Who it is and what they want come from
+  their traits: the chatty have a story, the nervous a worry, gossips have gossip, the disorganised want a favour, and the organised may know
+  something useful. Nothing is marked. It moves their regard. Of those told "ten minutes", the outgoing come back. The shy
+  don't, and write later, unless the player goes to see them that month.
+- **Two meetings at once.** Rare: nine months apart at least, four in a career at most, and never in a month with
+  anything bigger in it. The player chooses which to miss and how to say so. The mark counts under Management, or Judgement.
+
+What's going on in the office (`occasions.js`) changes nothing in the marks. About every other month has something: bunting after a
+record quarter, a bake sale, the World Cup when there really was one, pizza and a dark office late in a quarter's last month. There's a notice about it in
+the lobby, and people talk about it. While the company is cutting jobs, there's hardly any.
 
 ## Trouble, and what's in writing
 
@@ -146,6 +174,20 @@ mistakes in it or without. That depends on how able and careful they are, on the
 where to look, what to watch for, what to do when stuck) and on what they've been taught. Whether they own up to doubts depends
 on their honesty. A draft can go back once. The mark is the player's. Afterwards the page shows what was caught and
 missed, and the player chooses whether to teach, credit, blame or say nothing.
+
+## Resigning, and the debrief
+
+Resign from the saved games panel (K), at any point in either career. It ends the run where it stands, as being
+fired does: `state.phase` is "resigned", there's no exit interview, and the last page comes at once.
+
+The last page now opens the sealed file (`src/debrief.js`). It holds what the boss was like and thought, the office dramas,
+which signs against the player were meant, what was said behind their back, the truth under the meetings, every
+negotiation's envelope, half answers, and all nine traits, politics, allies and enemies of everybody still there.
+
+Then the Oracle takes questions. During a run it knows only what a bystander saw. Now it's given the file, the
+whole record, the player's own words and the real company, and may say all of it. Work that a question names is sent in
+full. Without Claude it reads out the lines of the file that match. The questions and answers are saved with the
+career, which can be kept from the last page or cleared by playing again.
 
 ## A decision taken again
 
@@ -314,6 +356,59 @@ The trade paper has something on our own industry about once in three or four mo
 news. Its firms are invented. Four or five times the CEO asks whether an item matters, for one word,
 and says a few months later whether it did. That isn't marked.
 
+## What nobody planned
+
+Every number in this section is in `src/library/odds.js`, with a line on what it does. Change it there.
+
+**A new boss.** Whoever the player works for is replaced in about half of all careers: never in 48, once
+in 37 and twice in 15 out of a hundred. It's settled by the seed, between months 10 and 54 and never in a
+month with a drama in it. The old one writes a goodbye, with one of six reasons that suit the company's position. The new one
+is another person of another temperament with another blind spot, has read the file, and keeps about 60%
+of whatever trust or doubt there was. When there are two, the first is sometimes an interim who only minds
+the chair for two to four months. An apprentice in Finance may also see the CEO replaced, one floor further up.
+
+**Everybody else.** People leave at the rate in the company's own figures. When a team lead goes,
+somebody from the team moves up nearly half the time. Competence counts most, and charm and
+friends count too, so it isn't always the right one. They take along their name, nature, friends,
+knowledge and opinion of the player. When somebody junior goes, about one time in eight nobody has been found yet: the desk stands
+empty for one to three months, the org chart says "Vacant", and the team lead answers for the job. The
+chart has a list of the latest changes under it.
+
+**Odd things.** About fifteen in a career, out of 26 in `src/library/happenings.js`: a pigeon in
+Operations, forty plants, an email that went to everybody. They're a few messages under Other, something to talk about,
+sometimes something to be seen, and now and then a small question with three ways out of it. None is marked. The
+most that comes of one is what somebody thinks of the player.
+
+**Tempers, and worse.** Both rare, and both in `src/lapses.js`. About half of all careers have a day or two when somebody
+loses their temper in the middle of the office: loudly, coldly, for show, or because they're too kind and it was the
+last straw. Who it is follows from their traits, and so does what helps. In about one career in five a male manager
+with little integrity flirts with a woman who works for him. She may be uneasy, sharp with him or, if she's unsure of
+herself and eager to please, flattered and not at all sure about it. It's always treated as wrong, and it's never explicit.
+The player can step in, ask her, report it or look away. A month or two later she comes to them about it, and after that
+it ends: with something done, with a file that says too little, or with her asking to be moved. What the player did
+decides which is likely, and how senior he is counts against her. All of it is marked, and nobody hears why.
+
+**On the desk.** Those who are very progressive mostly keep something small to show for it: a rainbow flag the size of a
+stamp, a pin, a coaster. Conservatives do it too, about a third as often: a red elephant, a brass eagle. It's four or five pixels wide, and standing beside the desk for a moment tells you what it is.
+People gossip about it, and talk about it among themselves. In some careers a boss has one taken down, either
+somebody staunchly of the other side, who has one of their own, or a
+stickler who'd have said the same of a garden gnome. The player hears about it and can say what they think. A rule for
+every desk usually settles it. Otherwise the same thing may turn up on half the desks in the department, or somebody goes
+quiet and stops staying late. See `src/tokens.js`.
+
+**Fire drills.** About three in a career, a third of them with something really smoking. The bell
+rings, everybody drops what they're doing and runs out by the front door into the yard, and the Office Manager
+counts them. The player can go along or be counted as missing. Afterwards everybody
+goes back to where they were and carries on.
+
+**A disaster.** One career in fifteen has one, at the start of a quarter between the fourth and the
+sixteenth: a roof under snow, a flood, a tornado or the tail of a hurricane, by season. A third of revenue goes
+in a night, there's a bill that the insurer pays only nine months later, people leave, and if the money
+would run out there's an emergency loan. `strike()` in `src/ledger.js` works it into every quarter from then
+on, so all the papers agree about it. The next two big decisions are about the disaster, and later ones that no longer make
+sense are replaced as well. This is the one thing that changes the company's results. The verdict says that it was
+ours alone and never happened to the real company.
+
 ## The way out
 
 After five years the VP of People asks three questions: what the player would have changed, who made
@@ -321,7 +416,7 @@ a difference, and whether there's anything to know about somebody. The last can 
 Then the CEO writes a reference. Its tone follows trust, marks and rank, and the verdict says what
 it means to somebody who reads a hundred. Nobody who's fired gets one.
 
-In Finance, for now, there are only honest or grey ambitions, the inbox and the trade paper.
+Finance has all of this with cases of its own: see [the finance career](finance.md). Its ambitions are only ever honest or grey.
 
 ## What Claude does
 
@@ -372,7 +467,32 @@ player which stories were which.
 | Base case | `plodder` | Box, February 2016 to January 2021 |
 | Bear case | `cautionary-tale` | LivePerson, 2019 to 2023 |
 
+In the game the company has an invented name, such as Marlbourne Software. `firmName` in `src/company.js` draws it
+from the game's seed and from nothing else, so it's no clue to the history. The last page says which real company it was.
+
 ## Saving
 
 By itself, after everything that matters. On claude.ai it's kept in the player's private part of the
-page's database and follows them between computers. Elsewhere it's in the browser. One game at a time.
+page's database and follows them between computers. Elsewhere it's in the browser. Going back to a saved moment asks nothing and
+keeps a copy of where that career was, up to the last three.
+
+## Figures as weapons
+
+Nothing in the game says that it's about statistics. Each month four people, one in each department, are fond of a figure that
+doesn't show what they think it does (`src/library/numbers.js`, 16 of them). They bring it up in conversation and argue from it. They're told what's wrong
+with it, and to give way only if the player puts a finger on that, or asks the question that would bring it out. It earns
+a little trust, the boss hears of it if it was a head of department, and nobody says that one again. In about half the quarterly
+meetings from the second on, except the yearly ones, somebody uses one aloud and the player is asked if it settles the matter.
+In a downloaded copy, without Claude, only the meetings have them.
+
+Once a year there's a case in place of something smaller (`src/library/cases.js`). Who's about to leave is checked against who really does.
+
+| Year | The CEO's case | What's under it |
+| --- | --- | --- |
+| 1 | Who's about to leave us? | Early signs, and noise |
+| 2 | Does the training work? | Comparing like with like |
+| 3 | The best and the worst | Luck and short records |
+| 4 | Twenty thousand dollars to find out | Designing a fair test |
+| 5 | Ninety-five percent accurate | Rare things and false alarms |
+
+The notebook has a page, "When somebody quotes a figure", with eight questions to ask of one and a list of those the player has seen off.
