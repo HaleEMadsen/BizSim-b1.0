@@ -840,11 +840,13 @@
         cold: hates(p, q) ? 3.5 : 0.25, uneasy: nerves + (rankOf(q) > rankOf(p) + 1 ? 1.2 : 0) + (hates(q, p) ? 0.8 : 0),
       };
     }
+    /** Somebody on their best behaviour minds their face. The feet tell a little more. */
+    const honest = (p, weights) => (Nature.strains(p.who) ? { ...weights, cold: weights.cold + 0.5, uneasy: weights.uneasy + 0.3 } : weights);
     function bodily(p, dt, player) {
       if (!body) return;
       body.ease(p, dt);
       if (p.nap || p.moving) return;
-      if (p.withPlayer && player) body.talk(p, dt, { to: player, off: (felt) => elsewhere(p, felt), leanings: () => feelings(p.who, p.mood?.kind) });
+      if (p.withPlayer && player) body.talk(p, dt, { to: player, off: (felt) => elsewhere(p, felt), leanings: () => honest(p, feelings(p.who, p.mood?.kind)) });
       // On their feet with nobody to talk to, they only stand the way they stand.
       else if (!p.seated && !p.talk && !p.carry && !p.chatting) body.talk(p, dt * 0.6, { to: null, leanings: () => ({ plain: 1, tired: p.who.busyness / 200 }) });
     }
@@ -1309,6 +1311,10 @@
 
     // ---- conversations
 
+    let watched = null; // the room that the player is in
+    /** Whether somebody keeps the peace because the new person is there to see it: see welcome.js. */
+    const discreet = (room, ...who) => room === watched && random() < Math.max(...who.map((p) => Nature.guard(p.who)));
+
     /** One tells the other something about a third person, if they are the type. */
     function confide(teller, listener) {
       crew.passOn(teller.who, listener.who); // the apprentice is as good a subject as any
@@ -1328,10 +1334,10 @@
         // Friends take their time over it. Enemies keep it short, or have it out.
         seconds *= warm ? 1.4 : sour ? 0.7 : 1;
         const combative = 0.25 - (off(a, "agreeableness") + off(b, "agreeableness")) * 0.2;
-        if (sour && random() < combative) return argue(a, b, seconds + 3);
+        if (sour && random() < combative && !discreet(a.room, a, b)) return argue(a, b, seconds + 3);
         confide(a, b);
         confide(b, a);
-        const loud = [a, b].find((p) => random() < outspoken(p) * 0.4);
+        const loud = [a, b].find((p) => random() < outspoken(p) * 0.4 && !discreet(p.room, p));
         if (loud) {
           const other = loud === a ? b : a;
           airViews(loud, [other]);
@@ -1389,7 +1395,7 @@
           (p) => hates(who, p) && p.room !== p.home.room && p.home.seat.role !== "receptionist" &&
             desks.at(p.home.seat).papers.length && awayFrom(who.home.room) < MOST_WITH_COURIERS,
         );
-        if (!target || keptIn(who.home.room)) continue;
+        if (!target || keptIn(who.home.room) || discreet(who.room, who) || discreet(target.home.room, who)) continue;
         const { seat, room } = target.home;
         const [x, y, face] = seat.visit;
         who.hurry = true;
@@ -2202,7 +2208,7 @@
     };
 
     const tidbits = createTidbits({ crew, random, sources: { facts: (who) => facts(who) } });
-    const manners = createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting, tidbits });
+    const manners = createManners({ rooms, crew, people, random, between, pick, off: (p, trait) => (Nature.face(p.who)[trait] - 50) / 50, real: off, lookAt, feel, send, atDesk, near, hosting, tidbits });
     const whispers = createWhispers({ people, crew, random, between, pick, off, lookAt, feel, loitering, elevenses, tidbits, noted: manners.noted, confided: manners.confide });
 
     const printing = createPrinting({
@@ -2315,6 +2321,7 @@
 
     function update(dt, player) {
       if (drill) return runDrill(dt, player);
+      watched = player?.room ?? null;
       clock += dt;
       nextTrip -= dt;
       if (nextTrip <= 0) {

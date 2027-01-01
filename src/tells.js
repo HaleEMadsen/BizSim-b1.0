@@ -4,10 +4,11 @@
 {
   const SHOWS = { open: 0.55, refused: 0.5, thinking: 0.2, landed: 0.5 };
   const HABIT = 0.3; // the share that is only habit
+  const SLIP = 0.22; // for those who are only minding their manners: that it slips
   const FEELS = { smile: ["happy", 2.6], frown: ["irritated", 2.2], droop: ["upset", 2.2] };
   const HANDS = ["scratch", "think", "read", "tidy", "stretch", "phone"];
 
-  const AT_A_DESK = /\b(pen|chair|folder|pages?|desk|screen|cup|pile|writing|reading|sentence)\b/i; // makes no sense on your feet
+  const AT_A_DESK = /\b(pen|chair|folder|drawer|pages?|desk|screen|cup|pile|writing|reading|sentence)\b/i; // makes no sense on your feet
 
   /** `body` shows it on somebody in the office: see body.js. */
   function createTells({ random = Math.random, body = null } = {}) {
@@ -19,7 +20,7 @@
 
     /** How likely each sort of movement is. `mood` is how they look already. */
     function leanings(who, mood) {
-      const { agreeableness, neuroticism } = who.traits;
+      const { agreeableness, neuroticism } = Nature.face(who);
       const heart = who.regard / 55 + ({ happy: 0.4, laugh: 0.4, irritated: -0.5, upset: -0.3 }[mood] ?? 0) + dice.between(-0.6, 0.6);
       const cold = Math.max(0, 0.15 - heart);
       // The agreeable smile at people they can't stand.
@@ -36,7 +37,9 @@
       if (!dice.chance(SHOWS[moment])) return null;
       const last = shown.get(who.id) ?? [];
       let from;
-      if (dice.chance(HABIT)) from = habitsOf(who);
+      // Good manners are hard work, and now and then it shows.
+      if (moment === "open" && Nature.strains(who) && dice.chance(SLIP)) from = MANNERISMS.slip;
+      else if (dice.chance(HABIT)) from = habitsOf(who);
       else if (moment === "thinking") from = MANNERISMS.thinking;
       // Those who hide it well show nothing worth reading.
       else if (moment === "landed") from = dice.chance(0.25) ? MANNERISMS.thinking : MANNERISMS[feel > 0 ? "pleased" : "stung"];

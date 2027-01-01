@@ -85,6 +85,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/mentoring.js`, `src/master.js` | The list of what to hand in, hints that fade as they're earned, and an excellent answer beside the player's |
 | `src/library/asks.js`, `src/library/primers.js` | What each assignment wants, said plainly, and a primer on the subject of each |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
+| `src/welcome.js`, `src/apps.js` | The first stretch: people on their best behaviour, and apps that turn up on the computer as they're needed |
+| `src/scrapbook.js`, `src/scrapbookpage.js` | The scrapbook on the computer: best calls, worst blunders, habits and key moments, and only what the player has been told |
 | `src/tells.js`, `src/routines.js`, `src/smalltalk.js` | The movements before the words, daily habits and what it means when they break, and small talk that remembers. Their lists are in `src/library/` |
 | `src/intent.js`, `src/waiting.js`, `src/interruptions.js`, `src/clashes.js`, `src/frictionpage.js` | The small frictions of a day: a boss who wasn't clear, a figure that somebody else has, a colleague who only wants a second, and two meetings at once. Their words are in `src/library/friction.js` |
 | `src/occasions.js`, `src/festoons.js` | What's going on in the office this month, and how it's drawn: bunting, balloons, pizza at the end of a quarter. The list is in `src/library/occasions.js` |

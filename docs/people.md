@@ -377,6 +377,18 @@ moment keeps the names of the others who were there. So it can say how a problem
 It coaches open work and doesn't do it. What a colleague would have said, and what the boss thinks,
 it's told only once the mark is final.
 
+### Best behaviour
+
+People mind their manners in front of somebody new (`src/welcome.js`). For a while the player sees them as kinder, calmer
+and more discreet than they are. It starts at full strength for most and wears off: in weeks for the highly strung and
+disagreeable, in about two months for most, and in three for the dishonest and outgoing, since charm is their trade. The kind
+never notice a difference. Somebody who starts later does the same, for a bit over half as long.
+
+It covers how they talk, write, help, wait and tell the player off. Feuds and desk theft mostly happen in other rooms.
+Somebody it costs an effort may slip: a sigh that turns into a smile. It never touches what they think of the player,
+how soon they feel crowded, complaints, or ability and honesty, and it's over at once with somebody they dislike. Nothing says
+so during a career. The sealed file does, at the end.
+
 ### Meetings
 
 The conference room keeps a diary of its next three meetings. Four in five are a whole

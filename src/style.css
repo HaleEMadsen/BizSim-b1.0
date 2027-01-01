@@ -1111,6 +1111,11 @@ blockquote .you {
   text-align: center;
   text-shadow: none;
 }
+.icons i.new,
+.taskbar nav i.new {
+  background: #f6dc7e;
+  color: #2e1d17;
+}
 .icons i {
   position: absolute;
   top: -7px;
@@ -1707,6 +1712,37 @@ legend {
 }
 .moments .bad {
   border-color: #84412c;
+}
+.cuttings {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#desk .cuttings li > * {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid #cdb78e;
+  border-left: 5px solid #4f7150;
+  background: #fff8e2;
+  color: inherit;
+  text-align: left;
+}
+#desk .cuttings .bad > * {
+  border-left-color: #84412c;
+}
+#desk .cuttings button:hover {
+  background: #fdf0c8;
+}
+.cuttings :is(small, p) {
+  grid-column: 1 / -1;
+}
+#desk .cuttings p {
+  margin: 2px 0 0;
 }
 .faces {
   display: grid;
@@ -3523,7 +3559,7 @@ dl.two dd {
     --side: max(30px, calc((min(100vw, 1588px) - 100px - var(--page)) / 2));
     padding: 26px var(--side) 40px;
   }
-  .pane:is(.work, .slides, .record, .news, .terms, .trail, .people:has(.profile), .post:has(.mailtools)) {
+  .pane:is(.work, .slides, .record, .scrapbook, .news, .terms, .trail, .people:has(.profile), .post:has(.mailtools)) {
     --page: 800px;
   }
   /* A spreadsheet has the whole width, whatever it's in. */
@@ -3532,7 +3568,7 @@ dl.two dd {
     margin-left: calc(16px - var(--side));
   }
 }
-#desk .pane:is(.work, .slides, .record, .news, .terms, .trail) p {
+#desk .pane:is(.work, .slides, .record, .scrapbook, .news, .terms, .trail) p {
   max-width: none;
 }
 .pane p {

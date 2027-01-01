@@ -20,6 +20,11 @@
       ["The smile arrives late and leaves early.", "none"], ["Looks up without lifting the head.", "none"], ["Folds both arms.", "crossed"], ["Lets the silence go on a moment too long.", "none"], ["Turns a little away from you. The face stays.", "turn"], ["Something crosses the face, and is put away.", "flash"],
       ["A breath out, through the nose.", "aside"], ["Turns a page over, face down.", "tidy"], ["The jaw sets.", "frown"],
     ],
+    // Somebody putting a good face on it, for a new person: see welcome.js.
+    slip: [
+      ["Starts to sigh, and turns it into a smile.", "smile"], ["Says something short under the breath, then: a smile.", "smile"], ["The smile goes out for a second, and comes back on.", "flash"],
+      ["Shuts a drawer harder than it needs, and looks sorry for the drawer.", "tidy"], ["Counts to something, silently. Then looks up, all warmth.", "smile"],
+    ],
     uneasy: [
       ["Looks over one shoulder.", "aside"], ["Starts to say something, and doesn't.", "neck"], ["Clicks a pen four times.", "tidy"], ["Laughs, slightly before there's a reason to.", "smile"],
       ["Tugs at a sleeve.", "clasp"], ["One foot is already pointing at the door.", "turn"], ["Closes a window on the screen.", "aside"],

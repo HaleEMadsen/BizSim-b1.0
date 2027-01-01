@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-for (const name of ["rng", "library/mannerisms", "body", "tells"]) require(`../src/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "library/mannerisms", "body", "tells"]) require(`../src/${name}.js`);
 const { createBody, createTells, createRandom, MANNERISMS, TICS, bodyParts } = globalThis;
 
 const person = (id, traits = {}, more = {}) => ({
