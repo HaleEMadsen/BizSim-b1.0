@@ -284,6 +284,7 @@
     keep();
     fired.querySelector("button").focus();
     sound.effect("door");
+    sound.effect("dread");
   }
   fired.querySelector("button").addEventListener("click", () => {
     fired.hidden = true;
@@ -623,7 +624,7 @@
     notebook.open();
   }
 
-  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind) });
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind), strain: sound.strain });
 
   /** Into the room for a negotiation, and back to its page on the computer. */
   async function intoTalks(key, practice) {
@@ -705,6 +706,7 @@
       desk.close(true);
       desk.refresh();
       warroom.open();
+      sound.effect("dread");
       return say("You've got your coat on when the shouting starts. Nobody's going home yet.");
     }
     if (meeting) await closeQuarter();
@@ -1069,17 +1071,25 @@
     const urgent = run.tick(dt + owing);
     owing = 0;
     if (urgent === "starts") {
-      sound.effect("hello");
+      sound.effect("hurry");
       say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
       desk.refresh();
     } else if (urgent === "breaks") {
-      sound.effect("bump");
+      sound.effect("dread");
       say(`${run.boss.first} is standing in the doorway: "${run.crises.view().title}." Press J.`);
       desk.refresh();
       keep();
-    } else if (urgent === "missed") warroom.missed();
-    else if (urgent === "minute") say("One minute left to report back.");
-    else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    } else if (urgent === "missed") {
+      sound.effect("gone");
+      warroom.missed();
+    }
+    else if (urgent === "minute") {
+      sound.effect("clock");
+      say("One minute left to report back.");
+    } else if (urgent === "over") {
+      sound.effect("gone");
+      say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    }
     const arrived = run.arrivals();
     if (arrived.length) {
       say(arrived.at(-1));
@@ -1115,7 +1125,10 @@
     }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
-    else if (remark?.kind === "hearing") talkTo(remark);
+    else if (remark?.kind === "hearing") {
+      sound.effect("dread");
+      talkTo(remark);
+    }
     else if (remark) say(remark.text || LINES[remark.kind](remark));
     const words = staff.whispers.takeWords();
     if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {

@@ -2,7 +2,7 @@
 // CEO's note at the end of a quarter, and the final verdict. Each fills the screen, and gives
 // it back with a promise that settles when the player moves on.
 {
-  function createScenes({ root, portrait, look, speech, effect }) {
+  function createScenes({ root, portrait, look, speech, effect, strain = () => {} }) {
     let onKey = null;
 
     root.addEventListener("keydown", (e) => {
@@ -16,11 +16,13 @@
       root.hidden = false;
       root.scrollTop = 0;
       onKey = null;
+      if (className === "card") strain(false); // it's over, or it hasn't begun
     }
     const hide = () => {
       root.hidden = true;
       root.replaceChildren();
       onKey = null;
+      strain(false);
       speech?.quiet();
     };
     /** A button, and a promise for when it's pressed. */
@@ -29,11 +31,21 @@
       const done = new Promise((resolve) => (press = resolve));
       return [make("div", { className: "row" }, labels.map((label, n) => make("button", { type: "button", onclick: () => press(n) }, label))), done];
     }
-    const stage = (run, title, present, kind = present.length > 2 ? "table" : present.length === 1 && present[0] === run.boss.id ? "office" : "small") => createStage({ root, show, keys: (handler) => (onKey = handler), person: run.person, look, speech, title, present, kind });
+    const stage = (run, title, present, kind = present.length > 2 ? "table" : present.length === 1 && present[0] === run.boss.id ? "office" : "small") => {
+      const room = createStage({ root, show, keys: (handler) => (onKey = handler), person: run.person, look, speech, title, present, kind });
+      if (kind === "table") strain(true); // a full table makes anybody sit up
+      return room;
+    };
+    /** Bad news, or a conversation that nobody wants: the sound of it, and quieter music until it's over. */
+    const tense = (room) => {
+      effect("dread");
+      strain(true);
+      return room;
+    };
     const quarterName = (n) => `Year ${Math.ceil(n / 4)}, quarter ${((n - 1) % 4) + 1}`;
 
     const sittings = createSittings({ root, show, hide, pressed, stage, portrait, effect });
-    const finance = createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect });
+    const finance = createFinanceScenes({ root, show, hide, pressed, stage, tense, portrait, effect });
     const unplanned = createUnplannedScenes({ root, show, hide, pressed, stage, portrait, effect });
     const { reference, advice, motives, ...outside } = createOutsideScenes({ root, show, hide, pressed, stage, portrait, effect });
 
@@ -75,7 +87,7 @@
       root.querySelector("button").focus();
       await inside;
       effect("door");
-      const out = await playParting({ stage: stage(run, "The small meeting room", run.sidelined.talk().present), run, keep });
+      const out = await playParting({ stage: tense(stage(run, "The small meeting room", run.sidelined.talk().present)), run, keep });
       const [end, done] = pressed(out.over ? "Clear your desk" : "Back to your desk");
       show("card", make("article", {}, make("p", { className: "over" }, out.over ? "By mutual consent" : "You're staying"), make("h2", {}, out.over ? "Out by Friday" : "For now"),
         out.over ? make("p", {}, `${out.terms.text} ${out.reason}`) : make("p", {}, "It's rare. It worked because there were dates, or friends, or work that spoke for you, and because you stayed calm. Now it has to go on working."),
@@ -95,6 +107,7 @@
       const { line, ponder, ask, put, mic, space } = room;
 
       effect("door");
+      effect("gather");
       for (const { who, text } of plan.lines) await line(who, text);
       await line(plan.chair ?? run.boss.id, "Before we finish: does anybody have a question?", { wait: false });
       for (let asked = 0; asked < 2; asked++) {
@@ -118,6 +131,7 @@
       }
       const { question } = plan;
       await line(question.by, `${question.by === run.boss.id ? "And you, at the end of the table." : "I'd like to hear from the apprentice."} ${question.text}`, { wait: false });
+      effect("heart");
       const answer = await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900 });
       ponder(question.by);
       const [result, { line: noticed }] = await Promise.all([run.speak(plan, answer), run.followup.weigh(question.by, question.text, answer)]);
@@ -135,6 +149,7 @@
 
     async function present(run, item, how) {
       effect("door");
+      if (!how.rehearse) effect("gather");
       await playPodium({ stage: stage(run, how.rehearse ? "The conference room, empty" : run.podium.titleOf(item), how.rehearse ? [(run.analyst.me() ?? run.headOf("coo")).id] : run.podium.audience(), "talk"), run, item, ...how, speech, effect });
       hide();
     }
@@ -154,7 +169,7 @@
       root.querySelector(".row button").focus();
       if ((await chosen) === 1) return hide();
       effect("door");
-      const { line, ponder, ask } = stage(run, b.title, b.present);
+      const { line, ponder, ask } = tense(stage(run, b.title, b.present));
       let out;
       if (lead) {
         if (begun) ponder(b.who);
@@ -202,7 +217,7 @@
     async function moment(run, item, keep, google) {
       const s = run.trouble.scene(item);
       const p = run.person(s.who);
-      const { line, ask, ponder } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
+      const { line, ask, ponder } = tense(stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]));
       for (const text of s.lines.slice(0, -1)) await line(s.who, text);
       await line(s.who, s.lines.at(-1), { wait: false });
       let ended;
@@ -231,7 +246,7 @@
       root.querySelector(".row button").focus();
       if ((await chosen) === 1) return hide();
       effect("door");
-      const { line, ponder, ask } = stage(run, lawyer.title, lawyer.present);
+      const { line, ponder, ask } = tense(stage(run, lawyer.title, lawyer.present));
       ponder(lawyer.who);
       const docs = file.some((note) => note.doc) ? await readNotes(google, file) : {};
       const { questions } = run.trouble.interview(item, docs);
@@ -273,7 +288,7 @@
         make("div", { className: "tiles" }, tile("Your average", words.done ? String(words.average) : "Nothing handed in", moved ? `${moved > 0 ? "+" : "\u2212"}${Math.abs(moved)} on last quarter` : ""), tile("Handed in", `${words.done} of ${words.done + words.skipped}`), tile("Company revenue", dollars(q.revenue), `${q.revenue >= q.budget ? "+" : "\u2212"}${percent(Math.abs(q.revenue / q.budget - 1), 1)} on budget`), tile("Net result", dollars(q.net))),
         review ? make("section", { className: "review" }, make("h3", {}, review.overall), make("p", {}, review.summary), make("h4", {}, "What you do well"), make("ul", {}, review.strengths.map((x) => make("li", {}, x))), make("h4", {}, "What to work on"), make("ul", {}, review.improve.map((x) => make("li", {}, x))), make("h4", {}, "With people"), make("p", {}, review.people), review.voices.map((v) => make("blockquote", {}, make("p", {}, v.say), make("footer", {}, `${v.name}, ${v.title}`))), make("h4", {}, "For next year"), make("p", {}, review.goal)) : null, row));
       root.querySelector(".row button").focus({ preventScroll: true });
-      effect(promotion ? "promotion" : warning || words.fired ? "paper" : "quarter");
+      effect(promotion ? "promotion" : warning || words.fired ? "dread" : "quarter");
       await done;
       hide();
     }

@@ -1,7 +1,7 @@
 // The music on the title screen, as a score: nobody can listen to it here.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const file of ["theme", "sound"]) require(`../src/${file}.js`);
+for (const file of ["theme", "motifs", "sound"]) require(`../src/${file}.js`);
 const { createSound, createTheme, THEME } = globalThis;
 
 /** Just enough of Web Audio to write down what would be played, and when. */
@@ -64,4 +64,55 @@ test("the title has its own music, and the office gets its own back", (t) => {
   assert.ok(played(12).includes(98) || notes.length > 40, "and then the trio");
   delete globalThis.document;
   delete globalThis.AudioContext;
+});
+
+test("bad news and full tables have a sound, and the music steps back for them", () => {
+  const { ctx, notes } = studio();
+  const filters = [];
+  ctx.createBiquadFilter = () => { const f = { gain: {}, Q: {}, frequency: { setTargetAtTime(v) { this.last = v; } }, connect: (to) => to }; filters.push(f); return f; };
+  globalThis.document = { hidden: false, addEventListener() {} };
+  globalThis.AudioContext = function () { return ctx; };
+  const real = globalThis.setInterval;
+  globalThis.setInterval = () => 0;
+  const sound = createSound();
+  sound.start();
+  sound.enter("break");
+  assert.equal(filters[0].frequency.last, 6000);
+  sound.strain(true);
+  assert.equal(filters[0].frequency.last, 800);
+  sound.enter("lobby");
+  assert.equal(filters[0].frequency.last, 800, "in whatever room");
+  sound.strain(false);
+  assert.equal(filters[0].frequency.last, 3800);
+  for (const name of ["gather", "dread", "heart", "hurry", "gone"]) {
+    notes.length = 0;
+    sound.effect(name);
+    assert.ok(notes.length > 2 && notes.every(({ freq }) => freq < 500), `${name} is low`);
+  }
+  globalThis.setInterval = real;
+  delete globalThis.document;
+  delete globalThis.AudioContext;
+});
+
+test("every sound that the game asks for exists", () => {
+  const { readFileSync, readdirSync } = require("node:fs");
+  const read = (file) => readFileSync(`${__dirname}/../src/${file}`, "utf8");
+  const sounds = read("sound.js");
+  for (const file of readdirSync(`${__dirname}/../src`).filter((f) => f.endsWith(".js")))
+    for (const [, name] of read(file).matchAll(/\beffect\("(\w+)"/g)) assert.ok(new RegExp(`^ {6}${name}\\(at, to\\)|^ {6}${name}:`, "m").test(sounds), `${file}: ${name}`);
+});
+
+test("each room has its own part in the same song, and it stays in the background", () => {
+  const { rooms } = (require("../assets/data.js"), globalThis.BIZSIM);
+  const parts = new Set();
+  for (const room of Object.keys(rooms)) {
+    const motif = globalThis.MOTIFS[room];
+    assert.ok(motif, `${room} has one`);
+    const notes = [];
+    const note = (at, sound) => notes.push({ at, ...sound });
+    for (let n = 0; n < 8; n++) motif.play(n * globalThis.SONG_BAR, [57, 60, 64, 67], n, { tone: note, hiss: note });
+    assert.ok(notes.length > 2 && notes.every(({ at, freq, level }) => at >= 0 && freq > 60 && level > 0 && level * motif.gain < 0.1), room);
+    parts.add(JSON.stringify(notes));
+  }
+  assert.equal(parts.size, Object.keys(rooms).length, "and no two are alike");
 });

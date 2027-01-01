@@ -41,10 +41,13 @@
         card(s.over, n ? "" : s.title, make("p", { className: "lead" }, text), row);
         focus();
         await on;
+        if (!n) effect("dread");
       }
       const { line, ask, ponder } = stage(run, "The one dry room, nine in the morning", s.present);
+      effect("gather");
       for (const { who, text } of s.lines) await line(who, text);
       await line(s.ask.who, s.ask.text, { wait: false });
+      effect("heart");
       const text = await ask({ placeholder: "They're all looking at you. What do we do first? Enter says it" });
       ponder(s.ask.who);
       const own = await run.own.take(text, { what: `${s.title}, the morning after. ${s.pages.join(" ")}\nAround the table: ${s.lines.map((l) => l.text).join(" ")}\n${run.boss.first} asks the player: ${s.ask.text}`, ways: s.ways, back: "one or two short sentences to the player on what's right in it, and what it would cost" });
