@@ -109,7 +109,7 @@
       const own = await new Promise((resolve) => {
         show("card", make("article", {}, over, make("h2", {}, title), make("div", { className: "invited" }, card(a, notes[0]), card(b, notes[1])), make("p", {}, "You can't be in both. What do you do?"),
           wordsBox({
-            about: item, label: "What you do about it", placeholder: "Where do you go, and what do you tell the other one?", button: "Do it", busy: "You make up your mind", then: resolve,
+            about: item, aloud: true, label: "What you do about it", placeholder: "Where do you go, and what do you tell the other one?", button: "Do it", busy: "You make up your mind", then: resolve,
             send: (text) => run.own.take(text, { what: `${title}. Two things at the same hour.\n${a.name}: ${notes[0]}\n${b.name}: ${notes[1]}`, ways: ways.map((words, id) => ({ id, text: words, then: fill(c.ways[id][4]), points: c.ways[id][1] })), back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular" }),
           })));
         root.scrollTop = 0;

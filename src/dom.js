@@ -17,12 +17,12 @@
   /** Paragraphs from text with blank lines in it. */
   const paragraphs = (text) => String(text).split(/\n{2,}/).map((part) => make("p", {}, ...part.split("\n").flatMap((line, n) => (n ? [make("br"), line] : [line]))));
 
-  /** A table. The first row is the heading, and columns of figures line up on the right. */
+  /** A table. The first row is the heading, and columns of figures line up on the right. Long words get room. */
   function table(rows, { caption, className = "" } = {}) {
     const [head, ...body] = rows;
     const number = (cell) => /^[+(\u2212-]?[$\d]/.test(String(cell));
     const right = head.map((_, n) => n > 0 && body.every((row) => number(row[n]) || row[n] === "" || row[n] === "\u2013"));
-    const line = (row, tag) => make("tr", {}, row.map((cell, n) => make(n === 0 && tag === "td" ? "th" : tag, { className: right[n] ? "figure" : "", scope: n === 0 && tag === "td" ? "row" : undefined }, String(cell))));
+    const line = (row, tag) => make("tr", {}, row.map((cell, n) => make(n === 0 && tag === "td" ? "th" : tag, { className: right[n] ? "figure" : String(cell).length > 40 ? "long" : "", scope: n === 0 && tag === "td" ? "row" : undefined }, String(cell))));
     return make("div", { className: `table ${className}` }, make("table", {}, caption && make("caption", {}, caption), make("thead", {}, line(head, "th")), make("tbody", {}, body.map((row) => line(row, "td")))));
   }
 

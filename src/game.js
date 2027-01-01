@@ -46,7 +46,7 @@
   let lastStep = 0;
   const room = () => rooms[roomId];
 
-  const sound = createSound();
+  const sound = createSound({ taste: (room) => run?.offices.at(room)?.music });
   const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
   const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter, settle: sound.settle });
   let curios = null; // what the odder things in the office have to say: see curios.js
@@ -284,6 +284,7 @@
     keep();
     fired.querySelector("button").focus();
     sound.effect("door");
+    sound.effect("dread");
   }
   fired.querySelector("button").addEventListener("click", () => {
     fired.hidden = true;
@@ -291,7 +292,9 @@
   });
 
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
+  wordsBox.mic = (box, options) => micFor(box, { speech, ...options });
   const chat = createChat({
+    speech,
     tells,
     onOver: (who, log) => run.wrote(who, log),
     staff: () => staff,
@@ -623,7 +626,7 @@
     notebook.open();
   }
 
-  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind) });
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind), strain: sound.strain });
 
   /** Into the room for a negotiation, and back to its page on the computer. */
   async function intoTalks(key, practice) {
@@ -694,6 +697,18 @@
     if (silly) await scenes.happening(run, silly, keep);
     const both = run.clashes.pending();
     if (both) await scenes.clash(run, both, keep);
+    const lapse = run.lapses.pending();
+    if (lapse) await scenes.lapse(run, lapse, keep);
+    const row = run.tokens.pending();
+    if (row) await scenes.lapse(run, row, keep, run.tokens);
+    canvas.focus();
+  }
+
+  /** Somebody forgets how to behave, out on the floor, and the player's there to see it. */
+  async function witness(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.lapse(run, item, keep);
     canvas.focus();
   }
 
@@ -705,6 +720,7 @@
       desk.close(true);
       desk.refresh();
       warroom.open();
+      sound.effect("dread");
       return say("You've got your coat on when the shouting starts. Nobody's going home yet.");
     }
     if (meeting) await closeQuarter();
@@ -803,6 +819,7 @@
       from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
       saved = await store.read(from.id);
     } catch {
+      sound.overture(true);
       offer();
       return titleScreen.trouble("That game can’t be reached just now. Try again in a moment.");
     }
@@ -817,6 +834,7 @@
       begin(asked.outlook === "surprise" ? { ...asked, outlook: open[Math.floor(Math.random() * open.length)] } : asked);
     }
     start.hidden = true;
+    sound.overture(false);
     canvas.focus();
     const { phase } = run.state;
     if (!saved) await openMonth(run.begin());
@@ -927,7 +945,7 @@
   }
   soundButton.addEventListener("click", () => {
     switchSound();
-    canvas.focus();
+    if (start.hidden) canvas.focus();
   });
   showSound();
 
@@ -1067,17 +1085,25 @@
     const urgent = run.tick(dt + owing);
     owing = 0;
     if (urgent === "starts") {
-      sound.effect("hello");
+      sound.effect("hurry");
       say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
       desk.refresh();
     } else if (urgent === "breaks") {
-      sound.effect("bump");
+      sound.effect("dread");
       say(`${run.boss.first} is standing in the doorway: "${run.crises.view().title}." Press J.`);
       desk.refresh();
       keep();
-    } else if (urgent === "missed") warroom.missed();
-    else if (urgent === "minute") say("One minute left to report back.");
-    else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    } else if (urgent === "missed") {
+      sound.effect("gone");
+      warroom.missed();
+    }
+    else if (urgent === "minute") {
+      sound.effect("clock");
+      say("One minute left to report back.");
+    } else if (urgent === "over") {
+      sound.effect("gone");
+      say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    }
     const arrived = run.arrivals();
     if (arrived.length) {
       say(arrived.at(-1));
@@ -1113,7 +1139,10 @@
     }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
-    else if (remark?.kind === "hearing") talkTo(remark);
+    else if (remark?.kind === "hearing") {
+      sound.effect("dread");
+      talkTo(remark);
+    }
     else if (remark) say(remark.text || LINES[remark.kind](remark));
     const words = staff.whispers.takeWords();
     if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {
@@ -1203,12 +1232,33 @@
       ringing = 1.7;
       sound.effect("alarm");
     }
+    lapses(dt);
+    peer(dt);
     const sight = run.happenings.sight();
     const mark = sight ? `${run.state.month}/${sight.what}` : "";
     if (sight && mark !== sighted && (sight.room ?? roomId) === roomId && !change && !desk.isOpen()) {
       sighted = mark;
       sound.effect({ pigeon: "wings", dog: "bark", dark: "dark" }[sight.what] ?? "bump");
       say(LINES.sight[sight.what]);
+    }
+  }
+
+  let acting = 0; // seconds until the people in it are given their places again
+  let watched = 0; // and how long the player has had them in view
+  function lapses(dt) {
+    const on = run.lapses.now();
+    if (!on || staff.drill() || change || scenes.isOpen()) return void (watched = 0);
+    if ((acting -= dt) <= 0) {
+      acting = 4;
+      if (on.kind === "temper") staff.fume(on.a);
+      else staff.approach(on.a, on.b);
+    }
+    if (you.using || staff.meeting()) return void (watched = 0);
+    const seen = on.kind === "temper" ? staff.whereIs(on.a) === roomId : staff.together(on.a, on.b) === roomId;
+    watched = seen ? watched + dt : 0;
+    if (watched > 1.6 || on.sure) {
+      watched = 0;
+      witness(on.item);
     }
   }
 
@@ -1525,6 +1575,32 @@
     papers.forEach((sheet, n) => drawPaper(px + sheet.dx, py + sheet.dy - n, sheet));
     const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
     if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
+    const token = owner && run.tokens.on(owner.who);
+    if (token) {
+      const [x, y] = tokenSpot(seat);
+      for (const [colour, dx, dy, w, h] of token.dots) dot(colour, x + dx, y + dy, w, h);
+    }
+  }
+
+  /** A clear inch at the end of a desk, for something that isn't meant to be noticed: see tokens.js. */
+  function tokenSpot({ pose, x, y, rank }) {
+    if (pose === "right") return [x + 47, y + 32];
+    if (pose === "left") return [x - 27, y + 32];
+    return rank > 2 ? [x + 36, y + 31] : [x + 28, y + 27];
+  }
+  let peering = { at: null, for: 0 }; // whose desk the player is standing at, and how long
+  const peered = new Set();
+  /** Stand beside somebody's desk for a moment and you see what's on it. */
+  function peer(dt) {
+    const near = !player.moving && !you.using && !change && staff.desks.inRoom(roomId).map((desk) => ({ desk, gap: Math.hypot(...[0, 1].map((n) => tokenSpot(desk.seat)[n] - [player.x, player.y][n])) })).filter(({ gap }) => gap < 34).sort((a, b) => a.gap - b.gap)[0];
+    const owner = near && staff.people.find((p) => p.home.seat === near.desk.seat);
+    if (!owner || owner !== peering.at) return void (peering = { at: owner || null, for: 0 });
+    peering.for += dt;
+    const key = `${run.state.month}/${owner.who.id}`;
+    const token = peering.for > 0.8 && !peered.has(key) && message.hidden && run.tokens.on(owner.who);
+    if (!token) return;
+    peered.add(key);
+    say(token.look);
   }
 
   function deskParts() {
@@ -1824,6 +1900,7 @@
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
       ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
+      ...officeParts(ctx, { roomId, office: run.offices.at(roomId) }),
       ...festoonParts(ctx, { roomId, room: room(), clock, occasion: run.occasions.now(), dusk: run.occasions.dusk(), desk: balloonsIn(roomId) }),
       ...boardParts(ctx, room(), company),
       ...critterParts(ctx, { roomId, room: room(), clock, sight: run.happenings.sight(), damage: run.disaster.damage(), alarm: staff.drill() === "out", player, outside: run.almanac.outside() }),
@@ -1878,14 +1955,29 @@
   // The game was started by a click, which is when a browser lets the music begin.
   const titleScreen = createTitle({
     screen: start,
-    onLeave: () => sound.start(),
+    onLeave: () => {
+      sound.start();
+      sound.overture(false);
+    },
     onStart: (asked) => start.hidden || arrive(asked),
     onSaves: () => saves.open(),
   });
-  /** A browser only lets music begin once something is pressed. */
+  /** A browser only lets music begin once something is pressed. A finger counts when it's lifted. */
   function musicLater() {
-    for (const kind of ["pointerdown", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
+    for (const kind of ["pointerdown", "pointerup", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
   }
+  if (!onward) {
+    // Some browsers let a page that's often visited play at once. The rest wait for the first click.
+    sound.overture(true);
+    sound.start();
+    musicLater();
+  }
+  // Every button there answers, those in the list of saves too, and a saved game more than the rest.
+  addEventListener("click", (e) => {
+    const button = !start.hidden && e.target.closest?.("#start button, #saves button");
+    if (!button) return;
+    sound.press(button.matches(".games .on, .load, .go") ? "file" : button.matches(".back") ? "back" : button.matches("[aria-disabled=true]") ? "locked" : "choose");
+  }, { capture: true });
   const loaded = store.load().then((record) => {
     if (record) career = record;
     Skim.load(career.read);

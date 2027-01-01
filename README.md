@@ -127,6 +127,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/outside.js`, `src/library/outside.js`, `src/library/trade.js` | Telephone calls, visitors and the trade paper |
 | `src/library/odds.js` | How often anything unplanned happens. Change the numbers here to make the office calmer or odder |
 | `src/turnover.js`, `src/library/turnover.js` | Who leaves and who has the desk afterwards: new bosses, promotions from the team, desks that stand empty |
+| `src/lapses.js`, `src/library/lapses.js` | The rare temper, and the manager who pays the wrong sort of attention: who it is, what the player can do, and what comes of it months later |
+| `src/tokens.js`, `src/library/tokens.js` | The small political thing on a desk, the gossip about it,, and the boss who has it taken down |
 | `src/happenings.js`, `src/library/happenings.js` | Odd things that nobody planned, and when the fire alarm goes |
 | `src/disaster.js`, `src/library/disaster.js` | The one career in fifteen that a flood, a storm or a roof nearly finishes |
 | `src/unplannedscenes.js`, `src/critters.js` | The scenes for those, and drawing what has got into the building |
@@ -140,6 +142,9 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/printing.js` | The office printers: queues, jams and rushes |
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
+| `src/theme.js` | The music on the title screen |
+| `src/motifs.js` | Each room's own music, and the two figures that every room shares |
+| `src/offices.js` | What a department head leaves round their desk and does to the music |
 | `src/sound.js` | The music, room noise, voices and effects, all generated; no audio files |
 | `src/earshot.js` | What you overhear: doors, the break room appliances, stray keyboards and telephones, and distant conversations, by how near they are |
 | `src/company.js` | The company's figures. Game events should change them here, and every board follows |

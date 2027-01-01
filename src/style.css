@@ -54,6 +54,13 @@ canvas {
 main:has(#start:not([hidden])) #hud {
   background: none;
 }
+/* The title has music, so it needs the switch for it. */
+main:has(#start:not([hidden])) #sound {
+  position: fixed;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+}
 header {
   padding: 2px 12px;
   border: 3px solid #7a4d33;
@@ -157,7 +164,13 @@ main:has(#page.wide:not([hidden])) #hud {
 #chat form {
   margin: 6px 0 0;
 }
-#chat input {
+#chat textarea {
+  display: block;
+  field-sizing: content;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: 7em;
+  resize: none;
   width: 100%;
   padding: 3px 0 1px;
   border: 0;
@@ -167,7 +180,7 @@ main:has(#page.wide:not([hidden])) #hud {
   color: #2e1d17;
   font: inherit;
 }
-#chat input::placeholder {
+#chat textarea::placeholder {
   color: #8c6424;
   opacity: 0.8;
 }
@@ -293,13 +306,13 @@ main:has(#page.wide:not([hidden])) #hud {
   width: 51px;
 }
 /* The apprentice hangs off to the side: nobody reports to them. */
-.you {
+.chart .you {
   position: relative;
   justify-self: start;
   margin-left: 40px;
   border-style: dashed;
 }
-.you::before {
+.chart .you::before {
   position: absolute;
   right: 100%;
   width: 40px;
@@ -894,16 +907,14 @@ blockquote {
 blockquote p {
   margin: 0 !important;
 }
+blockquote p + p {
+  margin-top: 10px !important;
+}
 blockquote footer {
   color: #6b422d;
   font-size: 19px;
 }
-blockquote .you::before {
-  display: none;
-}
 blockquote .you {
-  margin-left: 0;
-  border: 0;
   color: #6b422d;
 }
 .list,
@@ -1263,6 +1274,9 @@ nav i {
   font-weight: 400;
   text-align: left;
   vertical-align: top;
+}
+.table :is(td, th):is(.long, :has(> small)) {
+  min-width: 24ch;
 }
 .table thead th {
   color: #6b422d;
@@ -3036,7 +3050,7 @@ legend {
 #paused b {
   font: 600 44px/1.1 "Pixelify Sans", monospace;
 }
-.two {
+dl.two {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 8px 14px;
@@ -3046,17 +3060,17 @@ legend {
   border: 2px solid #7a4d33;
   background: #fff8e2;
 }
-.two dt {
+dl.two dt {
   font-family: "Pixelify Sans", monospace;
   font-weight: 600;
 }
-.two dt:first-of-type {
+dl.two dt:first-of-type {
   color: #31543f;
 }
-.two dt:last-of-type {
+dl.two dt:last-of-type {
   color: #84412c;
 }
-.two dd {
+dl.two dd {
   margin: 0;
 }
 #desk .rest {
@@ -3695,7 +3709,7 @@ legend {
   flex: none;
   padding: 10px var(--edge) 12px;
 }
-.asking {
+.composer .asking {
   display: flex;
   gap: 10px;
 }
@@ -3791,16 +3805,16 @@ legend {
 }
 
 /* A place to write what you'd say, in your own words */
-.own {
+form.own {
   display: grid;
   gap: 10px;
   margin-top: 14px;
 }
-.own textarea {
+form.own textarea {
   width: 100%;
   margin: 0;
 }
-.own .row {
+form.own .row {
   margin: 0;
 }
 #oracle .anything textarea {
@@ -3814,4 +3828,36 @@ legend {
 }
 #oracle .anything blockquote {
   margin: 8px 0;
+}
+
+/* ---- the microphone, in a passing chat and beside a box for what you'd say */
+#chat .mic {
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+#chat .mic button {
+  min-height: 0;
+  padding: 2px 8px;
+  border: 2px solid #2e1d17;
+  background: #e2cf9f;
+  color: #2e1d17;
+  font: inherit;
+  font-size: 18px;
+}
+#chat .mic button:disabled {
+  opacity: 0.5;
+}
+#chat .mic .plain {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+}
+#chat .mic .hint {
+  color: #6b422d;
+  font-size: 16px;
+}
+#chat .talk.on,
+.own .talk.on {
+  background: #84412c;
+  color: #f3e9cd;
 }

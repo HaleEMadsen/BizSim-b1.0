@@ -19,6 +19,16 @@ globalThis.ODDS = {
   },
   // The odd thing that nobody could have planned: see happenings.js.
   happening: { chance: 0.28, from: 2, after: [40, 240] }, // `chance` is for each month, `after` is seconds into it
+  // Somebody losing their temper, and a manager's unwelcome attentions: see lapses.js. Both are
+  // meant to be rare. An `advance` happens once at most, and in most careers never.
+  lapse: {
+    after: [60, 220], // seconds into the month
+    temper: { chance: 0.045, from: 3, apart: 12, most: 2 }, // for each month
+    advance: { chance: 0.014, from: 5, to: 50 },
+  },
+  // The small political thing on a desk, and the boss who minds: see tokens.js. Politics runs from
+  // 1, progressive, to 100, conservative. Progressives should show theirs about three times as often.
+  token: { progressive: 27, conservative: 74, talk: 0.05, shows: { left: 0.75, right: 0.25 }, staunch: 68, stickler: 76, taken: 0.05, from: 4, apart: 16, most: 2 },
   // The alarm, and everybody out on the grass.
   drill: { chance: 0.085, from: 3, apart: 8, real: 0.3, after: [50, 150] }, // `real` is that something was smoking
   // Fire, water and wind. It never strikes twice.

@@ -110,3 +110,16 @@ test("without Claude the Oracle reads out what the file says, and owns up when i
   assert.equal((await broken.debrief(run, it, [{ role: "user", content: "Why?" }])).failed, "rate_limited");
   assert.deepEqual(debriefParts.wordsOf("What did they think about Pricing?"), ["pricing"]);
 });
+
+test("no two parts of the game lay out the same class of box, which squeezes the words of one of them", () => {
+  const css = require("node:fs").readFileSync(`${__dirname}/../src/style.css`, "utf8").replace(/\/\*[^]*?\*\//g, "").replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "");
+  const seen = new Map();
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/display: (flex|grid)/.test(body)) continue;
+    for (const s of selectors.split(",").map((x) => x.trim())) if (/^\.[\w-]+$/.test(s)) seen.set(s, (seen.get(s) ?? 0) + 1);
+  }
+  assert.ok(seen.size > 20);
+  assert.deepEqual([...seen].filter(([, n]) => n > 1), []);
+  // The last page's own names, which Quill and the lessons once took.
+  assert.ok(!seen.has(".asking"));
+});
