@@ -1,6 +1,7 @@
 // The computer on the player's desk: a desktop with an icon for each app, a window for the one
 // that's open, and a bar along the bottom. Everything to read or hand in is here. It covers the
-// office while it is open, though the clock on a surprise keeps running. The pictures are in icons.js.
+// office while it is open, though the clock on a surprise keeps running. The pictures are in icons.js,
+// and when each app turns up is in apps.js.
 {
   const UNITS = { "%": "%", $K: "thousand dollars", $M: "million dollars", $: "dollars", months: "months", weeks: "weeks", days: "days", people: "people", x: "times" };
 
@@ -60,7 +61,7 @@
       ["post", "Inbox", () => post()], ["work", "Work", () => work()], ["month", "Calendar", () => calendar()], ["files", "Files", () => files.page(viewing, put, heading)], ["books", "The books", () => books()], ["slides", "Slides", () => slides()], ["sales", "Customers", () => customers()], ["people", "People", () => staff()], ["analyst", "Your analyst", () => helped.page(put, heading)], ["quill", "Quill", () => quill()], ["money", "My money", () => money.page(viewing)],
       ["record", "My record", () => record()], ["scrapbook", "Scrapbook", () => scrapbook()], ["news", "World news", () => news()], ["terms", "Glossary", () => terms()], ["trail", "In writing", () => paper.page(put, heading)],
     ];
-    const here = () => APPS.filter(([id]) => (id !== "analyst" || run.analyst.me()) && (id !== "money" || run.wallet));
+    const here = () => APPS.filter(([id]) => (id !== "analyst" || run.analyst.me()) && (id !== "money" || run.wallet) && (run.apps?.has(id) ?? true));
     const icon = (id) => appIcon(id, { month: Number(run.ledger.keyOf(run.state.month).slice(5, 7)) });
     /** What's waiting in an app: a number, or a dot for something new. */
     function waiting(id) {
@@ -70,13 +71,14 @@
       if (id === "analyst") return run.analyst.jobs().filter((job) => job.status === "back").length;
       return id === "money" && run.wallet.news() ? "$" : 0;
     }
-    const badgeOf = (id) => { const count = waiting(id); return count ? make("i", { "aria-label": count === "$" ? "You've been paid" : `${count} waiting` }, String(count)) : null; };
+    const badgeOf = (id) => { const count = waiting(id); return count ? make("i", { "aria-label": count === "$" ? "You've been paid" : `${count} waiting` }, String(count)) : run.apps?.fresh(id) ? make("i", { className: "new" }, "New") : null; };
 
     function show(name = app, item = null) {
       const from = app;
       if (from !== name && from !== "home" && spots.has(from)) spots.set(from, { item: viewing, top: pane.scrollTop });
       app = name;
       viewing = item;
+      if (APPS.some(([id]) => id === app)) run.apps?.opened(app);
       if (["files", "books", "sales", "people", "news"].includes(name)) run.journal.looked(item ? `${name}/${item}` : name);
       clock.replaceChildren(make("span", {}, run.ledger.nameOf(run.state.month)), make("small", {}, `Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`));
       const found = here().find(([id]) => id === app);

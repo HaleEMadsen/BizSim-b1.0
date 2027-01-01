@@ -1111,6 +1111,11 @@ blockquote .you {
   text-align: center;
   text-shadow: none;
 }
+.icons i.new,
+.taskbar nav i.new {
+  background: #f6dc7e;
+  color: #2e1d17;
+}
 .icons i {
   position: absolute;
   top: -7px;

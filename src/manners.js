@@ -25,8 +25,11 @@
   // How much likelier somebody is to start a chat for its own sake, once the player has been there a bit.
   const SOCIABLE = { break: [20, 28], lobby: [30, 5], conference: [30, 4] };
 
-  /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting, tidbits }) {
+  /**
+   * `office` is what staff.js lends us: its people, and the ways to make them act. `off` is a trait
+   * as the player gets to see it, and `real` as it is: what they think, and what they mind, is never put on.
+   */
+  function createManners({ rooms, crew, people, random, between, pick, off, real = off, lookAt, feel, send, atDesk, near, hosting, tidbits }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
@@ -51,7 +54,7 @@
     /** How sharply someone puts it, from 0, kindly, to 3, furious. It follows neuroticism. */
     const temperOf = (p) =>
       Math.max(0, Math.min(3, Math.round((off(p, "neuroticism") + 1) * 1.5 + between(-0.6, 0.6))));
-    const harshness = (p) => Math.max(0.1, 1 + off(p, "neuroticism") * 1.2);
+    const harshness = (p) => Math.max(0.1, 1 + real(p, "neuroticism") * 1.2);
     const thinkWorse = (p, points) =>
       crew.think(p.who, -harshness(p) * points);
 
@@ -281,8 +284,7 @@
       const to = visit?.near && visit.room === player.room ? visit.who : whoIsBy(player, 70);
       if (!to) return null;
       const polite = clock - (to.pardonedAt ?? -999) < PARDONED;
-      const { traits } = to.who;
-      const tone = remarks.toneOf(traits);
+      const tone = remarks.toneOf(Nature.face(to.who));
       const turnedAway = (kind, why = null, story = null) => {
         lookAt(to, player, 2);
         to.hello = 1.4;
@@ -383,7 +385,7 @@
         if (player.atDesk && !work) continue; // they can see that you're working
         if (random() >= keenness(p, work, talk, ease, player.level ?? 0)) continue;
         p.spokeFirst = clock;
-        const tone = remarks.toneOf(p.who.traits);
+        const tone = remarks.toneOf(Nature.face(p.who));
         // Those who can't keep a thing to themselves needn't know you well.
         const gossip = !work && !talk && p.who.regard > -8 && random() < (p.who.traits.gossip - 35) / 85 ? tidbits.find(p.who, null, { aloud: true }) : null;
         const line = gossip ? remarks.plain("overture-gossip", tone) : remarks.plain(work ? "overture-work" : talk ? "overture-talk" : player.room === "break" ? "overture-break" : "overture", tone, { title: work?.title });
@@ -413,7 +415,7 @@
       who.nod = 0.7;
       who.hello = 1.2;
       who.pause = Math.min(who.pause, 1);
-      remark = { kind: "declined", name: who.who.name, line: remarks.plain(work ? "declined-work" : "declined", remarks.toneOf(who.who.traits)) };
+      remark = { kind: "declined", name: who.who.name, line: remarks.plain(work ? "declined-work" : "declined", remarks.toneOf(Nature.face(who.who))) };
       noted("declined", who, `${who.who.name} wanted a chat, and you excused yourself politely.`);
       return who;
     }
@@ -440,7 +442,7 @@
       who.withPlayer = true;
       who.fidget = null;
       attendTo(who, player);
-      const tone = remarks.toneOf(who.who.traits);
+      const tone = remarks.toneOf(Nature.face(who.who));
       return { who, line, patience: Math.round(6 + Math.max(0, willingness(who)) / 9), began: { title: work?.title ?? null, talk: talk ?? null, gossip: gossip ?? null }, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
@@ -495,7 +497,7 @@
     function wariness(p) {
       const { age, sex, regard } = p.who;
       const young = sex === "woman" ? AGE_WARY[age] || 0 : 0;
-      const wary = 1 + off(p, "neuroticism") * 0.5 - off(p, "agreeableness") * 0.3 + young - regard / 80 + leaning(p.who) * 0.25;
+      const wary = 1 + real(p, "neuroticism") * 0.5 - real(p, "agreeableness") * 0.3 + young - regard / 80 + leaning(p.who) * 0.25;
       return Math.max(0.35, Math.min(2.4, wary));
     }
     const isWoman = (p) => p.who.sex === "woman";
@@ -526,7 +528,7 @@
       if (random() > 0.35) return; // most of them let it pass
       lookAt(p, player, 2);
       p.hello = 1.6;
-      remark = { kind: "fussing", text: remarks.other("fussing", remarks.toneOf(p.who.traits)), from: p.who.name };
+      remark = { kind: "fussing", text: remarks.other("fussing", remarks.toneOf(Nature.face(p.who))), from: p.who.name };
     }
 
     /** Or staring at a woman from further off, which staff.js keeps count of. */
@@ -610,7 +612,7 @@
       wrong(p, "crowding", 0, close ? "standing much too close" : "staring at them");
       noted("close", p, close ? `You stood much too close to ${p.who.name}, who told you so.` : `You kept staring at ${p.who.name}, who told you to stop.`, 2);
       p.tooClose ??= new Set();
-      const tone = remarks.toneOf(p.who.traits);
+      const tone = remarks.toneOf(Nature.face(p.who));
       const stage = Math.min(2, p.warnings);
       const text = p.withPlayer && woman ? remarks.other("breaking-off", tone)
         : close ? remarks.tooClose(p.who.sex, tone, stage, p.tooClose) : remarks.leering(tone, stage, p.tooClose);
@@ -822,7 +824,7 @@
 
     /** It is this person's turn to deal with the player. */
     function begin(who) {
-      const { traits } = who.who;
+      const traits = Nature.face(who.who);
       Object.assign(visit, {
         who, phase: "talk", // or "fetch" and "wait" while the next one up is on the way
         voice: remarks.voiceOf(traits), tone: remarks.toneOf(traits), said: new Set(),
@@ -867,7 +869,7 @@
      */
     const leapfrogs = (p) => {
       const over = (by, limit) => Math.max(0, by - limit);
-      const chance = over(-p.who.regard, 45) / 60 + over(off(p, "neuroticism"), 0.4) * 0.7 + over(-off(p, "agreeableness"), 0.4) * 0.7 +
+      const chance = over(-p.who.regard, 45) / 60 + over(real(p, "neuroticism"), 0.4) * 0.7 + over(-real(p, "agreeableness"), 0.4) * 0.7 +
         over(leaning(p.who), 0.2) * 0.5 - over(-leaning(p.who), 0) * 0.4 - over(off(p, "integrity"), 0) * 0.3;
       return random() < Math.min(0.7, chance);
     };

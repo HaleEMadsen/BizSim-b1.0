@@ -213,7 +213,7 @@ WHO DOES WHAT HERE
 ${job.chart}` : ""}
 
 THE PERSON TALKING TO YOU
-${standing}. You don't know their name unless they have told you. ${feeling(p.regard)}${p.hunch ? ` You have a superstition about them you would be embarrassed to admit: ${p.hunch.replace(/\byou\b/g, "they").replace(/\byour\b/g, "their")}.` : ""}
+${standing}. You don't know their name unless they have told you. ${feeling(p.regard)}${hearing || !Nature.manners(p) ? "" : ` ${Nature.manners(p)}`}${p.hunch ? ` You have a superstition about them you would be embarrassed to admit: ${p.hunch.replace(/\byou\b/g, "they").replace(/\byour\b/g, "their")}.` : ""}
 ${heard.length ? `What you know about them:\n${heard.map((h) => `- ${h.text}${h.from ? ` (${h.from.name} told you${h.hops > 1 ? ", who had it from someone else" : ""})` : ""}`).join("\n")}` : "You have heard nothing about them yet."}
 ${past.length ? `${justNow ? "You were talking to each other a minute or two ago" : "Last time you spoke"}:\n${past.join("\n")}` : ""}
 ${remembered.length && !hearing ? `What you remember of earlier talks with them:\n${remembered.map((x) => `- ${x}`).join("\n")}` : ""}
@@ -317,7 +317,7 @@ Banter and honest criticism are not offences. Clumsy jokes aren't either, though
     const topics = new Set();
     const past = (who.lastTalk || []).slice();
     const said = hearing ? [] : [`You: ${opener}`];
-    const airing = !hearing && random() < airs(who); // politics may come up
+    const airing = !hearing && random() < airs(who) * (1 - Nature.guard(who)); // politics may come up
     let moved = 0; // how far this talk has shifted their opinion
     let answers = 0;
     let doubt = null; // something said that they have asked the player to explain, and may report
