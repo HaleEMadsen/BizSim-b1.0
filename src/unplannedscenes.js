@@ -32,19 +32,19 @@
       hide();
     }
 
-    /** Somebody has forgotten how to behave, and the player's there: see lapses.js. */
-    async function lapse(run, item, keep) {
-      const s = run.lapses.scene(item);
+    /** Somebody has forgotten how to behave, and the player's there: see lapses.js. `source` is where it comes from, if not from there: see tokens.js. */
+    async function lapse(run, item, keep, source = run.lapses) {
+      const s = source.scene(item);
       const over = run.ledger.nameOf(run.state.month);
       const own = await new Promise((resolve) => {
         card(over, s.title, faceBadge(run, portrait, s.who), ...paragraphs(s.text), wordsBox({
-          about: item, label: "What you say or do", placeholder: "What do you do, if anything?", button: "Do it", busy: "That takes a moment", rows: 3, most: 600, then: resolve,
+          about: item, aloud: true, label: "What you say or do", placeholder: "What do you do, if anything?", button: "Do it", busy: "That takes a moment", rows: 3, most: 600, then: resolve,
           send: (text) => run.own.take(text, { what: `${s.title}. ${s.text}`, ways: s.ways, back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular. Nothing explicit, and no joke at the expense of whoever it was done to" }),
         }));
         root.scrollTop = 0;
         root.querySelector(".own textarea").focus({ preventScroll: true });
       });
-      const out = run.lapses.answer(item, own.id, own);
+      const out = source.answer(item, own.id, own);
       keep();
       const [end, done] = pressed("Back to work");
       card(over, s.title, make("blockquote", {}, make("p", {}, out.label), make("footer", {}, "You")), ...paragraphs(out.text),

@@ -697,6 +697,8 @@
     if (both) await scenes.clash(run, both, keep);
     const lapse = run.lapses.pending();
     if (lapse) await scenes.lapse(run, lapse, keep);
+    const row = run.tokens.pending();
+    if (row) await scenes.lapse(run, row, keep, run.tokens);
     canvas.focus();
   }
 
@@ -1229,6 +1231,7 @@
       sound.effect("alarm");
     }
     lapses(dt);
+    peer(dt);
     const sight = run.happenings.sight();
     const mark = sight ? `${run.state.month}/${sight.what}` : "";
     if (sight && mark !== sighted && (sight.room ?? roomId) === roomId && !change && !desk.isOpen()) {
@@ -1570,6 +1573,32 @@
     papers.forEach((sheet, n) => drawPaper(px + sheet.dx, py + sheet.dy - n, sheet));
     const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
     if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
+    const token = owner && run.tokens.on(owner.who);
+    if (token) {
+      const [x, y] = tokenSpot(seat);
+      for (const [colour, dx, dy, w, h] of token.dots) dot(colour, x + dx, y + dy, w, h);
+    }
+  }
+
+  /** A clear inch at the end of a desk, for something that isn't meant to be noticed: see tokens.js. */
+  function tokenSpot({ pose, x, y, rank }) {
+    if (pose === "right") return [x + 47, y + 32];
+    if (pose === "left") return [x - 27, y + 32];
+    return rank > 2 ? [x + 36, y + 31] : [x + 28, y + 27];
+  }
+  let peering = { at: null, for: 0 }; // whose desk the player is standing at, and how long
+  const peered = new Set();
+  /** Stand beside somebody's desk for a moment and you see what's on it. */
+  function peer(dt) {
+    const near = !player.moving && !you.using && !change && staff.desks.inRoom(roomId).map((desk) => ({ desk, gap: Math.hypot(...[0, 1].map((n) => tokenSpot(desk.seat)[n] - [player.x, player.y][n])) })).filter(({ gap }) => gap < 34).sort((a, b) => a.gap - b.gap)[0];
+    const owner = near && staff.people.find((p) => p.home.seat === near.desk.seat);
+    if (!owner || owner !== peering.at) return void (peering = { at: owner || null, for: 0 });
+    peering.for += dt;
+    const key = `${run.state.month}/${owner.who.id}`;
+    const token = peering.for > 0.8 && !peered.has(key) && message.hidden && run.tokens.on(owner.who);
+    if (!token) return;
+    peered.add(key);
+    say(token.look);
   }
 
   function deskParts() {

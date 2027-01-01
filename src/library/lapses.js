@@ -154,7 +154,7 @@
       ["b", "Well, that's that", { uneasy: "He's been 'reminded of the policy'. He's very polite now, and I'm not in the Monday meeting any more. Nobody can tell me why.\n\nI've written that down, with the date. I've learned that much.", sharp: "'Reminded of the policy.' I'll have it embroidered.\n\nHe's left me out of two meetings since. That's called retaliation, and it has its own page in my notes. I'm not finished.", flattered: "They were kind about it. They asked if I'd ever 'encouraged' him. I said that I'd smiled. They wrote that down.\n\nI keep thinking that it was my fault for liking it. It wasn't, was it? Somebody ought to say so more often." }],
     ],
     nothing: [
-      ["b", "Moving on", { uneasy: "I've asked for a transfer, so I won't be at my desk from next month. I put 'looking for a new challenge' on the form. It has a box for the reason, and it's a very small box.\n\nTake care of yourself.", sharp: "I've asked to be moved. Nobody asked me why, so I've told them anyway, in writing, with dates. Somebody will have to open that envelope one day.\n\nYou were there. I did notice.", flattered: "I've asked to be moved. He says that I've 'changed', and that I used to be fun. My review still has nothing in it.\n\nI don't know why I'm writing to you. I suppose because you saw it, and I keep wondering what it looked like from outside." }],
+      ["b", "Moving on", { uneasy: "I've asked for a transfer. There's a waiting list, so you'll still see me about for a while. I put 'looking for a new challenge' on the form. It has a box for the reason, and it's a very small box.\n\nTake care of yourself.", sharp: "I've asked to be moved. Nobody asked me why, so I've told them anyway, in writing, with dates. Somebody will have to open that envelope one day.\n\nYou were there. I did notice.", flattered: "I've asked to be moved. He says that I've 'changed', and that I used to be fun. My review still has nothing in it.\n\nI don't know why I'm writing to you. I suppose because you saw it, and I keep wondering what it looked like from outside." }],
     ],
     gone: [
       ["b", "He's left", "{A} has gone, in case you hadn't heard. No speech, no cake. Nobody has said why, and I haven't asked.\n\nI sat at my desk this morning and noticed that I wasn't listening for the door."],
@@ -165,14 +165,6 @@
     shelved: "HR had {A} in for a talk about something, and it came to nothing. Nobody knows what it was. Opinions differ loudly.",
     nothing: "{B} has asked to be moved to another team, and there's some talk about {A}. Nobody has said it out loud.",
   };
-
-  const extra = {
-    "Power imbalance": "When one person controls another's pay or prospects, so that a yes may not be a free one.",
-    "Quid pro quo": "Offering something at work in return for a personal favor, or hinting at it. Between a boss and an employee it's harassment.",
-    "Bystander effect": "The more people see something wrong, the likelier each is to leave it to the others.",
-    "De-escalation": "Letting the heat out of a situation before trying to solve it.",
-  };
-  for (const [term, text] of Object.entries(extra)) GLOSSARY[term] ??= text;
 
   globalThis.ADVANCES = { SCENES, TAKES, FIRST, AGAIN, ENDINGS, TALK };
 }

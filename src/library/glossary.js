@@ -64,6 +64,7 @@ Business cycle|The economy's swing between expansion and recession.
 Business email compromise|Fraud by an email pretending to be a boss or supplier who wants money sent.
 Business ethics|What a firm ought to do, beyond what it can get away with.
 Business judgment rule|Courts don't second-guess directors who acted in good faith, informed and without a conflict.
+Bystander effect|The more people see something wrong, the likelier each is to leave it to the others.
 Calibration|How closely stated confidence matches how often one is right.
 Cannibalization|A new product taking sales from an old one of your own.
 Capacity planning|Matching people and machines to the work that will come.
@@ -142,6 +143,7 @@ Data governance|Who's responsible for data, its quality and its use.
 Data privacy|People's right to control how data about them is used.
 Data transfer agreement|A contract that lets personal data lawfully cross borders.
 Days sales outstanding|How many days, on average, customers take to pay.
+De-escalation|Letting the heat out of a situation before trying to solve it.
 Debit and credit|The two sides of every entry. Debits add to assets and costs, credits to debts, owners' share and income.
 Debt maturity|When a loan must be repaid.
 Debt service coverage|A year's cash over a year's loan payments. Lenders usually want at least 1.2 to 1.25.
@@ -399,6 +401,7 @@ Porter's five forces|Rivals, newcomers, substitutes, suppliers and buyers: what 
 Positioning|The place a product holds in a customer's mind compared with others.
 Post-merger integration|The work of making two companies one after the deal.
 Post-mortem|Looking back at what happened, to learn from it.
+Power imbalance|When one person controls another's pay or prospects, so that a yes may not be a free one.
 Pre-money and post-money|What a company is said to be worth before new investment, and the same with the new money added.
 Precedent|An earlier decision that shapes later ones.
 Preferred supplier|One whom you've agreed to use first, in exchange for better terms.
@@ -432,6 +435,7 @@ Puffery|Obvious exaggeration nobody would rely on, so it isn't false advertising
 Pyramid principle|Conclusion first, then the reasons, then the detail.
 Quality of earnings|How far profit comes from lasting business and not from one-off luck.
 Queueing|How waiting lines grow, sharply, as staff get close to fully busy.
+Quid pro quo|A favor at work offered for a personal one. From a boss, it's harassment.
 Quota|A sales target for a person or team.
 RACI matrix|Who's responsible, accountable, consulted and informed for each task.
 Ransomware|Software that locks your files until you pay.
@@ -492,6 +496,7 @@ Second-order effects|What happens because of what happens.
 Securities fraud|Deceiving investors.
 Segregation of duties|No one person can both approve and pay.
 Selection bias|Judging from a group that wasn't chosen fairly.
+Selective enforcement|Applying a rule to some people and not to others. It's worse than having no rule.
 Self-serving bias|Success was my doing, failure was bad luck. Nearly everyone believes it of themselves.
 Seller financing|The seller of a business waits for part of the price, and is paid out of what the business makes.
 Seller's discretionary earnings|What a small business makes for one owner who works in it: profit, plus the owner's pay and whatever a new owner wouldn't have to spend.

@@ -379,14 +379,22 @@ Operations, forty plants, an email that went to everybody. They're a few message
 sometimes something to be seen, and now and then a small question with three ways out of it. None is marked. The
 most that comes of one is what somebody thinks of the player.
 
-**Tempers, and worse.** Both rare, and both in `src/lapses.js`. Most careers have one or two days when somebody
+**Tempers, and worse.** Both rare, and both in `src/lapses.js`. About half of all careers have a day or two when somebody
 loses their temper in the middle of the office: loudly, coldly, for show, or because they're too kind and it was the
-last straw. Who it is follows from their traits, and so does what helps. In about a third of careers a male manager
+last straw. Who it is follows from their traits, and so does what helps. In about one career in five a male manager
 with little integrity flirts with a woman who works for him. She may be uneasy, sharp with him or, if she's unsure of
 herself and eager to please, flattered and not at all sure about it. It's always treated as wrong, and it's never explicit.
 The player can step in, ask her, report it or look away. A month or two later she comes to them about it, and after that
 it ends: with something done, with a file that says too little, or with her asking to be moved. What the player did
 decides which is likely, and how senior he is counts against her. All of it is marked, and nobody hears why.
+
+**On the desk.** Those who are very progressive mostly keep something small to show for it: a rainbow flag the size of a
+stamp, a pin, a coaster. Conservatives do it too, about a third as often: a red elephant, a brass eagle. It's four or five pixels wide, and standing beside the desk for a moment tells you what it is.
+People gossip about it, and talk about it among themselves. In some careers a boss has one taken down, either
+somebody staunchly of the other side, who has one of their own, or a
+stickler who'd have said the same of a garden gnome. The player hears about it and can say what they think. A rule for
+every desk usually settles it. Otherwise the same thing may turn up on half the desks in the department, or somebody goes
+quiet and stops staying late. See `src/tokens.js`.
 
 **Fire drills.** About three in a career, a third of them with something really smoking. The bell
 rings, everybody drops what they're doing and runs out by the front door into the yard, and the Office Manager

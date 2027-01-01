@@ -2392,7 +2392,9 @@
     /** The room that these two are talking in, or null. */
     function together(a, b) {
       const [p, q] = [byId(a), byId(b)];
-      return p?.talk?.with === q && q ? p.room : null;
+      if (!p || !q || p.room !== q.room) return null;
+      const step = p.plan[0];
+      return p.talk?.with === q || (step?.friend === q && step.there && !step.over) ? p.room : null;
     }
     /** Send one over to stand at the other's desk and talk, as soon as both are free. */
     function approach(a, b) {
