@@ -77,6 +77,7 @@
       if (from !== name && from !== "home" && spots.has(from)) spots.set(from, { item: viewing, top: pane.scrollTop });
       app = name;
       viewing = item;
+      if (["files", "books", "sales", "people", "news"].includes(name)) run.journal.looked(item ? `${name}/${item}` : name);
       clock.replaceChildren(make("span", {}, run.ledger.nameOf(run.state.month)), make("small", {}, `Year ${Math.ceil(run.quarter() / 4)}, quarter ${((run.quarter() - 1) % 4) + 1}`));
       const found = here().find(([id]) => id === app);
       if (!found) app = "home";

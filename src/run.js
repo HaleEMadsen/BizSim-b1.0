@@ -664,6 +664,7 @@ ${l.first} ${l.last}` });
     /** The mark is final now, so the answers may be seen, and it counts as a lesson learned or missed. */
     function settled(work) {
       work.sealed = false;
+      work.reading = null; // what the Oracle said while the answers were still a secret
       if (!work.result) return;
       work.result.echo = learn(work, work.result.plain ?? work.result.raw ?? work.result.score);
       aftermath.consider(work, task(work.key));
@@ -848,7 +849,8 @@ Reply with the words of your email and nothing else.`;
       const work = state.work[topic.key];
       const before = work?.notes.find((note) => note.who === p.id);
       if (!work || !topic.text || (before && before.how !== "held")) return;
-      const note = { who: p.id, name: p.name, title: p.job.title, say, text: topic.text, ...(topic.how && topic.how !== "full" ? { how: topic.how } : {}), ...(topic.left ? { left: topic.left } : {}) };
+      const at = journal.place()?.room;
+      const note = { who: p.id, name: p.name, title: p.job.title, say, text: topic.text, m: state.month, ...(at ? { at } : {}), ...(topic.how && topic.how !== "full" ? { how: topic.how } : {}), ...(topic.left ? { left: topic.left } : {}) };
       // Asked a second time, they've told the rest of it.
       if (before) work.notes[work.notes.indexOf(before)] = note;
       else work.notes.push(note);

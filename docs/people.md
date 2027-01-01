@@ -370,6 +370,13 @@ written by rule as the game goes on, last the whole career, and cost nothing unt
 asked. Asked about one moment, it's sent that moment, what came just before and after, the cards
 of those in it and the habits, and little else: about half of what a long career used to send.
 
+It also knows what the player had to go on (`src/vantage.js`): what each open task asks, which papers
+come with it and whether they've been opened, who the notebook says is worth asking and who has been,
+what was said, who does what in the office, and where the player is and who's in the room. Every
+moment keeps the names of the others who were there. So it can say how a problem might be gone about.
+It coaches open work and doesn't do it. What a colleague would have said, and what the boss thinks,
+it's told only once the mark is final.
+
 ### Meetings
 
 The conference room keeps a diary of its next three meetings. Four in five are a whole

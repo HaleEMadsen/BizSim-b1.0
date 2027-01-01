@@ -8,6 +8,7 @@ require("../assets/detail.js");
 const page = require("node:fs").readFileSync(`${__dirname}/../index.html`, "utf8");
 const from = [...page.matchAll(/src="(src\/[^"]+\.js)"/g)].map(([, path]) => path);
 for (const path of from.slice(0, from.indexOf("src/store.js"))) if (!/\/(furniture|boards|orgchart|scenery|sound|earshot|staff|manners|printing|desks|looks|remarks|talk|whispers|gossip)\.js/.test(path)) require(`../${path}`);
+require("../src/vantage.js");
 require("../src/oracle.js");
 const { createRun, createPeople, createCompany, createRandom, seedFrom, finalVerdict, openFile, tellFile, createOracle, oracleParts, debriefParts, EPILOGUE } = globalThis;
 const { drama, after } = require("./play.js");

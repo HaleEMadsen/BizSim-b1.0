@@ -113,6 +113,11 @@
   /** Fill the office: at the start, and again when a desk has become vacant or is taken after all. */
   function openOffice(warnings) {
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    // Where the player is, and who could see or hear them, nearest first: for the Oracle.
+    run.journal.around(() => ({
+      room: talkParts.PLACES[roomId], desk: desk.isOpen(),
+      near: staff.inRoom(roomId).map((p) => ({ name: p.who.name, title: p.who.job.title, doing: sceneOf(staff, p, staff.now()).doing.replace(/\byour\b/g, "their"), far: Math.hypot(p.x - player.x, p.y - player.y) })).sort((a, b) => a.far - b.far),
+    }));
     if (warnings) staff.warnings(warnings);
     curios = createCurios({ run, crew, staff, company });
     staff.follow({ facts: (who) => run.lore.known(who, 12), routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
@@ -254,6 +259,7 @@
       add(box, "strong", `${term[0]}. `);
       box.append(term[1]);
     }
+    run.journal.looked(`page/${heading}`);
     page.hidden = false;
     page.scrollTop = 0;
     message.hidden = true;
@@ -914,6 +920,7 @@
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     noted(id);
+    run?.journal.looked(`room/${room().title}`);
     title.textContent = room().title;
     sound.enter(id);
     if (from) sound.effect("shut");

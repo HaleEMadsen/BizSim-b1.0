@@ -9,6 +9,8 @@
   // What an apology can be for, as manners.js calls it, and the incident that it then belongs to.
   const MENDS = { bump: ["bump"], crowding: ["close"], interrupted: ["barge", "busy"], meeting: ["meeting"], waiting: ["queue"] };
   const CARD = 6; // moments on a person's card, in a line each
+  const NEAR = 6; // others in the room, remembered by name with a moment
+  const LOOKS = 90; // things opened, and rooms, remembered
   const COURTESIES = ["greeted", "pardon"]; // only counted
   const FACES = { happy: "a smile", laugh: "laughter", upset: "a hurt look", irritated: "an irritated look", startled: "a startled look" };
 
@@ -20,6 +22,9 @@
     let talk = null; // the conversation going on
     const old = !state.people; // a save from before there were cards
     state.people ??= {}; // by name: { title, since, counts, moments: [{ id, m, text }] }
+    // What has been opened and where they've been: { since, pages: { "files/finance": [months] } }.
+    state.looked ??= { since: entries.length ? now() + 1 : now() || 1, pages: {} }; // in an older save, this month can't be told
+    let look = () => null; // where the player is, and who's in the room: see around()
     state.habits ??= {}; // by kind of thing: { n, months }, the months being the latest few
 
     const brief = (text, most) => (text.length > most ? `${text.slice(0, most).replace(/\s+\S*$/, "")}\u2026` : text);
@@ -55,6 +60,28 @@
       return entry;
     }
 
+    /** Where the player is now: { room, near, desk }, or null. `near` leaves out whoever is in `but`. */
+    function place(but = []) {
+      const at = look();
+      if (!at) return null;
+      const names = new Set(but.filter(Boolean).map((p) => p.name));
+      return { room: at.room, desk: Boolean(at.desk), near: at.near.filter((p) => !names.has(p.name)).slice(0, NEAR) };
+    }
+    /** Who else was in the room, for an entry: it tells who could have heard, or helped. */
+    const company = (...but) => {
+      const near = place(but.flat())?.near ?? [];
+      return near.length ? { near: near.map((p) => p.name) } : {};
+    };
+    /** The player has opened or read something, or walked into a room. */
+    function looked(key) {
+      const { pages } = state.looked;
+      const months = pages[key] ?? [];
+      if (months.at(-1) === now()) return;
+      delete pages[key]; // so that the latest come last
+      pages[key] = [...months, now()].slice(-4);
+      for (const old of Object.keys(pages).slice(0, -LOOKS)) delete pages[old];
+    }
+
     function add(entry) {
       entries.push({ id: state.next++, m: now(), grave: 0, seen: [], read: false, reading: null, ...entry });
       const added = entries.at(-1);
@@ -73,7 +100,7 @@
     /** Somebody has answered the player, or turned them away. */
     function begin({ who, line, mood, room, doing, first, refused, why = null, story = null }) {
       talk = {
-        story, kind: refused ? "refused" : "talk", who: nameOf(who), room, lines: [{ by: "them", text: line, face: face(mood) }], grave: 0,
+        ...company(who), story, kind: refused ? "refused" : "talk", who: nameOf(who), room, lines: [{ by: "them", text: line, face: face(mood) }], grave: 0,
         seen: [first ? `${who.name} spoke first.` : `You went up to ${who.name}, who was ${doing}.`, ...(why ? [why] : [])],
       };
     }
@@ -124,7 +151,8 @@
         last.seen = [...last.seen, ...seen].slice(-12);
         return file(last);
       }
-      return add({ kind, title, solo: true, minor: true, who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-24), grave: 0, short: 0, cross: 0 });
+      const at = room ? null : place();
+      return add({ kind, title, solo: true, minor: true, ...(at?.desk ? { at: at.room } : {}), who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-24), grave: 0, short: 0, cross: 0 });
     }
 
     /** The entry for something that's still going on, unless the Oracle has been asked about it already. */
@@ -174,7 +202,7 @@
         last.grave = Math.max(last.grave, grave);
         return last;
       }
-      return add({ kind: "incident", tag: kind, who: nameOf(who), room, lines: [], seen: [text], grave, ...(story ? { story, over } : {}), ...(others.length ? { present: others } : {}), ...(cause ? { cause, mended: forgiven ? "accepted" : "refused" } : {}) });
+      return add({ kind: "incident", tag: kind, who: nameOf(who), room, lines: [], seen: [text], grave, ...(story ? { story, over } : {}), ...(others.length ? { present: others } : {}), ...company(who, present), ...(cause ? { cause, mended: forgiven ? "accepted" : "refused" } : {}) });
     }
     /** What was said at the latest incident with `name`: `text` is as it's shown, with the player's words first if there were any. */
     function replied(name, text) {
@@ -201,6 +229,8 @@
     return {
       /** What's on somebody's card, or null. And how often the player has done a thing, and when. */
       card: (name) => state.people[name] ?? null, people: () => Object.entries(state.people), habits: () => state.habits,
+      /** What was opened, where the player is, and, for game.js, how to find out. */
+      looks: () => state.looked, looked, place, around: (find) => void (look = find),
       scene, note, begin, said, heard, saw, end, incident, replied, entries,
       /** The latest thing that went badly and hasn't been looked at. */
       flagged: () => entries.findLast((entry) => entry.grave && !entry.read) ?? null,

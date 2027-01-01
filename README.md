@@ -110,7 +110,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/replay.js` | Arguing a decision again after the verdict |
 | `src/debrief.js`, `src/debriefpage.js` | The sealed file, with everything that was hidden, and questions to the Oracle once a run is over |
 | `src/buzz.js` | The talk of the office: big news that anybody may bring up |
-| `src/journal.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what the Oracle makes of it, and its panel |
+| `src/journal.js`, `src/vantage.js`, `src/oracle.js`, `src/shrine.js` | What a bystander would have seen you do, what you had to go on, what the Oracle makes of it, and its panel |
 | `src/library/negotiations.js`, `src/negotiation.js` | The negotiations, and the rules of the table: hidden limits, offers, bluffs, patience and marks |
 | `src/parley.js`, `src/bargain.js`, `src/haggle.js` | When negotiations come up and what follows from them, their pages on the computer, and the table itself |
 | `src/chairing.js`, `src/library/agendas.js` | The meetings the player runs, and what comes of them |

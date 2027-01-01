@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 globalThis.GLOSSARY = { Churn: "Customers leaving." };
-for (const name of ["journal", "buzz", "oracle", "helper"]) require(`../src/${name}.js`);
+for (const name of ["journal", "buzz", "vantage", "oracle", "helper"]) require(`../src/${name}.js`);
 const { createJournal, createOracle, createHelper, oracleParts, quillParts } = globalThis;
 const ruth = { name: "Ruth Vaughn", job: { title: "Controller", rank: 2, dept: "cfo", team: "Accounting" }, traits: { neuroticism: 91 }, regard: -37 };
 
