@@ -46,7 +46,7 @@
   let lastStep = 0;
   const room = () => rooms[roomId];
 
-  const sound = createSound();
+  const sound = createSound({ taste: (room) => run?.offices.at(room)?.music });
   const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
   const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter, settle: sound.settle });
   let curios = null; // what the odder things in the office have to say: see curios.js
@@ -1900,6 +1900,7 @@
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
       ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
+      ...officeParts(ctx, { roomId, office: run.offices.at(roomId) }),
       ...festoonParts(ctx, { roomId, room: room(), clock, occasion: run.occasions.now(), dusk: run.occasions.dusk(), desk: balloonsIn(roomId) }),
       ...boardParts(ctx, room(), company),
       ...critterParts(ctx, { roomId, room: room(), clock, sight: run.happenings.sight(), damage: run.disaster.damage(), alarm: staff.drill() === "out", player, outside: run.almanac.outside() }),

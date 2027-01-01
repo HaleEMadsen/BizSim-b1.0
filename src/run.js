@@ -105,6 +105,7 @@
     const clashes = createClashes((state.clashes ??= {}), { ...quiet, busy: (m) => disaster.shut(m) || happenings.asks(m) || Boolean(finance?.booked(m)) || outside.state.list?.some((x) => x.m === m) || state.surprises.some((s) => s.m === m && !s.done) });
     const lapses = createLapses((state.lapses ??= {}), quiet);
     const tokens = createTokens((state.tokens ??= {}), quiet);
+    const offices = createOffices((state.offices ??= {}), { holder: (room) => (room === "executive" ? people.find((p) => p.job.rank === 4) : headOf(room)), month: () => state.month });
     const occasions = createOccasions((state.occasions ??= {}), { ledger, roll, seed, month: () => state.month, shut: disaster.shut });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -503,6 +504,7 @@
       const joined = analyst.hire();
       const s = state.surprises.find((item) => item.m === m && !item.done);
       state.waiting = s ? { id: s.id, after: s.after } : null;
+      offices.look();
       return { month: m, quarter: n, name: ledger.nameOf(m), news, departures, starts, joined, occasion: occasion?.title ?? null, started: started.map(({ p }) => ({ id: p.id, name: p.name, title: p.job.title })), hard: [...hard.waiting().map(hard.titleOf), ...trouble.called().map(trouble.titleOf), ...chairing.waiting().map((item) => `${chairing.titleOf(item)}: a meeting for you to run`), ...podium.waiting().filter((item) => item.given === m).map((item) => `${podium.titleOf(item)}: a presentation, due by the end of ${ledger.nameOf(item.due).split(" ")[0]}`), ...(finance?.state.ones.filter((item) => item.status === "waiting").map((item) => `${finance.titleOf(item)}`) ?? [])], moment };
     }
 
@@ -1375,7 +1377,7 @@ Answer with one line of JSON and nothing else:
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout: heardAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question: heardQuestion, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
-      intent, waiting, interruptions, clashes, lapses, tokens, occasions, clear,
+      intent, waiting, interruptions, clashes, lapses, tokens, offices, occasions, clear,
       /** What has come in since the last time of asking, in words. */
       arrivals: () => arrivals.splice(0),
       /** Time at the computer, when somebody may come by. Returns "comes", "goes" or null. */

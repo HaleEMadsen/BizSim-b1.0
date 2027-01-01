@@ -25,10 +25,10 @@
     break: { music: 1, bright: 6000, murmur: 0.06 },
     executive: { music: 0.45, bright: 1300, murmur: 0.008, fire: true },
     conference: { music: 0.35, bright: 1000, murmur: 0.012 },
-    cfo: { music: 0.5, bright: 1700, murmur: 0.022 },
-    coo: { music: 0.5, bright: 1700, murmur: 0.022 },
-    sales: { music: 0.5, bright: 1700, murmur: 0.034 },
-    hr: { music: 0.5, bright: 1700, murmur: 0.022 },
+    cfo: { music: 0.6, bright: 2600, murmur: 0.022 },
+    coo: { music: 0.65, bright: 3000, murmur: 0.022 },
+    sales: { music: 0.75, bright: 4800, murmur: 0.034 },
+    hr: { music: 0.55, bright: 2100, murmur: 0.022 },
     servers: { music: 0.24, bright: 1500, murmur: 0.004 },
     yard: { music: 0.2, bright: 1500, murmur: 0.01 },
     storage: { music: 0.28, bright: 1800, murmur: 0.004 },
@@ -83,28 +83,69 @@
     let tune = 3; // where the tune is in SCALE; it moves by small steps
 
     /** One bar of the song, as it's played in `room`: see motifs.js. */
-    function bar(at, number, room = null) {
-      const { hats = 1, kick = 1, tune: singing = 1, gain: own = 1, play } = globalThis.MOTIFS?.[room] ?? {};
+    function bar(at, number, room = null, taste = null) {
+      const { hats = 1, kick = 1, tune: singing = 1, gain: own = 1, comp = "held", bass: line = "two", beat: time = "brush", play } = globalThis.MOTIFS?.[room] ?? {};
       const [root, chord] = SONG[number % SONG.length];
       const next = SONG[(number + 1) % SONG.length][0];
       const swing = (eighth) => at + Math.floor(eighth / 2) * BEAT + (eighth % 2 ? BEAT * 0.64 : 0);
-      const loose = () => random() * 0.012; // nobody is a metronome
+      const loose = () => random() * (taste?.tight > 0 ? 0.002 : taste?.tight < 0 ? 0.035 : 0.012); // nobody is a metronome
 
-      chord.forEach((note, n) => piano(at + n * 0.012 + loose(), note, 0.05, BEAT * 3));
-      if (random() < 0.7) chord.slice(1).forEach((note) => piano(swing(5) + loose(), note, 0.03, BEAT * 1.4));
+      // ---- the chords
+      const strike = (when, note, level, length) => piano(when + loose(), note, level, length);
+      if (comp === "held") {
+        chord.forEach((note, n) => strike(at + n * 0.012, note, 0.05, BEAT * 3));
+        if (random() < 0.7) chord.slice(1).forEach((note) => strike(swing(5), note, 0.03, BEAT * 1.4));
+      } else if (comp === "roll") // spread out, one finger after another
+        chord.forEach((note, n) => strike(at + n * BEAT * 0.5, note, 0.045, BEAT * (3.6 - n * 0.4)));
+      else if (comp === "pad") // strings that nobody can see
+        chord.forEach((note) => tone(at, { type: "triangle", freq: midi(note - 12), level: 0.024, attack: 1, length: BEAT * 4.4 }));
+      else if (comp === "offbeat") // on the "and", every time
+        for (const beat of [1, 3, 5, 7]) chord.slice(1).forEach((note) => strike(swing(beat), note, 0.026, BEAT * 0.35));
+      else if (comp === "stabs") // loud, short and pleased with itself
+        for (const eighth of [0, 3, 6]) chord.forEach((note) => strike(swing(eighth), note, 0.042, BEAT * 0.4));
 
-      const bass = (beat, note, level = 0.17) =>
-        tone(at + beat * BEAT + loose(), { type: "triangle", freq: midi(note), level, attack: 0.012, length: BEAT * 1.1 });
-      bass(0, root);
-      bass(2, root + 7, 0.13);
-      if (random() < 0.6) bass(3, next + (next > root ? -1 : 1), 0.11); // leaning into the next bar
+      // ---- the bass
+      const bass = (beat, note, level = 0.17, length = 1.1, type = "triangle") =>
+        tone(at + beat * BEAT + loose(), { type, freq: midi(note), level, attack: 0.012, length: BEAT * length });
+      const lean = next + (next > root ? -1 : 1); // leaning into the next bar
+      if (line === "walk") [root, root + 4, root + 7, lean].forEach((note, n) => bass(n, note, 0.16, 0.9));
+      else if (line === "drive") for (let e = 0; e < 8; e++) bass(e / 2, e === 7 ? lean : root, e % 2 ? 0.09 : 0.15, 0.4);
+      else if (line === "machine") for (let e = 0; e < 8; e++) bass(e / 2, e % 4 === 3 ? root + 12 : root, 0.045, 0.25, "square");
+      else if (line === "pedal") bass(0, root, 0.16, 3.8);
+      else if (line === "long") bass(0, root, 0.13, 3);
+      else if (line === "short") [root, root + 7].forEach((note, n) => bass(n * 2, note, 0.18, 0.4));
+      else if (line === "bounce") [[0, root], [1.64, root + 7], [2, root + 12], [3.64, root + 7]].forEach(([beat, note]) => bass(beat, note, 0.13, 0.35));
+      else if (line === "two") {
+        bass(0, root);
+        bass(2, root + 7, 0.13);
+        if (random() < 0.6) bass(3, lean, 0.11);
+      }
 
-      for (let e = 0; e < 8; e++)
-        if (e % 2 === 0 || random() < 0.6)
-          if (hats) hiss(swing(e), { freq: 5200, level: (e % 4 === 2 ? 0.02 : 0.011) * hats, attack: 0.02, length: 0.16 });
-      if (kick) tone(at, { freq: 95, bend: 48, level: 0.12 * kick, length: 0.16 });
+      // ---- what keeps time
+      const brush = (when, level, freq = 5200, length = 0.16, attack = 0.02) => hats && hiss(when, { freq, level: level * hats, attack, length });
+      const thump = (when, level = 0.12) => kick && tone(when, { freq: 95, bend: 48, level: level * kick, length: 0.16 });
+      if (time === "brush") {
+        for (let e = 0; e < 8; e++) if (e % 2 === 0 || random() < 0.6) brush(swing(e), e % 4 === 2 ? 0.02 : 0.011);
+        thump(at);
+      } else if (time === "shaker") {
+        for (let e = 0; e < 16; e++) brush(at + e * BEAT / 4, e % 4 === 2 ? 0.022 : 0.008, 7000, 0.06, 0.008);
+        thump(at);
+        thump(at + 2 * BEAT, 0.08);
+      } else if (time === "four") {
+        for (let b = 0; b < 4; b++) {
+          thump(at + b * BEAT);
+          brush(at + (b + 0.5) * BEAT, 0.016, 8000, 0.05, 0.002);
+        }
+      } else if (time === "claps") {
+        for (let b = 0; b < 4; b++) thump(at + b * BEAT);
+        for (let e = 1; e < 8; e += 2) brush(swing(e), 0.02, 6500, 0.09, 0.004);
+        for (const b of [1, 3]) for (const gap of [0, 0.014]) brush(at + b * BEAT + gap, 0.04, 1500, 0.09, 0.002);
+      } else if (time === "clock") {
+        for (let b = 0; b < 4; b++) brush(at + b * BEAT, b % 2 ? 0.022 : 0.034, b % 2 ? 2600 : 3400, 0.025, 0.001);
+        thump(at);
+      }
       const louder = (voice) => (when, sound) => voice(when, { ...sound, level: sound.level * own });
-      play?.(at, chord, number, { tone: louder(tone), hiss: louder(hiss) });
+      play?.(at, chord, number, { tone: louder(tone), hiss: louder(hiss) }, taste);
 
       // The tune comes and goes: two bars on, two bars mostly resting.
       const talkative = (number % 4 < 2 ? 0.5 : 0.12) * singing;
@@ -118,7 +159,8 @@
     return { bar, tone, hiss, noise };
   }
 
-  function createSound() {
+  /** `taste` says what whoever heads a room has done to its music, if anything: see offices.js. */
+  function createSound({ taste = () => null } = {}) {
     let ctx = null;
     let band, master, music, tone, murmur;
     let local = null; // everything that belongs to the room the player is in
@@ -197,7 +239,7 @@
       }
       if (titled) return;
       while (nextBar < now + 0.6) {
-        band.bar(nextBar, barNumber++, strained ? null : room);
+        band.bar(nextBar, barNumber++, strained ? null : room, strained ? null : taste(room));
         nextBar += BAR;
       }
       while (nextSmall < now + 0.2) nextSmall = smallSounds(Math.max(nextSmall, now));
@@ -247,10 +289,14 @@
         band.tone(at, { freq, level: 0.012, length: 0.25, to });
     }
 
+    /** How clear the music is in a room. A lively head leaves the door open, and a quiet one shuts it. */
+    const brightOf = (id) => ROOMS[id].bright * (1 + 0.2 * (taste(id)?.lift ?? 0));
+
     function enter(id) {
       room = id;
       if (!ctx) return;
-      const { music: level, bright, murmur: voices } = ROOMS[id];
+      const { music: level, murmur: voices } = ROOMS[id];
+      const bright = brightOf(id);
       const now = ctx.currentTime;
       const before = local;
       before?.gain.setTargetAtTime(0, now, 0.06);
@@ -268,7 +314,8 @@
       if (strained === on) return;
       strained = on;
       if (!ctx || titled) return;
-      const { music: level, bright } = ROOMS[room];
+      const { music: level } = ROOMS[room];
+      const bright = brightOf(room);
       music.gain.setTargetAtTime(level * 1.9 * (on ? 0.4 : 1), ctx.currentTime, 1);
       tone.frequency.setTargetAtTime(on ? Math.min(bright, 800) : bright, ctx.currentTime, 1);
     }

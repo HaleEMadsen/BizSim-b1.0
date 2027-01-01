@@ -61,7 +61,7 @@ test("the title has its own music, and the office gets its own back", (t) => {
   for (const name of ["choose", "back", "locked", "file"]) sound.press(name);
   sound.overture(false);
   assert.ok(played(1).length === 0, "a breath between the two");
-  assert.ok(played(12).includes(98) || notes.length > 40, "and then the trio");
+  assert.ok(played(12).length && notes.length > 20, "and then the trio, thinner in the big office where it starts");
   delete globalThis.document;
   delete globalThis.AudioContext;
 });
