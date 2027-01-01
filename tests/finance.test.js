@@ -46,7 +46,7 @@ test("every small job and every brief makes sense wherever it can come up", () =
 
 test("a right answer to a small job is marked right", () => {
   for (const task of FINANCE_WORK.filter((t) => !t.book)) for (const { x, label } of places(task, 6)) {
-    const answer = { calc: task.calc?.map(([, v]) => String(Math.round(text(v, x) * 100) / 100)), pick: task.pick?.findIndex((p) => p[1] === 3), rank: task.rank?.items, spot: task.spot?.rows.map(([, wrong]) => Boolean(wrong)) };
+    const answer = { calc: task.calc?.map(([, v]) => String(Math.round(text(v, x) * 100) / 100)), pick: task.pick?.findIndex((p) => p[1] === 3), rank: task.rank?.items, spot: text(task.spot?.rows, x)?.map(([, wrong]) => Boolean(wrong)) };
     for (const part of markParts(task, x, answer)) assert.ok(part.score > 0.99, `${label}: ${JSON.stringify(part)}`);
   }
 });
