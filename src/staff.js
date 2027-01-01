@@ -111,6 +111,8 @@
     const notices = []; // things the player should see that don't end a conversation
     // What the month brings, from run.js: who has which routine, and whose birthday it is.
     let almanac = { routine: () => null, birthday: () => null, holiday: () => false };
+    let drill = null; // the fire alarm, while everybody's out: see evacuate()
+    let facts = () => []; // and what somebody knows, which some of them pass on
     const rituals = new Map(); // seconds until each next does what they always do
     let feted = false; // whether this month's cake has been cut
 
@@ -285,6 +287,27 @@
         confide(other, one);
       } else go(one, pick(shelves), linger("stores"));
       return true;
+    }
+
+    /** Two who get on, or one to join whoever is already there, go for a sit-down in the break room. */
+    function elevenses() {
+      const free = people.filter((p) => atDesk(p) && !p.talk && !p.nap && !p.chatting && p.rested > 20 && rankOf(p) < 3 &&
+        !STAY_PUT.includes(p.home.seat.role) && !keptIn(p.home.room) && awayFrom(p.home.room) < MOST_WITH_COURIERS);
+      const there = people.find((p) => p.room === "break" && loitering(p) && !p.plan[0].party);
+      const go = (p) => {
+        const errand = p && useSomething("break", RESTFUL, between(45, 80));
+        if (!errand) return null;
+        p.hurry = false;
+        send(p, errand);
+        return p;
+      };
+      const joins = (one) => {
+        const mates = free.filter((p) => p !== one && !hates(one, p) && !hates(p, one));
+        return mates.length ? go(favour(mates, (p) => liking(one, p) * (1 + Math.max(0, off(p, "gossip"))))) : null;
+      };
+      if (there) return joins(there);
+      const one = free.length && go(pick(free));
+      return one && joins(one);
     }
 
     /** Something is humming at the wrong pitch. Engineers go and look, and so does IT. */
@@ -581,7 +604,8 @@
      */
     function disturb(player, how, here = meeting.members.filter(attending)) {
       interrupted = how;
-      manners.noted("meeting", null, `You ${{ entered: "walked in on", stayed: "stayed in the room during", spoke: "talked to somebody in the middle of" }[how]} the ${meeting.title}, and everyone stopped and looked at you.`, how === "entered" && !meeting.disturbed ? 0 : 1);
+      const held = `the ${meeting.title}`;
+      manners.noted("meeting", null, `You ${{ entered: "walked in on", stayed: "stayed in the room during", spoke: "talked to somebody in the middle of" }[how]} ${held}, and everyone stopped and looked at you.${meeting.disturbed ? "" : ` ${meeting.leader.who.name} was running it, with ${here.length} people there.`}`, how === "entered" && !meeting.disturbed ? 0 : 1, { present: here.map((p) => p.who).sort((a, b) => b.job.rank - a.job.rank) });
       meeting.quiet = how === "stayed" ? between(1.5, 2.5) : between(3.5, 5);
       meeting.stare = between(8, 14);
       const worse = Math.min(2.5, 1 + meeting.disturbed * 0.4);
@@ -589,7 +613,7 @@
       for (const p of here) {
         lookAt(p, player, meeting.quiet - between(0, 1.2));
         const temper = Math.max(0.3, 1 + (off(p, "neuroticism") - off(p, "agreeableness")) * 0.5);
-        manners.wrong(p, "meeting");
+        manners.wrong(p, "meeting", 0, { entered: `walking in on ${held}`, stayed: `staying in the room during ${held}`, spoke: `talking in the middle of ${held}` }[how]);
         const before = p.who.regard;
         crew.think(p.who, -RUDENESS[how] * worse * temper);
         p.hurtCost += before - p.who.regard;
@@ -779,12 +803,52 @@
     function updateGaze(p, dt) {
       p.head = null;
       if (p.lookAside > 0) p.lookAside -= dt;
+      if (p.glance && !p.nap) {
+        const { at, side } = p.glance;
+        p.head = (at && World.headTurn(position(p), p, at)) || COMPASS[(COMPASS.indexOf(position(p)) + side + 8) % 8];
+        return;
+      }
       if (!p.gaze || p.lookAside > 0) return;
       p.gaze.seconds -= dt;
       const { at } = p.gaze;
       const gone = at.room !== p.room || Math.hypot(at.x - p.x, at.y - p.y) > 220;
       if (p.gaze.seconds <= 0 || gone) p.gaze = null;
       else if (!p.nap) p.head = headOf(p);
+    }
+
+    // ---- and the rest of the body, which says something, or nothing: see body.js
+
+    let body = null;
+    let feelings = null; // what somebody feels about the player, as weights: see tells.js
+    /** Give them bodies. Without, they stand like posts, which the tests don't mind. */
+    const embody = (theirs, leanings) => ([body, feelings] = [theirs, leanings]);
+
+    /** Where the eyes and the feet go: to the desk or the door, or to whoever had better not hear this. */
+    function elsewhere(p, felt) {
+      const others = people.filter((q) => q !== p && q.room === p.room && !q.seated?.sofa);
+      if (felt === "uneasy") return others.find((q) => rankOf(q) > Math.max(2, rankOf(p)) || hates(p, q)) ?? null;
+      if (felt === "warm") return null;
+      if (!p.seated && p.room === p.home.room && felt === "busy") return { x: p.home.seat.x + 8, y: p.home.seat.y + 16 };
+      const [x, y, w, h] = rooms[p.room].exits[0].zone;
+      return { x: x + w / 2, y: y + h / 2 };
+    }
+    /** What `p` feels about a colleague, as far as it shows. */
+    function warmth(p, q) {
+      const nerves = Math.max(0, off(p, "neuroticism"));
+      return {
+        plain: 3, tired: 0.4, busy: 0.5 + p.who.busyness / 60, warm: allied(p, q) ? 4 : hates(p, q) ? 0.1 : 1,
+        cold: hates(p, q) ? 3.5 : 0.25, uneasy: nerves + (rankOf(q) > rankOf(p) + 1 ? 1.2 : 0) + (hates(q, p) ? 0.8 : 0),
+      };
+    }
+    /** Somebody on their best behaviour minds their face. The feet tell a little more. */
+    const honest = (p, weights) => (Nature.strains(p.who) ? { ...weights, cold: weights.cold + 0.5, uneasy: weights.uneasy + 0.3 } : weights);
+    function bodily(p, dt, player) {
+      if (!body) return;
+      body.ease(p, dt);
+      if (p.nap || p.moving) return;
+      if (p.withPlayer && player) body.talk(p, dt, { to: player, off: (felt) => elsewhere(p, felt), leanings: () => honest(p, feelings(p.who, p.mood?.kind)) });
+      // On their feet with nobody to talk to, they only stand the way they stand.
+      else if (!p.seated && !p.talk && !p.carry && !p.chatting) body.talk(p, dt * 0.6, { to: null, leanings: () => ({ plain: 1, tired: p.who.busyness / 200 }) });
     }
 
     /** Everyone who is in a conversation right now, group by group. */
@@ -811,6 +875,8 @@
         const speaker = group.find((p) => p.bubble === "talk");
         for (const p of group) {
           if (p !== speaker && speaker && !p.nod && random() < dt * 0.15) p.nod = 0.7;
+          const facing = speaker && speaker !== p ? speaker : group.find((q) => q !== p);
+          if (body && facing && !p.nap && !p.moving) body.talk(p, dt * 0.8, { to: facing, off: (felt) => elsewhere(p, felt), leanings: () => warmth(p, facing) });
           if (p.gaze || p.nap || (p.away -= dt) > 0) continue;
           const others = group.filter((q) => q !== p);
           if (!others.length) continue;
@@ -1245,6 +1311,10 @@
 
     // ---- conversations
 
+    let watched = null; // the room that the player is in
+    /** Whether somebody keeps the peace because the new person is there to see it: see welcome.js. */
+    const discreet = (room, ...who) => room === watched && random() < Math.max(...who.map((p) => Nature.guard(p.who)));
+
     /** One tells the other something about a third person, if they are the type. */
     function confide(teller, listener) {
       crew.passOn(teller.who, listener.who); // the apprentice is as good a subject as any
@@ -1264,10 +1334,10 @@
         // Friends take their time over it. Enemies keep it short, or have it out.
         seconds *= warm ? 1.4 : sour ? 0.7 : 1;
         const combative = 0.25 - (off(a, "agreeableness") + off(b, "agreeableness")) * 0.2;
-        if (sour && random() < combative) return argue(a, b, seconds + 3);
+        if (sour && random() < combative && !discreet(a.room, a, b)) return argue(a, b, seconds + 3);
         confide(a, b);
         confide(b, a);
-        const loud = [a, b].find((p) => random() < outspoken(p) * 0.4);
+        const loud = [a, b].find((p) => random() < outspoken(p) * 0.4 && !discreet(p.room, p));
         if (loud) {
           const other = loud === a ? b : a;
           airViews(loud, [other]);
@@ -1325,7 +1395,7 @@
           (p) => hates(who, p) && p.room !== p.home.room && p.home.seat.role !== "receptionist" &&
             desks.at(p.home.seat).papers.length && awayFrom(who.home.room) < MOST_WITH_COURIERS,
         );
-        if (!target || keptIn(who.home.room)) continue;
+        if (!target || keptIn(who.home.room) || discreet(who.room, who) || discreet(target.home.room, who)) continue;
         const { seat, room } = target.home;
         const [x, y, face] = seat.visit;
         who.hurry = true;
@@ -1724,6 +1794,7 @@
     // Bad news slows people down, and a temper speeds them up.
     const GAIT = { upset: 0.8, irritated: 1.15 };
     function pace(who) {
+      if (drill) return PACE * (drill.phase === "back" ? 1.25 : 1.8);
       // On the way to tell somebody off, or tell on them: the more highly strung, the faster.
       const visit = who.plan.find((step) => step.confront)?.confront;
       if (visit?.climbed) return PACE * (visit.walked ? 2.15 : 1.7); // the boss, and then the boss in pursuit
@@ -1777,6 +1848,7 @@
 
     /** Whoever `who` would walk into at (x, y). People already touching may step apart. */
     function inTheWay(who, player, x, y) {
+      if (drill) return null; // thirty people and one door: everybody squeezes past
       const next = feet(x, y);
       const now = feet(who.x, who.y);
       const hits = (p) => {
@@ -1836,6 +1908,12 @@
         return false;
       }
       if (step.wait !== undefined) return (step.wait -= dt) <= 0;
+      if (step.muster) {
+        step.there ||= walkTo(who, step, step.muster, dt, null);
+        if (step.there) who.face = step.face;
+        return false; // until they're sent back in
+      }
+      if (step.resume) return (step.there ||= walkTo(who, step, step.resume, dt, null)) && resume(who);
       if (step.getUp) {
         if (who.talk) who.talk = who.talk.with.talk = null;
         if (playerOn(who, who.home.seat.aisle, player)) return false;
@@ -1862,7 +1940,7 @@
         else heldUp(who, hit, dt, player);
         if (!exitAt(rooms[who.room], who.x, who.y, who.face)) return false;
         Object.assign(who, arrival(rooms[step.exit], who.room), { room: step.exit });
-        onEntrance(who);
+        if (!drill) onEntrance(who);
         return true;
       }
       if (step.home) {
@@ -1954,7 +2032,7 @@
       if (step.turn && !step.turn.served) {
         // Their turn at last. If it took a while, an apology wouldn't come amiss.
         step.turn.served = true;
-        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting");
+        if (step.turn.waited > step.turn.limit * 0.25) manners.wrong(who, "waiting", 0, `keeping them standing while you talked to ${step.friend.who.name}`);
       }
       if (!step.there) {
         // With the player still planted there, they have their word from where they stood.
@@ -2103,7 +2181,8 @@
         const { talk } = p;
         if (!talk?.leads || !talk.with.talk) continue;
         const spent = talk.total - talk.seconds;
-        if (talk.kind === "hurry") p.bubble = talk.with.bubble = "hurry";
+        if (talk.kind === "whisper") turns(p, talk.with, talk.turn);
+        else if (talk.kind === "hurry") p.bubble = talk.with.bubble = "hurry";
         else if (talk.total < 2) turns(p, talk.with, spent < talk.total / 2 ? 0 : 1);
         else turns(p, talk.with, Math.floor(spent / 1.6) % 3); // each speaks, then a pause
       }
@@ -2128,7 +2207,9 @@
       return p.seated === seat && !p.plan.length && !p.nap;
     };
 
-    const manners = createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting });
+    const tidbits = createTidbits({ crew, random, sources: { facts: (who) => facts(who) } });
+    const manners = createManners({ rooms, crew, people, random, between, pick, off: (p, trait) => (Nature.face(p.who)[trait] - 50) / 50, real: off, lookAt, feel, send, atDesk, near, hosting, tidbits });
+    const whispers = createWhispers({ people, crew, random, between, pick, off, lookAt, feel, loitering, elevenses, tidbits, noted: manners.noted, confided: manners.confide });
 
     const printing = createPrinting({
       rooms, people, desks, random, between, pick, favour, off, atDesk, awayFrom, feel, lookAt, send, walkTo, towards, delivery,
@@ -2136,7 +2217,111 @@
       most: MOST_WITH_COURIERS,
     });
 
+    // ---- everybody out
+
+    /** Where each of them stands on the grass: with their own department, more or less. */
+    const GATHER = { executive: [300, 122], lobby: [300, 122], cfo: [150, 122], coo: [130, 262], sales: [370, 142], hr: [350, 262] };
+    function places() {
+      const free = [];
+      for (let y = 110; y <= 290; y += 19)
+        for (let x = 34 + ((y / 19) % 2 ? 9 : 0); x <= 446; x += 19)
+          if (isFree(rooms.yard, x, y) && Math.abs(x - 240) > 26 && isFree(rooms.yard, x, y - 8)) free.push([x, y]);
+      return new Map(people.map((p) => {
+        const [cx, cy] = GATHER[p.home.room] ?? GATHER.lobby;
+        const near = ([x, y]) => Math.hypot(x - cx, y - cy);
+        const [spot] = free.sort((a, b) => near(a) - near(b)).splice(0, 1);
+        return [p, spot];
+      }));
+    }
+
+    /**
+     * The alarm goes. Everybody drops what they're doing, and goes on with it afterwards from
+     * where they left off: until then the rest of the office stands still. False if somebody
+     * is in the middle of something with the player.
+     */
+    function evacuate() {
+      if (drill || people.some((p) => p.withPlayer)) return false;
+      const marshal = people.find((p) => p.who.job.title === "Office Manager") ?? pick(people);
+      const spots = places();
+      drill = { phase: "out", clock: 0, marshal, spots, kept: new Map(), player: null, next: 0, called: 0 };
+      // Somebody always wants to finish an email first.
+      const late = [...people].filter((p) => p !== marshal).sort((a, b) => off(a, "conscientiousness") - off(b, "conscientiousness") + between(-0.6, 0.6)).slice(0, 2);
+      for (const p of people) {
+        const { room, x, y, face, seated, plan, talk, carry, bubble, fidget } = p;
+        drill.kept.set(p, { room, x, y, face, seated, plan, talk, carry, bubble, fidget });
+        const wait = p === marshal ? 0 : late.includes(p) ? between(13, 20) : between(0.3, 5) - off(p, "conscientiousness");
+        Object.assign(p, { talk: null, carry: p === marshal, bubble: false, fidget: null, plan: [] });
+        if (seated?.sofa) Object.assign(p, { seated: null, x: seated.sofa.at[0], y: seated.sofa.at[1] });
+        else if (seated) p.plan.push({ getUp: true });
+        p.plan.unshift({ wait });
+        const stop = p === marshal ? rooms.yard.uses.find((u) => u.kind === "muster").at : spots.get(p);
+        p.plan.push(...route(room, "yard"), { muster: stop, face: p === marshal ? "down" : faceTo({ x: stop[0], y: stop[1] }, { x: 290, y: 104 }) });
+      }
+      return true;
+    }
+
+    /** Back exactly where they were, doing what they were doing. */
+    function resume(who) {
+      Object.assign(who, drill.kept.get(who));
+      drill.kept.delete(who);
+      return false; // their old plan is theirs again, and its first step isn't finished
+    }
+
+    function sendBack() {
+      drill.phase = "back";
+      drill.clock = 0;
+      for (const p of people) {
+        const { room, seated, x, y } = drill.kept.get(p);
+        const to = seated?.sofa ? seated.sofa.at : seated ? p.home.seat.aisle : [x, y];
+        p.bubble = false;
+        p.plan = [{ wait: between(0, 9) }, ...route("yard", room), { resume: to }];
+      }
+    }
+
+    function runDrill(dt, player) {
+      drill.clock += dt;
+      for (const who of people) {
+        who.moving = false;
+        who.nod = Math.max(0, who.nod - dt);
+        if (who.mood && (who.mood.seconds -= dt) <= 0) who.mood = null;
+        if (drill.phase === "back" && !drill.kept.has(who)) continue;
+        if (who.plan.length && act(who, who.plan[0], dt, null)) who.plan.shift();
+        updateGaze(who, dt);
+      }
+      const out = (p) => Boolean(p.plan[0]?.muster && p.plan[0].there);
+      if (drill.phase !== "back" && player?.room === "yard") drill.player ??= drill.clock;
+      if (drill.phase === "back") {
+        // Whoever is still on the stairs, so to speak, when nobody can see them, is taken as read.
+        if (drill.clock > 45) for (const p of [...drill.kept.keys()]) if (p.room !== player?.room || drill.clock > 80) resume(p);
+        if (!drill.kept.size) drill = null;
+        return;
+      }
+      if (drill.clock > 55) for (const p of people) if (!out(p) && (p.room !== player?.room || drill.clock > 80)) {
+        const step = p.plan.at(-1);
+        Object.assign(p, { room: "yard", x: step.muster[0], y: step.muster[1], seated: null, plan: [step] });
+      }
+      // A little talk on the grass.
+      if ((drill.next -= dt) <= 0) {
+        drill.next = between(1.6, 3.2);
+        const here = people.filter(out);
+        for (const p of here) p.bubble = false;
+        for (let k = 0; k < here.length / 7; k++) {
+          const p = favour(here, talkative);
+          p.bubble = "talk";
+          const mate = here.find((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 26);
+          if (mate) lookAt(mate, p, 2);
+        }
+      }
+      if (drill.phase === "out" && people.every(out) && (drill.player !== null || drill.clock > 75)) {
+        drill.phase = "count";
+        drill.called = drill.clock;
+        notices.push({ kind: "drill", who: drill.marshal.who, seconds: drill.player, all: Math.round(drill.clock) });
+      } else if (drill.phase === "count" && drill.clock - drill.called > 14) sendBack();
+    }
+
     function update(dt, player) {
+      if (drill) return runDrill(dt, player);
+      watched = player?.room ?? null;
       clock += dt;
       nextTrip -= dt;
       if (nextTrip <= 0) {
@@ -2196,6 +2381,7 @@
         if (who.pause > 0) who.pause -= dt;
         else if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
         fidget(who, dt);
+        bodily(who, dt, player);
         updateGaze(who, dt);
       }
       runRoutines(dt);
@@ -2206,6 +2392,7 @@
       playChess(dt);
       glances(player);
       manners.update(dt, player);
+      whispers.update(dt, player);
       runEyeContact(dt, player);
       stares(dt, player);
       runParty(dt);
@@ -2219,6 +2406,10 @@
 
     /** A new month or quarter: fresh workloads, and desks to match. */
     function newRound() {
+      if (drill) {
+        for (const p of [...drill.kept.keys()]) resume(p);
+        drill = null;
+      }
       crew.newRound();
       desks.newPeriod();
       rituals.clear();
@@ -2243,8 +2434,42 @@
       return was;
     }
 
+    // ---- somebody forgetting how to behave: see lapses.js
+    const byId = (id) => people.find((p) => p.who.id === id);
+    const whereIs = (id) => byId(id)?.room ?? null;
+    const fume = (id) => byId(id) && feel(byId(id), "irritated", 12);
+    /** The room that these two are talking in, or null. */
+    function together(a, b) {
+      const [p, q] = [byId(a), byId(b)];
+      if (!p || !q || p.room !== q.room) return null;
+      const step = p.plan[0];
+      return p.talk?.with === q || (step?.friend === q && step.there && !step.over) ? p.room : null;
+    }
+    /** Send one over to stand at the other's desk and talk, as soon as both are free. */
+    function approach(a, b) {
+      const [p, q] = [byId(a), byId(b)];
+      if (!p || !q || together(a, b) || !atDesk(p) || !atDesk(q) || p.talk || q.talk) return false;
+      const [x, y, face] = q.home.seat.visit;
+      send(p, { room: q.home.room, thing: q, stop: [x, y], face, friend: q, honour: false, seconds: 45 });
+      return true;
+    }
+
+    // Where the two of them stand behind a door: hers first, then his.
+    const NOOKS = { storage: [[60, 104], [92, 110]], servers: [[150, 120], [182, 126]], conference: [[244, 128], [266, 140]] };
+    /** Take the two of them out of everybody's way. Nobody goes near the conference room with a meeting due. */
+    function withdraw(a, b, room) {
+      const [p, q] = [byId(a), byId(b)];
+      if (!p || !q || (room === "conference" && (meeting || bookings[0]?.at - clock < 90))) return;
+      if (together(a, b) === room || !atDesk(p) || !atDesk(q) || p.talk || q.talk) return;
+      const [hers, his] = NOOKS[room];
+      const errand = (stop, face, more) => ({ room, thing: { kind: "nook", area: [stop[0] - 8, stop[1] - 8, 16, 8] }, stop, face, seconds: 75, ...more });
+      send(q, errand(hers, "right"));
+      send(p, errand(his, "left", { friend: q, honour: false }));
+    }
+
     return {
-      crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
+      fume, whereIs, together, approach, withdraw,
+      embody, crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       greet: (player) => speakUp(player, manners.greet(player)), excuseMe(player) {
         // Begging a meeting's pardon doesn't hold it up again. Asking for it unprompted does.
         const { to, apology } = manners.excuseMe(player);
@@ -2254,12 +2479,15 @@
         speakUp(player, chat?.who);
         return chat;
       },
-       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings,
-      meeting: () => meeting,
+       endChat: manners.endChat, accuse: manners.accuse, slip: manners.slip, closeHearing: manners.closeHearing, newRound, now: () => clock, printer: printing.at, takeRemark: manners.takeRemark, visitor: manners.visitor, warnings: manners.warnings, pressing: manners.pressing,
+      whispers,
+      meeting: () => (drill ? null : meeting),
+      evacuate, drill: () => drill?.phase ?? null,
       huddles: () => huddles.filter((h) => h.phase === "on"),
       /** Hear from run.js what the month brings. */
-      follow: (source) => {
+      follow: ({ facts: known, ...source }) => {
         almanac = { ...almanac, ...source };
+        if (known) facts = known;
         if (almanac.holiday() || almanac.birthday()) nextParty = Math.min(nextParty, between(60, 160));
       },
       celebrating: () => party && (party.holiday || party.honours) ? party : null,

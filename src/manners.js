@@ -3,7 +3,7 @@
 {
   const { COMPASS, findPath } = World;
   // How odd it looks to stand around, by room. Your own office and a seat are safe.
-  const LOITERING = { executive: 0, lobby: 0.45, break: 0.25, storage: 0.8, servers: 0.8 };
+  const LOITERING = { executive: 0, lobby: 0.45, yard: 0, break: 0.25, storage: 0.8, servers: 0.8 };
   const ENOUGH = 22; // oddness that brings most people over, at one point a second
   const MOST = 34; // as odd as anyone can look
   const GRACE = 5; // oddness nobody holds against you
@@ -19,9 +19,17 @@
   const WORN = 300; // seconds in which apologies count against each other
   const PARDONED = 15; // seconds that a polite "pardon me" holds somebody's attention
   const HEARS = 90; // how far away somebody can be and still be talking to you
+  const JUST_NOW = 150; // seconds in which two people know that they've only just spoken
+  const SAID_HELLO = 40; // and in which a friendly hello still counts for something
+  const FRIENDLY = ["nod", "smile", "hello", "stop", "laugh"]; // the replies that promise a word
+  // How much likelier somebody is to start a chat for its own sake, once the player has been there a bit.
+  const SOCIABLE = { break: [20, 28], lobby: [30, 5], conference: [30, 4] };
 
-  /** `office` is what staff.js lends us: its people, and the ways to make them act. */
-  function createManners({ rooms, crew, people, random, between, pick, off, lookAt, feel, send, atDesk, near, hosting }) {
+  /**
+   * `office` is what staff.js lends us: its people, and the ways to make them act. `off` is a trait
+   * as the player gets to see it, and `real` as it is: what they think, and what they mind, is never put on.
+   */
+  function createManners({ rooms, crew, people, random, between, pick, off, real = off, lookAt, feel, send, atDesk, near, hosting, tidbits }) {
     let clock = 0;
     let remark = null; // something for the player to read: { kind, text } or for LINES in furniture.js
     let visit = null; // whoever has come to have a word: see haveAWord()
@@ -34,6 +42,8 @@
     let overture = null; // a colleague who has spoken to the player, and waits for an answer
     let quiet = 45; // seconds before anyone else may
     let musing = 0;
+    const settled = { room: null, since: 0 }; // where the player is, and since when
+    let stories = 0;
     const incidents = []; // what anybody watching would have seen the player do: see journal.js
     const conduct = { room: null, x: 0, y: 0, progress: 0, arrived: 0, oddness: 0 };
 
@@ -44,7 +54,7 @@
     /** How sharply someone puts it, from 0, kindly, to 3, furious. It follows neuroticism. */
     const temperOf = (p) =>
       Math.max(0, Math.min(3, Math.round((off(p, "neuroticism") + 1) * 1.5 + between(-0.6, 0.6))));
-    const harshness = (p) => Math.max(0.1, 1 + off(p, "neuroticism") * 1.2);
+    const harshness = (p) => Math.max(0.1, 1 + real(p, "neuroticism") * 1.2);
     const thinkWorse = (p, points) =>
       crew.think(p.who, -harshness(p) * points);
 
@@ -69,21 +79,26 @@
     const callerOn = (p) =>
       people.find(({ plan: [step] }) => step?.friend === p && step.there && !step.over && !step.oversee);
 
-    /** Something that happened in plain sight, for the Oracle. `grave` runs from 0 to 2. */
-    function noted(kind, p, text, grave = 0) {
-      incidents.push({ kind, who: p?.who ?? null, text, grave });
+    /**
+     * Something that happened in plain sight, for the Oracle. `grave` runs from 0 to 2. `more` may
+     * hold `present`, the others who were in on it, and for an apology `cause` and `forgiven`. What
+     * belongs together has the same `story`, and `over` says what it was about.
+     */
+    function noted(kind, p, text, grave = 0, more = {}) {
+      incidents.push({ kind, who: p?.who ?? null, text, grave, ...more });
       if (incidents.length > 40) incidents.shift();
     }
 
     /**
      * The player has put someone out: "bump", "crowding", "interrupted", "meeting" or "waiting".
-     * It costs a little regard at once, most of which a decent apology wins back.
+     * It costs a little regard at once, most of which a decent apology wins back. `what` says what
+     * for, as it would follow "for".
      */
-    function wrong(p, by, points = 0) {
+    function wrong(p, by, points = 0, what = "") {
       const before = p.who.regard;
       if (points) thinkWorse(p, points);
       const still = clock - (p.hurtAt ?? -999) < SORE ? p.hurtCost || 0 : 0;
-      Object.assign(p, { hurtAt: clock, hurtBy: by, hurtCost: still + before - p.who.regard });
+      Object.assign(p, { hurtAt: clock, hurtBy: by, hurtFor: what, hurtCost: still + before - p.who.regard });
     }
     const sore = (player, reach = 110) =>
       near(player, reach).filter((p) => clock - (p.hurtAt ?? -999) < SORE).sort((a, b) => b.hurtAt - a.hurtAt || gap(a, player) - gap(b, player));
@@ -97,6 +112,7 @@
       const again = clock - (to.greetedAt ?? -999) < 45;
       to.greetings = again ? to.greetings + 1 : 1;
       to.greetedAt = clock;
+      if (!again) noted("greeted", to, "");
       // Once is manners. Five times is a symptom.
       conduct.oddness += to.greetings > 2 ? 6 : -8;
       to.reply = replyOf(to);
@@ -113,6 +129,8 @@
       if (p.greetings === 3) return "look";
       if (p.plan[0]?.meeting) return random() < 0.6 ? "look" : "irritated";
       if (p.hurry) return random() < 0.6 ? "hurry" : "nothing";
+      // No smiles from somebody who'd turn you away a moment later.
+      if (p.who.busyness > 68 && random() < (p.who.busyness - 50) / 60) return random() < 0.7 ? "hurry" : "nod";
       if (mood === "irritated") return pick(["irritated", "look", "nod"]);
       if (mood === "upset") return pick(["look", "nod", "nothing", "touched"]);
       if (random() < off(p, "neuroticism") * 0.12) return "irritated";
@@ -154,6 +172,7 @@
     function excuseMe(player) {
       const [first] = sore(player);
       if (first) return { to: apologise(first, player), apology: true };
+      if (overture && inReach(overture.who, player)) return { to: decline(player), apology: true };
       if (visit?.phase === "talk" && visit.near && visit.room === player.room) return { to: plead(player), apology: true };
       const to = whoIsBy(player, 70);
       if (to) begPardon(to, player);
@@ -176,6 +195,7 @@
       const by = p.hurtBy;
       // A roomful that was held up hears the one apology.
       const all = by === "meeting" ? sore(player, 400).filter((q) => q.hurtBy === "meeting") : [p];
+      const over = p.hurtFor;
       for (const q of all) {
         crew.think(q.who, (q.hurtCost || 0) * (forgiven ? 0.8 : 0.2));
         Object.assign(q, { hurtAt: null, hurtCost: 0 });
@@ -195,8 +215,8 @@
       }
       p.hello = 1.4;
       const how = waited > 12 ? "late" : player.moving ? "without stopping" : "at once";
-      noted("apology", p, `You apologised to ${p.who.name}, ${how}${worn ? `, and it was apology number ${sorries.length} in a few minutes` : ""}. They ${forgiven ? "accepted it" : "didn't look appeased"}.`);
-      remark = { kind: "apology", forgiven, by, worn: worn > 0.2, temper: temperOf(p) };
+      noted("apology", p, `You apologised to ${p.who.name}${over ? ` for ${over}` : ""}, ${how}${worn ? `, and it was apology number ${sorries.length} in a few minutes` : ""}. They ${forgiven ? "accepted it" : "didn't look appeased"}.${all.length > 1 ? ` The ${all.length - 1} others in the room heard it too.` : ""}`, 0, { cause: by, forgiven, present: all.filter((q) => q !== p).map((q) => q.who) });
+      remark = { kind: "apology", name: p.who.name, forgiven, by, worn: worn > 0.2, temper: temperOf(p) };
       return p;
     }
 
@@ -209,11 +229,11 @@
       const mercy = -off(who, "neuroticism") * (visit.climbed ? 0.6 : 0.95);
       if (random() < mercy) {
         dismiss(player);
-        remark = { kind: "appeased" };
+        remark = { kind: "appeased", name: who.who.name };
         conduct.oddness = 0;
         return who;
       }
-      remark = { kind: "unmoved", temper: Math.max(1, temperOf(who)) };
+      remark = { kind: "unmoved", name: who.who.name, temper: Math.max(1, temperOf(who)) };
       who.hello = 1.6;
       visit.next = Math.max(visit.next, 4); // let that sink in
       return who;
@@ -234,6 +254,7 @@
       } else if (busy) {
         p.pardonedAt = clock;
         p.nod = 0.7;
+        noted("pardon", p, "");
       }
       p.hello = 1.4;
       remark = { kind: "pardon", how: p.begged > 2 ? "again" : busy ? "busy" : "idle", temper: Math.min(2, temperOf(p)) };
@@ -259,19 +280,18 @@
      * away. `matters(who)` is how good a reason there is to see them: 1 for work of theirs, 2 for an emergency.
      */
     function startChat(player, matters = () => 0) {
-      if (overture && overture.who.room === player.room && gap(overture.who, player) < HEARS) return takeUp(player);
+      if (overture && inReach(overture.who, player)) return takeUp(player);
       const to = visit?.near && visit.room === player.room ? visit.who : whoIsBy(player, 70);
       if (!to) return null;
       const polite = clock - (to.pardonedAt ?? -999) < PARDONED;
-      const { traits } = to.who;
-      const tone = remarks.toneOf(traits);
-      const turnedAway = (kind) => {
+      const tone = remarks.toneOf(Nature.face(to.who));
+      const turnedAway = (kind, why = null, story = null) => {
         lookAt(to, player, 2);
         to.hello = 1.4;
         if (kind !== "elsewhere" && off(to, "neuroticism") > 0.2) feel(to, "irritated", 5);
-        return { who: to, line: remarks.plain(kind, tone), patience: 0 };
+        return { who: to, line: remarks.plain(kind, tone), patience: 0, why, story };
       };
-      if (to === visit?.who) return turnedAway("not-a-chat");
+      if (to === visit?.who) return turnedAway("not-a-chat", `${to.who.name} was there to speak to you about ${storyOf().over}. You tried to start a chat instead, and they wouldn't have it.`, storyOf().story);
       const [step] = to.plan;
       const caller = callerOn(to) ?? to.talk?.with ?? (step?.there && !step.over ? step.friend : null);
       if (caller && !step?.meeting && !step?.huddle && !hosting(to)) {
@@ -279,15 +299,16 @@
         const gives = polite && !step?.friend && !step?.attend && caller.home.seat.rank <= to.home.seat.rank && willingness(to) > -10 && random() < 0.65 + off(to, "agreeableness") * 0.3;
         if (!gives) {
           if (!polite) {
-            wrong(to, "interrupted", 2);
-            wrong(caller, "interrupted", 0.7);
+            const what = `breaking in while ${to.who.name} and ${caller.who.name} were talking`;
+            wrong(to, "interrupted", 2, what);
+            wrong(caller, "interrupted", 0.7, what);
             to.hurtAt += 0.01; // and is the one to apologise to
-            noted("barge", to, `You spoke to ${to.who.name} while they were in the middle of talking to ${caller.who.name}, and without a "pardon me". They turned you away.`, 1);
+            noted("barge", to, `You spoke to ${to.who.name} while they were in the middle of talking to ${caller.who.name}, and without a "pardon me". They turned you away.`, 1, { present: [caller.who] });
           }
-          return turnedAway("elsewhere");
+          return turnedAway("elsewhere", `They were in the middle of talking to ${caller.who.name}.${polite ? " You had said \"pardon me\" first." : ""}`);
         }
         if (to.talk) to.talk = to.talk.with.talk = null;
-      } else if (to.talk || step?.meeting || step?.huddle || step?.friend || step?.attend || hosting(to)) return turnedAway("elsewhere");
+      } else if (to.talk || step?.meeting || step?.huddle || step?.friend || step?.attend || hosting(to)) return turnedAway("elsewhere", step?.meeting ? "They were in a meeting, or on their way to one." : "They were in the middle of something with somebody else.");
       if (to.nap) feel(to, "startled");
       to.nap = 0;
       const reason = matters(to.who);
@@ -295,18 +316,29 @@
         noted("cold", to, `${to.who.name} refused to talk to you, coldly.`, 1);
         return turnedAway("cold-shoulder");
       }
+      // They've only just spoken, or said hello, and neither of them has forgotten it.
+      const again = clock - (to.lastChat?.at ?? -999) < JUST_NOW && !to.lastChat.sour && clock - (to.hurtAt ?? -999) > SORE;
+      const hello = !again && clock - (to.greetedAt ?? -999) < SAID_HELLO && FRIENDLY.includes(to.reply);
+      to.returns = again ? (to.returns ?? 0) + 1 : 0;
       const crowded = isWoman(to) && crowds(player, to, wariness(to));
       const will = willingness(to) - (crowded ? 12 * wariness(to) : 0) - (clock - (to.refusedAt ?? -999) < 40 ? 15 : 0) + reason * 15 + (polite ? 14 : 0);
-      if (will <= 0 && reason < 2) {
+      const short = will <= 0 && reason < 2;
+      if (short && again && to.returns > 2) {
         to.refusedAt = clock;
-        if (!polite) wrong(to, "interrupted", 0.4);
+        noted("busy", to, `You went back to ${to.who.name} once more, and they had to get on.`);
+        return turnedAway("again-no");
+      }
+      if (short && !again && !hello) {
+        to.refusedAt = clock;
+        if (!polite) wrong(to, "interrupted", 0.4, "disturbing them while they were busy");
         noted("busy", to, `You tried to talk to ${to.who.name}, who was busy and said so.`);
         return turnedAway("busy");
       }
       to.withPlayer = true;
       to.fidget = null;
       attendTo(to, player);
-      return { who: to, line: remarks.plain(crowded ? "opening-close" : "opening", tone), patience: Math.round(3 + Math.max(0, will) / 7), spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
+      const opening = crowded ? "opening-close" : again ? (short ? "again-busy" : "again") : short ? "hello-busy" : "opening";
+      return { who: to, line: remarks.plain(opening, tone), patience: short ? 2 : Math.round(3 + Math.max(0, will) / 7), before: again ? "talk" : hello ? "hello" : null, why: polite ? "You had said \"pardon me\" first." : hello ? "You had said hello first." : null, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     // ---- the other way about: somebody has something to say to the player
@@ -319,12 +351,14 @@
       quiet -= dt;
       if (overture) {
         const { who } = overture;
-        const here = who.room === player.room && gap(who, player) < HEARS;
+        const here = inReach(who, player);
         if (!here || player.using || who.withPlayer || who === visit?.who || (overture.left -= dt) <= 0) {
           overture = null;
           quiet = Math.max(quiet, 90);
           if (who.withPlayer || player.using) return;
-          if (off(who, "neuroticism") > 0) thinkWorse(who, 0.7);
+          // Not a word, and not so much as "sorry". Some shrug it off, and some keep a list.
+          thinkWorse(who, off(who, "neuroticism") > 0 ? 1.6 : 0.6);
+          if (random() < 0.45 + off(who, "neuroticism") * 0.4 - off(who, "agreeableness") * 0.2) crew.learn(who.who, `${who.who.name} tried to talk to them, and they ${here ? "acted as if nobody had spoken" : "just walked off"}.`, null, 0, false, -1);
           noted("ignored", who, `${who.who.name} spoke to you, and you ${here ? "didn't answer" : "walked on"}.`);
           return;
         }
@@ -337,7 +371,10 @@
       }
       if (quiet > 0 || visit || player.using || player.running || (musing -= dt) > 0) return;
       musing = 1; // once a second is often enough to think about it
-      for (const p of near(player, 75)) {
+      if (settled.room !== player.room) Object.assign(settled, { room: player.room, since: clock });
+      const [soon, more] = SOCIABLE[player.room] ?? [0, 1];
+      const ease = clock - settled.since > soon ? more : 1;
+      for (const p of near(player, more > 2 ? 85 : 75)) {
         const [step] = p.plan;
         if (p.talk || p.nap || p.hurry || p.wants || p.report || p.warnings || p.waiting || callerOn(p) || hosting(p)) continue;
         if (step && (!step.there || step.friend || step.meeting || step.huddle || step.party || step.chess) && !p.moving) continue;
@@ -345,33 +382,68 @@
         if (p.who.regard < -15 || clock - (p.spokeFirst ?? -999) < 420 || clock - (p.hurtAt ?? -999) < SORE) continue;
         const work = player.work?.(p.who) ?? null;
         const talk = work ? null : player.talk?.(p.who) ?? null; // or they have heard something about the player
-        if (random() >= keenness(p, work, talk)) continue;
+        if (player.atDesk && !work) continue; // they can see that you're working
+        if (random() >= keenness(p, work, talk, ease, player.level ?? 0)) continue;
         p.spokeFirst = clock;
-        const tone = remarks.toneOf(p.who.traits);
-        const line = remarks.plain(work ? "overture-work" : talk ? "overture-talk" : "overture", tone, { title: work?.title });
-        overture = { who: p, line, work, talk, left: 11 };
-        remark = { kind: "overture", name: p.who.name, line };
+        const tone = remarks.toneOf(Nature.face(p.who));
+        // Those who can't keep a thing to themselves needn't know you well.
+        const gossip = !work && !talk && p.who.regard > -8 && random() < (p.who.traits.gossip - 35) / 85 ? tidbits.find(p.who, null, { aloud: true }) : null;
+        const line = gossip ? remarks.plain("overture-gossip", tone) : remarks.plain(work ? "overture-work" : talk ? "overture-talk" : player.room === "break" ? "overture-break" : "overture", tone, { title: work?.title });
+        speak(p, { line, work, talk, gossip });
         return;
       }
     }
 
+    function speak(p, { line, work = null, talk = null, gossip = null }) {
+      overture = { who: p, line, work, talk, gossip, left: 11 };
+      remark = { kind: "overture", name: p.who.name, line };
+    }
+    /** Somebody lets the player in on what they were talking about: see whispers.js. */
+    function confide(p, item, line) {
+      if (overture || visit || p.withPlayer) return;
+      p.spokeFirst = clock;
+      speak(p, { line, gossip: { ...item, known: true } });
+    }
+    const inReach = (p, player) => p.room === player.room && gap(p, player) < HEARS;
+
+    /** "Not now, sorry." Said politely, it costs nothing. */
+    function decline(player) {
+      const { who, work } = overture;
+      overture = null;
+      quiet = Math.max(quiet, 120);
+      lookAt(who, player, 1.6);
+      who.nod = 0.7;
+      who.hello = 1.2;
+      who.pause = Math.min(who.pause, 1);
+      remark = { kind: "declined", name: who.who.name, line: remarks.plain(work ? "declined-work" : "declined", remarks.toneOf(Nature.face(who.who))) };
+      noted("declined", who, `${who.who.name} wanted a chat, and you excused yourself politely.`);
+      return who;
+    }
+
     /** The chance in any one second that someone speaks up. */
-    function keenness(p, work, talk) {
+    function keenness(p, work, talk, ease, level) {
       const { busyness, regard } = p.who;
+      if (!work && !talk) {
+        // For company's sake: the outgoing, the friendly and the indiscreet. The grand seldom
+        // stop for a new apprentice, and rather more often for one who has got somewhere.
+        const warmth = Math.max(0.05, 1 + off(p, "extraversion") * 1.1 + off(p, "agreeableness") * 0.4 + off(p, "gossip") * 0.5 + off(p, "openness") * 0.2 + regard / 60);
+        const grand = p.home.seat.rank > 2 ? Math.min(1, 0.3 + level * 0.3) : 1;
+        return 0.003 * ease * warmth * grand * Math.max(0.2, 1.2 - busyness / 90);
+      }
       const character = Math.max(0.12, 1 + off(p, "extraversion") * 0.9 + off(p, "openness") * 0.3 + off(p, "gossip") * 0.3 + regard / 80);
-      return (work ? 0.035 : talk ? 0.004 * (1 + talk.heat) : 0.003) * character * Math.max(0.2, 1.2 - busyness / (work ? 180 : 90));
+      return (work ? 0.035 : 0.004 * (1 + talk.heat)) * character * Math.max(0.2, 1.2 - busyness / (work ? 180 : 90));
     }
 
     /** The player answers. Nobody who began a conversation is too busy for it. */
     function takeUp(player) {
-      const { who, line, work, talk } = overture;
+      const { who, line, work, talk, gossip } = overture;
       overture = null;
       quiet = 150;
       who.withPlayer = true;
       who.fidget = null;
       attendTo(who, player);
-      const tone = remarks.toneOf(who.who.traits);
-      return { who, line, patience: Math.round(6 + Math.max(0, willingness(who)) / 9), began: { title: work?.title ?? null, talk: talk ?? null }, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
+      const tone = remarks.toneOf(Nature.face(who.who));
+      return { who, line, patience: Math.round(6 + Math.max(0, willingness(who)) / 9), began: { title: work?.title ?? null, talk: talk ?? null, gossip: gossip ?? null }, spare: (last, abuse) => remarks.plain(abuse ? "abused" : last ? "parting" : "small-talk", tone) };
     }
 
     // ---- waiting for the player to finish with somebody
@@ -384,10 +456,10 @@
     }
     /** They have had enough of it, and it is the player's doing. */
     function gaveUp(p, friend) {
-      wrong(p, "waiting", 3);
+      wrong(p, "waiting", 3, `keeping them standing while you talked to ${friend.who.name}`);
       crew.learn(p.who, `They kept ${friend.who.name} talking while ${p.who.name} stood there waiting.`, null, 0, false, -1);
       feel(p, "irritated");
-      noted("queue", p, `${p.who.name} stood waiting to speak to ${friend.who.name} while you talked, and in the end gave up and left.`, 1);
+      noted("queue", p, `${p.who.name} stood waiting to speak to ${friend.who.name} while you talked, and in the end gave up and left.`, 1, { present: [friend.who] });
     }
     /** What a face shows after something has been said to it. Anyone could see it. */
     function show(p, points) {
@@ -409,7 +481,9 @@
       if (!p.seated) p.face = World.facingOf(p, player);
     }
 
-    function endChat(p) {
+    /** `sour` is whether it ended badly, in which case nobody is glad to see you back. */
+    function endChat(p, sour = false) {
+      p.lastChat = { at: clock, sour: sour || Boolean(p.lastChat?.sour && clock - p.lastChat.at < 1) };
       p.withPlayer = false;
       p.pause = 0;
       p.nod = 0.7;
@@ -423,7 +497,7 @@
     function wariness(p) {
       const { age, sex, regard } = p.who;
       const young = sex === "woman" ? AGE_WARY[age] || 0 : 0;
-      const wary = 1 + off(p, "neuroticism") * 0.5 - off(p, "agreeableness") * 0.3 + young - regard / 80 + leaning(p.who) * 0.25;
+      const wary = 1 + real(p, "neuroticism") * 0.5 - real(p, "agreeableness") * 0.3 + young - regard / 80 + leaning(p.who) * 0.25;
       return Math.max(0.35, Math.min(2.4, wary));
     }
     const isWoman = (p) => p.who.sex === "woman";
@@ -454,7 +528,7 @@
       if (random() > 0.35) return; // most of them let it pass
       lookAt(p, player, 2);
       p.hello = 1.6;
-      remark = { kind: "fussing", text: remarks.other("fussing", remarks.toneOf(p.who.traits)), from: p.who.name };
+      remark = { kind: "fussing", text: remarks.other("fussing", remarks.toneOf(Nature.face(p.who))), from: p.who.name };
     }
 
     /** Or staring at a woman from further off, which staff.js keeps count of. */
@@ -535,10 +609,10 @@
       lookAt(p, player, 3);
       feel(p, "irritated");
       p.hello = 2.4;
-      wrong(p, "crowding");
+      wrong(p, "crowding", 0, close ? "standing much too close" : "staring at them");
       noted("close", p, close ? `You stood much too close to ${p.who.name}, who told you so.` : `You kept staring at ${p.who.name}, who told you to stop.`, 2);
       p.tooClose ??= new Set();
-      const tone = remarks.toneOf(p.who.traits);
+      const tone = remarks.toneOf(Nature.face(p.who));
       const stage = Math.min(2, p.warnings);
       const text = p.withPlayer && woman ? remarks.other("breaking-off", tone)
         : close ? remarks.tooClose(p.who.sex, tone, stage, p.tooClose) : remarks.leering(tone, stage, p.tooClose);
@@ -742,7 +816,7 @@
       const cost = (p) => gap(p, player) + (p.home.seat.rank > 2 ? 90 : 0) - zeal(p) + between(0, 50);
       const costs = new Map(free.map((p) => [p, cost(p)]));
       const [who] = free.sort((a, b) => costs.get(a) - costs.get(b));
-      visit = { room: player.room, x: player.x, y: player.y };
+      visit = { room: player.room, x: player.x, y: player.y, pacing: clock - conduct.progress <= 4 };
       begin(who);
       approach(who);
       lookAt(who, player, 3);
@@ -750,7 +824,7 @@
 
     /** It is this person's turn to deal with the player. */
     function begin(who) {
-      const { traits } = who.who;
+      const traits = Nature.face(who.who);
       Object.assign(visit, {
         who, phase: "talk", // or "fetch" and "wait" while the next one up is on the way
         voice: remarks.voiceOf(traits), tone: remarks.toneOf(traits), said: new Set(),
@@ -795,7 +869,7 @@
      */
     const leapfrogs = (p) => {
       const over = (by, limit) => Math.max(0, by - limit);
-      const chance = over(-p.who.regard, 45) / 60 + over(off(p, "neuroticism"), 0.4) * 0.7 + over(-off(p, "agreeableness"), 0.4) * 0.7 +
+      const chance = over(-p.who.regard, 45) / 60 + over(real(p, "neuroticism"), 0.4) * 0.7 + over(-real(p, "agreeableness"), 0.4) * 0.7 +
         over(leaning(p.who), 0.2) * 0.5 - over(-leaning(p.who), 0) * 0.4 - over(off(p, "integrity"), 0) * 0.3;
       return random() < Math.min(0.7, chance);
     };
@@ -821,8 +895,27 @@
       if (!text || who.room !== player.room) return;
       const title = visit.climbed ? `${who.who.job.title}: ` : "";
       remark = { kind, text: title + text, rank: who.home.seat.rank, ...more };
-      noted("told-off", who, `${who.who.name} (${who.who.job.title}) said to you: ${text}`, kind === "satisfied" || kind === "releasing" ? 0 : visit.climbed ? 2 : 1);
+      noted("told-off", who, `${saidWhy(kind, more.stage ?? 0)}: ${text}`, ["satisfied", "releasing", "burying"].includes(kind) ? 0 : visit.climbed ? 2 : 1, storyOf());
       who.hello = 2.4;
+    }
+    /** What the visit is about, in words that anybody watching could have used. */
+    function about() {
+      const { topic } = visit;
+      if (!topic) return `${visit.pacing ? "wandering about" : "standing about"} in ${place(visit.room)} with nothing to do`;
+      return topic.words ? `what you'd said to ${topic.file.by.name}` : `standing too close to ${topic.victim.who.name}, or staring`;
+    }
+    const storyOf = () => ({ story: (visit.story ??= `${Date.now().toString(36)}-${++stories}`), over: (visit.reason ??= about()) });
+    /** Why somebody says what they say: the words alone may sound like part of some other quarrel. */
+    function saidWhy(kind, stage) {
+      const { name, job } = visit.who.who;
+      const over = storyOf().over;
+      const who = `${name} (${job.title})`;
+      if (kind === "loitering") return stage ? `You hadn't moved on, so ${name} spoke to you about it again, the ${["second", "third", "fourth", "fifth"][stage - 1] ?? "umpteenth"} time` : `${who} came over because you were ${over}, and wanted you to move on or get on with something. They said`;
+      if (kind === "scolding") return stage ? `${name} went on about it` : `${who} had been told about you, and came to have it out with you about ${over}`;
+      return {
+        fetching: `${name} had had enough, and went to get somebody more senior, over ${over}`, chasing: `You had walked off while ${name} was telling you off, and they came after you`, releasing: `${name} had said their piece and wanted you to go`,
+        warning: `${name} gave you a warning, over ${over}`, satisfied: `You moved on or got on with something, and ${name} was content`, burying: `${who} had heard a complaint about ${over}, and chose to let it drop`,
+      }[kind] ?? `${name} said to you, over ${over}`;
     }
     const other = (kind, boss) =>
       remarks.other(kind, visit.tone, { boss: boss?.who.job.title, name: visit.topic?.victim.who.first });
@@ -920,6 +1013,7 @@
       const gone = player.room !== visit.room;
       if (gone || behaving(dt, player)) {
         const { stage } = visit;
+        if (gone && stage) noted("told-off", who, "You left the room, and that was the end of it.", 0, storyOf());
         dismiss(!gone && visit.near && player);
         if (stage < 3 && random() < 0.5 - off(who, "neuroticism") * 0.5) feel(who, "happy", 5);
         return;
@@ -1175,7 +1269,7 @@
 
     /** The player has walked into someone, who may be owed an apology. */
     function hurt(p) {
-      wrong(p, "bump", 1);
+      wrong(p, "bump", 1, "walking into them");
       noted("bump", p, `You walked into ${p.who.name}${p.bumps > 1 ? `, for the ${p.bumps === 2 ? "second" : p.bumps === 3 ? "third" : "umpteenth"} time in half a minute` : ""}.`, p.bumps > 2 ? 1 : 0);
     }
 
@@ -1186,7 +1280,10 @@
       return was;
     }
 
-    return { update, greet, excuseMe, hurt, wrong, noted, callerOn, patienceInLine, gaveUp, show, owed: (player) => sore(player)[0] ?? null, takeIncidents: () => incidents.splice(0), confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, visitor: () => visit?.who ?? null, warnings: (n) => (n === undefined ? toldByCeo : (toldByCeo = n)) };
+    return { update, greet, excuseMe, hurt, wrong, noted, callerOn, patienceInLine, gaveUp, show, owed: (player) => sore(player)[0] ?? null, takeIncidents: () => incidents.splice(0), confront, startChat, endChat, attendTo, accuse, slip, closeHearing, takeRemark, conduct, confide, visitor: () => visit?.who ?? null,
+      /** Somebody who has come to the player, or called to them about their work, and won't wait. */
+      pressing: (p) => p === visit?.who || (overture?.who === p && Boolean(overture.work)),
+      warnings: (n) => (n === undefined ? toldByCeo : (toldByCeo = n)) };
   }
 
   globalThis.createManners = createManners;

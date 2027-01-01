@@ -11,7 +11,7 @@
       const p = r.analyst.me();
       if (!p) return put(...heading("Your analyst", "You haven't got one. Chiefs of Staff do."));
       const jobs = r.analyst.jobs().slice().reverse();
-      put(...heading("Your analyst"), faceBadge(r, portrait, p.id), make("p", {}, `${p.first} works upstairs and does one thing at a time. To hand something over, open it under Work. Whatever comes back is a draft: check it, because it goes to ${r.boss.first} with your name on it.`));
+      put(...heading("Your analyst"), faceBadge(r, portrait, p.id), make("p", {}, `${p.first} works ${run().finance ? "two desks away" : "upstairs"} and does one thing at a time. To hand something over, open it under Work. Whatever comes back is a draft: check it, because it goes to ${r.boss.first} with your name on it.`));
       const owed = jobs.filter((job) => job.status === "done" && !job.feedback);
       if (owed.length) put(make("p", { className: "alert" }, `${p.first} hasn't heard how ${owed.length === 1 ? "one piece of work" : `${owed.length} pieces of work`} went. By the end of the quarter, silence will count as your answer.`));
       put(jobs.length ? make("ul", { className: "list" }, jobs.map((job) => make("li", {}, make("button", { type: "button", onclick: () => show("work", job.key) }, make("b", {}, titleOf(job.key)), make("span", {}, r.ledger.nameOf(job.m)), make("small", {}, job.lead === undefined ? "" : `Your leading: ${job.lead}`), make("i", { className: job.status === "back" ? "" : "done" }, job.status === "done" && !job.feedback ? "Say something" : STATUS[job.status]))))) : make("p", {}, "Nothing handed over yet."));

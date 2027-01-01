@@ -5,12 +5,15 @@
 // anything else held sitting down use it.
 //
 //   const stage = createStage({ root, person, look, speech, title, present, kind });
-//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on
+//   await stage.line(id, "Sit down, please.");           // they say it; the player moves on, or round a full table the talk does
 //   const text = await stage.ask({ placeholder });       // the player's words, or null
 //   stage.ponder(id);                                    // while somebody thinks
 {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PAUSED = "Four seconds of silence and it's their turn. A shorter pause is yours to use.";
+
+  // Round a full table the talk goes on by itself, a moment after each line. Anywhere else it waits.
+  const BREATH = 1200;
 
   /** What a sentence does to a face. */
   function moodOf(text) {
@@ -21,8 +24,8 @@
 
   /**
    * A button that turns speech into words in `box`. A long pause ends it, and then `send` is
-   * called, unless the player has asked to look at the words first. Nothing, where there is no
-   * microphone.
+   * called, unless the player has asked to look at the words first. Space does the same while the
+   * box is empty. Nothing, where there is no microphone.
    */
   function micFor(box, { speech, send, patience, label = "Talk", hint = PAUSED, onEnd = () => {} }) {
     const note = make("small", { className: "hint", role: "status" }, hint);
@@ -42,7 +45,10 @@
         box.value = [before, words, guess].filter(Boolean).join(" ");
         box.scrollTop = box.scrollHeight;
       };
+      // Nobody is overheard after they've shut the page or walked off.
+      const guard = setInterval(() => node.getClientRects().length || speech.cancel(), 400);
       speech.listen({ onWords: show, patience, onOpen: () => (note.textContent = `Listening. ${hint}`) }).then((said) => {
+        clearInterval(guard);
         if (!node.isConnected) return;
         talk.textContent = `● ${label} (Space)`;
         talk.classList.remove("on");
@@ -53,10 +59,15 @@
         note.textContent = said.trouble ?? (said.text ? hint : "I didn't catch anything. A little closer to the microphone?");
         if (said.reason === "failed" && !speech.canHear()) node.hidden = true;
         onEnd(said);
-        if (said.text && wanted) send();
+        if (said.text && wanted && !["cancelled", "hidden"].includes(said.reason)) send();
         else if (said.text || node.hidden) box.focus();
       });
     }
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== " " || e.repeat || node.hidden || talk.disabled || (box.value.trim() && !speech.listening())) return;
+      e.preventDefault();
+      talk.click();
+    });
     const look = () => (node.hidden = !speech.canHear());
     look();
     const unwatch = speech.watch(() => (node.isConnected || !node.dataset.shown ? look() : unwatch()));
@@ -103,22 +114,15 @@
     const moods = {};
     const camera = {};
     let running = 0;
+    let full = 0; // how long the line is that's being said
+    const turned = {}; // which way each head is turned, as it takes a moment to turn
     function act({ id }, side, towards) {
-      const t = still ? 0 : performance.now() / 1000;
-      const s = (id % 17) * 1.7;
       const mine = speaker === id;
-      const listening = speech.listening();
-      const flap = [0, 1, 2, 1, 3, 1, 2, 0, 1, 2][Math.floor(t * 9 + s) % 10];
-      let gaze = -side * 0.7;
-      if (towards !== null && phase === "speaking" && !mine) gaze = Math.max(-1, Math.min(1, (towards - side) * 1.2));
-      const thinking = phase === "thinking" && mine;
-      if (thinking) gaze = Math.sin(t * 0.9) > 0 ? 0.9 : -0.5;
-      return {
-        mouth: phase === "speaking" && mine ? (still ? 2 : flap) : 0, blink: !still && (t + s * 1.3) % (3.4 + (s % 1.3)) < 0.13,
-        gaze: Math.round(gaze * 3) / 3, turn: Math.round(-side * 6) / 6,
-        down: thinking ? -1 : kind !== "office" && listening && Math.floor(t / 4 + s) % 6 === 0 ? 1.6 : 0,
-        mood: thinking ? "think" : listening ? ["calm", "think", "doubt"][Math.floor(t / 5 + s) % 3] : moods[id] ?? "calm",
-      };
+      const shown = words.textContent;
+      const letter = !mine || phase !== "speaking" ? null : still ? "a" : shown.length < full ? shown.at(-1) : "aomeu tia"[Math.floor(performance.now() / 110) % 9];
+      const pose = bearing({ id, traits: person(id).traits, t: still ? 0 : performance.now() / 1000, phase, mine, listening: speech.listening(), side, towards, mood: moods[id], letter, alone: cast.length === 1 });
+      turned[id] = still || turned[id] === undefined ? pose.turn : turned[id] + (pose.turn - turned[id]) * 0.35;
+      return { ...pose, blink: pose.blink && !still, gaze: Math.round(pose.gaze * 3) / 3, turn: Math.round(turned[id] * 6) / 6 };
     }
     function frame() {
       if (!canvas.isConnected) return running && clearInterval(running);
@@ -153,15 +157,17 @@
 
     let saying = 0; // which line it is, so that an old one can't meddle with a new one
 
-    /** One line: spoken and written, and on when it has been said or when the player says. */
-    function line(id, text, { wait = true, mood = moodOf(text) } = {}) {
+    /** One line: spoken and written, and on when it has been said or when the player says. `hold` waits for the player even round a full table. */
+    function line(id, text, { wait = true, hold = false, mood = moodOf(text) } = {}) {
       face(id);
       moods[id] = mood;
+      full = text.length;
       const mine = ++saying;
       const current = () => mine === saying && canvas.isConnected;
       more.replaceChildren();
       words.classList.remove("thinking");
       words.textContent = "";
+      words.classList.toggle("long", text.length > 240);
       speech.quiet();
       phase = "idle";
       // Read before? Then it's there at once, and there's a way on to whatever's new.
@@ -211,6 +217,7 @@
             shown += letters;
             at = Math.min(text.length, Math.floor(shown));
             words.textContent = text.slice(0, at);
+            words.scrollTop = words.scrollHeight;
             return at >= text.length ? finish() : undefined;
           }, 28);
         };
@@ -234,7 +241,7 @@
           if (said === true) {
             phase = "idle";
             finish();
-            if (wait) setTimeout(() => current() && leave(), 450);
+            if (wait && !hold && kind === "table") setTimeout(() => current() && leave(), BREATH);
             return;
           }
           complain(said.trouble);
@@ -270,21 +277,23 @@
     });
 
     /**
-     * The player's turn, with what was last said still on the screen. Resolves to their words,
-     * or null if they press the other button, `other`.
+     * The player's turn, with what was last said still on the screen: a box, and nothing else to
+     * press but the microphone. Resolves to their words. `leave` is the label of a button that
+     * ends the talk, where it may be ended, and then it's null. So it is with `nothing`, if what
+     * they say comes to "no, that's all".
      */
-    function ask({ placeholder = "What do you say? Enter says it", say = "Say it", other = "Say nothing", most = 700, patience, hint } = {}) {
+    function ask({ placeholder = "What do you say? Enter says it", leave: way = null, nothing = false, extra = null, most = 700, patience, hint } = {}) {
       Skim.run(false);
       return new Promise((resolve) => {
         const done = (text) => {
           speech.cancel();
           keys(null);
-          resolve(text);
+          resolve(nothing && text !== null && saysNo(text) ? null : text);
         };
         const go = () => box.value.trim() && done(box.value.trim().slice(0, Math.max(most, 2000)));
-        const box = make("textarea", { rows: 3, maxLength: most, placeholder, "aria-label": "Your words", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!box.readOnly) go(); } } });
+        const box = make("textarea", { rows: 3, maxLength: most, placeholder, enterKeyHint: "send", "aria-label": "Your words", onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!box.readOnly) go(); } } });
         const it = mic(box, { send: go, patience, hint });
-        more.replaceChildren(it.node, box, make("div", { className: "row" }, make("button", { type: "button", onclick: go }, say), other && make("button", { type: "button", onclick: () => done(null) }, other)));
+        more.replaceChildren(it.node, box, ...(way ? [make("div", { className: "row" }, make("button", { type: "button", className: "plain", onclick: () => done(null) }, way))] : []), ...(extra ? [extra] : []));
         space(it);
         it.focus();
       });
@@ -311,5 +320,5 @@
     };
   }
 
-  Object.assign(globalThis, { createStage });
+  Object.assign(globalThis, { createStage, micFor });
 }

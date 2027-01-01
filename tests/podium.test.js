@@ -4,11 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
-for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "meetings", "journal", "buzz", "pacing", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "podium", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
-for (const name of ["world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "trade", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
+for (const name of ["rng", "ledger", "relations", "repute", "people", "nature", "company", "ceo", "judge", "career", "knowledge", "knowhow", "meetings", "journal", "buzz", "pacing", "turnover", "happenings", "disaster", "orgplan", "zip", "papers", "workbooks", "reports", "google", "files", "confidence", "analyst", "hard", "trail", "trouble", "negotiation", "parley", "blindspot", "chairing", "lessons", "sitdown", "crisis", "sidelined", "reading", "numbers", "podium", "followup", "ownwords", "recall", "mentoring", "master", "skills", "tells", "routines", "smalltalk", "almanac", "library/friction", "library/lapses", "library/tokens", "library/occasions", "intent", "waiting", "interruptions", "clashes", "lapses", "tokens", "offices", "occasions", "ambitions", "aftermath", "dealings", "inbox", "outside", "exit", "run"]) require(`../src/${name}.js`);
+for (const name of ["odds", "turnover", "happenings", "disaster", "world", "story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "cases", "numbers", "board", "tempers", "hard", "trouble", "flaws", "agendas", "surprises", "negotiations", "glossary", "intrigue", "crises", "sidelining", "capstones", "undercurrents", "ambitions", "inbox", "outside", "finance-outside", "trade", "trades", "concepts", "mannerisms", "routines", "lives"]) require(`../src/library/${name}.js`);
 const { haggle } = require("./talks.js");
 for (const name of ["speech"]) require(`../src/${name}.js`);
-const { createRun, createPeople, createCompany, createRandom, createLedger, seedFrom, CAPSTONES, CAPSTONE_TURNS, GLOSSARY, AREAS, SURPRISES, dollars, percent, podiumParts, createSpeech, voiceOf, googleParts } = globalThis;
+const { createRun, createPeople, createCompany, createRandom, createLedger, seedFrom, CAPSTONES, CAPSTONE_TURNS, GLOSSARY, AREAS, SURPRISES, dollars, percent, podiumParts, createSpeech, voiceOf, googleParts, speechParts } = globalThis;
 
 const bad = /undefined|NaN|null|\[object|Infinity/;
 function start({ seed = 1, outlook = "base", ask, saved } = {}) {
@@ -231,4 +231,53 @@ test("slides are found however the file comes wrapped", () => {
   for (const result of [{ payload: { id: "1", content: data } }, { content: [{ type: "text", text: JSON.stringify({ content: data }) }] }, { content: [{ type: "resource", resource: { uri: "x", blob: data } }] }])
     assert.equal(Buffer.from(googleParts.bytesIn(result)).toString().slice(0, 4), "%PDF");
   assert.equal(googleParts.bytesIn({ content: [{ type: "text", text: "No such file" }] }), null);
+});
+
+test("closing the game after the talk doesn't buy a second one", async () => {
+  require("../src/speaking.js");
+  globalThis.slidePictures = async () => [];
+  const run = start({ seed: 2 });
+  const item = untilAsked(run);
+  Object.assign(item, { floor: { parts: TALK.parts, seconds: 200, spoken: true }, answered: [] });
+  const heard = [];
+  const stage = { line: async (who, text) => heard.push(text), ponder() {}, ask: async () => "Because it costs forty hours a month." };
+  let kept = 0;
+  await playPodium({ stage, speech: {}, run, item, keep: () => kept++ }); // there's no floor to stand on here: it would throw
+  assert.equal(item.status, "done");
+  assert.ok(item.said.includes("weekly report") && item.qa.length === run.podium.asked(item) && kept > item.qa.length);
+  assert.ok(!item.floor && !item.answered && !heard.some((text) => /Phones away/.test(text)));
+});
+
+test("Claude is told to make allowances for words that were spoken, and only for those", async () => {
+  const p = pretend();
+  const speech = createSpeech(p);
+  await settle();
+  const asked = [];
+  const plain = Object.assign(async (messages) => (asked.push(messages), { text: "" }), { limits: async () => ({ images: 1 }) });
+  const claude = speech.forgive(plain);
+  assert.equal(speech.forgive(null), null);
+  assert.deepEqual(await claude.limits(), { images: 1 });
+  const say = (content) => [{ role: "user", content: "You are Tom." }, { role: "user", content }];
+  await claude(say("Hello there, I am the new apprentice"));
+  assert.equal(asked.at(-1)[1].content, "Hello there, I am the new apprentice"); // typed
+  speech.listen({ onWords() {} });
+  p.on.final({ text: "hello there i'm the knew a prentice " });
+  await speech.finish();
+  const mine = say(`The apprentice says: ${JSON.stringify("Hello there, I'm the knew a prentice.")}`);
+  await claude(mine);
+  assert.match(asked.at(-1)[1].content, /written down by a machine/);
+  assert.equal(asked.at(-1)[0].content, "You are Tom.");
+  assert.doesNotMatch(mine[1].content, /machine/); // the record isn't touched
+  await claude("They said: So, hello there. I'm the new apprentice!"); // put right by hand
+  assert.match(asked.at(-1), /machine/);
+  await claude(say("What's the price?"));
+  assert.doesNotMatch(asked.at(-1)[1].content, /machine/);
+});
+test("A short answer counts as spoken only while it's fresh, and every computer has its own dictation", () => {
+  const { holds, otherWay } = speechParts;
+  assert.ok(holds("They answered: Yes, please.", ["yes please"]));
+  assert.ok(!holds("They answered: Yes, please.", ["yes please", "one", "two"]));
+  assert.ok(!holds("Yesterday", ["yes"]));
+  assert.match(otherWay("Mozilla (Windows NT 10.0)"), /Windows key and H/);
+  assert.match(otherWay("iPhone; like Mac OS X"), /keyboard/);
 });

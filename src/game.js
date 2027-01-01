@@ -3,7 +3,8 @@
 // themselves in staff.js.
 {
   const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind } = World;
-  const tells = createTells();
+  const body = createBody();
+  const tells = createTells({ body });
   const { rooms, cell: CELL, headCell: HEAD_CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
@@ -35,6 +36,7 @@
   // ---- the player
 
   rooms.executive.uses.push(FIRST_FRAME);
+  rooms.lobby.uses.push(NOTICE_BOARD);
 
   const player = { look: 0, x: 276, y: 146, face: "down", walked: 0, moving: false };
   let roomId = "executive";
@@ -45,15 +47,24 @@
   let lastStep = 0;
   const room = () => rooms[roomId];
 
-  const sound = createSound();
+  const sound = createSound({ taste: (room) => run?.offices.at(room)?.music });
   const speech = createSpeech({ muted: sound.isMuted, hush: sound.hush });
-  const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter });
+  const earshot = createEarshot({ rooms, effect: sound.effect, chatter: sound.chatter, settle: sound.settle });
+  let curios = null; // what the odder things in the office have to say: see curios.js
   let lastMail = 0; // the newest letter that has been announced
   // The player as colleagues see them: the same object throughout, so they can watch it.
   const you = { room: roomId, x: player.x, y: player.y, face: player.face, moving: false };
   // The company, its people and the career in progress. New ones for each game: see begin().
   let [company, crew, staff, run] = [null, null, null, null];
   let choices = null; // from the title screen
+  const ONWARD = "bizsim-onward";
+  let onward = false; // whether this page was loaded to go straight into a save
+  try {
+    onward = Boolean(sessionStorage.getItem(ONWARD));
+    sessionStorage.removeItem(ONWARD);
+  } catch {
+    // Private browsing: they start from the title screen.
+  }
   const store = createStore({ describe: aboutGame, onChange: () => offer() });
   let career = { seen: [], runs: [] }; // what earlier games used up, and how they ended
 
@@ -78,32 +89,48 @@
   }
 
   /** Start a career, or go on with a saved one. */
-  function begin(asked, saved = null) {
+  function begin({ seed: drawn, ...asked }, saved = null) {
     choices = asked;
     company = createCompany();
     company.open(choices);
-    const seed = saved?.run.seed ?? Math.floor(Math.random() * 2 ** 31);
+    const seed = saved?.run.seed ?? drawn ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
     run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
-    staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    openOffice(saved?.warnings);
     if (run.finance) {
       const { at } = rooms.cfo.uses.find(mine);
       Object.assign(player, { x: at[0], y: at[1], face: "up" });
       enter("cfo");
     }
-    if (saved) staff.warnings(saved.warnings);
-    staff.follow({ routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
     // A game from before anybody kept count: they've been round the ordinary rooms by now.
     run.state.visited ??= run.state.month > 1 ? ORDINARY.slice() : [];
     noted(roomId);
-    boxes = null;
     lastMail = run.state.mail.at(-1)?.id ?? 0;
-    for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
     dress();
+  }
+
+  let desksTaken = ""; // who had none to sit at when the office was last filled
+  const without = () => crew.people.filter((p) => p.vacant).map((p) => p.id).join();
+  /** Fill the office: at the start, and again when a desk has become vacant or is taken after all. */
+  function openOffice(warnings) {
+    staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    staff.embody(body, tells.leanings);
+    // Where the player is, and who could see or hear them, nearest first: for the Oracle.
+    run.journal.around(() => ({
+      room: talkParts.PLACES[roomId], desk: desk.isOpen(),
+      near: staff.inRoom(roomId).map((p) => ({ name: p.who.name, title: p.who.job.title, doing: sceneOf(staff, p, staff.now()).doing.replace(/\byour\b/g, "their"), far: Math.hypot(p.x - player.x, p.y - player.y) })).sort((a, b) => a.far - b.far),
+    }));
+    if (warnings) staff.warnings(warnings);
+    curios = createCurios({ run, crew, staff, company });
+    staff.follow({ facts: (who) => run.lore.known(who, 12), routine: (who) => run.routines.now(who), birthday: () => run.almanac.birthday(), holiday: () => run.almanac.holiday() });
+    desksTaken = without();
+    boxes = null;
+    for (let t = 0; t < 120; t += 0.1) staff.update(0.1, null); // the day is already underway
   }
 
   function playerBlocked(x, y) {
     if (!isFree(room(), x, y)) return true;
+    if (staff.drill()) return false; // everybody squeezes past everybody
     const now = feet(player.x, player.y);
     const next = feet(x, y);
     // Someone already standing on you never traps you: only new contact blocks.
@@ -122,15 +149,24 @@
   let task = null; // an appliance at work
 
   const isTaken = (use) => staff.people.some((p) => p.seated?.sofa === use);
-  const usable = (use) => (use.info || FURNITURE[use.kind]) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
+  const usable = (use) => (use === NOTICE_BOARD ? Boolean(run.occasions.now()) : use.info || FURNITURE[use.kind] || isCurio(use)) && (use !== FIRST_FRAME || Boolean(!run.finance && run.almanac.desk().first)) && !(use.sit && isTaken(use));
 
   function say(text) {
     message.textContent = text;
     message.hidden = false;
+    message.whispered = false;
     message.until = clock + 4 + text.length / 25;
   }
 
   function finish(use) {
+    if (use === NOTICE_BOARD) return say(run.occasions.now().note);
+    if (isCurio(use)) {
+      const found = curios.look(use, you, clock);
+      if (typeof found === "string") say(found);
+      else showPage(found, use);
+      keep(true);
+      return;
+    }
     const { say: words, mug } = FURNITURE[use.kind];
     say(words(use === FIRST_FRAME ? run.almanac.desk().first : use.kind === "printer" && staff.printer(roomId)));
     if (mug) player.mugUntil = clock + 60;
@@ -151,8 +187,9 @@
       use.taken = true; // so no colleague heads for the same seat
       sound.effect(use.kind === "stool" ? "stool" : "seat");
       finish(use);
-    } else if (FURNITURE[use.kind].seconds) {
-      task = { use, done: 0, seconds: FURNITURE[use.kind].seconds };
+    } else if (CURIO_SECONDS[use.kind] || FURNITURE[use.kind]?.seconds) {
+      if (use.kind === "safe" && !curios.wants()) return finish(use);
+      task = { use, done: 0, seconds: CURIO_SECONDS[use.kind] ?? FURNITURE[use.kind].seconds };
       sound.effect(use.kind, {});
       message.hidden = true;
     } else finish(use);
@@ -172,7 +209,7 @@
     ]),
     total: Math.max(company.state.headcount, crew.people.length + 1),
     upstairs: Math.max(0, company.state.headcount - crew.people.length - 1),
-    remote: crew.people.filter((p) => p.remote).length,
+    remote: crew.people.filter((p) => p.remote && !p.vacant).length,
   });
   const page = document.getElementById("page");
   const opened = new Map(); // how often each thing has been read, so shelves have more to say
@@ -196,7 +233,11 @@
   function openPage(use) {
     const turn = opened.get(use) ?? Math.floor(use.area[0] / 28);
     opened.set(use, turn + 1);
-    const { title: heading, rows, chart, note, term } = PAGES[use.info](company, turn, staffing());
+    const found = PAGES[use.info](company, turn, staffing());
+    showPage({ ...found, note: [found.note, curios.margin(use.info, turn)].filter(Boolean).join("\n\n") }, use);
+  }
+
+  function showPage({ title: heading, rows, chart, note, term }, use) {
     const add = (parent, tag, text = "") => {
       const node = parent.appendChild(document.createElement(tag));
       node.textContent = text;
@@ -205,7 +246,7 @@
     page.replaceChildren();
     add(page, "h2", heading);
     page.classList.toggle("wide", Boolean(chart));
-    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title());
+    if (chart) drawOrgChart(page, crew.people, portrait, run.career.title(), run.boss, { interim: run.turnover.interim(), lately: run.turnover.lately().slice(0, 6).map(({ m, text }) => ({ text, when: run.ledger.nameOf(m) })) });
     if (rows) {
       const list = add(page, "dl");
       for (const [label, value] of rows) {
@@ -213,13 +254,14 @@
         add(list, "dd", value);
       }
     }
-    if (note) add(page, "p", note);
+    for (const line of note ? note.split("\n\n") : []) add(page, "p", line);
     if (term) {
       const box = add(page, "p");
       box.className = "term";
       add(box, "strong", `${term[0]}. `);
       box.append(term[1]);
     }
+    run.journal.looked(`page/${heading}`);
     page.hidden = false;
     page.scrollTop = 0;
     message.hidden = true;
@@ -250,6 +292,7 @@
     keep();
     fired.querySelector("button").focus();
     sound.effect("door");
+    sound.effect("dread");
   }
   fired.querySelector("button").addEventListener("click", () => {
     fired.hidden = true;
@@ -257,7 +300,9 @@
   });
 
   /** Ask the nearest person for a word. See chat.js for the bubble, talk.js for the talking. */
+  wordsBox.mic = (box, options) => micFor(box, { speech, ...options });
   const chat = createChat({
+    speech,
     tells,
     onOver: (who, log) => run.wrote(who, log),
     staff: () => staff,
@@ -266,13 +311,14 @@
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
     topics: (who) => run.topics(who),
     onSaid: (who, text) => run.trail.heard(who, text),
-    onTold(who, { told, tip, line }) {
+    onTold(who, { told, tip, figure, line }) {
       const topic = told && run.topics(who).find(({ key }) => key === told);
       if (topic) {
         run.hear(who, topic, line);
         sound.effect("paper");
       }
       if (tip) run.tipped(who, line);
+      if (figure && run.numbers.caught(who)) sound.effect("paper");
       keep();
     },
     onEnd: () => {
@@ -296,13 +342,14 @@
       talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       memories: run.smalltalk.memories(who), life: [...run.smalltalk.lines(who), ...run.routines.lines(who)],
       remember: (text) => run.smalltalk.remember(who, text), raise: () => run.smalltalk.raise(who),
-      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), asks: run.topics(who),
+      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), job: run.knowhow.brief(who), answer: (text, n) => run.knowhow.answer(who, text, n), works: knowhowParts.aboutWork, asks: run.topics(who), figure: run.numbers.heldBy(who),
       standing: run.career.state.level ? `The ${run.ceo.job}'s former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? `The ${run.ceo.job}'s new apprentice, who has just started` : `The ${run.ceo.job}'s apprentice, ${months} months into the job`,
     });
   }
 
   function startChat() {
     if (change || reading || task) return;
+    if (staff.drill()) return say(LINES.alarmed(staff.drill()));
     const start = staff.startChat(you, (who) => run.topics(who).reduce((most, topic) => Math.max(most, topic.text && !topic.key.startsWith("odd:") ? (topic.key === "surprise" || topic.key.startsWith("crisis:") ? 2 : 1) : 0), 0));
     if (!start) {
       say("Nobody is close enough to talk to.");
@@ -334,41 +381,118 @@
   // ---- the career: the computer, the notebook, the months and the meetings
 
   let lastKept = 0;
+  let lastSent = 0; // to claude.ai, and not only to the browser
   let toKeep = 0;
+  let toKeepNear = 0;
   let warned = false; // that saving isn't working
   let leaving = false; // for another save: this one has been put away, and mustn't be written over it
   /** Save. Typing asks for it `soon`; everything else happens at once. */
-  function keep(soon = false) {
-    clearTimeout(toKeep);
+  function keep(soon = false, quiet = false, near = false) {
+    clearTimeout(toKeepNear);
+    if (!near) clearTimeout(toKeep);
     if (!run?.state.month || leaving) return null;
     if (soon) {
-      toKeep = setTimeout(() => keep(), 2500);
+      // In this browser almost at once: a page that's closed or reloaded doesn't always get to say goodbye.
+      toKeepNear = setTimeout(() => keep(false, true, true), 300);
+      toKeep = setTimeout(() => keep(false, true), 2500);
       return null;
     }
     lastKept = clock;
-    const written = store.keep("game", snapshot());
+    if (!near) lastSent = clock;
+    const written = store.keep("game", snapshot(), { near });
     written.then((ok) => {
       if (!ok && !warned) say("This game can't be saved in this browser just now. Press K to download a backup.");
       warned = !ok;
+      if (ok && !quiet) saves.blink();
     });
     return written;
   }
   const snapshot = () => ({ about: { boss: run.boss.name }, choices, run: run.save(), warnings: staff.warnings() });
-  addEventListener("pagehide", () => keep());
+  addEventListener("pagehide", () => { desk.settle(); keep(); });
 
   const google = createGoogle();
   const desk = createDesk({
-    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people }),
+    root: document.getElementById("desk"), run: () => run, portrait, helper: createHelper({ ask: () => chat.claude(), people: () => crew.people, firm: () => run?.state.firm }),
     onCrisis: () => warroom.open(), onTalks: (key, practice) => intoTalks(key, practice), onOracle: (about) => { desk.close(); shrine.open(about); },
-    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: () => canvas.focus(), effect: (kind) => sound.effect(kind),
+    google, keep, onHard: (item) => sitIn(item), onChair: (item) => runMeeting(item), onPodium: (item, how) => present(item, how), onOne: (item) => sitWithBoss(item), onCounsel: (item) => seeCounsel(item), onMonth: () => endMonth(), onClose: getUp, effect: (kind) => sound.effect(kind),
   });
+  // Getting into the chair and out of it again: { way, use, t, from, chair, then }. While they sit
+  // there the camera leans in, by `lean` from 0 to 1.
+  let seating = null;
+  let lean = 0;
+  const STEP = 0.34; // seconds from beside the desk to the chair
+  const LEAN = 0.38;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  /** Where they stand just before they sit: in front of the chair, behind the desk. */
+  const chairOf = ({ sit: [pose, x, y] }) => [x + (pose === "down" ? 8 : 10), y + 23];
+  function takeSeat(use) {
+    player.sitting = use;
+    use.taken = true;
+    [player.x, player.y] = use.at;
+  }
   function sitDown(app, item) {
     held = [];
     route = null;
     message.hidden = true;
     chat.end();
-    sound.effect("paper");
-    desk.open(app, item);
+    const use = rooms[myRoom()].uses.find(mine);
+    const begin = () => {
+      chat.end();
+      sound.effect("paper");
+      desk.open(app, item);
+    };
+    if (roomId !== myRoom()) return begin();
+    if (still.matches) {
+      takeSeat(use);
+      return begin();
+    }
+    target = null;
+    seating = { way: "down", use, t: 0, from: [player.x, player.y], chair: chairOf(use), then: begin };
+  }
+  /** Push the chair back. Whoever presses a key to walk is on their feet at once. */
+  function getUp() {
+    canvas.focus();
+    if (!player.sitting || !mine(player.sitting)) return;
+    const use = player.sitting;
+    if (still.matches) return leaveSeat();
+    target = null;
+    seating = { way: "up", use, t: 0, from: chairOf(use), chair: use.at };
+  }
+  function leaveSeat() {
+    if (player.sitting) player.sitting.taken = false;
+    player.sitting = null;
+    seating = null;
+  }
+  /** One frame of either. */
+  function moveSeat(dt) {
+    const { way, use, from, chair, then } = seating;
+    seating.t += dt;
+    player.moving = false;
+    if (way === "up" && heldDirection()) {
+      [player.x, player.y] = use.at;
+      return leaveSeat();
+    }
+    const walked = way === "down" ? seating.t / STEP : (seating.t - LEAN) / STEP;
+    if (walked > 0 && walked < 1) {
+      if (player.sitting) {
+        player.sitting.taken = false;
+        player.sitting = null;
+        sound.effect("seat");
+      }
+      const [dx, dy] = [chair[0] - from[0], chair[1] - from[1]];
+      Object.assign(player, { x: from[0] + dx * walked, y: from[1] + dy * walked, moving: true, face: Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down" });
+      player.walked += WALK * dt;
+    } else if (walked >= 1 && way === "up") {
+      [player.x, player.y] = use.at;
+      leaveSeat();
+    } else if (walked >= 1 && !player.sitting) {
+      takeSeat(use);
+      sound.effect("seat");
+    }
+    if (way === "down" && seating.t > STEP + LEAN) {
+      seating = null;
+      then();
+    }
   }
 
   /** Straight back to your own desk, from wherever you are. */
@@ -402,7 +526,7 @@
     },
     onOpen: () => { if (start.hidden) { clearAway(); shrine.close(); } },
     onClose: () => (start.hidden ? canvas.focus() : offer()),
-    onPlay: away, onLeave: away, onChange: () => offer(),
+    onResign: resign, onPlay: (id) => (start.hidden ? away(true) : titleScreen.play(id)), onLeave: () => away(), onChange: () => offer(),
   });
   const places = createPlaces({
     panel: document.getElementById("places"), rooms, visited: () => run.state.visited, here: () => roomId, go: goTo,
@@ -462,7 +586,8 @@
       pause(true);
     } else if (e.code === "KeyX") {
       const open = shuts();
-      if (open) open.close();
+      if (open === desk) desk.step();
+      else if (open) open.close();
       else if (reading) closePage();
       else if (!scenes.isOpen()) message.hidden = true;
       if (open || reading) stop();
@@ -470,9 +595,14 @@
   }, true);
   pauseSign.addEventListener("click", () => pause(false));
 
-  /** Back to the title screen, with everything kept. */
-  function away() {
+  /** Back to the title screen, with everything kept, or straight on into the save that was just opened. */
+  function away(onward = false) {
     leaving = true;
+    try {
+      if (onward) sessionStorage.setItem(ONWARD, "1");
+    } catch {
+      // Then they'll find it first on the title screen.
+    }
     location.reload();
   }
   function openSaves() {
@@ -505,7 +635,7 @@
     notebook.open();
   }
 
-  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind) });
+  const scenes = createScenes({ root: document.getElementById("scene"), portrait, look: closeUp, speech, effect: (kind) => sound.effect(kind), strain: sound.strain });
 
   /** Into the room for a negotiation, and back to its page on the computer. */
   async function intoTalks(key, practice) {
@@ -565,12 +695,29 @@
 
   /** Somebody stops you before you've sat down. */
   async function stopped() {
+    if (run.disaster.pending()) await scenes.calamity(run, keep);
     const item = run.trouble.pending();
     if (item) await scenes.moment(run, item, keep, google);
     const outsider = run.outside.pending();
     if (outsider) await scenes.visit(run, outsider, keep);
     const odd = run.finance?.pending();
     if (odd) await scenes.incident(run, odd, keep);
+    const silly = run.happenings.pending();
+    if (silly) await scenes.happening(run, silly, keep);
+    const both = run.clashes.pending();
+    if (both) await scenes.clash(run, both, keep);
+    const lapse = run.lapses.pending();
+    if (lapse) await scenes.lapse(run, lapse, keep);
+    const row = run.tokens.pending();
+    if (row) await scenes.lapse(run, row, keep, run.tokens);
+    canvas.focus();
+  }
+
+  /** Somebody forgets how to behave, out on the floor, and the player's there to see it. */
+  async function witness(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.lapse(run, item, keep);
     canvas.focus();
   }
 
@@ -582,6 +729,7 @@
       desk.close(true);
       desk.refresh();
       warroom.open();
+      sound.effect("dread");
       return say("You've got your coat on when the shouting starts. Nobody's going home yet.");
     }
     if (meeting) await closeQuarter();
@@ -604,23 +752,13 @@
 
   async function nextMonth() {
     const now = run.goOn();
-    if (!now) return run.state.phase === "paused" ? rest() : theEnd();
-    staff.newRound();
+    if (!now) return theEnd();
+    if (without() === desksTaken) staff.newRound();
+    else openOffice(staff.warnings());
     boxes = null;
-    if (now.departures.length || now.joined) dress();
+    if (now.departures.length || now.joined || now.started.length) dress();
     store.keep("career", (career = { ...career, read: Skim.save() }));
     await openMonth(now);
-  }
-
-  /** As far as the finance career has been built. The save stays, and so may the player. */
-  async function rest() {
-    if (await scenes.paused(run)) {
-      await keep();
-      return away();
-    }
-    keep();
-    canvas.focus();
-    say("Your work is on your computer. Call it a month from the calendar when you've seen enough.");
   }
 
   async function openMonth(now) {
@@ -640,6 +778,16 @@
     return staying;
   }
 
+  /** The player has asked to go, and has been asked if they're sure. Straight to the last page. */
+  async function resign() {
+    if (!run.resign()) return;
+    clearAway();
+    shrine.close();
+    keep();
+    sound.effect("door");
+    await theEnd();
+  }
+
   /** The verdict, and then another go. */
   async function theEnd() {
     if (!run.state.verdict && run.exit.due()) await scenes.leaving(run, keep);
@@ -647,13 +795,23 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`)];
+      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`), ...run.happenings.state.list.map(({ id }) => `?${id}`)];
       career = { ...career, read: Skim.save(), seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
-    await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, career.runs.slice(0, -1), createReplay({ oracle: createOracle({ ask: () => chat.claude() }) }));
+    const oracle = createOracle({ ask: () => chat.claude() });
+    // This page may be opened again after other careers have ended, so this one isn't always the last.
+    const { rank, months, average } = run.state.verdict.data;
+    const own = career.runs.findLastIndex((r) => r.history === run.ledger.history && r.rank === rank && r.months === months && r.average === average);
+    const earlier = career.runs.filter((_, n) => n !== own);
+    const kept = await scenes.verdict(run, { ...run.state.verdict, epilogue: EPILOGUE[run.ledger.history] }, earlier, createReplay({ oracle }), createDebriefPage({ oracle, keep: () => keep() }));
+    if (kept) {
+      await keep();
+      return away();
+    }
     clearTimeout(toKeep);
+    clearTimeout(toKeepNear);
     run.state.month = 0; // nothing more to save
     await Promise.race([store.keep("game", null), new Promise((done) => setTimeout(done, 4000))]);
     location.reload();
@@ -663,9 +821,14 @@
   async function arrive(asked) {
     await loaded;
     const cases = ["bear", "base", "bull"];
-    const from = asked.resume ? store.latest() : null;
-    const saved = from && (await store.read(from.id).catch(() => null));
-    if (from && !saved) {
+    // `resume` is the id of a save, or true for the career played last.
+    let from = null;
+    let saved = null;
+    if (asked.resume) try {
+      from = asked.resume === true ? store.latest() : store.all().find(({ id }) => id === asked.resume);
+      saved = await store.read(from.id);
+    } catch {
+      sound.overture(true);
       offer();
       return titleScreen.trouble("That game can’t be reached just now. Try again in a moment.");
     }
@@ -680,6 +843,7 @@
       begin(asked.outlook === "surprise" ? { ...asked, outlook: open[Math.floor(Math.random() * open.length)] } : asked);
     }
     start.hidden = true;
+    sound.overture(false);
     canvas.focus();
     const { phase } = run.state;
     if (!saved) await openMonth(run.begin());
@@ -693,7 +857,7 @@
       }
       await nextMonth();
     }
-    else if (phase === "paused") await rest();
+    else if (phase === "paused") await nextMonth(); // the finance career used to stop after its first year
     else if (phase !== "work") await theEnd();
     else if (await shownTheDoor()) {
       await stopped();
@@ -719,7 +883,7 @@
       closePage();
       return;
     }
-    if (change || task) return;
+    if (change || task || seating) return;
     const colleague = staff.hoverer({ room: roomId, x: player.x, y: player.y });
     if (colleague) {
       say(LINES.hovering());
@@ -741,6 +905,7 @@
   /** Say something to whoever is nearest, with a nod in their direction. */
   function speak(words) {
     if (change || reading || you.greeting) return;
+    if (staff.drill()) return say(LINES.alarmed(staff.drill()));
     const to = words(you);
     you.greeting = 1.1;
     sound.effect("hello");
@@ -752,14 +917,16 @@
   function enter(id, from) {
     roomId = id;
     route = null;
+    if (seating || (player.sitting && run && mine(player.sitting))) leaveSeat();
     task = null;
     chat.end();
     message.hidden = true;
     if (from) Object.assign(player, arrival(room(), from));
     noted(id);
+    run?.journal.looked(`room/${room().title}`);
     title.textContent = room().title;
     sound.enter(id);
-    if (from) sound.effect("door");
+    if (from) sound.effect("shut");
   }
 
   // ---- input
@@ -788,7 +955,7 @@
   }
   soundButton.addEventListener("click", () => {
     switchSound();
-    canvas.focus();
+    if (start.hidden) canvas.focus();
   });
   showSound();
 
@@ -804,7 +971,7 @@
       return;
     }
     if (desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen()) {
-      if (e.code === "Escape") (warroom.isOpen() ? warroom : desk.isOpen() ? desk : notebook.isOpen() ? notebook : shrine).close();
+      if (e.code === "Escape") { if (desk.isOpen() && !warroom.isOpen()) desk.step(); else (warroom.isOpen() ? warroom : notebook.isOpen() ? notebook : shrine).close(); }
       return;
     }
     running = e.shiftKey;
@@ -892,6 +1059,9 @@
     return hits.sort((a, b) => b.area[1] - a.area[1])[0];
   }
 
+  /** Close enough to their own desk to be working at it, or at the computer on it. */
+  const atMyDesk = () => desk.isOpen() || (!player.moving && roomId === myRoom() && World.gapTo(player.x, player.y, room().uses.find(mine).area) < 14);
+
   /** Something on the player's list that this person knows about and hasn't been asked. */
   const workWith = (who) => run.topics(who).find((topic) => topic.text && !topic.heard && !topic.key.startsWith("odd:")) ?? null;
 
@@ -902,15 +1072,18 @@
 
   function update(dt) {
     clock += dt;
-    if (!message.hidden && clock > message.until && !player.sitting) message.hidden = true;
+    // Called away from the computer: they're on their feet by the time anybody looks.
+    if (player.sitting && !seating && !desk.isOpen() && mine(player.sitting)) leaveSeat();
+    if (!message.hidden && clock > message.until && (!player.sitting || desk.isOpen() || message.whispered)) message.hidden = true;
     const { sitting } = player;
-    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, work: workWith, talk: talkOf });
+    Object.assign(you, { room: roomId, moving: player.moving, sitting: Boolean(sitting), using: Boolean(task || reading || chat.active() || desk.isOpen() || notebook.isOpen() || shrine.isOpen() || warroom.isOpen() || saves.isOpen() || places.isOpen()), running, atDesk: atMyDesk(), level: run.career.state.level, work: workWith, talk: talkOf });
     if (sitting) {
       const [pose, x, y] = sitting.sit;
       Object.assign(you, { x: x + 11, y: y + 23, face: pose, pose });
     } else Object.assign(you, { x: player.x, y: player.y, face: player.face, pose: null });
     staff.update(dt, you);
     earshot.update(dt, { ...you, partner: chat.person() }, staff);
+    unplanned(dt);
     const newest = run.state.mail.at(-1)?.id ?? 0;
     if (newest !== lastMail) sound.effect("mail");
     lastMail = newest;
@@ -922,31 +1095,48 @@
     const urgent = run.tick(dt + owing);
     owing = 0;
     if (urgent === "starts") {
-      sound.effect("hello");
+      sound.effect("hurry");
       say(`${run.boss.first} needs something, quickly: ${run.surprise().title}. Press J.`);
       desk.refresh();
     } else if (urgent === "breaks") {
-      sound.effect("bump");
+      sound.effect("dread");
       say(`${run.boss.first} is standing in the doorway: "${run.crises.view().title}." Press J.`);
       desk.refresh();
       keep();
-    } else if (urgent === "missed") warroom.missed();
-    else if (urgent === "minute") say("One minute left to report back.");
-    else if (urgent === "over") say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    } else if (urgent === "missed") {
+      sound.effect("gone");
+      warroom.missed();
+    }
+    else if (urgent === "minute") {
+      sound.effect("clock");
+      say("One minute left to report back.");
+    } else if (urgent === "over") {
+      sound.effect("gone");
+      say(`Time's up. ${run.boss.first} had to decide without you. You can still report.`);
+    }
+    const arrived = run.arrivals();
+    if (arrived.length) {
+      say(arrived.at(-1));
+      if (!desk.typing()) desk.refresh();
+      keep();
+    }
+    if (run.occasions.tick(dt) === "late") say("It's dark outside, and hardly anybody has gone home. Somebody has ordered pizza.");
+    if (desk.isOpen()) desk.tick(dt);
     run.analyst.tick(dt)?.then((job) => {
       if (!job) return;
       say(`${run.analyst.me().first} has sent you a draft.`);
       if (!desk.typing()) desk.refresh();
       keep();
     });
-    if (clock - lastKept > 60) keep();
+    if (clock - lastKept > 15) keep(false, true, clock - lastSent < 60);
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
-    for (const incident of staff.takeIncidents()) run.journal.incident(incident);
+    for (const incident of staff.takeIncidents()) run.journal.incident({ ...incident, room: talkParts.PLACES[roomId] });
     const notice = staff.takeNotice();
     if (notice?.kind === "cut-in") {
       if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
-    } else if (notice && notice.who) say(LINES[notice.kind](notice));
+    } else if (notice?.kind === "drill") say(LINES.counted(run.happenings.counted(notice), notice));
+    else if (notice && notice.who) say(LINES[notice.kind](notice));
     let remark = staff.takeRemark();
     // Somebody has cut in, or they have walked off without a word.
     if (remark?.kind === "too-close" && chat.active() && chat.person().who.name === remark.from) {
@@ -959,8 +1149,25 @@
     }
     if (chat.active() && (remark || chat.person().moving)) chat.end();
     if (remark?.kind === "fired") dismissal(remark);
-    else if (remark?.kind === "hearing") talkTo(remark);
-    else if (remark) say(remark.text || LINES[remark.kind](remark));
+    else if (remark?.kind === "hearing") {
+      sound.effect("dread");
+      talkTo(remark);
+    }
+    else if (remark) {
+      const text = remark.text || LINES[remark.kind](remark);
+      say(text);
+      if (["apology", "appeased", "unmoved"].includes(remark.kind)) run.journal.replied(remark.name, text);
+    }
+    const words = staff.whispers.takeWords();
+    if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {
+      say(words.text);
+      message.whispered = true;
+      message.until = clock + words.seconds;
+    }
+    for (const { key, ...story } of staff.whispers.takeOverheard()) {
+      run.state.overheard = [...(run.state.overheard ?? []).filter((x) => x.text !== story.text), { m: run.state.month, ...story }].slice(-12);
+      keep(true);
+    }
     you.greeting = Math.max(0, (you.greeting || 0) - dt);
     player.nod = you.greeting ? you.greeting / 1.5 : 0;
     if (!you.greeting) player.head = null;
@@ -979,6 +1186,7 @@
       return;
     }
     moveCover(dt);
+    if (seating) return moveSeat(dt);
     player.moving = false;
     const face = heldDirection();
     const distance = (running ? RUN : WALK) * dt;
@@ -1008,13 +1216,65 @@
       sound.effect("step");
     }
     const exit = player.moving && exitAt(room(), player.x, player.y, player.face);
-    if (exit) change = { to: exit.to, t: 0, done: false };
+    if (exit) {
+      change = { to: exit.to, t: 0, done: false };
+      sound.effect("open");
+    }
     if (task && (task.done += dt) >= task.seconds) {
       finish(task.use);
       task = null;
     }
     const idle = !player.sitting && !change && !task && !reading;
     target = idle ? World.reach(room(), player.x, player.y, player.face, usable) : null;
+  }
+
+  // ---- what nobody planned: see happenings.js
+
+  let ringing = 0; // until the bell goes again
+  let sighted = ""; // what was last pointed out to the player
+  function unplanned(dt) {
+    if (run.happenings.alarm() && !change && !chat.active()) {
+      // It goes for whoever is at a computer as well, though not in the middle of a sentence.
+      if (desk.isOpen() && !desk.typing()) desk.close();
+      if (!you.using && staff.evacuate()) {
+        run.happenings.sound();
+        [route, ringing] = [null, 0];
+        say(LINES.alarm(roomId === "yard"));
+      }
+    }
+    if (staff.drill() === "out" && (ringing -= dt) <= 0) {
+      ringing = 1.7;
+      sound.effect("alarm");
+    }
+    lapses(dt);
+    peer(dt);
+    const sight = run.happenings.sight();
+    const mark = sight ? `${run.state.month}/${sight.what}` : "";
+    if (sight && mark !== sighted && (sight.room ?? roomId) === roomId && !change && !desk.isOpen()) {
+      sighted = mark;
+      sound.effect({ pigeon: "wings", dog: "bark", dark: "dark" }[sight.what] ?? "bump");
+      say(LINES.sight[sight.what]);
+    }
+  }
+
+  let acting = 0; // seconds until the people in it are given their places again
+  let watched = 0; // and how long the player has had them in view
+  function lapses(dt) {
+    const on = run.lapses.now();
+    if (!on || staff.drill() || change || scenes.isOpen()) return void (watched = 0);
+    if ((acting -= dt) <= 0) {
+      acting = 4;
+      if (on.kind === "temper") staff.fume(on.a);
+      else if (on.where) staff.withdraw(on.a, on.b, on.where);
+      else staff.approach(on.a, on.b);
+    }
+    if (you.using || staff.meeting()) return void (watched = 0);
+    const seen = on.kind === "temper" ? staff.whereIs(on.a) === roomId : staff.together(on.a, on.b) === roomId && (!on.where || (roomId === on.where && staff.whereIs(on.b) === roomId));
+    watched = seen ? watched + dt : 0;
+    if (watched > 1.6 || on.sure) {
+      watched = 0;
+      witness(on.item);
+    }
   }
 
   // The furniture hiding a way out, if this room has any: how far it has slid open, 0 to 1.
@@ -1068,6 +1328,15 @@
     };
     view.x = along(room().w, w, player.x);
     view.y = along(room().h, h - bar, player.y - 10) - bar / view.zoom;
+    if (lean > 0) {
+      // Towards the player's own desk, which comes to the middle as it grows.
+      const [x, y] = [player.x, player.y - 14];
+      const ease = lean * lean * (3 - 2 * lean);
+      const [across, down] = [(x - view.x) * view.zoom, (y - view.y) * view.zoom];
+      view.zoom *= 1 + 0.9 * ease;
+      view.x = x - (across + (w / 2 - across) * ease) / view.zoom;
+      view.y = y - (down + (h / 2 - down) * ease) / view.zoom;
+    }
   }
 
   /** Outside the room's walls: the dark timber of the rest of the building. */
@@ -1095,19 +1364,27 @@
   const HEADS = [...POSES, "desk"];
   const EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"];
 
+  const armsOf = createArms({ cell: CELL, column: (face) => POSES.indexOf(face) * 3 });
   function drawPerson(who) {
     const [w, h] = CELL;
     const phase = who.moving ? [1, 0, 2, 0][Math.floor(who.walked / 7) % 4] : 0;
-    const x = Math.round(who.x) - 8;
+    const { body: pose } = who;
+    const still = pose && !who.moving && !who.dance;
+    const x = Math.round(who.x) - 8 + (still ? pose.dx : 0);
     const y = Math.round(who.y) - 23;
+    // The feet can point away from you while the face doesn't.
+    const face = still && pose.turn ? World.COMPASS[(World.COMPASS.indexOf(who.face) + pose.turn + 8) % 8] : who.face;
     ctx.fillStyle = "rgba(46, 29, 23, 0.28)";
     ctx.fillRect(x + 3, y + 22, 12, 3);
-    const col = POSES.indexOf(who.face) * 3 + phase;
+    const col = POSES.indexOf(face) * 3 + phase;
     const hop = who.dance > 0 ? Math.floor(clock * 5) % 2 : 0;
     const top = y - (phase ? 1 : 0) - hop;
-    ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
-    drawHead(who, who.face, who.face, x, top);
     const cup = who.mugUntil > clock || who.cup;
+    const arms = still && pose.arms && !cup && !who.carry ? armsOf(images.people, who.look, face, pose.arms) : null;
+    if (arms) ctx.drawImage(arms.body, x, top);
+    else ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
+    drawHead(who, who.face, who.face, x, top);
+    if (arms?.over) ctx.drawImage(arms.over, x, top);
     if (cup && !who.face.startsWith("up")) drawMug(x + 6, y + 15, who.cup?.left === 0);
   }
 
@@ -1119,7 +1396,7 @@
     const [w, h] = HEAD_CELL;
     const asleep = who.nap > 0;
     const blink = asleep || (clock + who.look * 0.73) % 4.3 < 0.13;
-    const face = blink ? "shut" : who.mood?.kind || "plain";
+    const face = blink ? "shut" : who.mood?.kind || who.body?.face || "plain";
     const pose = HEADS.indexOf((!asleep && who.head) || ahead);
     const column = pose + EXPRESSIONS.indexOf(face) * HEADS.length;
     const [dx, dy] = headOffset(who, body);
@@ -1132,7 +1409,7 @@
     if (who.nap > 0) return [ahead * 3, 5 + (Math.floor(clock * 0.7) % 2)];
     if (who.sneeze > 0) return [ahead * 2, 3];
     if (who.stumble > 0) return [ahead * 3, 4];
-    if (who.mood?.kind === "upset") return [ahead, 2];
+    if (who.mood?.kind === "upset" || who.body?.droop) return [ahead, 2];
     if (who.nod > 0) return [0, Math.floor(who.nod * 6) % 2];
     if (who.mood?.kind === "laugh") return [0, Math.floor(clock * 7) % 2];
     return [0, 0];
@@ -1321,6 +1598,32 @@
     papers.forEach((sheet, n) => drawPaper(px + sheet.dx, py + sheet.dy - n, sheet));
     const sipping = owner?.seated === seat && owner.fidget?.kind === "sip";
     if (cup && !sipping) drawMug(cx + cup.dx, cy, cup.left === 0);
+    const token = owner && run.tokens.on(owner.who);
+    if (token) {
+      const [x, y] = tokenSpot(seat);
+      for (const [colour, dx, dy, w, h] of token.dots) dot(colour, x + dx, y + dy, w, h);
+    }
+  }
+
+  /** A clear inch at the end of a desk, for something that isn't meant to be noticed: see tokens.js. */
+  function tokenSpot({ pose, x, y, rank }) {
+    if (pose === "right") return [x + 47, y + 32];
+    if (pose === "left") return [x - 27, y + 32];
+    return rank > 2 ? [x + 36, y + 31] : [x + 28, y + 27];
+  }
+  let peering = { at: null, for: 0 }; // whose desk the player is standing at, and how long
+  const peered = new Set();
+  /** Stand beside somebody's desk for a moment and you see what's on it. */
+  function peer(dt) {
+    const near = !player.moving && !you.using && !change && staff.desks.inRoom(roomId).map((desk) => ({ desk, gap: Math.hypot(...[0, 1].map((n) => tokenSpot(desk.seat)[n] - [player.x, player.y][n])) })).filter(({ gap }) => gap < 34).sort((a, b) => a.gap - b.gap)[0];
+    const owner = near && staff.people.find((p) => p.home.seat === near.desk.seat);
+    if (!owner || owner !== peering.at) return void (peering = { at: owner || null, for: 0 });
+    peering.for += dt;
+    const key = `${run.state.month}/${owner.who.id}`;
+    const token = peering.for > 0.8 && !peered.has(key) && message.hidden && run.tokens.on(owner.who);
+    if (!token) return;
+    peered.add(key);
+    say(token.look);
   }
 
   function deskParts() {
@@ -1330,14 +1633,24 @@
     }));
   }
 
+  /** Where something can stand on the end of a desk. */
+  const cornerOf = ({ pose, x, y, z }) => (pose === "right" ? { x: x + 27, y: y + 22, z: z + 17.6 } : pose === "left" ? { x: x - 18, y: y + 22, z: z + 17.6 } : { x: x + 24, y: y + 21, z: z + 1.6 });
+  /** Somebody's birthday: balloons on their desk. */
+  function balloonsIn(id) {
+    const born = run.almanac.birthday();
+    const home = born && staff.people.find((p) => p.who === born)?.home;
+    if (!home?.seat || home.room !== id) return null;
+    const { x, y, z } = cornerOf(home.seat);
+    return { x: x + 3, y: y + 8, z: z + 0.1 };
+  }
+
   let boxes = null; // by room: where somebody's things are in a cardboard box this month
   /** A box on each desk that has lately emptied: a newcomer's own, and those that nobody will fill. */
   function boxesIn(id) {
     if (!boxes) {
       boxes = {};
       const { cut, fresh } = run.almanac.empty();
-      const spot = ({ pose, x, y, z }) => (pose === "right" ? { x: x + 27, y: y + 22, z: z + 17.6 } : pose === "left" ? { x: x - 18, y: y + 22, z: z + 17.6 } : { x: x + 24, y: y + 21, z: z + 1.6 });
-      const put = (at, seat) => (boxes[at] ??= []).push(spot(seat));
+      const put = (at, seat) => (boxes[at] ??= []).push(cornerOf(seat));
       for (const p of staff.people) if (fresh.includes(p.who.id) && p.home.seat.role !== "receptionist") put(p.home.room, p.home.seat);
       const taken = new Set(staff.people.map((p) => p.home.seat));
       const bare = Object.entries(rooms).flatMap(([at, { seats, uses }]) => seats.filter((seat) => !taken.has(seat) && !uses.some((use) => mine(use) && use.area[0] === seat.area[0] && use.area[1] === seat.area[1])).map((seat) => [at, seat]));
@@ -1579,9 +1892,11 @@
   function playerParts() {
     const seat = player.sitting && player.sitting.sit;
     const [pose, x, y, z] = seat || [];
+    const atDesk = seat && mine(player.sitting);
     const parts = seat
       ? [{ y: z, draw: () => drawSeated(player, pose, x, y) }]
-      : [{ y: player.y, draw: () => drawPerson(player) }];
+      : [{ y: seating ? seating.use.sit[3] : player.y, draw: () => drawPerson(player) }]; // behind the desk, on the way to the chair
+    if (atDesk) parts.push({ y: z + (pose === "down" ? 1.5 : 17.5), draw: () => drawWork(player.look, { pose, x, y }, false, true) });
     const head = seat ? [x + 11, y - 1] : [player.x, player.y - 24];
     if (you.greeting) parts.push({ y: 9999, draw: () => drawBubble(...head, "talk") });
     return parts;
@@ -1608,7 +1923,10 @@
       ...looseParts(),
       ...sceneryParts(ctx, room(), clock, staff.printer(roomId), run.almanac.outside()),
       ...decorParts(ctx, { roomId, room: room(), clock, almanac: run.almanac, boxes: boxesIn(roomId), mine: { room: myRoom(), finance: Boolean(run.finance), depth: 309.4 } }),
+      ...officeParts(ctx, { roomId, office: run.offices.at(roomId) }),
+      ...festoonParts(ctx, { roomId, room: room(), clock, occasion: run.occasions.now(), dusk: run.occasions.dusk(), desk: balloonsIn(roomId) }),
       ...boardParts(ctx, room(), company),
+      ...critterParts(ctx, { roomId, room: room(), clock, sight: run.happenings.sight(), damage: run.disaster.damage(), alarm: staff.drill() === "out", player, outside: run.almanac.outside() }),
       ...room().fronts.map((f, n) => {
         const x = f.x + (n === cover?.n ? Math.round(cover.open * 28) : 0);
         return { y: f.base, draw: () => ctx.drawImage(front, 0, f.sy, f.w, f.h, x, f.y, f.w, f.h) };
@@ -1639,6 +1957,8 @@
     }
     if (!run) return requestAnimationFrame(frame);
     if (fired.hidden && !scenes.isOpen() && !paused) update(dt);
+    const leaning = player.sitting && (seating ? seating.way === "down" : desk.isOpen());
+    lean = still.matches ? 0 : Math.max(0, Math.min(1, lean + ((leaning ? dt : -dt) / LEAN)));
     notebook.update();
     warroom.update();
     shrine.update();
@@ -1658,10 +1978,29 @@
   // The game was started by a click, which is when a browser lets the music begin.
   const titleScreen = createTitle({
     screen: start,
-    onLeave: () => sound.start(),
-    onStart: arrive,
+    onLeave: () => {
+      sound.start();
+      sound.overture(false);
+    },
+    onStart: (asked) => start.hidden || arrive(asked),
     onSaves: () => saves.open(),
   });
+  /** A browser only lets music begin once something is pressed. A finger counts when it's lifted. */
+  function musicLater() {
+    for (const kind of ["pointerdown", "pointerup", "keydown"]) addEventListener(kind, () => sound.start(), { once: true, capture: true });
+  }
+  if (!onward) {
+    // Some browsers let a page that's often visited play at once. The rest wait for the first click.
+    sound.overture(true);
+    sound.start();
+    musicLater();
+  }
+  // Every button there answers, those in the list of saves too, and a saved game more than the rest.
+  addEventListener("click", (e) => {
+    const button = !start.hidden && e.target.closest?.("#start button, #saves button");
+    if (!button) return;
+    sound.press(button.matches(".games .on, .load, .go") ? "file" : button.matches(".back") ? "back" : button.matches("[aria-disabled=true]") ? "locked" : "choose");
+  }, { capture: true });
   const loaded = store.load().then((record) => {
     if (record) career = record;
     Skim.load(career.read);
@@ -1669,15 +2008,15 @@
   });
   /** Say on the title screen what there is to go on with. */
   function offer() {
-    if (start.hidden || leaving) return;
+    if (start.hidden || leaving || onward) return;
     if (saves.isOpen()) return saves.refresh(); // and the menu when it closes
-    const last = store.latest();
-    titleScreen.offer(last && { text: gameLine(last) }, store.all().length);
+    const all = store.all();
+    titleScreen.offer(all.map((save) => ({ id: save.id, ...saveWords(save) })), all.length);
   }
   addEventListener("resize", titleScreen.resize);
 
   const names = Object.keys(rooms).flatMap((id) => [id, `${id}-front`]);
-  Promise.all([
+  const drawn = Promise.all([
     ...names.map((name) => load(name)),
     ...Object.entries(FIGURES).map(([name, src]) => load(name, src)),
   ]).then(
@@ -1692,4 +2031,35 @@
       title.textContent = error.message;
     },
   );
+
+  // Another save was picked in the office, and the page loaded again to open it.
+  if (onward) {
+    titleScreen.wait("Opening your game…");
+    Promise.all([loaded, drawn]).then(() => {
+      onward = false;
+      musicLater();
+      return arrive({ resume: true });
+    });
+  }
+
+  // A new version of the game loads the page again, for whoever is playing at the time. What was
+  // on the screen is handed across, and they're put back in their chair without being asked.
+  globalThis.claude?.hot?.snapshot?.(() => {
+    if (!start.hidden || !run?.state.month || leaving) return {};
+    keep();
+    return { seed: run.seed, month: run.state.month, desk: desk.where() };
+  });
+  globalThis.claude?.hot?.ready?.(async (was) => {
+    if (!was?.seed) return;
+    await Promise.all([loaded, drawn]);
+    if (start.hidden) return; // they were quicker
+    musicLater();
+    await arrive({ resume: true });
+    if (run?.seed !== was.seed || run.state.month !== was.month || run.state.phase !== "work") return;
+    if (was.desk) {
+      if (roomId === myRoom()) takeSeat(rooms[roomId].uses.find(mine));
+      desk.back(was.desk);
+    }
+    say("The game was updated just now. You're where you left off.");
+  });
 }

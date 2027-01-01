@@ -16,7 +16,7 @@
     };
 
     function trades(kase, env) {
-      return make("section", {}, make("h3", {}, "What else you could put in"), make("p", { className: "note" }, kase.own ? "What each would be worth to you, by your own reckoning. What it's worth to the CEO, you'd have to find out." : "Finance has put a cost on each, and it counts against your limit. What it's worth to them, nobody here knows."),
+      return make("section", {}, make("h3", {}, "What else you could put in"), make("p", { className: "note" }, kase.own ? "What each would be worth to you, by your own reckoning. What it's worth to the " + current().ceo.job + ", you'd have to find out." : "Finance has put a cost on each, and it counts against your limit. What it's worth to them, nobody here knows."),
         dataTable([["", kase.own ? "What it costs you" : "What it costs us"], ...env.trades.map((t) => [t.label, figureOf(t.cost)])]));
     }
 
@@ -28,7 +28,7 @@
       const kase = caseOf(item.id);
       const { talks } = item;
       const known = [...new Set(kase.clues.map(([title]) => run.holder(title)).filter((p) => p && p !== run.parley.personOf(talks)))];
-      put(back, make("h2", {}, item.title), make("p", { className: "note" }, `A negotiation · due this month${item.critical > 2 ? " · The CEO says that this one matters" : ""}`),
+      put(back, make("h2", {}, item.title), make("p", { className: "note" }, `A negotiation · due this month${item.critical > 2 ? ` · The ${current().ceo.job} says that this one matters` : ""}`),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(talks.brief)));
       if (!kase.own) put(make("h3", {}, "Across the table"), face(run, talks));
       put(make("p", {}, make("b", {}, "If there's no deal: "), kase.ours), trades(kase, talks.env));
@@ -76,7 +76,7 @@
       const { env, sit, prep, result: r } = item.talks;
       const deal = (d) => tableParts.describe(kase, env, d);
       const wanted = kase.trades.find((t) => t.id === env.wants);
-      const rows = [["", "Figure"], [kase.own ? "What the letter said" : "The CEO's limit", figureOf(env.limit)], ["The first thing they asked for", figureOf(env.first)], ["The furthest they'd have gone, on the figure alone", figureOf(env.reserve)]];
+      const rows = [["", "Figure"], [kase.own ? "What the letter said" : `The ${current().ceo.job}'s limit`, figureOf(env.limit)], ["The first thing they asked for", figureOf(env.first)], ["The furthest they'd have gone, on the figure alone", figureOf(env.reserve)]];
       if (r.deal) rows.push(["Where you settled", figureOf(r.deal.price)]);
       const used = env.bluffs.filter((_, n) => sit.bluffed.includes(n));
       return make("section", { className: "envelope" }, make("h3", {}, "The envelope, opened"), dataTable(rows),
@@ -108,7 +108,7 @@
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), make("p", {}, result.reaction), w.remark && make("p", {}, w.remark)),
         make("p", { className: "note" }, `Out of 100: the result ${talks.result.outcome}, how you went about it ${talks.result.conduct}, your account of it ${w.score}.${result.eased ? " You prepared, kept your manners and could explain it, so the result counts against you less." : ""}`),
         envelope(item), make("h3", {}, "How you went about it"), points(talks.result), debrief(run, item), said(run, item));
-      if (item.answer.text) put(make("section", {}, make("h3", {}, "What you told the CEO"), make("blockquote", {}, ...paragraphs(item.answer.text))));
+      if (item.answer.text) put(make("section", {}, make("h3", {}, `What you told the ${current().ceo.job}`), make("blockquote", {}, ...paragraphs(item.answer.text))));
       put(make("section", { className: "view" }, make("h3", {}, "What I think"), ...paragraphs(kase.lesson)));
       if (result.terms?.length) put(make("section", { className: "terms-new" }, make("h3", {}, "Words worth keeping"), make("dl", {}, result.terms.flatMap((term) => [make("dt", {}, term), make("dd", {}, GLOSSARY[term] ?? "")]))));
       if (w.by === "skim") put(make("p", { className: "note" }, "Your account was only checked for key points, because the game couldn't reach Claude."));

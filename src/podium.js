@@ -8,7 +8,7 @@
   const MARK = { model: "claude-sonnet-5-6", modelTier: "default", effort: "medium", cache: false };
   const PICTURES = 8;
   // What a CFO would send an apprentice to talk about.
-  const MONEY = ["three-quarters", "growth-engine", "price-rise", "survive", "build-or-buy"];
+  const MONEY = ["three-quarters", "growth-engine", "price-rise", "survive", "build-or-buy", "risk-map", "what-we-stop"];
   const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const read = (text) => JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
@@ -56,7 +56,7 @@
 
     // ---- when
 
-    /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there's only a year of it so far. */
+    /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there are no surprises there. */
     function monthsOf(year) {
       if (state.years[year]) return state.years[year];
       const d = roll(`podium-${year}`);
@@ -345,7 +345,7 @@ Answer with one JSON object and nothing else:
       journal.scene({
         who: boss, room: "the conference room", title: `Your presentation: ${titleOf(item)}`, grave: score < 40 ? 1 : 0,
         seen: [`You presented to the heads of department: "${titleOf(item)}".`, `You were asked: ${briefOf(item).slice(0, 500)}`, `It lasted ${clock(how.seconds)}. You said: \u201c${talk.parts.join(" ").slice(0, 900)}\u201d`],
-        lines: [...qa.flatMap((q) => [{ by: "them", name: person(q.who).first, text: q.text.slice(0, 240), face: "" }, { by: "you", name: "", text: clip(q.answer, 240) || "(nothing)", face: "" }]), { by: "them", name: boss.first, text: out.remark.slice(0, 240), face: "" }],
+        lines: [...qa.flatMap((q) => [{ by: "them", name: person(q.who).first, text: q.text.slice(0, 240), face: "" }, { by: "you", name: "", text: clip(q.answer, 1600) || "(nothing)", face: "" }]), { by: "them", name: boss.first, text: out.remark.slice(0, 240), face: "" }],
       });
       return result;
     }
