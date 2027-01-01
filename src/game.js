@@ -3,7 +3,8 @@
 // themselves in staff.js.
 {
   const { feet, overlap, inside, isFree, exitAt, arrival, findPath, walk, follow, gapTo, behind } = World;
-  const tells = createTells();
+  const body = createBody();
+  const tells = createTells({ body });
   const { rooms, cell: CELL, headCell: HEAD_CELL, seatCell: SEAT_CELL, carryCell: CARRY_CELL } = BIZSIM;
   // The camera holds still with the whole room in view. Only in a window too small
   // for that (below this many screen pixels per art pixel) does it follow you.
@@ -113,6 +114,7 @@
   /** Fill the office: at the start, and again when a desk has become vacant or is taken after all. */
   function openOffice(warnings) {
     staff = createStaff(rooms, Math.random, (thing) => company.moveCard(thing.info), crew);
+    staff.embody(body, tells.leanings);
     // Where the player is, and who could see or hear them, nearest first: for the Oracle.
     run.journal.around(() => ({
       room: talkParts.PLACES[roomId], desk: desk.isOpen(),
@@ -1362,19 +1364,27 @@
   const HEADS = [...POSES, "desk"];
   const EXPRESSIONS = ["plain", "shut", "happy", "laugh", "upset", "irritated", "startled"];
 
+  const armsOf = createArms({ cell: CELL, column: (face) => POSES.indexOf(face) * 3 });
   function drawPerson(who) {
     const [w, h] = CELL;
     const phase = who.moving ? [1, 0, 2, 0][Math.floor(who.walked / 7) % 4] : 0;
-    const x = Math.round(who.x) - 8;
+    const { body: pose } = who;
+    const still = pose && !who.moving && !who.dance;
+    const x = Math.round(who.x) - 8 + (still ? pose.dx : 0);
     const y = Math.round(who.y) - 23;
+    // The feet can point away from you while the face doesn't.
+    const face = still && pose.turn ? World.COMPASS[(World.COMPASS.indexOf(who.face) + pose.turn + 8) % 8] : who.face;
     ctx.fillStyle = "rgba(46, 29, 23, 0.28)";
     ctx.fillRect(x + 3, y + 22, 12, 3);
-    const col = POSES.indexOf(who.face) * 3 + phase;
+    const col = POSES.indexOf(face) * 3 + phase;
     const hop = who.dance > 0 ? Math.floor(clock * 5) % 2 : 0;
     const top = y - (phase ? 1 : 0) - hop;
-    ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
-    drawHead(who, who.face, who.face, x, top);
     const cup = who.mugUntil > clock || who.cup;
+    const arms = still && pose.arms && !cup && !who.carry ? armsOf(images.people, who.look, face, pose.arms) : null;
+    if (arms) ctx.drawImage(arms.body, x, top);
+    else ctx.drawImage(images.people, col * w, who.look * h, w, h, x, top, w, h);
+    drawHead(who, who.face, who.face, x, top);
+    if (arms?.over) ctx.drawImage(arms.over, x, top);
     if (cup && !who.face.startsWith("up")) drawMug(x + 6, y + 15, who.cup?.left === 0);
   }
 
@@ -1386,7 +1396,7 @@
     const [w, h] = HEAD_CELL;
     const asleep = who.nap > 0;
     const blink = asleep || (clock + who.look * 0.73) % 4.3 < 0.13;
-    const face = blink ? "shut" : who.mood?.kind || "plain";
+    const face = blink ? "shut" : who.mood?.kind || who.body?.face || "plain";
     const pose = HEADS.indexOf((!asleep && who.head) || ahead);
     const column = pose + EXPRESSIONS.indexOf(face) * HEADS.length;
     const [dx, dy] = headOffset(who, body);
@@ -1399,7 +1409,7 @@
     if (who.nap > 0) return [ahead * 3, 5 + (Math.floor(clock * 0.7) % 2)];
     if (who.sneeze > 0) return [ahead * 2, 3];
     if (who.stumble > 0) return [ahead * 3, 4];
-    if (who.mood?.kind === "upset") return [ahead, 2];
+    if (who.mood?.kind === "upset" || who.body?.droop) return [ahead, 2];
     if (who.nod > 0) return [0, Math.floor(who.nod * 6) % 2];
     if (who.mood?.kind === "laugh") return [0, Math.floor(clock * 7) % 2];
     return [0, 0];

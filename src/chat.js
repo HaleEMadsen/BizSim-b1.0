@@ -39,12 +39,12 @@
 
     globalThis.claude?.use("sample").then((sample) => (ask = speech.forgive(sample)), () => {});
 
-    /** What they do, before or after the words. `beat` is how long to let it stand alone. */
+    /** What they do, before or after the words. What can be seen is often left for the player to see. */
     function reveal(tell) {
-      seen.hidden = !tell;
+      const plain = tell && tells.act(talk.person, tell, player());
+      seen.hidden = !tell || (plain && Math.random() < 0.6);
       seen.textContent = tell?.text ?? "";
       if (!tell) return;
-      tells.act(talk.person, tell);
       journal()?.saw(tell.text);
     }
 
@@ -83,7 +83,7 @@
     function open(start) {
       if (talk) end();
       const { who, line, patience, spare, hearing, began = null, before = null, why = null, story = null } = start;
-      const tell = hearing || began ? null : tells?.of(who.who, patience > 0 ? "open" : "refused", { mood: who.mood?.kind }) ?? null;
+      const tell = hearing || began ? null : tells?.of(who.who, patience > 0 ? "open" : "refused", { mood: who.mood?.kind, seated: Boolean(who.seated) }) ?? null;
       journal()?.begin({ who: who.who, line, mood: who.mood?.kind, first: Boolean(began || hearing), refused: patience <= 0, why, story, ...setting(who) });
       name.textContent = `${who.who.first}, ${who.who.job.title}`;
       notice.hidden = true;
@@ -204,7 +204,7 @@
       journal()?.said(text);
       now.log.push([1, text]);
       ponder();
-      reveal(now.hearing ? null : tells?.of(now.person.who, "thinking"));
+      reveal(now.hearing ? null : tells?.of(now.person.who, "thinking", { seated: Boolean(now.person.seated) }));
       const { say: answer, end: over, failed, offence, slip, verdict, told, tip, figure, feel } = await now.talk.reply(text, topic);
       const line = over && !failed ? settled(answer) : answer; // a last word isn't a question nobody can answer
       if (!offence && !slip && !now.hearing && !topic) onSaid(now.person.who, text);
@@ -216,7 +216,7 @@
       if (slip && !now.hearing) staff().slip(now.person, slip, player());
       now.log.push([0, line]);
       if (talk !== now || now.cut) return; // it ended in the meantime
-      const after = now.hearing ? null : tells?.of(now.person.who, "landed", { feel: offence ? -9 : slip ? Math.min(-3, feel) : feel });
+      const after = now.hearing ? null : tells?.of(now.person.who, "landed", { feel: offence ? -9 : slip ? Math.min(-3, feel) : feel, seated: Boolean(now.person.seated) });
       if (after) reveal(after);
       staff().show(now.person, offence ? -9 : slip ? Math.min(-3, feel) : feel);
       now.over = over;
