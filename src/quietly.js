@@ -12,7 +12,7 @@
         if (item.reply) return box.replaceChildren(make("p", {}, make("b", {}, `You: ${item.words ?? SIGN_REPLIES.find((r) => r.id === item.reply).text}`)), make("p", {}, item.said));
         const open = item.m >= run().state.month - 1;
         box.replaceChildren(make("p", {}, open ? "It may mean nothing. What do you do?" : "That was a while ago. The moment for doing something about it has passed."), open ? wordsBox({
-          about: item, label: "What you do about it", placeholder: "Write back, or say what you do about it", button: "Do it", then: fill,
+          about: item, label: "What you do about it", aloud: true, placeholder: "Write back, or say what you do about it", button: "Do it", then: fill,
           send: async (text) => {
             const mine = run();
             const own = await mine.own.take(text, { what: `An email to the player from ${mine.person(mail.from).name}, which may mean that they're being eased out, or nothing at all. Subject: ${mail.subject}\n${mail.text}`, ways: SIGN_REPLIES });
@@ -52,7 +52,7 @@
       const r = run();
       put(make("section", { className: "sitting" }, make("h3", {}, "Before you answer"), make("p", {}, "There's a reason behind this, and it isn't in the letter. These people may know it:"), make("ul", { className: "people" }, item.who.map((p) => make("li", {}, `${p.name}, ${p.title}. ${p.note}.${p.told ? " You've asked." : p.here ? "" : " Has left."}`)))), heard);
       put(make("h3", {}, "What do you do, and why?"), wordsBox({
-        about: r.sidelined.state.cases[item.n], label: "What you do, and why", placeholder: `What you do about it, what you'd say to ${item.cast.a.first}, and what you think is really going on.`, rows: 7, most: 1600, button: "Do it", busy: "You read it through once more, and send it", then: () => show("work", `ease:${item.n}`),
+        about: r.sidelined.state.cases[item.n], aloud: true, label: "What you do, and why", placeholder: `What you do about it, what you'd say to ${item.cast.a.first}, and what you think is really going on.`, rows: 7, most: 1600, button: "Do it", busy: "You read it through once more, and send it", then: () => show("work", `ease:${item.n}`),
         send: async (text) => {
           effect("sent");
           const own = await r.own.take(text, { what: `${item.cast.a.name}, a head of department, wrote privately to the player: ${item.letter}`, ways: item.courses.map((c) => ({ id: c.n, text: c.text })) });

@@ -118,7 +118,7 @@
       const mine = run;
       const now = run.state.surprise;
       return wordsBox({
-        about: now, label: `What you tell ${run.boss.first}`, placeholder: "What's going on, and what should we do?", button: "Report it", busy: `${run.boss.first} is listening`,
+        about: now, aloud: true, label: `What you tell ${run.boss.first}`, placeholder: "What's going on, and what should we do?", button: "Report it", busy: `${run.boss.first} is listening`,
         send: async (text) => {
           const { left, over } = now;
           const own = await mine.own.take(text, { what: `${s.title}. ${s.brief} ${s.ask ?? ""}\nWhat people who know could tell: ${s.clues.map(([, clue]) => (typeof clue === "string" ? clue : "")).join(" ")}`, ways: s.pick.map(([words, points, then], id) => ({ id, text: words, then, points })), back: `what ${mine.boss.first} says to that: one or two short sentences on what's right in it or mistaken` });

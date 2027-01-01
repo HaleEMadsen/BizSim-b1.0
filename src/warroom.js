@@ -120,7 +120,7 @@
       const mine = run;
       const { now } = run.state.crises;
       return wordsBox({
-        about: now, label: "What you say to the reporter", placeholder: "What do you say? It may be printed.", button: "Say it", busy: "You can hear them typing", rows: 3, most: 500,
+        about: now, aloud: true, label: "What you say to the reporter", placeholder: "What do you say? It may be printed.", button: "Say it", busy: "You can hear them typing", rows: 3, most: 500,
         send: async (text) => {
           now.ringing = null; // they won't hang up on somebody who's talking
           return mine.own.take(text, { what: `In the middle of a crisis (${page.title}), a reporter is on the telephone. ${page.says}`, ways: page.ways, back: "one or two short sentences on how it will read in the paper" });

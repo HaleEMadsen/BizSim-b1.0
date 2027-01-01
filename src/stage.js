@@ -24,8 +24,8 @@
 
   /**
    * A button that turns speech into words in `box`. A long pause ends it, and then `send` is
-   * called, unless the player has asked to look at the words first. Nothing, where there is no
-   * microphone.
+   * called, unless the player has asked to look at the words first. Space does the same while the
+   * box is empty. Nothing, where there is no microphone.
    */
   function micFor(box, { speech, send, patience, label = "Talk", hint = PAUSED, onEnd = () => {} }) {
     const note = make("small", { className: "hint", role: "status" }, hint);
@@ -45,7 +45,10 @@
         box.value = [before, words, guess].filter(Boolean).join(" ");
         box.scrollTop = box.scrollHeight;
       };
+      // Nobody is overheard after they've shut the page or walked off.
+      const guard = setInterval(() => node.getClientRects().length || speech.cancel(), 400);
       speech.listen({ onWords: show, patience, onOpen: () => (note.textContent = `Listening. ${hint}`) }).then((said) => {
+        clearInterval(guard);
         if (!node.isConnected) return;
         talk.textContent = `● ${label} (Space)`;
         talk.classList.remove("on");
@@ -56,10 +59,15 @@
         note.textContent = said.trouble ?? (said.text ? hint : "I didn't catch anything. A little closer to the microphone?");
         if (said.reason === "failed" && !speech.canHear()) node.hidden = true;
         onEnd(said);
-        if (said.text && wanted) send();
+        if (said.text && wanted && !["cancelled", "hidden"].includes(said.reason)) send();
         else if (said.text || node.hidden) box.focus();
       });
     }
+    box.addEventListener("keydown", (e) => {
+      if (e.key !== " " || e.repeat || node.hidden || talk.disabled || (box.value.trim() && !speech.listening())) return;
+      e.preventDefault();
+      talk.click();
+    });
     const look = () => (node.hidden = !speech.canHear());
     look();
     const unwatch = speech.watch(() => (node.isConnected || !node.dataset.shown ? look() : unwatch()));
@@ -312,5 +320,5 @@
     };
   }
 
-  Object.assign(globalThis, { createStage });
+  Object.assign(globalThis, { createStage, micFor });
 }

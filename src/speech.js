@@ -32,8 +32,31 @@
     return rest ? [...out, rest] : out;
   }
 
+  // ---- words that were spoken, and what the machine made of them
+
+  const ALLOWANCE = `
+
+(Some of the player's words above, who is the apprentice in the office, were said aloud and written down by a machine. It mishears words, names and figures, leaves out punctuation, and keeps every false start. Take the likeliest meaning from the context and go by that. Never remark on the grammar, an odd word or a wrong name, never be puzzled or offended by what is plainly the machine's slip, and never mark it down. What they clearly meant still counts, kind or rude, right or wrong. Only if this is a conversation and a sentence can't be made out at all, ask them to say it again, and hold nothing against them. Reply in the form that was asked for.)`;
+  const plain = (text) => String(text).toLowerCase().replace(/['\u2019]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  /** Whether any of what was `spoken` is in `text`, even if some of it was put right by hand. The last few count even when they're short. */
+  function holds(text, spoken) {
+    const all = ` ${plain(text)} `;
+    return spoken.some((said, n) => {
+      const words = plain(said).split(" ").filter(Boolean);
+      if (words.length < 4) return words.length > 0 && n >= spoken.length - 2 && all.includes(` ${words.join(" ")} `);
+      return words.some((_, at) => at + 4 <= words.length && all.includes(` ${words.slice(at, at + 4).join(" ")} `));
+    });
+  }
+  /** The computer's own way of typing what you say, for where the game has no microphone. */
+  function otherWay(agent = globalThis.navigator?.userAgent ?? "") {
+    if (/iPhone|iPad|Android/i.test(agent)) return "the microphone on your keyboard";
+    if (/Windows/i.test(agent)) return "the Windows key and H";
+    if (/Mac/i.test(agent)) return "your Mac's dictation (Edit, then Start Dictation)";
+    return "your computer's own dictation";
+  }
+
   /** `use(name)` finds a capability. `muted()` is the game's sound switch, `hush(on)` turns the office down. */
-  function createSpeech({ use = (name) => globalThis.claude?.use(name), muted = () => false, hush = () => {}, store = globalThis.localStorage } = {}) {
+  function createSpeech({ use = (name) => globalThis.claude?.use(name), muted = () => false, hush = () => {}, store = globalThis.localStorage, page = globalThis.document } = {}) {
     const prefs = { on: true, voices: { ...USUAL } };
     try {
       const saved = JSON.parse(store?.getItem(KEY) ?? "{}");
@@ -54,10 +77,31 @@
     let count = 0;
     let tired = 0; // when the voices may try again, after being told to wait
     let refused = false;
+    let sought = false; // whether we've been told if there's a microphone
     const starts = new Map(); // id -> what to do when the line begins
     const watchers = new Set();
     const tell = () => watchers.forEach((watch) => watch());
     const found = (name, then) => Promise.resolve().then(() => use(name)).then((it) => { if (it) then(it); }, () => {}).then(tell);
+
+    const spoken = []; // what the player said aloud lately, as it was written down
+    function remember(text) {
+      if (spoken.length && text.startsWith(spoken.at(-1))) spoken.pop(); // the same words, and more
+      spoken.push(text);
+      if (spoken.length > 60) spoken.shift();
+    }
+    // The computer's own dictation puts in several words at a time. Fingers don't.
+    page?.addEventListener?.("input", ({ data, inputType = "", target }) => {
+      if (/\S\s+\S/.test(data ?? "") && /^insert(Text|CompositionText|FromDictation)$/.test(inputType) && target?.value) remember(target.value);
+    });
+    /** Claude as before, but told to make allowances whenever it's shown words that were spoken. */
+    const forgive = (claude) => claude && new Proxy(claude, {
+      apply(target, self, [asked, ...rest]) {
+        const last = Array.isArray(asked) ? asked.at(-1) : null;
+        const whole = last ? asked.map(({ content }) => (typeof content === "string" ? content : "")).join("\n") : asked;
+        if (typeof (last ? last.content : asked) !== "string" || !holds(whole, spoken)) return target(asked, ...rest);
+        return target(last ? [...asked.slice(0, -1), { ...last, content: last.content + ALLOWANCE }] : asked + ALLOWANCE, ...rest);
+      },
+    });
 
     found("tts", (it) => {
       tts = it;
@@ -109,8 +153,8 @@
       if (turn.patience && (turn.words + turn.guess).trim()) turn.timer = setTimeout(() => finish(), turn.patience);
     };
     const WHY = {
-      not_granted: "The microphone is off for the game. You can type instead.", dismissed: "Say yes when it asks about dictation, and press Talk again.",
-      rate_limited: "The microphone wants a minute's rest. Type for now.", unavailable: "Dictation isn't working just now. You can type instead.",
+      not_granted: `The microphone is off for the game. You can type, or try ${otherWay()}.`, dismissed: "Say yes when it asks about dictation, and press Talk again.",
+      rate_limited: "The microphone wants a minute's rest. Type for now.", unavailable: `Dictation isn't working just now. You can type, or try ${otherWay()}.`,
     };
     let barred = false;
     function settle(reason, trouble = null) {
@@ -119,7 +163,9 @@
       turn = null;
       clearTimeout(it.timer);
       hush(false);
-      it.end({ text: `${it.words} ${it.guess}`.replace(/\s+/g, " ").trim(), seconds: it.began ? (Date.now() - it.began) / 1000 : 0, reason, trouble });
+      const text = `${it.words} ${it.guess}`.replace(/\s+/g, " ").trim();
+      if (text) remember(text);
+      it.end({ text, seconds: it.began ? (Date.now() - it.began) / 1000 : 0, reason, trouble });
       tell();
     }
     async function finish() {
@@ -154,7 +200,7 @@
           turn.onOpen?.();
         } else if (state === "idle" && turn.began && !turn.closing) settle(reason ?? "ended");
       });
-    });
+    }).then(() => (sought = true));
 
     /**
      * Listen until four seconds of silence, or until finish(). It must be called straight from
@@ -183,8 +229,8 @@
     }
 
     return {
-      say, quiet, listen, finish, prefs, VOICES, GROUPS,
-      canSpeak, willSpeak, canHear: () => Boolean(mic) && !barred, listening: () => Boolean(turn),
+      say, quiet, listen, finish, forgive, prefs, VOICES, GROUPS,
+      canSpeak, willSpeak, canHear: () => Boolean(mic) && !barred, deaf: () => sought && !mic, listening: () => Boolean(turn),
       cancel() {
         if (!turn) return;
         settle("cancelled");
@@ -212,8 +258,8 @@
   /** For whoever has nothing to say anything with. */
   const SILENCE = {
     say: async () => ({ trouble: null }), quiet() {}, listen: async () => ({ text: "", seconds: 0, reason: "absent", trouble: null }), finish() {}, cancel() {}, set() {}, watch: () => () => {},
-    canSpeak: () => false, willSpeak: () => false, canHear: () => false, listening: () => false, prefs: { on: false, voices: {} }, VOICES, GROUPS,
+    canSpeak: () => false, willSpeak: () => false, canHear: () => false, deaf: () => true, forgive: (claude) => claude, listening: () => false, prefs: { on: false, voices: {} }, VOICES, GROUPS,
   };
 
-  Object.assign(globalThis, { createSpeech, voiceOf, SILENCE, speechParts: { pieces, PAUSE } });
+  Object.assign(globalThis, { createSpeech, voiceOf, SILENCE, speechParts: { pieces, PAUSE, holds, otherWay, ALLOWANCE } });
 }

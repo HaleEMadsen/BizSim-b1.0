@@ -17,7 +17,7 @@
       effect("paper");
       const own = await new Promise((resolve) => {
         card(run.ledger.nameOf(run.state.month), s.title, faceBadge(run, portrait, s.who), ...paragraphs(s.text), wordsBox({
-          about: item, label: "What you say or do", placeholder: "What do you say, or do?", button: "Do it", busy: `${run.person(s.who).first} takes that in`, rows: 3, most: 500, then: resolve,
+          about: item, aloud: true, label: "What you say or do", placeholder: "What do you say, or do?", button: "Do it", busy: `${run.person(s.who).first} takes that in`, rows: 3, most: 500, then: resolve,
           send: (text) => run.own.take(text, { what: `${s.title}. ${s.text}`, ways: s.ways.map((label, id) => ({ id, text: label, then: s.then[id] })), back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular" }),
         }));
         root.scrollTop = 0;
