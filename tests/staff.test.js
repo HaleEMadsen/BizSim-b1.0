@@ -828,3 +828,32 @@ test("there are hundreds of remarks, matched to temperament, and none is used up
   for (let n = 0; n < 5; n++) assert.ok(remarks.loitering([1, 1], 4, said));
   assert.equal(remarks.loitering([1, 1], 4, said), undefined, "and one person never repeats themselves");
 });
+
+test("whoever tells you off says what for, and a chat tried in the middle of it is part of it", () => {
+  require("../src/journal.js");
+  const staff = thickSkinned(3);
+  const [x, y] = rooms.coo.exits[0].arrive;
+  const player = { room: "coo", x: x - 30, y: y + 20, face: "down", moving: false };
+  const journal = globalThis.createJournal({}, () => 1);
+  const run = (seconds, until = () => false) => {
+    for (let t = 0; t < seconds && !until(); t += 0.1) {
+      staff.update(0.1, player);
+      for (const incident of staff.takeIncidents()) journal.incident(incident);
+      staff.takeRemark();
+    }
+  };
+  const told = () => journal.entries.find((e) => e.tag === "told-off" && e.story);
+  run(200, () => told()?.seen.length > 1);
+  const entry = told();
+  assert.match(entry.seen[0], /came over because you were (standing|wandering) about in the Operations department with nothing to do.*They said: \u201c/);
+  assert.match(entry.seen[1], /hadn't moved on.*the second time: \u201c/);
+  const chat = staff.startChat(player);
+  assert.equal(chat.patience, 0);
+  journal.begin({ who: chat.who.who, line: chat.line, room: "here", doing: "there", refused: true, why: chat.why, story: chat.story });
+  assert.equal(journal.end("They wouldn't talk to you."), null);
+  assert.match(entry.seen.at(-1), /You tried to start a chat instead/);
+  assert.equal(journal.entries.filter((e) => e.who?.name === entry.who.name).length, 1, "one story");
+  player.room = "lobby";
+  run(3);
+  assert.match(entry.seen.at(-1), /You left the room/);
+});

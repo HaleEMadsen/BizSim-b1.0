@@ -1121,7 +1121,7 @@
     if (clock - lastKept > 15) keep(false, true, clock - lastSent < 60);
     if (disturbed) say(LINES.interrupting(disturbed));
     run.buzz.follow(crew.cases);
-    for (const incident of staff.takeIncidents()) run.journal.incident(incident);
+    for (const incident of staff.takeIncidents()) run.journal.incident({ ...incident, room: talkParts.PLACES[roomId] });
     const notice = staff.takeNotice();
     if (notice?.kind === "cut-in") {
       if (chat.person()?.who === notice.friend) chat.cutOff(LINES.cutIn(notice), `${notice.who.name} cut in, and they had to go.`);
@@ -1143,7 +1143,11 @@
       sound.effect("dread");
       talkTo(remark);
     }
-    else if (remark) say(remark.text || LINES[remark.kind](remark));
+    else if (remark) {
+      const text = remark.text || LINES[remark.kind](remark);
+      say(text);
+      if (["apology", "appeased", "unmoved"].includes(remark.kind)) run.journal.replied(remark.name, text);
+    }
     const words = staff.whispers.takeWords();
     if (words && !chat.active() && !desk.isOpen() && (message.hidden || message.whispered || clock > message.until)) {
       say(words.text);

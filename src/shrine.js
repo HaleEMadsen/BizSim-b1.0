@@ -74,11 +74,11 @@
     const titleOf = ({ kind, item }) => {
       if (["work", "meeting", "parley", "crisis"].includes(kind)) return item.title;
       if (kind === "pattern") return "How you've been doing";
-      if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.who ? `: ${item.who.name}` : ""}`;
+      if (item.kind === "incident") return `${TAGS[item.tag] ?? "Something seen"}${item.mended && item.tag !== "apology" ? ", and an apology" : ""}${item.who ?? item.to ? `: ${(item.who ?? item.to).name}` : ""}`;
       if (item.title) return item.title;
       return `${item.kind === "refused" ? "Turned away by" : "Talking to"} ${item.who.name}`;
     };
-    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.lines.some((line) => line.by === "you") ? `${item.lines.filter((line) => line.by === "you").length} things you said` : item.lines.length ? "Said to you" : item.minor ? "Something that happened" : "Seen in passing");
+    const kindOf = ({ kind, item }) => (kind === "crisis" ? "A crisis" : kind === "parley" ? "A negotiation" : kind === "work" ? "Your work" : kind === "meeting" ? "In a meeting" : item.kind === "incident" ? "Seen in passing" : item.lines.some((line) => line.by === "you") ? `${item.lines.filter((line) => line.by === "you").length} things you said` : item.lines.length ? "Said to you" : item.minor ? "Something that happened" : "Seen in passing");
     const readingOf = ({ item }) => item.reading ?? null;
 
     function fill() {
