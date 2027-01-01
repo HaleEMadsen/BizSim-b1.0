@@ -2,7 +2,7 @@
 // something that comes up in the department. What happens in them is decided in finance.js.
 {
   /** The tools come from scenes.js, which owns the page they're shown on. */
-  function createFinanceScenes({ root, show, hide, pressed, stage, portrait, effect }) {
+  function createFinanceScenes({ root, show, hide, pressed, stage, tense, portrait, effect }) {
     const focus = () => {
       root.querySelector(".row button").focus({ preventScroll: true });
       root.scrollTop = 0;
@@ -47,7 +47,7 @@
     async function incident(run, item, keep) {
       const { finance, boss } = run;
       const s = finance.incident(item);
-      const { line, ask, ponder } = stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]);
+      const { line, ask, ponder } = tense(stage(run, s.place.charAt(0).toUpperCase() + s.place.slice(1), [s.who]));
       for (const text of s.lines.slice(0, -1)) await line(s.who, text);
       await line(s.who, s.lines.at(-1), { wait: false });
       const text = await ask({ placeholder: "What do you say, or do? Enter says it" });
