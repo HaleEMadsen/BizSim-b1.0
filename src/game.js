@@ -1263,10 +1263,11 @@
     if ((acting -= dt) <= 0) {
       acting = 4;
       if (on.kind === "temper") staff.fume(on.a);
+      else if (on.where) staff.withdraw(on.a, on.b, on.where);
       else staff.approach(on.a, on.b);
     }
     if (you.using || staff.meeting()) return void (watched = 0);
-    const seen = on.kind === "temper" ? staff.whereIs(on.a) === roomId : staff.together(on.a, on.b) === roomId;
+    const seen = on.kind === "temper" ? staff.whereIs(on.a) === roomId : staff.together(on.a, on.b) === roomId && (!on.where || (roomId === on.where && staff.whereIs(on.b) === roomId));
     watched = seen ? watched + dt : 0;
     if (watched > 1.6 || on.sure) {
       watched = 0;

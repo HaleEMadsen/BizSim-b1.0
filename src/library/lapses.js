@@ -76,10 +76,13 @@
 
   const SCENES = [
     { id: "compliment", title: "A compliment",
+      away: "You open the door of {place} and find {A}, {job}, in there with {b}, between her and the way out, though there's plenty of room. \u201cThat color does something for you,\u201d he is saying. \u201cI may have to book us a few more one-to-ones.\u201d He laughs. It's a laugh for one.\n\nHe's the one who writes her reviews.",
       text: "{A}, {job}, is leaning on the edge of {b}'s desk, though there's a chair. \u201cThat color does something for you,\u201d he says. \u201cI may have to book us a few more one-to-ones.\u201d He laughs. It's a laugh for one.\n\nHe's the one who writes her reviews." },
     { id: "dinner", title: "A little Italian place",
+      away: "\u201cWe ought to go through your review,\u201d {A} is saying to {b}. He has shut the door of {place} behind them, or thought that he had. \u201cNot in front of people, though. There's a little Italian place. Candles, no spreadsheets. It wouldn't do your career any harm to be seen with me.\u201d\n\nHe's {job}. She isn't in any position to find that funny, and he knows it.",
       text: "\u201cWe ought to go through your review,\u201d {A} is saying to {b}. He has lowered his voice, but not enough. \u201cNot here, though. There's a little Italian place. Candles, no spreadsheets. It wouldn't do your career any harm to be seen with me.\u201d\n\nHe's {job}. She isn't in any position to find that funny, and he knows it." },
     { id: "message", title: "Twenty to midnight",
+      away: "You walk into {place} and stop. {A}, {job}, has {b} to himself, and hasn't seen you. \u201cDid you get my note?\u201d he is asking, close enough that she has stepped back twice. He quotes the note with some pride. He sent it at twenty to midnight: \u201cStill up? I keep thinking about your presentation. And not only about the presentation.\u201d",
       text: "You've come to ask {b} about something, and there's a message open on her screen. It's from {A}, {job}, and it was sent at twenty to midnight. \u201cStill up? I keep thinking about your presentation. And not only about the presentation.\u201d\n\nAs you read it, he goes by, taps twice on her desk, and winks. \u201cDid you get my note?\u201d" },
   ];
   // How she takes it, by what she's like.
@@ -87,6 +90,19 @@
     uneasy: "{b} laughs half a beat late, and moves her chair back by about the width of a ruler. She's looking at the keyboard. Then, for a second, at you.",
     sharp: "\u201cI'm busy, {a},\u201d says {b}, without turning her head. \u201cIf it's work, put it in an email. If it isn't, don't.\u201d He holds up both hands, grinning, and stays where he is. She writes something down, with the time beside it.",
     flattered: "{b} goes pink and touches her hair, and for a moment she sits up a little straighter. She has told half the office that she's no good at this job. It must be some time since anybody said otherwise. Then the smile slips a bit, as if she'd heard it again and wasn't so sure.",
+  };
+
+  // Where it happens when it isn't out on the floor, by room, and how she takes it there.
+  const PLACES = { storage: "the storage closet", servers: "the server room", conference: "the empty conference room" };
+  const AWAY_TAKES = {
+    uneasy: "{b} laughs half a beat late, and moves back by about the width of a ruler, which is all the room that she's left herself. She looks for the door. Then she sees you in it.",
+    sharp: "\u201cIf it's work, {a}, we can do it at a desk,\u201d says {b}. \u201cIf it isn't, move.\u201d He holds up both hands, grinning, and stays where he is. She's typing the time into her phone.",
+    flattered: "{b} goes pink and touches her hair. She has told half the office that she's no good at this job, and it must be some time since anybody said otherwise. Then she sees you, and looks as if she'd been caught at something, though she isn't the one who should.",
+  };
+  // Added when he has done it before. `{C}` is who it was then.
+  const PATTERN = {
+    same: "You've seen this before. The same two people, and him no more careful than last time.",
+    other: "You've seen him do this before. Last time it was {C}.",
   };
 
   // The first time. `back` is what comes of it, by how she took it, or `all` of them.
@@ -102,7 +118,10 @@
       flattered: "You asked about a file, and {a} strolled off. {b} looked after him, and then at you, as if you'd switched off the radio in the middle of a song that she wasn't sure she liked." } },
     { id: "report", worth: 2, text: "Go to HR and report what I saw", a: 0, b: { uneasy: -1, sharp: 0, flattered: -7 }, back: {
       all: "{h} shut the door, wrote down the day, the time and the words, and thanked you. \u201cI have to look into it now, whether anybody wants me to or not,\u201d you were told. \u201cDoes {b} know that you're here?\u201d She didn't. {h} wrote that down as well." } },
-    { id: "speak", worth: 2, text: "Tell {a} there and then, in front of everybody, that it isn't all right", a: -11, b: { uneasy: -1, sharp: 3, flattered: -6 }, back: {
+    { id: "speak", worth: 2, text: "Tell {a} there and then, in front of everybody, that it isn't all right", a: -11, b: { uneasy: -1, sharp: 3, flattered: -6 }, away: { text: "Tell {a} there and then that it isn't all right", back: {
+      uneasy: "\u201cIt was a JOKE,\u201d said {a}, and left without waiting to hear whether it was. {b} stayed where she was for a minute. Later she told you that you were right, and that she hadn't known what she'd have done.",
+      sharp: "\u201cIt was a joke,\u201d said {a}. \u201cThen tell it out there,\u201d said {b}, and held the door for him. He didn't.",
+      flattered: "\u201cIt was a JOKE,\u201d said {a}. \u201cWasn't it?\u201d \u201cOf course it was,\u201d she said, scarlet, and wouldn't look at you for the rest of the day." } }, back: {
       uneasy: "The room went quiet. \u201cIt was a JOKE,\u201d said {a}. Everybody looked at {b}, which was the last thing she wanted. She told you later that you were right, and that she'd have liked to be asked.",
       sharp: "\u201cIt was a joke,\u201d said {a}. \u201cThen tell it again,\u201d said {b}, \u201cso that we can all write it down.\u201d He didn't tell it again.",
       flattered: "\u201cIt was a JOKE,\u201d said {a}, and smiled at {b}. \u201cWasn't it?\u201d \u201cOf course it was,\u201d she said, scarlet, and wouldn't look at you for the rest of the day." } },
@@ -166,5 +185,5 @@
     nothing: "{B} has asked to be moved to another team, and there's some talk about {A}. Nobody has said it out loud.",
   };
 
-  globalThis.ADVANCES = { SCENES, TAKES, FIRST, AGAIN, ENDINGS, TALK };
+  globalThis.ADVANCES = { SCENES, TAKES, PLACES, AWAY_TAKES, PATTERN, FIRST, AGAIN, ENDINGS, TALK };
 }

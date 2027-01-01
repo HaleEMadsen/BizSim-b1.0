@@ -2406,8 +2406,21 @@
       return true;
     }
 
+    // Where the two of them stand behind a door: hers first, then his.
+    const NOOKS = { storage: [[60, 104], [92, 110]], servers: [[150, 120], [182, 126]], conference: [[244, 128], [266, 140]] };
+    /** Take the two of them out of everybody's way. Nobody goes near the conference room with a meeting due. */
+    function withdraw(a, b, room) {
+      const [p, q] = [byId(a), byId(b)];
+      if (!p || !q || (room === "conference" && (meeting || bookings[0]?.at - clock < 90))) return;
+      if (together(a, b) === room || !atDesk(p) || !atDesk(q) || p.talk || q.talk) return;
+      const [hers, his] = NOOKS[room];
+      const errand = (stop, face, more) => ({ room, thing: { kind: "nook", area: [stop[0] - 8, stop[1] - 8, 16, 8] }, stop, face, seconds: 75, ...more });
+      send(q, errand(hers, "right"));
+      send(p, errand(his, "left", { friend: q, honour: false }));
+    }
+
     return {
-      fume, whereIs, together, approach,
+      fume, whereIs, together, approach, withdraw,
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       greet: (player) => speakUp(player, manners.greet(player)), excuseMe(player) {
         // Begging a meeting's pardon doesn't hold it up again. Asking for it unprompted does.

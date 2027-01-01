@@ -64,9 +64,10 @@ test("they're rare: a temper or two in a career, and the other thing in fewer th
     });
     const { list } = run.lapses.state;
     const count = (kind) => list.filter((x) => x.kind === kind).length;
-    assert.ok(count("temper") <= 2 && count("advance") <= 1);
+    assert.ok(count("temper") <= 2 && count("advance") <= 3);
+    assert.equal(new Set(list.filter((x) => x.kind === "advance").map((x) => x.names.a)).size <= 1, true, "one man, if anybody");
     tempers += count("temper");
-    advance += count("advance");
+    advance += Math.min(1, count("advance"));
     none += !list.length;
   }
   console.log(`in ${SEEDS} careers: ${tempers} tempers, ${advance} advances, ${none} careers with neither`);
@@ -184,4 +185,70 @@ test("out in the office, one goes over to the other's desk, and a temper shows",
   }
   console.log(`met ${met} of 6`);
   assert.ok(met >= 4, `${met}`);
+});
+
+test("behind a door it waits to be walked in on, and then comes out into the open", () => rigged({ advance: { chance: 1, from: 5, private: 1 }, temper: { chance: 0 } }, () => {
+  let checked = false;
+  for (let seed = 1; !checked && seed < 40; seed++) idle(start({ seed }), (run) => {
+    const item = run.lapses.state.list[0];
+    if (!item) return false;
+    assert.ok(ADVANCES.PLACES[item.where], item.where);
+    const inside = run.lapses.scene(item);
+    assert.ok(inside.text.includes(ADVANCES.PLACES[item.where]) && !bad.test(inside.text), inside.text);
+    assert.ok(!inside.ways.find((w) => w.id === "speak").text.includes("everybody"));
+    run.lapses.tick(500, false);
+    assert.equal(run.lapses.now().sure, false, "nobody is fetched to it");
+    run.lapses.tick(ODDS.lapse.advance.hidden + 1, false);
+    assert.equal(run.lapses.now().where, null);
+    assert.ok(!bad.test(run.lapses.scene(item).text));
+    return (checked = true);
+  });
+  assert.ok(checked);
+}));
+
+test("a man of that sort may do it again, to somebody else, until he's stopped", () => rigged({ advance: { chance: 1, from: 5, again: 1, rake: 101 }, temper: { chance: 0 } }, () => {
+  let [repeats, others, most] = [0, 0, 0];
+  for (let seed = 1; seed <= 40; seed++) {
+    const texts = [];
+    const run = idle(start({ seed: seed * 17 }), (now) => {
+      const p = now.lapses.pending();
+      if (!p) return false;
+      const first = p.stage === "due";
+      const view = now.lapses.scene(p);
+      if (first) texts.push(view.text);
+      now.lapses.answer(p, "leave");
+      return false;
+    });
+    const list = run.lapses.state.list;
+    assert.ok(list.length <= 3 && new Set(list.map((x) => x.names.a)).size <= 1);
+    most = Math.max(most, list.length);
+    for (const [n, item] of list.entries()) {
+      assert.equal(item.nth, n + 1);
+      if (!n) continue;
+      repeats++;
+      if (item.b !== list[n - 1].b) others++;
+      assert.ok(item.m - list[n - 1].m >= ODDS.lapse.advance.apart);
+    }
+    for (const text of texts.slice(1)) assert.ok(/seen (this|him do this) before/.test(text) && !bad.test(text), text);
+  }
+  console.log(`${repeats} repeats, ${others} with somebody else, at most ${most}`);
+  assert.ok(repeats > 5 && others > 0 && most === 3);
+}));
+
+test("the two of them can be got out of the way, into any of the private places", () => {
+  const { rooms } = globalThis.BIZSIM;
+  for (const place of Object.keys(ADVANCES.PLACES)) {
+    let met = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      const staff = createStaff(rooms, createRandom(seed));
+      const a = staff.people.find((p) => p.who.job.title === "VP of Sales & Marketing");
+      const b = staff.people.find((p) => p.who.job.dept === "sales" && p.who.job.rank === 1);
+      for (let t = 0; t < 240 * 30; t++) {
+        if (t % 120 === 0) staff.withdraw(a.who.id, b.who.id, place);
+        staff.update(1 / 30, null);
+        if (staff.together(a.who.id, b.who.id) === place && staff.whereIs(b.who.id) === place) { met++; break; }
+      }
+    }
+    assert.ok(met >= 2, `${place}: ${met} of 3`);
+  }
 });

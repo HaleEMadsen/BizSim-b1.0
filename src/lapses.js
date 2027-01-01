@@ -1,7 +1,8 @@
 // When somebody loses their temper, or a manager pays a woman on his team the wrong sort of
 // attention. Both are rare, and each comes from what the people are like: see library/lapses.js
-// for the words. It happens out in the office, in front of whoever is there. The player can step
-// in, ask, report it or look away, and hears weeks or months later what came of that.
+// for the words. A temper goes off on the office floor. The other is as often somewhere out of the
+// way, where the player may walk in on it, and a man who is that sort may make a habit of it. The
+// player can step in, ask, report it or look away, and hears weeks or months later what came of that.
 {
   const SCORES = [15, 45, 72, 94];
   const PATIENCE = 75; // seconds that it waits for the player to walk in on it, before they're simply there
@@ -24,7 +25,7 @@
     }
     const fill = (item, text) => {
       const job = person(item.a).job.title;
-      const words = { A: item.names.a, a: item.first.a, B: item.names.b, b: item.first.b, h: handler(item).first, job: `the ${job}` };
+      const words = { A: item.names.a, a: item.first.a, B: item.names.b, b: item.first.b, C: item.earlier, h: handler(item).first, job: `the ${job}`, place: ADVANCES.PLACES?.[item.where] };
       return text.replace(/\{(\w+)\}/g, (all, key) => words[key] ?? all);
     };
 
@@ -48,14 +49,36 @@
       return t.agreeableness < 42 || (t.neuroticism < 40 && t.extraversion > 50) ? "sharp" : "uneasy";
     }
 
+    /** The women on his team, or in his department if he runs it. */
+    const within = (a) => crew.people.filter((b) => here(b) && b.sex === "woman" && b !== boss && b.job.rank < a.job.rank && b.job.dept === a.job.dept && b.job.title !== "HR Lead" && (a.job.rank === 3 || b.job.team === a.job.team));
+    const eligible = (a) => here(a) && a.sex === "man" && a !== boss && a.job.rank >= 2 && a.job.rank < 4 && a.traits.integrity < 50;
+
+    /** The first time, by somebody who might. After that it's the same man or nobody. */
     function advance(m, d) {
       const F = dials.advance;
-      if (m < F.from || m > F.to || open("advance").length || !d.chance(F.chance)) return null;
-      const pairs = crew.people.filter((a) => here(a) && a.sex === "man" && a !== boss && a.job.rank >= 2 && a.job.rank < 4 && a.traits.integrity < 50)
-        .flatMap((a) => crew.people.filter((b) => here(b) && b.sex === "woman" && b !== boss && b.job.rank < a.job.rank && b.job.dept === a.job.dept && b.job.title !== "HR Lead" && (a.job.rank === 3 || b.job.team === a.job.team)).map((b) => ({ a, b })));
+      const before = open("advance");
+      if (m < F.from || m > F.to) return null;
+      let pairs;
+      if (before.length) {
+        const last = before.at(-1);
+        if (before.length >= F.most || last.stage !== "over" || before.some((x) => x.end === "acted") || m - last.m < F.apart || !same(last, "a")) return null;
+        const a = person(last.a);
+        if (!eligible(a) || a.traits.integrity >= F.rake || !d.chance(F.again)) return null;
+        // Somebody he hasn't tried it on yet, if there is anybody.
+        const fresh = within(a).filter((b) => !before.some((x) => x.b === b.id && x.names.b === b.name));
+        pairs = (fresh.length ? fresh : within(a)).map((b) => ({ a, b }));
+      } else {
+        if (!d.chance(F.chance)) return null;
+        pairs = crew.people.filter(eligible).flatMap((a) => within(a).map((b) => ({ a, b })));
+      }
       if (!pairs.length) return null;
       const { a, b } = d.weighted(pairs, ({ a: p }) => (52 - p.traits.integrity) * (1 + Math.max(0, p.traits.extraversion - 45) / 40));
-      return { kind: "advance", id: d.pick(ADVANCES.SCENES).id, a: a.id, b: b.id, names: { a: a.name, b: b.name }, first: { a: a.first, b: b.first }, take: takes(b, d) };
+      const item = { kind: "advance", id: d.pick(ADVANCES.SCENES).id, a: a.id, b: b.id, names: { a: a.name, b: b.name }, first: { a: a.first, b: b.first }, take: takes(b, d) };
+      item.where = d.chance(F.private) ? d.pick(Object.keys(ADVANCES.PLACES)) : null;
+      item.nth = before.length + 1;
+      const last = before.at(-1);
+      if (last) Object.assign(item, { earlier: last.first.b, reported: before.some((x) => x.way === "report" || ["with", "hr"].includes(x.second)) });
+      return item;
     }
 
     /** A month begins. `busy` is that something else is going on already. */
@@ -79,17 +102,20 @@
       if (!item || serious) return;
       if (item.after > 0) item.after -= dt;
       else item.waited += dt;
+      // Nobody came by. What was done behind a door gets done at her desk.
+      if (item.where && item.waited > dials.advance.hidden) Object.assign(item, { where: null, waited: 0 });
     }
     /** What is going on now, for the office to act out. `sure` is that it has waited long enough for the player to walk in on it. */
     function now() {
       const item = coming();
-      return item && item.after <= 0 && item.m === run.month() ? { ...item, item, sure: item.waited > PATIENCE } : null;
+      return item && item.after <= 0 && item.m === run.month() ? { ...item, item, sure: !item.where && item.waited > PATIENCE } : null;
     }
 
     /** What the player walks into as a month begins: whatever they missed, and whoever comes to them about it. */
     function pending() {
       const item = state.list.find((x) => (x.stage === "due" && x.m < run.month()) || (x.next?.what === "again" && x.next.m <= run.month()));
       if (!item) return null;
+      if (item.stage === "due") item.where = null; // the month's gone, and so has the chance to walk in on it
       if (item.stage === "due" ? same(item, "a") && (!item.b || same(item, "b")) : same(item, "b")) return item;
       Object.assign(item, { stage: "over", next: null }); // whoever it was about has left
       return null;
@@ -106,20 +132,23 @@
         const x = ofTemper(item);
         return { title: x.title, who: item.a, text: put(x.text), ways: x.ways.map(([text, points, then], id) => ({ id, text: put(text), points, then: put(then) })) };
       }
-      const list = isAgain(item) ? ADVANCES.AGAIN.ways : ADVANCES.FIRST;
+      const away = !isAgain(item) && Boolean(item.where);
+      const list = isAgain(item) ? ADVANCES.AGAIN.ways : ADVANCES.FIRST.map((w) => (away ? { ...w, ...w.away } : w));
       const ways = list.map(({ id, text, worth, back }) => ({ id, text: put(text), points: worth, then: put(back[item.take] ?? back.all) }));
       if (isAgain(item)) {
         const { title, opening, text } = ADVANCES.AGAIN;
         return { title, who: item.b, text: put(`${opening[["ask", "break", "speak"].includes(item.way) ? "near" : "far"]}\n\n${text[item.take]}`), ways };
       }
       const x = ADVANCES.SCENES.find((y) => y.id === item.id);
-      return { title: x.title, who: item.b, text: put(`${x.text}\n\n${ADVANCES.TAKES[item.take]}`), ways };
+      const pattern = item.nth > 1 ? `\n\n${ADVANCES.PATTERN[item.earlier === item.first.b ? "same" : "other"]}` : "";
+      return { title: x.title, who: item.b, text: put(`${away ? x.away : x.text}\n\n${(away ? ADVANCES.AWAY_TAKES : ADVANCES.TAKES)[item.take]}${pattern}`), ways };
     }
 
     /** `id` is the way it came closest to, and `own` what was made of the words: see ownwords.js. */
     function answer(item, id, own = null) {
       const view = scene(item);
       const way = view.ways.find((w) => w.id === id) ?? view.ways.at(-1);
+      if (item.nth > 1 && !isAgain(item)) buzz.stir({ key: `lapse-pattern-${item.m}`, heat: 2, text: fill(item, "It isn't the first time with {A}, and people have started comparing notes."), about: [item.a] });
       const again = isAgain(item);
       const [a, b] = [person(item.a), item.b === undefined ? null : person(item.b)];
       const d = roll(`lapse-after-${item.m}-${again}`);
@@ -169,6 +198,7 @@
       const told = item.way === "report" || ["with", "hr"].includes(item.second);
       if (!told) return "nothing";
       const odds = 0.45 + (item.second === "with" ? 0.35 : 0) + (item.way === "ask" || item.way === "speak" ? 0.08 : 0)
+        + (item.reported ? 0.25 : 0) // a second complaint is far harder to file away
         + { sharp: 0.1, uneasy: 0, flattered: -0.1 }[item.take] - (person(item.a).job.rank === 3 ? 0.15 : 0);
       return roll(`lapse-end-${item.m}`).chance(odds) ? "acted" : "shelved";
     }
