@@ -34,7 +34,7 @@
     let aloud = false; // whether they answer aloud: as you last spoke, so they do
     let voicing = 0; // lines being said
 
-    const mic = micFor(box, { speech, send: () => say(box.value.trim()), hint: "Four seconds of silence and it's said.", onEnd: (it) => (spoke ||= Boolean(it.text)) });
+    const mic = micFor(box, { speech, send: () => say(box.value.trim()), hint: "Four silent seconds send it.", onEnd: (it) => (spoke ||= Boolean(it.text)) });
     form.prepend(mic.node);
 
     globalThis.claude?.use("sample").then((sample) => (ask = speech.forgive(sample)), () => {});
