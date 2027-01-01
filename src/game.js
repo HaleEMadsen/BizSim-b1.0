@@ -694,6 +694,16 @@
     if (silly) await scenes.happening(run, silly, keep);
     const both = run.clashes.pending();
     if (both) await scenes.clash(run, both, keep);
+    const lapse = run.lapses.pending();
+    if (lapse) await scenes.lapse(run, lapse, keep);
+    canvas.focus();
+  }
+
+  /** Somebody forgets how to behave, out on the floor, and the player's there to see it. */
+  async function witness(item) {
+    clearAway();
+    if (player.sitting) standUp();
+    await scenes.lapse(run, item, keep);
     canvas.focus();
   }
 
@@ -1205,12 +1215,32 @@
       ringing = 1.7;
       sound.effect("alarm");
     }
+    lapses(dt);
     const sight = run.happenings.sight();
     const mark = sight ? `${run.state.month}/${sight.what}` : "";
     if (sight && mark !== sighted && (sight.room ?? roomId) === roomId && !change && !desk.isOpen()) {
       sighted = mark;
       sound.effect({ pigeon: "wings", dog: "bark", dark: "dark" }[sight.what] ?? "bump");
       say(LINES.sight[sight.what]);
+    }
+  }
+
+  let acting = 0; // seconds until the people in it are given their places again
+  let watched = 0; // and how long the player has had them in view
+  function lapses(dt) {
+    const on = run.lapses.now();
+    if (!on || staff.drill() || change || scenes.isOpen()) return void (watched = 0);
+    if ((acting -= dt) <= 0) {
+      acting = 4;
+      if (on.kind === "temper") staff.fume(on.a);
+      else staff.approach(on.a, on.b);
+    }
+    if (you.using || staff.meeting()) return void (watched = 0);
+    const seen = on.kind === "temper" ? staff.whereIs(on.a) === roomId : staff.together(on.a, on.b) === roomId;
+    watched = seen ? watched + dt : 0;
+    if (watched > 1.6 || on.sure) {
+      watched = 0;
+      witness(on.item);
     }
   }
 

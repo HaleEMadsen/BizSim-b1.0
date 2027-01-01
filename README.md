@@ -127,6 +127,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/outside.js`, `src/library/outside.js`, `src/library/trade.js` | Telephone calls, visitors and the trade paper |
 | `src/library/odds.js` | How often anything unplanned happens. Change the numbers here to make the office calmer or odder |
 | `src/turnover.js`, `src/library/turnover.js` | Who leaves and who has the desk afterwards: new bosses, promotions from the team, desks that stand empty |
+| `src/lapses.js`, `src/library/lapses.js` | The rare temper, and the manager who pays the wrong sort of attention: who it is, what the player can do, and what comes of it months later |
 | `src/happenings.js`, `src/library/happenings.js` | Odd things that nobody planned, and when the fire alarm goes |
 | `src/disaster.js`, `src/library/disaster.js` | The one career in fifteen that a flood, a storm or a roof nearly finishes |
 | `src/unplannedscenes.js`, `src/critters.js` | The scenes for those, and drawing what has got into the building |

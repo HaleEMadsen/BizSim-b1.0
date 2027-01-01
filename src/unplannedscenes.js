@@ -1,6 +1,6 @@
-// Two scenes that nobody had in the diary: somebody at the player's desk with an odd question,
-// and the worst morning in the company's life. What happens in them is decided in happenings.js
-// and disaster.js.
+// Scenes that nobody had in the diary: somebody at the player's desk with an odd question,
+// somebody who has forgotten how to behave, and the worst morning in the company's life. What
+// happens in them is decided in happenings.js, lapses.js and disaster.js.
 {
   /** The tools come from scenes.js, which owns the page they're shown on. */
   function createUnplannedScenes({ root, show, hide, pressed, stage, portrait, effect }) {
@@ -27,6 +27,30 @@
       keep();
       const [end, done] = pressed("Back to work");
       card(run.ledger.nameOf(run.state.month), s.title, make("blockquote", {}, make("p", {}, out.label), make("footer", {}, "You")), make("p", {}, out.text), end);
+      focus();
+      await done;
+      hide();
+    }
+
+    /** Somebody has forgotten how to behave, and the player's there: see lapses.js. */
+    async function lapse(run, item, keep) {
+      const s = run.lapses.scene(item);
+      const over = run.ledger.nameOf(run.state.month);
+      const own = await new Promise((resolve) => {
+        card(over, s.title, faceBadge(run, portrait, s.who), ...paragraphs(s.text), wordsBox({
+          about: item, label: "What you say or do", placeholder: "What do you do, if anything?", button: "Do it", busy: "That takes a moment", rows: 3, most: 600, then: resolve,
+          send: (text) => run.own.take(text, { what: `${s.title}. ${s.text}`, ways: s.ways, back: "what comes of it, told to the player as \u201cyou\u201d: one to three short sentences, dry and particular. Nothing explicit, and no joke at the expense of whoever it was done to" }),
+        }));
+        root.scrollTop = 0;
+        root.querySelector(".own textarea").focus({ preventScroll: true });
+      });
+      const out = run.lapses.answer(item, own.id, own);
+      keep();
+      const [end, done] = pressed("Back to work");
+      card(over, s.title, make("blockquote", {}, make("p", {}, out.label), make("footer", {}, "You")), ...paragraphs(out.text),
+        out.lesson ? make("section", {}, make("h3", {}, "What to take from it"), make("p", {}, out.lesson)) : null,
+        out.terms.length ? make("section", { className: "terms-new" }, make("h3", {}, "Words worth keeping"), make("dl", {}, out.terms.flatMap((term) => [make("dt", {}, term), make("dd", {}, GLOSSARY[term])]))) : null,
+        end);
       focus();
       await done;
       hide();
@@ -62,7 +86,7 @@
       hide();
     }
 
-    return { happening, calamity };
+    return { happening, calamity, lapse };
   }
 
   globalThis.createUnplannedScenes = createUnplannedScenes;

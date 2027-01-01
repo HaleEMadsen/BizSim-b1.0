@@ -379,6 +379,15 @@ Operations, forty plants, an email that went to everybody. They're a few message
 sometimes something to be seen, and now and then a small question with three ways out of it. None is marked. The
 most that comes of one is what somebody thinks of the player.
 
+**Tempers, and worse.** Both rare, and both in `src/lapses.js`. Most careers have one or two days when somebody
+loses their temper in the middle of the office: loudly, coldly, for show, or because they're too kind and it was the
+last straw. Who it is follows from their traits, and so does what helps. In about a third of careers a male manager
+with little integrity flirts with a woman who works for him. She may be uneasy, sharp with him or, if she's unsure of
+herself and eager to please, flattered and not at all sure about it. It's always treated as wrong, and it's never explicit.
+The player can step in, ask her, report it or look away. A month or two later she comes to them about it, and after that
+it ends: with something done, with a file that says too little, or with her asking to be moved. What the player did
+decides which is likely, and how senior he is counts against her. All of it is marked, and nobody hears why.
+
 **Fire drills.** About three in a career, a third of them with something really smoking. The bell
 rings, everybody drops what they're doing and runs out by the front door into the yard, and the Office Manager
 counts them. The player can go along or be counted as missing. Afterwards everybody

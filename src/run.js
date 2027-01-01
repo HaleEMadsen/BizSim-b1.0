@@ -103,6 +103,7 @@
     const waiting = createWaiting((state.owing ??= {}), quiet);
     const interruptions = createInterruptions((state.seconds ??= {}), { ...quiet, people, live, topics: (p) => topics(p), hear: (...x) => hear(...x) });
     const clashes = createClashes((state.clashes ??= {}), { ...quiet, busy: (m) => disaster.shut(m) || happenings.asks(m) || Boolean(finance?.booked(m)) || outside.state.list?.some((x) => x.m === m) || state.surprises.some((s) => s.m === m && !s.done) });
+    const lapses = createLapses((state.lapses ??= {}), quiet);
     const occasions = createOccasions((state.occasions ??= {}), { ledger, roll, seed, month: () => state.month, shut: disaster.shut });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -490,6 +491,7 @@
       happenings.month(m);
       podium.open(m);
       clashes.month(m);
+      lapses.month(m, Boolean(clashes.pending() || disaster.shut(m) || happenings.busy(m) || finance?.booked(m) || outside.state.list?.some((x) => x.m === m) || state.surprises.some((s) => s.m === m && !s.done)));
       interruptions.month(m);
       occasions.month();
       const occasion = occasions.now();
@@ -883,7 +885,9 @@ Reply with the words of your email and nothing else.`;
       const figure = waiting.tick(dt, open());
       if (figure) arrivals.push(`${figure.name} has sent the figure for \u201c${state.work[figure.key].title}\u201d.`);
       const news = crises.tick(dt);
-      happenings.tick(dt, Boolean(news || crises.active() || (state.surprise && !state.surprise.over)));
+      const serious = Boolean(news || crises.active() || (state.surprise && !state.surprise.over));
+      happenings.tick(dt, serious);
+      lapses.tick(dt, serious);
       if (news) return news;
       if (state.waiting && !state.surprise && (state.waiting.after -= dt) <= 0) {
         const s = SURPRISES.find((item) => item.id === state.waiting.id);
@@ -1368,7 +1372,7 @@ Answer with one line of JSON and nothing else:
       state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout: heardAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question: heardQuestion, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
-      intent, waiting, interruptions, clashes, occasions, clear,
+      intent, waiting, interruptions, clashes, lapses, occasions, clear,
       /** What has come in since the last time of asking, in words. */
       arrivals: () => arrivals.splice(0),
       /** Time at the computer, when somebody may come by. Returns "comes", "goes" or null. */

@@ -2385,7 +2385,26 @@
       return was;
     }
 
+    // ---- somebody forgetting how to behave: see lapses.js
+    const byId = (id) => people.find((p) => p.who.id === id);
+    const whereIs = (id) => byId(id)?.room ?? null;
+    const fume = (id) => byId(id) && feel(byId(id), "irritated", 12);
+    /** The room that these two are talking in, or null. */
+    function together(a, b) {
+      const [p, q] = [byId(a), byId(b)];
+      return p?.talk?.with === q && q ? p.room : null;
+    }
+    /** Send one over to stand at the other's desk and talk, as soon as both are free. */
+    function approach(a, b) {
+      const [p, q] = [byId(a), byId(b)];
+      if (!p || !q || together(a, b) || !atDesk(p) || !atDesk(q) || p.talk || q.talk) return false;
+      const [x, y, face] = q.home.seat.visit;
+      send(p, { room: q.home.room, thing: q, stop: [x, y], face, friend: q, honour: false, seconds: 45 });
+      return true;
+    }
+
     return {
+      fume, whereIs, together, approach,
       crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       greet: (player) => speakUp(player, manners.greet(player)), excuseMe(player) {
         // Begging a meeting's pardon doesn't hold it up again. Asking for it unprompted does.
