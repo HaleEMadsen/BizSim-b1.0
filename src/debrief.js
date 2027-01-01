@@ -101,6 +101,7 @@
       { id: "early", title: "What they'd only begun to want", note: "You left before it came to anything.", items: early },
       { id: "dramas", title: "What went on behind the work", note: "None of it ever touched the company's results.", items: dramas },
       { id: "against", title: "Against you, or so it looked", note: "Which signs were meant, and which weren't.", items: against(run) },
+      { id: "manners", title: "On their best behaviour", note: "People make an effort for somebody new. These were the ones for whom it was an effort.", items: run.guise?.reveal((m) => run.ledger.nameOf(Math.min(m, run.ledger.months))) ?? [] },
       { id: "behind", title: "What they said when you weren't there", note: "Nobody chooses their first impression. The rest you had a hand in.", items: behindYou(run, people) },
       { id: "meetings", title: "Under the meetings", note: "Who held the power, and who was keeping something back.", items: meetings(run) },
       { id: "envelopes", title: "The envelopes", note: "What the other side would have settled for.", items: envelopes(run) },

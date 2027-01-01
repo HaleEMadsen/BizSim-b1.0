@@ -19,6 +19,31 @@
   const low = (p, trait) => p.traits[trait] < LOW;
   const clamp = (x, least, most) => Math.max(least, Math.min(most, x));
 
+  // ---- best behaviour, in front of somebody new: see welcome.js
+
+  /** How much somebody is minding their manners, from 0 to 1. Nobody does it for a person they've come to dislike. */
+  const guard = (p) => (p.guard ? p.guard * clamp((p.regard + 30) / 18, 0, 1) : 0);
+  /** Somebody's traits as the player gets to see them: kinder, calmer and more discreet than they are, for now. */
+  function face(p) {
+    const by = guard(p);
+    if (!by) return p.traits;
+    const { agreeableness, neuroticism, gossip } = p.traits;
+    return { ...p.traits, agreeableness: agreeableness + Math.max(0, 62 - agreeableness) * by * 0.8, neuroticism: neuroticism - Math.max(0, neuroticism - 42) * by * 0.8, gossip: gossip - Math.max(0, gossip - 50) * by * 0.6 };
+  }
+  const polite = (p) => (guard(p) ? { ...p, traits: face(p) } : p);
+  /** Whether that's much of an effort, so that it might slip. */
+  const strains = (p) => guard(p) > 0 && ["agreeableness", "neuroticism"].some((trait) => Math.abs(face(p)[trait] - p.traits[trait]) > 12);
+  /** What they'd rather that a new person didn't notice. */
+  const faults = (p) => shown(p, ["agreeableness", "neuroticism", "integrity"].filter((trait) => (trait === "neuroticism" ? high : low)(p, trait)));
+
+  /** What somebody playing them has to know about it. */
+  function manners(p) {
+    const by = guard(p);
+    if (by < 0.15) return "";
+    const sly = low(p, "integrity") ? " You're charming to new people because they may turn out to be useful: a small compliment, some interest in what they're working on and for whom, and nothing that gives you away." : "";
+    return `They're new to you, and you'd like to make a decent impression. ${by > 0.6 ? "So you're on your best behaviour: more patient and polite than you really are, careful what you say about colleagues, and your faults don't show." : "You still make an effort to be polite, but it's wearing off, and your real nature shows through more and more."}${sly}${strains(p) ? " It takes some doing. Once in a while something sharper or more anxious slips out, and you smooth it over at once." : ""} Never mention any of this or hint that you're making an effort. If they're rude, crude or cruel, the manners are over and you react as you really would.`;
+  }
+
   /** What shows of somebody, as a list of phrases. `traits` narrows it to some of them. */
   function shown(p, traits = Object.keys(SHOWS)) {
     return traits.flatMap((trait) => {
@@ -94,7 +119,8 @@
    * Put a message into its sender's hand. `grave` is for what oughtn't to begin with a cheerful
    * remark: the words are left alone, and only the way it's signed is theirs.
    */
-  function mail(p, text, d, { grave = false } = {}) {
+  function mail(who, text, d, { grave = false } = {}) {
+    const p = polite(who);
     let body = text.trimEnd();
     for (const name of [p.name, p.first]) if (body.endsWith(`\n\n${name}`)) {
       body = body.slice(0, -name.length).trimEnd();
@@ -176,7 +202,7 @@
         out.push(line);
         continue;
       }
-      const list = marks(p);
+      const list = marks(polite(p));
       const all = sentences(line.text);
       if (p.traits.extraversion < 30 && all.length > 1 && !did.has("drawn out") && d.chance(0.6)) {
         did.add("drawn out");
@@ -193,7 +219,7 @@
       const ways = seats.filter((q) => q !== p && q !== chair).flatMap((q) => BREAKS.filter((b) => !did.has(`${b.id}-${q.id}`)).map((b) => {
         const kind = b.id === "back";
         const side = crew.isEnemy(q, p) ? (kind ? 0 : 2) : crew.isAlly(q, p) ? (kind ? 2 : 0.35) : 1;
-        return { q, b, pull: Math.max(0, b.pull(q)) * side * (kind ? 1 + Math.max(0, charm(p)) : spared) };
+        return { q, b, pull: Math.max(0, b.pull(polite(q))) * side * (kind ? 1 + Math.max(0, charm(p)) : spared) };
       })).filter((w) => w.pull > 0);
       const heat = Math.max(0, ...ways.map((w) => w.pull));
       if (!ways.length || !d.chance(clamp(heat * 0.28, 0, 0.6))) continue;
@@ -201,7 +227,7 @@
       broken++;
       did.add(`${b.id}-${q.id}`);
       out.push({ who: q.id, text: d.pick(b.says).replaceAll("{to}", p.first) });
-      if (b.id !== "back" && d.chance(0.75)) out.push({ who: p.id, text: d.pick(TAKES.find(([fits]) => fits(p))[1]) });
+      if (b.id !== "back" && d.chance(0.75)) out.push({ who: p.id, text: d.pick(TAKES.find(([fits]) => fits(polite(p)))[1]) });
     }
     return out;
   }
@@ -230,7 +256,8 @@
    * "vague", from somebody who isn't sure of their own subject. None of them makes anything up.
    * `other` is { name, text }: what a colleague thinks, for those who can't keep it in.
    */
-  function counsel(p, view, d, { again = false, other = null } = {}) {
+  function counsel(who, view, d, { again = false, other = null } = {}) {
+    const p = polite(who);
     const t = p.traits;
     const parts = sentences(view);
     // Rolled in the same order every time, whatever they're used for.
@@ -280,5 +307,5 @@
   };
   const aside = (p, d) => lineFor(marks(p), ASIDES, d)?.text ?? null;
 
-  globalThis.Nature = { SHOWS, describe, beneath, marks, mail, reportLine, round, eager, counsel, worthOf, breaking, accepts, aside, high, low };
+  globalThis.Nature = { SHOWS, guard, face, strains, manners, faults, describe, beneath, marks, mail, reportLine, round, eager, counsel, worthOf, breaking, accepts, aside, high, low };
 }

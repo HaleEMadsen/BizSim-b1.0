@@ -340,6 +340,13 @@ went and why. The choice, the reasoning, who carried it out, whether anybody was
 luck each count, so a sound decision can fail and a weak one can work, and the player is told which
 it was. It moves trust a little. It isn't marked again, and the company's figures don't change.
 
+## The computer fills up
+
+It starts with Inbox, Work, Calendar, People and Quill (`src/apps.js`). The others come when there's a use for them, or
+at the latest like this: Files, In writing and My money in the second month; The books, Customers, World news and the Glossary in
+the third. My record comes with the first mark and Slides with the first presentation. IT sends one letter a month
+about them, and an icon says "New" until it's opened. Following a link to an app brings it at once. Careers begun before this have them all.
+
 ## The inbox
 
 Folders, search, stars, Sent, and a bin. About one silly message a month goes under Other and
