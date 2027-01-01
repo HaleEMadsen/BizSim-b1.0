@@ -4,6 +4,9 @@
 {
   const TAGS = { barge: "You broke in", queue: "Somebody waited for you", busy: "Turned away", cold: "Snubbed", close: "Too close", bump: "A collision", meeting: "A meeting, interrupted", ignored: "Somebody spoke to you", "told-off": "Told off", easing: "A quiet favour", accused: "An accusation", leak: "It got out", apology: "An apology" };
 
+  const SKILLS = { connect: "Getting through to people", clear: "Being clear", firm: "Holding the line" };
+  const FRESH = 75; // seconds after a real conversation in which the button offers to go over it
+
   /** A crystal ball, in a few square pixels. */
   function ball() {
     const art = ["..bbbbb..", ".baaaaab.", "baawaaaab", "baaaaaaab", "baaaaacab", ".baaacab.", "..bbbbb..", ".gggggg..", "gggggggg."];
@@ -28,7 +31,8 @@
     let shown = "";
     let shownMost = 18; // how far back the list goes
     const asked = { run: null, turns: [] }; // the free questions
-    button.append(ball(), make("span", {}, "Oracle"), make("kbd", {}, "O"));
+    const label = make("span", {}, "Oracle");
+    button.append(ball(), label, make("kbd", {}, "O"));
     const mark = make("strong", { hidden: true }, "!");
     button.append(mark);
 
@@ -50,17 +54,27 @@
       panel.focus();
     }
 
+    let last = { talk: null, at: -Infinity, run: null }; // the latest conversation, and when it ended
+    /** A conversation with enough in it to learn from, and not gone over yet. */
+    const worth = (talk) => Boolean(talk && !talk.reading && talk.lines.filter((line) => line.by === "you").length > 1);
+
     /** Each frame, and cheap: is there anything that went badly? */
     function update() {
       run = current();
-      const text = run?.state.month ? `on${run.journal.flagged()?.id ?? ""}` : "";
+      const talk = run?.state.month ? run.journal.latest() : null;
+      if (last.run !== run) last = { talk, at: -Infinity, run }; // a game just opened
+      if (talk !== last.talk) last = { talk, at: worth(talk) ? performance.now() : -Infinity, run };
+      const fresh = worth(talk) && performance.now() - last.at < FRESH * 1000;
+      const text = run?.state.month ? `on${run.journal.flagged()?.id ?? ""}${fresh ? "fresh" : ""}` : "";
       if (text === shown) return;
       shown = text;
       button.hidden = !text;
       const flagged = Boolean(run?.state.month && run.journal.flagged());
       mark.hidden = !flagged;
       button.classList.toggle("flagged", flagged);
-      button.title = flagged ? "That could have gone better. Ask the Oracle (O)" : "Ask the Oracle (O)";
+      label.textContent = fresh ? "Go over that talk" : "Oracle";
+      button.classList.toggle("fresh", fresh);
+      button.title = fresh ? `Go over your talk with ${talk.who?.name ?? "them"} (O)` : flagged ? "That could have gone better. Ask the Oracle (O)" : "Ask the Oracle (O)";
     }
 
     /** Everything there is to ask about, the latest first. */
@@ -88,6 +102,10 @@
       const flagged = run.journal.flagged();
       const nodes = [head, make("p", { className: "note" }, "It sees what anybody watching would have seen, your work and what you had to go on, and nothing of what people keep to themselves.")];
       if (flagged) nodes.push(make("section", { className: "omen" }, make("p", {}, "Something went badly. You may want to look at it while it's fresh."), make("button", { type: "button", onclick: () => choose({ kind: "entry", item: flagged }) }, titleOf({ kind: "entry", item: flagged }))));
+      const talk = run.journal.latest();
+      if (talk) nodes.push(make("section", { className: "omen talk" }, make("h3", {}, talk.title ?? `Your talk with ${talk.who?.name ?? "them"}`), make("p", {}, talk.reading ? "You've been over this one. It still has every word, if you want to go on." : "It's your latest conversation, and the Oracle has every word. It'll say how your lines landed, what to say instead, and where to stand firm."), make("button", { type: "button", onclick: () => choose({ kind: "entry", item: talk }) }, talk.reading ? "Look at it again" : "Go over it with me")));
+      const drill = run.journal.drillFor();
+      if (drill) nodes.push(make("p", { className: "drill" }, make("b", {}, "You're practicing: "), drill.drill));
       if (all.length > 2) nodes.push(make("button", { type: "button", onclick: () => choose({ kind: "pattern", item: {}, items: subjects().slice(0, 8).reverse() }) }, "How have I been doing lately?"));
       nodes.push(anything());
       nodes.push(make("h3", {}, "Or ask about one thing"));
@@ -161,13 +179,18 @@
       }
       nodes.push(make("p", { className: "verdict" }, reading.verdict));
       if (reading.reading) nodes.push(make("h4", {}, "What was going on"), make("p", {}, reading.reading));
+      const DID = { yes: "You did it.", partly: "You half did it.", no: "Not this time." };
+      if (reading.before && DID[reading.did]) nodes.push(make("p", { className: "drill" }, make("b", {}, "You were practicing: "), `${reading.before} `, make("b", {}, DID[reading.did])));
+      if (reading.moments?.length) nodes.push(make("h4", {}, "Your words, and how they landed"), ...reading.moments.map((x) => make("div", { className: `part ${x.good ? "right" : "wrong"}` }, make("b", {}, `\u201c${x.said}\u201d`), make("p", {}, x.landed), x.better && !x.good && make("p", {}, make("b", {}, "Say instead: "), `\u201c${x.better.replace(/^["\u201c]|["\u201d]$/g, "")}\u201d`))));
       if (reading.good.length) nodes.push(make("h4", {}, "What went well"), ...reading.good.map((p) => make("div", { className: "part right" }, make("b", {}, p.what), make("p", {}, p.why))));
       if (reading.awkward.length) nodes.push(make("h4", {}, "What didn't"), ...reading.awkward.map((p) => make("div", { className: "part wrong" }, make("b", {}, p.what), make("p", {}, p.why), p.instead && make("p", {}, make("b", {}, "Instead: "), p.instead))));
+      if (reading.tips?.length) nodes.push(make("h4", {}, "For the next one"), ...reading.tips.map((x) => make("p", {}, make("b", {}, `${SKILLS[x.skill]}: `), x.tip)));
       if (reading.next) nodes.push(make("h4", {}, "What to do now"), make("p", {}, reading.next));
       if (reading.lesson) nodes.push(make("h4", {}, "To carry away"), make("p", {}, reading.lesson));
+      if (reading.practice && !reading.note) nodes.push(make("h4", {}, "Practice this"), make("p", { className: "drill" }, reading.practice));
       if (reading.note) nodes.push(make("p", { className: "note" }, reading.note), make("button", { type: "button", onclick: () => { item.reading = null; consult(); } }, "Ask again"));
       const log = make("div", { "aria-live": "polite" });
-      const line = make("input", { type: "text", maxLength: kind === "parley" ? 1500 : 500, placeholder: kind === "parley" ? "Tell it what you were thinking, or argue" : "Ask it more", "aria-label": "Ask the Oracle more" });
+      const line = make("input", { type: "text", maxLength: kind === "parley" || reading.talk ? 1500 : 500, placeholder: reading.talk ? "Argue, try a line out, or say \"play them\"" : kind === "parley" ? "Tell it what you were thinking, or argue" : "Ask it more", "aria-label": "Ask the Oracle more" });
       nodes.push(log, make("form", { className: "row", async onsubmit(e) {
         e.preventDefault();
         const text = line.value.trim();

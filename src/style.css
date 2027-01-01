@@ -678,7 +678,7 @@ button:focus-visible {
 #ask-oracle svg {
   width: 27px;
 }
-#ask-oracle.flagged {
+#ask-oracle:is(.flagged, .fresh) {
   border-color: #eccf7c;
 }
 #ask-oracle strong {
@@ -2116,6 +2116,14 @@ legend {
 }
 #oracle .omen p {
   margin: 0 0 8px;
+}
+#oracle .omen h3 {
+  margin: 0 0 4px;
+}
+#oracle .drill {
+  margin: 12px 0;
+  padding: 8px 14px;
+  background: #e6d6b0;
 }
 #oracle .verdict {
   margin: 12px 0 0;

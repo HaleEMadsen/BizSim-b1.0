@@ -8,6 +8,9 @@
   const PASSING = 160; // things that happened to them, or were said to them, remembered apart so as not to crowd the others out
   // What an apology can be for, as manners.js calls it, and the incident that it then belongs to.
   const MENDS = { bump: ["bump"], crowding: ["close"], interrupted: ["barge", "busy"], meeting: ["meeting"], waiting: ["queue"] };
+  const WHOLE = 240; // lines of the latest conversation, which is kept word for word
+  const SHORT = 24; // lines of any before it
+  const DRILLS = 12; // things the Oracle gave the player to practice, remembered
   const CARD = 6; // moments on a person's card, in a line each
   const NEAR = 6; // others in the room, remembered by name with a moment
   const LOOKS = 90; // things opened, and rooms, remembered
@@ -82,6 +85,20 @@
       for (const old of Object.keys(pages).slice(0, -LOOKS)) delete pages[old];
     }
 
+    /** Whether the player talked with somebody face to face, or aloud, and not at a keyboard. */
+    const isTalk = (entry) => entry.kind === "talk" && !entry.at && entry.lines.some((line) => line.by === "you");
+    const latest = () => entries.findLast(isTalk) ?? null;
+    /** Only the latest conversation is kept whole. Those before it lose their beginnings. */
+    function abridge() {
+      const last = latest();
+      for (const entry of entries.slice(-8)) {
+        if (entry === last || !entry.whole) continue;
+        entry.lines = entry.lines.slice(-SHORT).map((line) => ({ ...line, text: line.text.slice(0, 400) }));
+        delete entry.whole;
+      }
+      if (last && !last.whole && last === entries.at(-1)) last.whole = true;
+    }
+
     function add(entry) {
       entries.push({ id: state.next++, m: now(), grave: 0, seen: [], read: false, reading: null, ...entry });
       const added = entries.at(-1);
@@ -90,6 +107,7 @@
       // Older ones are kept shorter, so that the saved game doesn't swell.
       const faded = entries.at(-61);
       if (faded && faded.lines.length > 10) faded.lines = faded.lines.slice(-10);
+      abridge();
       if (added.kind === "refused") habit("refused");
       if (added.tag) habit(added.tag);
       return file(added);
@@ -105,7 +123,7 @@
       };
     }
     function said(text) {
-      talk?.lines.push({ by: "you", text: text.slice(0, 240) });
+      talk?.lines.push({ by: "you", text: text.slice(0, 2000) });
     }
     function heard(text, mood, { grave = 0, seen = null } = {}) {
       if (!talk) return;
@@ -132,14 +150,14 @@
       const yours = lines.filter((line) => line.by === "you");
       // They spoke and the player only listened: still something that happened, if not something the player did.
       if (!yours.length && !rest.grave) {
-        if (lines.length) note({ ...rest, lines: lines.slice(-24), seen: how ? [...rest.seen, how] : rest.seen });
+        if (lines.length) note({ ...rest, lines: lines.slice(-WHOLE), seen: how ? [...rest.seen, how] : rest.seen });
         return null;
       }
       const short = lines.slice(1).filter((line) => line.by === "them" && !line.text.startsWith("(") && line.text.split(/\s+/).length < 6).length;
       const cross = lines.filter((line) => line.by === "them" && /irritated|hurt/.test(line.face)).length;
       if (short > 2) rest.seen.push(`They gave you ${short} very short answers.`);
       if (how) rest.seen.push(how);
-      return add({ ...rest, lines: lines.slice(-24), grave: Math.max(rest.grave, cross > 1 ? 1 : 0), short, cross });
+      return add({ ...rest, lines: lines.slice(-WHOLE), grave: Math.max(rest.grave, cross > 1 ? 1 : 0), short, cross });
     }
 
     /** Something that happened to the player: who turned up, what they said, and what came of it. */
@@ -147,12 +165,12 @@
       // Back and forth about the same thing, the same month, is one story.
       const last = entries.at(-1);
       if (title && last?.minor && last.title === title && last.m === now() && !last.reading) {
-        last.lines = [...last.lines, ...lines.map((line) => ({ face: "", ...line }))].slice(-24);
+        last.lines = [...last.lines, ...lines.map((line) => ({ face: "", ...line }))].slice(-WHOLE);
         last.seen = [...last.seen, ...seen].slice(-12);
         return file(last);
       }
       const at = room ? null : place();
-      return add({ kind, title, solo: true, minor: true, ...(at?.desk ? { at: at.room } : {}), who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-24), grave: 0, short: 0, cross: 0 });
+      return add({ kind, title, solo: true, minor: true, ...(at?.desk ? { at: at.room } : {}), who: who && (who.job ? nameOf(who) : who), room, seen, lines: lines.map((line) => ({ face: "", ...line })).slice(-WHOLE), grave: 0, short: 0, cross: 0 });
     }
 
     /** The entry for something that's still going on, unless the Oracle has been asked about it already. */
@@ -218,7 +236,7 @@
 
     /** Something longer that was held sitting down. `lines` are { by: "you" | "them", text, face }. */
     function scene({ who, room, seen, lines, grave = 0, title = null }) {
-      return add({ kind: "talk", title, who: nameOf(who), room, seen, lines: lines.slice(-24), grave, short: 0, cross: 0 });
+      return add({ kind: "talk", title, who: nameOf(who), room, seen, lines: lines.slice(-WHOLE), grave, short: 0, cross: 0 });
     }
 
     if (old) for (const entry of entries) {
@@ -226,7 +244,21 @@
       if (entry.tag || entry.kind === "refused") habit(entry.tag ?? "refused", entry.m);
     }
 
+    /**
+     * What the Oracle gave them to practice after a talk, one for each talk, and how the one
+     * before it went: `did` is "yes", "partly", "no" or "no chance".
+     */
+    function practice(entry, drill, did = null) {
+      const before = drillFor(entry);
+      if (before && did) before.did = did;
+      const list = (state.drills ??= []).filter((x) => x.id !== entry.id);
+      state.drills = [...list, ...(drill ? [{ id: entry.id, m: entry.m, who: entry.who?.name ?? null, drill, did: null }] : [])].sort((a, b) => a.id - b.id).slice(-DRILLS);
+    }
+    /** What they'd been given to practice when this talk took place, or are practicing now. */
+    const drillFor = (entry = null) => (state.drills ?? []).findLast((x) => !entry || x.id < entry.id) ?? null;
+
     return {
+      latest, isTalk, practice, drillFor, drills: () => state.drills ?? [],
       /** What's on somebody's card, or null. And how often the player has done a thing, and when. */
       card: (name) => state.people[name] ?? null, people: () => Object.entries(state.people), habits: () => state.habits,
       /** What was opened, where the player is, and, for game.js, how to find out. */

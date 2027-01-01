@@ -29,6 +29,18 @@ Rules of judgement:
 - For work that's still OPEN, don't do it for them: don't pick the option, work out the sum or write the answer, even if asked. Show how to get there. You don't know what somebody will say who hasn't been asked yet.`;
   const MEANS = "What the player is able to do in this office: look at who is talking or meeting before walking in; say \"pardon me\" before or after; greet people; ring the bell at reception, where they're told what is on in the conference room; go back later and talk to anybody, in their own words; write to people; and ask colleagues about the work. Hanging about in a department with nothing to do is noticed within half a minute: somebody comes over and asks them to move on, more sharply each time, and then fetches their boss. What's said then is about the hanging about, whatever the words sound like. A seat, something to use, or a purpose ends it.";
 
+  // What it teaches about talking to people. The player asked for plain advice, and no corporate balm.
+  const SPEECH = `This is a debrief of a conversation, and a lesson in talking to people at work. You have every word of it. Go by the player's own lines.
+What you teach:
+- CONNECT: notice what the other person cares about and pick it up; ask about what only they know; one question at a time, and then wait; answer what they said before saying your own thing; give something of yourself; use humor if it's in the player; know when to leave.
+- BE CLEAR: the point first; say what you want, by when and why; one thing at a time; facts before judgement; no hinting, no padding, no hedging what you're sure of, and no bluffing what you aren't.
+- HOLD THE LINE: say no without three excuses; don't apologize for what isn't your fault; repeat the point calmly instead of adding new arguments; ask for what they actually mean when they get vague or sharp; let a silence stand; give way on manner and not on substance; call out a liberty at once, briefly, and move on. Respect rank without groveling. And know which fights aren't worth it.
+How you teach it:
+- Plain advice from somebody who has seen a lot of people, not from a training course. No corporate or therapy language: nothing like "I hear you", "validate", "safe space", "circle back", "reach out", "align", "active listening" or "that must be hard for you". No lecture on niceness or sensitivity. Being liked isn't the aim: being understood, trusted and not pushed around is.
+- Too soft is as much a fault as too hard. If they groveled, rambled, dodged or let themselves be walked over, say so. If bluntness was right, say that, and if it cost them something for nothing, say what it cost.
+- Every better line must be something this player could really say aloud: their own manner, their own point, short, and as blunt or as dry as they are. Improve the aim, not the politeness.
+- No tricks. If they won the exchange by a lie or a cheap shot, say what it will cost later.
+- Quote their line exactly as it was said. Pick the ones that turned the talk, whether good or bad, and not merely the first ones. Judge how a line landed by what came back: the words, the face, the length of the answer, who ended it. Small talk that went fine needs little said about it.`;
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   const read = (text) => JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 
@@ -50,6 +62,23 @@ Rules of judgement:
       ...entry.seen.map((text) => `- ${aloof(text)}`),
       // A save from before the reason was kept.
       entry.tag === "told-off" && !entry.over ? "(This is how people here speak to somebody who hangs about or stands too close: a hint to move on. It needn't refer to anything that was said or asked before.)" : null, ...words].filter(Boolean).join("\n");
+  }
+
+  /** All of a conversation. If it's enormous, the middle goes, as the start and the end say the most. */
+  function inFull(entry, most = 24000) {
+    const text = retell(entry);
+    return text.length <= most ? text : `${text.slice(0, most * 0.35)}\n(some of the middle is left out here)\n${text.slice(-most * 0.65)}`;
+  }
+  /** What can be counted in a conversation, which is more than most people notice while talking. */
+  function countTalk(entry) {
+    const [mine, theirs] = ["you", "them"].map((by) => entry.lines.filter((line) => line.by === by && !/^\(.*\)$/.test(line.text)));
+    const words = (list) => list.reduce((n, line) => n + line.text.split(/\s+/).filter(Boolean).length, 0);
+    const hits = (pattern) => mine.reduce((n, line) => n + (line.text.match(pattern)?.length ?? 0), 0);
+    return {
+      turns: mine.length, mine: words(mine), theirs: words(theirs), longest: Math.max(0, ...mine.map((line) => words([line]))),
+      questions: mine.filter((line) => line.text.includes("?")).length,
+      sorry: hits(/\b(sorry|apologi[sz]e|my (bad|fault)|forgive me)\b/gi), hedges: hits(/\b(just|maybe|perhaps|kind of|sort of|i guess|i think|if that's (ok|okay|all right)|no worries|a little bit)\b/gi),
+    };
   }
 
   // What is on a card, in the player's case: see journal.js. What is counted there goes in here.
@@ -142,7 +171,9 @@ Rules of judgement:
     const mail = (state.mail ?? []).filter((item) => !about || folk.includes(item.by ?? run.person?.(item.from)?.name)).filter((item) => !(full && item.task) && !["noise", "chatter"].includes(item.kind) && (run.inbox?.folderOf(item) ?? "inbox") === "inbox").slice(about ? -4 : -14)
       .map((item) => `- ${nameOf(item.m)}, from ${item.by ?? run.person?.(item.from)?.name ?? "the company"}: "${item.subject}"${item.read ? "" : " (not opened yet)"}. ${clip(item.text, 280)}`);
     const entries = run.journal?.entries ?? [];
-    const lately = entries.slice(about ? -5 : -14).filter((entry) => !shown.has(entry)).map((entry) => `${nameOf(entry.m)}: ${clip(retell(entry), about ? 220 : 700)}`);
+    const talk = about ? null : run.journal?.latest?.() ?? null;
+    const drill = about ? null : run.journal?.drillFor?.() ?? null;
+    const lately = entries.slice(about ? -5 : -14).filter((entry) => !shown.has(entry) && entry !== talk).map((entry) => `${nameOf(entry.m)}: ${clip(retell(entry), about ? 220 : 700)}`);
     const meetings = (state.meetings ?? []).slice(-3).map((m) => clip(retellMeeting(m), 500));
     const done = (run.finished?.() ?? []).filter((w) => w.result).slice(about ? -3 : -6).map((w) => `- "${w.title}": ${Math.round(w.result.score)}/100. ${clip(w.result.reaction ?? w.result.written?.remark ?? "", 200)}`);
     const older = full && matches ? (run.finished?.() ?? []).filter((w) => w.status === "done" && w.result?.written && w.kind !== "parley").map((w) => ({ w, n: matches(wordsOf(asked), w.title) + (asked.toLowerCase().includes(w.title.toLowerCase().replace(/\W+$/, "")) ? 9 : 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 1).map(({ w }) => clip(retellWork(run, w), 5000)) : [];
@@ -153,6 +184,8 @@ Rules of judgement:
     return [
       `${run.situation ? run.situation().replace("Your apprentice", "The player") : `It is ${nameOf(state.month)}.`}${run.career?.title && !run.situation ? ` The player is ${run.career.title()}.` : ""}`,
       full?.whereabouts(run), full?.urgent(run),
+      talk ? `THEIR MOST RECENT CONVERSATION, WORD FOR WORD (${nameOf(talk.m)})\n${inFull(talk, 9000)}` : null,
+      drill ? `WHAT YOU GAVE THEM TO PRACTICE IN TALKING TO PEOPLE: ${drill.drill}` : null,
       list("WORK ON THEIR DESK", open),
       owing.length ? `STILL WAITING ON THEM: ${owing.join("; ")}` : null,
       list("FINISHED WORK THAT THEY SEEM TO MEAN", older),
@@ -337,6 +370,20 @@ WHAT A GOOD CASE HERE TENDS TO MENTION: ${(t.looks ?? []).map((look) => look.spl
     return { verdict, good, awkward, lesson: awkward[0]?.instead ?? "Do the same again, with somebody more difficult." };
   }
 
+  /** By rule: what can be counted in a talk, and what to practice because of it. */
+  function plainlyTalk(entry, run) {
+    const { verdict, good, awkward } = plainly(entry, run);
+    const n = countTalk(entry);
+    const tips = [
+      n.sorry > 1 && { skill: "firm", tip: `You said sorry ${times(n.sorry)}. Once is manners. After that it's an invitation.` },
+      n.turns > 2 && !n.questions && { skill: "connect", tip: "You never asked them anything. Ask about the part of the job that only they can see, and then wait for the answer." },
+      n.longest > 45 && { skill: "clear", tip: `Your longest turn was ${n.longest} words. Put the point first, and stop.` },
+      n.hedges > 3 && { skill: "firm", tip: `You softened what you said ${times(n.hedges)}, with words such as "just" and "maybe". If you mean it, say it.` },
+      n.turns > 2 && n.mine > n.theirs * 2 && { skill: "connect", tip: "You did most of the talking. Whoever talks least usually learns most." },
+    ].filter(Boolean).slice(0, 3);
+    return { talk: true, verdict, reading: "", next: "", good, awkward, lesson: "", moments: [], tips, practice: tips[0]?.tip ?? "", did: null };
+  }
+
   function plainlyWork(run, item) {
     const { result } = item;
     const good = [];
@@ -410,6 +457,25 @@ How to answer:
 {"verdict": "one or two sentences: how it went, all in all", "reading": "what was really going on: what they wanted, what was at stake, how it connects to the rest", "next": "what to do about it now or soon, with the words to say where that helps; empty if nothing is called for", "good": [{"what": "something they did well, pointing at the moment", "why": "why it worked"}], "awkward": [{"what": "something weird, awkward, weak or harmful, pointing at the moment", "why": "how it probably came across, and why people react that way", "instead": "exactly what to do or say instead"}], "lesson": "the one general rule to carry away, with its reason"}
 At most 3 in each list, and an empty list where there is nothing honest to put. The reading and next are under 80 words each, every other string under 45.`;
 
+  const SPEECH_SHAPE = `Answer with one line of JSON and nothing else:
+{"verdict": "one or two sentences: how they handled the talk, all in all", "reading": "what was really going on between the two: what each wanted, and where the talk turned", "moments": [{"said": "the player's own line, quoted exactly (shorten a long one with ...)", "good": true or false, "landed": "what it did to the other person, and how you can tell", "better": "the words to say instead, ready to be spoken; empty if the line was good"}], "tips": [{"skill": "connect" or "clear" or "firm", "tip": "advice for talks like this one, with the reason behind it"}], "next": "whether anything needs doing with this person, and the words for it; empty if not", "practice": "ONE small thing to try in their next few conversations, concrete enough that anyone could tell whether they did it", "did": "yes", "partly", "no" or "no chance": whether they did in this talk what you gave them to practice before; empty if there was nothing}
+One to four moments, in the order they were said. At most 3 tips, the one that matters most first, and only those that this talk gives a reason for. The reading and next are under 70 words each, and every other string under 45.`;
+  /** What came of a debrief, as the panel shows it. A line that the player never said isn't quoted. */
+  function tidyTalk(data, entry) {
+    const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const lines = entry.lines.filter((line) => line.by === "you").map((line) => plain(line.text));
+    const spoken = (said) => said.split(/\.{3}|\u2026/).map(plain).filter(Boolean).every((part) => lines.some((line) => line.includes(part)));
+    const list = (items) => (Array.isArray(items) ? items : []);
+    const answer = {
+      talk: true, verdict: clip(data.verdict, 500), reading: clip(data.reading, 800), next: clip(data.next, 800), good: [], awkward: [], lesson: "",
+      moments: list(data.moments).slice(0, 4).map((x) => ({ said: clip(x?.said, 400).replace(/^["\u201c]|["\u201d]$/g, ""), good: x?.good === true, landed: clip(x?.landed, 400), better: clip(x?.better, 400) })).filter((x) => x.said && x.landed && spoken(x.said)),
+      tips: list(data.tips).slice(0, 3).map((x) => ({ skill: ["connect", "clear", "firm"].includes(x?.skill) ? x.skill : "clear", tip: clip(x?.tip, 400) })).filter((x) => x.tip),
+      practice: clip(data.practice, 300), did: ["yes", "partly", "no", "no chance"].includes(data.did) ? data.did : null,
+    };
+    if (!answer.verdict) throw new Error("no verdict");
+    return answer;
+  }
+
   function tidy(data, most = 3) {
     const list = (items, keys) => (Array.isArray(items) ? items : []).slice(0, most).map((item) => Object.fromEntries(keys.map((key) => [key, clip(item?.[key], 400)]))).filter((item) => item.what);
     const answer = { verdict: clip(data.verdict, 500), reading: clip(data.reading, 800), next: clip(data.next, 800), good: list(data.good, ["what", "why"]), awkward: list(data.awkward, ["what", "why", "instead"]), lesson: clip(data.lesson, 400) };
@@ -419,15 +485,28 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
 
   /** `ask()` is Claude, or null. */
   function createOracle({ ask }) {
-    async function consult(run, story, method, fallback, most = 3, entry = null) {
+    async function consult(run, story, method, fallback, most = 3, entry = null, shape = SHAPE, tidied = (data) => tidy(data, most)) {
       const claude = ask();
       if (!claude) return { ...fallback(), by: "rule", note: SAID.absent };
       try {
-        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}${context(run, story, entry)}\n\nWHAT HAPPENED\n${story}\n\n${SHAPE}` }], MODEL);
-        return { ...tidy(read(text), most), by: "claude", note: "" };
+        const { text } = await claude([{ role: "user", content: `${voiceFor(run)}\n\n${method}${context(run, story, entry)}\n\nWHAT HAPPENED\n${story}\n\n${shape}` }], MODEL);
+        return { ...tidied(read(text)), by: "claude", note: "" };
       } catch (error) {
         return { ...fallback(), by: "rule", note: SAID[error?.code] || "The Oracle lost its thread, so this is only the obvious. Ask again in a moment." };
       }
+    }
+
+    /** A conversation gone over line by line. What it gives them to practice is looked for in the next. */
+    async function rehearse(run, entry) {
+      const before = run.journal?.drillFor?.(entry) ?? null;
+      const n = countTalk(entry);
+      const method = `${SPEECH}
+COUNTED, for you to use only where it explains something: the player spoke ${n.turns} times and ${n.mine} words, against ${n.theirs} from the other side. Their longest turn was ${n.longest} words. ${n.questions} of their turns had a question in them. They said sorry ${times(n.sorry)}, and used ${n.hedges} softening words such as "just" or "maybe".
+${before ? `WHAT YOU GAVE THEM TO PRACTICE LAST TIME (after talking to ${before.who ?? "somebody"}): ${before.drill} Say in the verdict or the reading whether they did it, if the talk gave them a chance to. If they've got the hang of it, give them something else.` : "You haven't given them anything to practice yet."}
+${MEANS}`;
+      const reading = await consult(run, inFull(entry), method, () => plainlyTalk(entry, run), 3, entry, SPEECH_SHAPE, (data) => tidyTalk(data, entry));
+      if (reading.by === "claude") run.journal?.practice?.(entry, reading.practice, before ? reading.did : null);
+      return { ...reading, before: before && reading.did && reading.did !== "no chance" ? before.drill : null };
     }
 
     /** What to make of one thing: { kind: "entry" | "work" | "meeting", item }. */
@@ -440,6 +519,7 @@ At most 3 in each list, and an empty list where there is nothing honest to put. 
         verdict: item.answer ? "You spoke, which is more than most apprentices do." : "You said nothing, and the room noticed.", good: item.answer ? [{ what: "You answered on the spot.", why: "A room forgives a rough answer sooner than a blank face." }] : [],
         awkward: item.answer ? [] : [{ what: "You let the question fall.", why: "Silence leaves other people to decide what it meant.", instead: "Say what you do know in one sentence, and when you'll have the rest." }], lesson: "Have one thing ready to say before you walk in.",
       }));
+      if (run.journal?.isTalk?.(item)) return rehearse(run, item);
       return consult(run, retell(item), `Judge how the player came across: timing, tact, respect for rank and for other people's time, curiosity, and whether they noticed the signals they were given.
 Treat it as one link in a chain. Say what led to it, what it did to the player's standing with these people given what has passed between them, and what it leaves open: somebody who was also put out and has heard nothing, a talk worth having while it's fresh, work of theirs that the player needs. If it's small, say that it's small, and still give them one thing worth learning. If somebody there could have helped with the work on their desk, say so, and what to ask.
 Then the coaching, which is what they came for. What did the PLAYER do well here, and what should they do differently next time, earlier in the chain and not only at the end of it? An apology mends, but noticing in time is better. If it has happened before, name the habit and say what would break it. "next" is something they can do this month, with the words. "lesson" is about how they work, not about this one person.
@@ -469,10 +549,11 @@ ${MEANS}`, () => plainly(item, run), 3, item);
     async function follow(run, { kind, item }, reading, turns, onText) {
       const claude = ask();
       if (!claude) return { say: SAID.absent, failed: "absent" };
-      const story = kind === "pattern" ? "The player's recent dealings, taken together." : storyOf(run, { kind, item });
-      const opening = `${voiceFor(run)}${context(run, `${story} ${turns.map((t) => t.content).join(" ")}`, kind === "entry" ? item : null)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\n${WAYS}\n\nThey now ask you about it. Answer in under ${kind === "parley" ? 180 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
+      const speech = kind === "entry" && Boolean(reading?.talk);
+      const story = speech ? inFull(item) : kind === "pattern" ? "The player's recent dealings, taken together." : storyOf(run, { kind, item });
+      const opening = `${voiceFor(run)}${context(run, `${story} ${turns.map((t) => t.content).join(" ")}`, kind === "entry" ? item : null)}\n\nWHAT HAPPENED\n${story}\n\nWHAT YOU HAVE ALREADY TOLD THEM\n${JSON.stringify(reading)}\n\n${WAYS}\n\nThey now ask you about it. ${speech ? `${SPEECH}\nIf they try a line out on you, say how this person would most likely have taken it, going by how they were in the talk, and then sharpen it. If they want to go through the talk again, play the other person, one turn at a time and true to how they were, until they ask you to stop. Then say how it went.\n` : ""}Answer in under ${kind === "parley" ? 180 : speech ? 140 : 110} words of plain prose, in your own voice, with the reason behind whatever you advise. ${kind === "parley" ? "They may tell you what they were thinking, or argue. Take it seriously, change your mind if they've a point, and go into the particular lines. If they want to try a sentence out on you, say how the other side would've heard it. The envelope is open, so you may use it. " : ""}If they ask what somebody secretly thinks or is like, say what could be seen and that the rest is for them to find out.`;
       try {
-        const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(-7)], { ...MODEL, onText });
+        const { text } = await claude([{ role: "user", content: opening }, ...turns.slice(speech ? -15 : -7)], { ...MODEL, onText });
         return { say: text.trim(), failed: null };
       } catch (error) {
         return { say: SAID[error?.code] || "The Oracle has lost its thread. Ask again in a moment.", failed: error?.code || "error" };
@@ -514,5 +595,5 @@ ${MEANS}`, () => plainly(item, run), 3, item);
     return { judge, pattern, follow, counsel, debrief };
   }
 
-  Object.assign(globalThis, { createOracle, oracleParts: { around, threadOf, cardFor, habitsOf, dossier, retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley, retellCrisis, plainlyCrisis } });
+  Object.assign(globalThis, { createOracle, oracleParts: { inFull, countTalk, tidyTalk, plainlyTalk, around, threadOf, cardFor, habitsOf, dossier, retell, retellWork, plainly, plainlyWork, plainlyReplay, retellParley, plainlyParley, retellCrisis, plainlyCrisis } });
 }

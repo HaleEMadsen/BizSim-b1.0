@@ -183,3 +183,57 @@ test("cards and habits outlast the entries, count courtesies, and are made for a
   const again = createJournal(older, () => 4);
   assert.equal(again.card("Ruth Vaughn").counts.talk, journal.entries.length);
 });
+
+/** A talk of `turns` turns, the player's being `said(n)`. */
+function longTalk(journal, turns, said = (n) => `Line ${n}, just so you know.`) {
+  journal.begin({ who: ruth, line: "Yes?", room: "here", doing: "working", refused: false });
+  for (let n = 0; n < turns; n++) {
+    journal.said(said(n));
+    journal.heard(`Answer ${n}.`, null);
+  }
+  return journal.end("You ended it.");
+}
+
+test("the latest conversation is kept word for word, and the one before it is cut short", async () => {
+  const journal = createJournal({}, () => 2);
+  const first = longTalk(journal, 60);
+  assert.equal(journal.latest(), first);
+  assert.equal(first.lines.length, 121);
+  journal.incident({ kind: "bump", who: connor, text: "You walked into Connor Quinn.", grave: 0 });
+  assert.equal(first.lines.length, 121, "a collision isn't a conversation");
+  let prompt = "";
+  const oracle = createOracle({ ask: () => async (messages) => ((prompt = messages[0].content), { text: "Yes." }) });
+  await oracle.counsel({ state: { month: 2 }, ledger: { nameOf: () => "February" }, journal }, [{ role: "user", content: "How did that go?" }]);
+  for (const n of [0, 30, 59]) assert.match(prompt, new RegExp(`Line ${n}, just`));
+  const second = longTalk(journal, 2, () => "x".repeat(900));
+  assert.equal(journal.latest(), second);
+  assert.equal(second.lines[1].text.length, 900);
+  assert.equal(first.lines.length, 24);
+});
+
+test("a debrief quotes only what was said, gives one thing to practice, and looks for it next time", async () => {
+  const journal = createJournal({}, () => 2);
+  const run = { state: { month: 2 }, ledger: { nameOf: () => "February" }, journal };
+  const prompts = [];
+  const say = { verdict: "You let them off.", moments: [{ said: "\u201cLine 1, just so\u2026\u201d", good: false, landed: "They shrugged.", better: "I need it by Friday." }, { said: "I never said this.", good: true, landed: "Well." }], tips: [{ skill: "firm", tip: "Say it once." }], practice: "Ask for one thing with a date.", did: "" };
+  const oracle = createOracle({ ask: () => async (messages) => (prompts.push(messages[0].content), { text: JSON.stringify(say) }) });
+  const reading = await oracle.judge(run, { kind: "entry", item: longTalk(journal, 3) });
+  assert.deepEqual(reading.moments.map((x) => x.said), ["Line 1, just so\u2026"]);
+  assert.match(prompts[0], /HOLD THE LINE/);
+  assert.match(prompts[0], /haven't given them anything to practice/);
+  assert.equal(journal.drillFor().drill, "Ask for one thing with a date.");
+  Object.assign(say, { practice: "Ask, then wait.", did: "partly" });
+  const next = await oracle.judge(run, { kind: "entry", item: longTalk(journal, 3) });
+  assert.match(prompts[1], /LAST TIME \(after talking to Ruth Vaughn\): Ask for one thing with a date\./);
+  assert.equal(next.before, "Ask for one thing with a date.");
+  assert.deepEqual(journal.drills().map((x) => x.did), ["partly", null]);
+});
+
+test("without Claude, a debrief goes by what can be counted", async () => {
+  const journal = createJournal({}, () => 2);
+  const item = longTalk(journal, 4, () => "Sorry, I just wanted to say maybe that it's late.");
+  const { tips, note } = await createOracle({ ask: () => null }).judge({ state: { month: 2 }, ledger: { nameOf: () => "" }, journal }, { kind: "entry", item });
+  assert.ok(note);
+  assert.match(tips[0].tip, /sorry 4 times/);
+  assert.equal(journal.drillFor(), null);
+});

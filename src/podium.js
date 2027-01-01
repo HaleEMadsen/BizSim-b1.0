@@ -345,7 +345,7 @@ Answer with one JSON object and nothing else:
       journal.scene({
         who: boss, room: "the conference room", title: `Your presentation: ${titleOf(item)}`, grave: score < 40 ? 1 : 0,
         seen: [`You presented to the heads of department: "${titleOf(item)}".`, `You were asked: ${briefOf(item).slice(0, 500)}`, `It lasted ${clock(how.seconds)}. You said: \u201c${talk.parts.join(" ").slice(0, 900)}\u201d`],
-        lines: [...qa.flatMap((q) => [{ by: "them", name: person(q.who).first, text: q.text.slice(0, 240), face: "" }, { by: "you", name: "", text: clip(q.answer, 240) || "(nothing)", face: "" }]), { by: "them", name: boss.first, text: out.remark.slice(0, 240), face: "" }],
+        lines: [...qa.flatMap((q) => [{ by: "them", name: person(q.who).first, text: q.text.slice(0, 240), face: "" }, { by: "you", name: "", text: clip(q.answer, 1600) || "(nothing)", face: "" }]), { by: "them", name: boss.first, text: out.remark.slice(0, 240), face: "" }],
       });
       return result;
     }

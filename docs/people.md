@@ -377,6 +377,15 @@ moment keeps the names of the others who were there. So it can say how a problem
 It coaches open work and doesn't do it. What a colleague would have said, and what the boss thinks,
 it's told only once the mark is final.
 
+The latest conversation is kept word for word, and the ones before it are cut to their last 24
+lines. When a talk of two turns or more ends, the Oracle's button offers to go over it for a minute
+or so, and it stands at the top of the panel after that. Nothing is sent to Claude until it's asked.
+A debrief quotes the player's own lines (one that was never said is thrown out), says how each landed
+and what to say instead, and teaches three things: getting through to people, being clear and holding
+the line. It's told to keep clear of corporate and therapy language, and that too soft is as much a
+fault as too hard. It gives one thing to practice, and the next debrief says whether it was done.
+Afterwards the player can argue, try a line out, or have it play the other person.
+
 ### Best behaviour
 
 People mind their manners in front of somebody new (`src/welcome.js`). For a while the player sees them as kinder, calmer

@@ -320,7 +320,7 @@ Answer with one line of JSON and nothing else:
       journal.scene({
         who: person(item.quiet ?? invited[0]), room: "the conference room", title: `Your meeting: ${a.title}`, grave: item.slips ? 1 : 0,
         seen: [`You ran a meeting about "${a.title}", with ${item.people.map((p) => p.name).join(", ")}.`, `On the agenda: ${item.agenda.map((id) => itemOf(a, id).text).join("; ")}.`, `Decided: ${settled.map((x) => `${x.text}${item.settled[x.id].name ? ` (${item.settled[x.id].name})` : " (nobody's name on it)"}`).join("; ") || "nothing"}.`, words ? `Afterwards you wrote round: \u201c${words.slice(0, 400)}\u201d` : "You wrote nothing round afterwards.", ...(late ? ["The time ran out, and you were still talking."] : [])],
-        lines: item.lines.map((l) => ({ by: l.who === "you" ? "you" : "them", name: l.who === "you" ? "" : person(l.who).first, text: l.text.slice(0, 240), face: "" })),
+        lines: item.lines.map((l) => ({ by: l.who === "you" ? "you" : "them", name: l.who === "you" ? "" : person(l.who).first, text: l.text.slice(0, 1600), face: "" })),
       });
       const learned = [...new Set(item.met)].map((kind) => TROUBLES[kind].learn);
       if (item.fact !== "heard") learned.push(TROUBLES.quiet.learn);

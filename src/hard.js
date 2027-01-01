@@ -292,7 +292,7 @@ Answer with one line of JSON and nothing else: {"say": "your words alone, one to
       journal.scene({
         who: p, room: "the small meeting room", grave: score < 35 ? 1 : 0,
         seen: [lead ? `You had to tell them this: ${settle(h.decided, w)}` : `You were there to watch ${crew.people[item.by].name} tell them this: ${settle(h.decided, w)}`, ...item.lines.filter((line) => line.who !== "you" && line.who !== item.who).slice(0, 5).map((line) => `${names(line.who)} said: \u201c${line.text}\u201d`), ...(yours ? [] : ["When they turned to you, you said nothing."])],
-        lines: item.lines.filter((line) => line.who === "you" || line.who === item.who).map((line) => ({ by: line.who === "you" ? "you" : "them", text: line.text.slice(0, 240), face: FACES[line.mood] ?? "" })),
+        lines: item.lines.filter((line) => line.who === "you" || line.who === item.who).map((line) => ({ by: line.who === "you" ? "you" : "them", text: line.text.slice(0, 1600), face: FACES[line.mood] ?? "" })),
       });
       const terms = learnTerms(h.teach);
       item.lines = item.lines.slice(-20).map(({ who, text }) => ({ who, text: text.slice(0, 260) }));
