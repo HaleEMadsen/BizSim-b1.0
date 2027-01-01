@@ -300,13 +300,13 @@ main:has(#page.wide:not([hidden])) #hud {
   width: 51px;
 }
 /* The apprentice hangs off to the side: nobody reports to them. */
-.you {
+.chart .you {
   position: relative;
   justify-self: start;
   margin-left: 40px;
   border-style: dashed;
 }
-.you::before {
+.chart .you::before {
   position: absolute;
   right: 100%;
   width: 40px;
@@ -901,16 +901,14 @@ blockquote {
 blockquote p {
   margin: 0 !important;
 }
+blockquote p + p {
+  margin-top: 10px !important;
+}
 blockquote footer {
   color: #6b422d;
   font-size: 19px;
 }
-blockquote .you::before {
-  display: none;
-}
 blockquote .you {
-  margin-left: 0;
-  border: 0;
   color: #6b422d;
 }
 .list,
@@ -1270,6 +1268,9 @@ nav i {
   font-weight: 400;
   text-align: left;
   vertical-align: top;
+}
+.table :is(td, th):is(.long, :has(> small)) {
+  min-width: 24ch;
 }
 .table thead th {
   color: #6b422d;
@@ -3043,7 +3044,7 @@ legend {
 #paused b {
   font: 600 44px/1.1 "Pixelify Sans", monospace;
 }
-.two {
+dl.two {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 8px 14px;
@@ -3053,17 +3054,17 @@ legend {
   border: 2px solid #7a4d33;
   background: #fff8e2;
 }
-.two dt {
+dl.two dt {
   font-family: "Pixelify Sans", monospace;
   font-weight: 600;
 }
-.two dt:first-of-type {
+dl.two dt:first-of-type {
   color: #31543f;
 }
-.two dt:last-of-type {
+dl.two dt:last-of-type {
   color: #84412c;
 }
-.two dd {
+dl.two dd {
   margin: 0;
 }
 #desk .rest {
@@ -3702,7 +3703,7 @@ legend {
   flex: none;
   padding: 10px var(--edge) 12px;
 }
-.asking {
+.composer .asking {
   display: flex;
   gap: 10px;
 }
@@ -3798,16 +3799,16 @@ legend {
 }
 
 /* A place to write what you'd say, in your own words */
-.own {
+form.own {
   display: grid;
   gap: 10px;
   margin-top: 14px;
 }
-.own textarea {
+form.own textarea {
   width: 100%;
   margin: 0;
 }
-.own .row {
+form.own .row {
   margin: 0;
 }
 #oracle .anything textarea {
