@@ -22,7 +22,7 @@
   // part of the trade each belongs to.
   const TERMS = { "late-payer": "cash", "cloud-bill": "costs", landlord: "costs", "small-purchase": "capital", "budget-share": "conduct" };
 
-  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice, presenting = () => false, chairing = () => false, talks = () => {} }) {
+  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice, caseFor = () => null, presenting = () => false, chairing = () => false, talks = () => {} }) {
     state.ones ??= []; // { k, m, status, words, moved }
     state.incidents ??= []; // { id, m, who, status, way }
     const { people } = crew;
@@ -44,18 +44,21 @@
       const big = d.weighted((BIG[n] ?? []).filter((id) => !known(id)).map((id) => FINANCE_WORK.find((t) => t.id === id)), fresh);
       // The first month is for finding your feet, so the first large one waits until the second.
       if (big) set(big, n === 1 ? 2 : first, n * 3);
-      const small = FINANCE_WORK.filter((t) => !t.book && n >= t.q[0] && n <= t.q[1]);
+      const small = FINANCE_WORK.filter((t) => !t.book && !t.year && n >= t.q[0] && n <= t.q[1]);
       const areas = {};
       for (const id of state.done) { const { area } = FINANCE_WORK.find((t) => t.id === id); areas[area] = (areas[area] || 0) + 1; }
       // What went wrong before comes back in other clothes, and with only a year, not too late.
       const owed = overdue(n + 1);
       // Near the end of a long career the drawer may be empty: then it's something from before that was never set.
-      const old = FINANCE_WORK.filter((t) => !t.book && !t.first && n > 12 && t.q[0] > 4 && t.q[1] < n);
+      const old = FINANCE_WORK.filter((t) => !t.book && !t.year && !t.first && n > 12 && t.q[0] > 4 && t.q[1] < n);
       const draw = () => d.weighted([small, old].map((list) => list.filter((t) => !known(t.id) && !t.first)).find((list) => list.length) ?? [], (t) => fresh(t) * (n > 4 ? 1.35 ** (t.q[0] - n) * 3 ** (n >= t.q[1] ? 1 : 0) : 1) * 0.45 ** (areas[t.area] || 0) * (t.concepts.some((id) => owed.includes(id)) ? 12 : 1));
       const next = [...small.filter((t) => t.first && !known(t.id))];
       const months = n === 1 ? [1, 1, 3] : n === 4 ? [first, first + 1] : n < 4 || !big ? [first, first + 1, first + 2] : [first + 1, first + 2];
       // A presentation to get ready is a large job too, and so are a meeting to run and terms to agree.
       if (n > 1 && [presenting(n), chairing(n), n > 4 && terms(n, d)].some(Boolean)) months.pop();
+      // Once a year one of the small ones is a case: see library/cases.js.
+      const given = caseFor(n);
+      if (given) next.splice(1, 0, given);
       for (const month of months) {
         const t = next.shift() ?? draw();
         if (!t) break;

@@ -303,13 +303,14 @@
       createTalk({ who: person.who, scene: () => sceneOf(staff, person, staff.now()), crew, company, office: officeOf(person.who), ...rest }),
     topics: (who) => run.topics(who),
     onSaid: (who, text) => run.trail.heard(who, text),
-    onTold(who, { told, tip, line }) {
+    onTold(who, { told, tip, figure, line }) {
       const topic = told && run.topics(who).find(({ key }) => key === told);
       if (topic) {
         run.hear(who, topic, line);
         sound.effect("paper");
       }
       if (tip) run.tipped(who, line);
+      if (figure && run.numbers.caught(who)) sound.effect("paper");
       keep();
     },
     onEnd: () => {
@@ -333,7 +334,7 @@
       talk: run.buzz.heardBy(who), burning, raised: (topic) => run.buzz.raised(who, topic),
       memories: run.smalltalk.memories(who), life: [...run.smalltalk.lines(who), ...run.routines.lines(who)],
       remember: (text) => run.smalltalk.remember(who, text), raise: () => run.smalltalk.raise(who),
-      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), job: run.knowhow.brief(who), answer: (text, n) => run.knowhow.answer(who, text, n), works: knowhowParts.aboutWork, asks: run.topics(who),
+      voice, tip: run.state.tips[`${who.id}-${run.quarter()}`] ? null : tip, known: run.lore.known(who, 7), job: run.knowhow.brief(who), answer: (text, n) => run.knowhow.answer(who, text, n), works: knowhowParts.aboutWork, asks: run.topics(who), figure: run.numbers.heldBy(who),
       standing: run.career.state.level ? `The ${run.ceo.job}'s former apprentice, now ${run.career.title()}, ${months} months in. People take them more seriously than they used to` : months < 3 ? `The ${run.ceo.job}'s new apprentice, who has just started` : `The ${run.ceo.job}'s apprentice, ${months} months into the job`,
     });
   }

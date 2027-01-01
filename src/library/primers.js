@@ -560,5 +560,58 @@
     "CEOs and CFOs sign the letters. Internal communications and investor relations people help to write them.",
     "Business communication courses. The yearly letters of well-known investors and CEOs are the usual models.");
 
+  // ---- the cases: see cases.js
+
+  add("case-leavers", "Leading indicators of churn",
+    "A leading indicator moves before the result does. People's behavior usually changes well before they cancel. No sign is perfect: some who show it stay, and some leave without a sign.",
+    "Keeping a customer is mostly cheaper than finding one, but only if you act in time. And since time is limited, a rough ranking of who's at risk beats treating everybody alike.",
+    "Customer success managers use health scores. Data analysts build them, and banks and telephone companies have whole teams for it.",
+    "Marketing analytics and customer relationship management, and statistics under prediction and classification.");
+  add("case-training", "Comparing groups fairly",
+    "When two groups differ in a result, they may also differ in other ways. Something behind both the choice and the result is called a confounding factor. Choosing by lot who gets what makes the groups alike, apart from luck.",
+    "Every department can show that its program works. Much money goes to things that were only ever offered to people who'd have done well anyway.",
+    "Product teams run such tests every week, medical researchers live by them, and so do the better marketing departments.",
+    "Introductory statistics, under experiments and observational studies. MBA courses in business analytics come back to it often.");
+  add("case-streak", "Luck and skill in results",
+    "Every result is part skill and part luck. With few results luck has a large part, and it evens out over many. So an extreme result is usually followed by one nearer to that person's own average.",
+    "Firms promote, pay and dismiss people on short records. Knowing how much a figure bounces by itself saves you from rewarding luck and from punishing it.",
+    "Sales managers, HR analysts, fund investors and the coaches of every sport.",
+    "Introductory statistics, under variation and regression to the mean. Organizational behavior covers it under performance appraisal.");
+  add("case-find-out", "Designing a business test",
+    "A test needs a question, something to compare with, one measure chosen beforehand, and a result that would change your mind. Looking at what you already have comes first, because it's cheap.",
+    "Opinions are free, and wrong decisions aren't. A small test turns an argument about who's right into a question of waiting a few weeks.",
+    "Product managers, growth teams and market researchers. In a small firm it's whoever is brave enough to suggest it.",
+    "Marketing research and business analytics courses, and lean startup methods in entrepreneurship.");
+  add("case-alarm", "Base rates and false alarms",
+    "An alarm can fail in two ways: it can miss something real, or ring for nothing. How far to believe it depends on its accuracy, and also on how common the thing is to begin with. It's easiest to think of 1,000 cases and count.",
+    "Fraud checks, hiring tests, credit scores and security alerts all work like this. Leaders who read only the accuracy on the box accuse the wrong people.",
+    "Fraud analysts, auditors, security teams, insurers and doctors.",
+    "Introductory statistics, under conditional probability and Bayes' theorem. Decision analysis in an MBA uses it again.");
+  add("f-typical", "Averages, medians and lopsided data",
+    "The average shares everything out equally. The median is the one in the middle when all are put in order. When a few values are very large, the two part company, and each answers a different question.",
+    "Pay, prices, customer size and wealth all lean this way. Plans built on the average can describe somebody who doesn't exist, and hide how much rests on a few.",
+    "Financial analysts, pricing teams and compensation specialists. Lenders look at customer concentration before anything else.",
+    "The first weeks of introductory statistics. Financial analysis courses come back to it under concentration.");
+  add("f-noise", "Ordinary variation and real change",
+    "Every figure wobbles from month to month. The standard deviation says how widely it usually does. A change well outside that is worth explaining, and a change within it seldom is.",
+    "Managers who chase every wobble waste their people's time and teach them to invent reasons. Those who ignore the steady line that moved miss the one thing that mattered.",
+    "Controllers and FP&A analysts, auditors, and quality engineers, who call it a control chart.",
+    "Introductory statistics for the measure, operations management for control charts, and managerial accounting for investigating variances.");
+  add("f-sample", "Sampling in an audit",
+    "You can judge a large pile from a small part of it, if the part was drawn by chance. The result comes with a margin of error, which shrinks as you look at more. The size of the pile itself hardly matters.",
+    "Nobody can check everything. A fair sample tells you how large a problem is, and how sure you can be, for a few hours' work.",
+    "External and internal auditors every day, and also government inspectors, quality teams and pollsters.",
+    "Introductory statistics, under confidence intervals for proportions, and auditing courses, including the auditing section of the CPA exam (AUD).");
+  add("f-trend", "Fitting a line to costs",
+    "A trend line, or simple regression, is the straight line that passes closest to all the points. Its slope says what one more unit adds, and where it starts says what's there anyway. Odd points can pull it a long way.",
+    "It turns 'costs go up with customers' into a figure that you can budget with, and that tells you when a bill is wrong. It can't promise anything far outside what you've seen.",
+    "FP&A analysts, cost accountants, operations planners and economists.",
+    "Introductory statistics, under linear regression, and managerial accounting, as an improvement on the high-low method.");
+  add("f-cushion", "Sizing a cash reserve",
+    "A reserve covers the gap between what you forecast and what happens. Your own past errors show whether you lean one way, and how widely you miss. How often you're willing to be short is a choice, and not a sum.",
+    "Too little and an ordinary bad month becomes a crisis. Too much and money lies idle while you pay interest elsewhere. Families and firms both tend to choose by feeling.",
+    "Treasurers and CFOs. Shops size their safety stock in just the same way, and banks have regulators who check it.",
+    "Corporate finance, under cash management, operations courses, under safety stock, and introductory statistics, under the normal distribution.");
+
   Object.assign(globalThis, { PRIMERS });
 }

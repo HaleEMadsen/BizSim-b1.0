@@ -205,10 +205,10 @@
       now.log.push([1, text]);
       ponder();
       reveal(now.hearing ? null : tells?.of(now.person.who, "thinking"));
-      const { say: answer, end: over, failed, offence, slip, verdict, told, tip, feel } = await now.talk.reply(text, topic);
+      const { say: answer, end: over, failed, offence, slip, verdict, told, tip, figure, feel } = await now.talk.reply(text, topic);
       const line = over && !failed ? settled(answer) : answer; // a last word isn't a question nobody can answer
       if (!offence && !slip && !now.hearing && !topic) onSaid(now.person.who, text);
-      if (told || tip) onTold(now.person.who, { told, tip, line });
+      if (told || tip || figure) onTold(now.person.who, { told, tip, figure, line });
       // Walking off before they answer doesn't unsay it.
       if (offence && !now.hearing) staff().accuse(now.person, offence, player());
       if (failed && NO_USE.includes(failed)) ask = null;

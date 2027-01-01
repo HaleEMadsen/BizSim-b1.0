@@ -157,6 +157,18 @@
     const list = numbers(args);
     return isBad(list) ? list : work(list);
   };
+  /** Two ranges side by side, the one to be explained first, as SLOPE takes them. Only rows with a number in both count. */
+  const pairs = (work) => (a, b) => {
+    const [ys, xs] = [flat([a]), flat([b])];
+    const found = [...ys, ...xs].find(isBad);
+    if (found) return found;
+    if (ys.length !== xs.length) return bad("#N/A");
+    const both = ys.map((y, k) => [xs[k], y]).filter((p) => p.every((v) => typeof v === "number"));
+    if (!both.length) return bad("#DIV/0!");
+    const [x, y] = [0, 1].map((n) => both.reduce((sum, p) => sum + p[n], 0) / both.length);
+    const add = (get) => both.reduce((sum, p) => sum + get(p[0] - x, p[1] - y), 0);
+    return work({ x, y, xx: add((u) => u * u), yy: add((u, v) => v * v), xy: add((u, v) => u * v) });
+  };
   const plain = (work) => (...args) => {
     const list = args.map((a) => number(one(a)));
     return list.find(isBad) ?? work(...list);
@@ -235,6 +247,7 @@
     AVERAGE: over((l) => (l.length ? total(l) / l.length : bad("#DIV/0!"))), MEDIAN: over((l) => (l.length ? middle(l) : bad("#NUM!"))),
     MIN: over((l) => (l.length ? Math.min(...l) : 0)), MAX: over((l) => (l.length ? Math.max(...l) : 0)),
     STDEV: over((l) => (l.length > 1 ? Math.sqrt(total(l.map((v) => (v - total(l) / l.length) ** 2)) / (l.length - 1)) : bad("#DIV/0!"))),
+    SLOPE: pairs((c) => (c.xx ? c.xy / c.xx : bad("#DIV/0!"))), INTERCEPT: pairs((c) => (c.xx ? c.y - (c.xy / c.xx) * c.x : bad("#DIV/0!"))), CORREL: pairs((c) => (c.xx && c.yy ? c.xy / Math.sqrt(c.xx * c.yy) : bad("#DIV/0!"))),
     COUNT: (...args) => flat(args).filter((v) => typeof v === "number").length, COUNTA: (...args) => flat(args).filter((v) => v !== null && v !== "").length, COUNTBLANK: (a) => flat([a]).filter((v) => v === null || v === "").length,
     ROUND: plain(near(half)), ROUNDUP: plain(near((v) => Math.sign(v) * Math.ceil(Math.abs(v) - 1e-9))), ROUNDDOWN: plain(near((v) => Math.trunc(v + Math.sign(v) * 1e-9))),
     ABS: plain(Math.abs), INT: plain(Math.floor), SQRT: plain((v) => (v < 0 ? bad("#NUM!") : Math.sqrt(v))), EXP: plain(Math.exp), LN: plain((v) => (v > 0 ? Math.log(v) : bad("#NUM!"))),

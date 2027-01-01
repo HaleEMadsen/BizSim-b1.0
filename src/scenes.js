@@ -134,7 +134,7 @@
       effect("heart");
       const answer = await ask({ placeholder: "Everyone's looking at you. Enter says it", most: 900 });
       ponder(question.by);
-      const [result, { line: noticed }] = await Promise.all([run.speak(plan, answer), run.followup.weigh(question.by, question.text, answer)]);
+      const [result, { line: noticed }] = await Promise.all([run.speak(plan, answer), run.followup.weigh(question.by, question.brief ?? question.text, answer)]);
       keep();
       await hearOut(room, run, question.by, noticed ?? result.reaction, { about: `${plan.title}. You asked: ${question.text}`, log: [{ by: "you", text: answer }] });
       const [row, done] = pressed("Leave the room");

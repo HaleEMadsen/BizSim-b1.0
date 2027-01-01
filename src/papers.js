@@ -185,7 +185,7 @@
             const going = Math.max(0, 1 - (until - m) / 9); // people stop using a thing before they stop paying
             const used = Math.round(seats * Math.min(1, who.use * (1 - 0.6 * going) + 0.02 * Math.sin(m + slot)));
             const due = priced + 12;
-            out.push({ id: `C-${1000 + slot + turn * 100}`, ...who, fee, seats, used, tickets: Math.round(who.calls * (1 + going * 1.5)), signed: monthName(from), renews: due, renewsIn: monthName(due) });
+            out.push({ id: `C-${1000 + slot + turn * 100}`, ...who, fee, seats, used, tickets: Math.round(who.calls * (1 + going * 1.5)), left: until - m, signed: monthName(from), renews: due, renewsIn: monthName(due) });
             break;
           }
           from = until;

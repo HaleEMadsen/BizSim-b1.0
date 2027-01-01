@@ -60,8 +60,22 @@
       book.focus();
     }
 
+    /** Questions to ask of a figure, and the ones that the player has seen off. */
+    function figuresPage() {
+      const won = run.numbers.trophies();
+      return [
+        make("header", {}, make("h2", {}, "When somebody quotes a figure"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×")),
+        make("button", { type: "button", className: "link", onclick: () => turn("today") }, "← Today"),
+        make("p", {}, "People don't lie with figures half as often as they fool themselves. One of these usually finds it. Ask it kindly, because sometimes they're right."),
+        make("ul", { className: "ideas" }, FIGURE_QUESTIONS.map(([ask, why]) => make("li", {}, make("b", {}, ask), make("p", {}, why)))),
+        ...(won.length ? [make("h3", {}, "Figures that didn't survive you"), make("ul", { className: "ideas" }, won.slice().reverse().map((x) => make("li", {}, make("b", {}, x.name), make("p", {}, `\u201c${x.text}\u201d`), make("small", {}, x.ceo))))] : []),
+        make("p", { className: "note" }, "It works on your own figures too. Better that you ask first."),
+      ];
+    }
+
     function fill() {
       if (page === "skills") return book.replaceChildren(...skillsPage(run, { onBack: () => turn("today"), onClose: close }));
+      if (page === "figures") return book.replaceChildren(...figuresPage());
       const s = run.surprise();
       const nodes = [make("header", {}, make("h2", {}, "Notebook"), make("button", { type: "button", className: "close", onclick: close, "aria-label": "Close the notebook" }, "×"))];
       const crisis = run.crises.view();
@@ -96,7 +110,7 @@
       const rules = run.lessons.latest();
       if (rules.length) nodes.push(make("h3", {}, "Your own rules"), make("ol", {}, rules.map((r) => make("li", {}, r.text))));
       const word = run.blindspot.mayAsk() && run.state.month > 2;
-      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => turn("skills") }, "How you're getting on"), make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk"), word ? make("button", { type: "button", onclick: () => { close(); onWord(); } }, `Ask ${run.boss.first} for a private word`) : null));
+      nodes.push(make("div", { className: "row" }, make("button", { type: "button", onclick: () => turn("skills") }, "How you're getting on"), make("button", { type: "button", onclick: () => turn("figures") }, "When somebody quotes a figure"), make("button", { type: "button", onclick: () => { close(); toDesk(); } }, "Back to your desk"), word ? make("button", { type: "button", onclick: () => { close(); onWord(); } }, `Ask ${run.boss.first} for a private word`) : null));
       nodes.push(make("p", { className: "note" }, "Near a colleague, press C to talk. If there's something they'd know about, you'll see it to click on."));
       book.replaceChildren(...nodes);
     }

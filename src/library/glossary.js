@@ -28,6 +28,7 @@ Astroturfing|Faking grassroots enthusiasm, such as reviews written by friends.
 Attribution|Deciding which advert or effort deserves the credit for a sale.
 Audience analysis|Working out who's listening, what they know and what they want before you speak.
 Audit|An independent check that the accounts are fair and complete.
+Audit sampling|Checking some items, fairly chosen, to judge the whole pile.
 Automation|Having a machine do a repeated task.
 Avoidable cost|A cost that would really stop if we stopped doing something.
 Bad debt|Money owed to us that we no longer expect to get.
@@ -77,6 +78,7 @@ Change control|Checking and recording changes before they go live.
 Change management|Helping people move from an old way of working to a new one.
 Channel conflict|When a company and those who resell its product chase the same customers.
 Channel partner|Another company that sells your product to its customers.
+Cherry-picking|Showing only the figures that suit the argument.
 Churn|Customers, or the revenue from them, lost in a period.
 Coaching|Helping someone find the answer instead of handing it over.
 Code of conduct|Written rules for how people here are expected to behave.
@@ -99,6 +101,7 @@ Confidentiality|Keeping private what was shared in trust.
 Confirmation bias|Noticing what supports our opinion and missing what doesn't.
 Conflict of interest|When someone's private interest could sway a duty to others.
 Conflict resolution|Settling a dispute by finding what each side needs.
+Confounding factor|Something else that differs between two groups, and may be the real cause.
 Conglomerate discount|Investors valuing a mixed group at less than its parts.
 Consideration|What each side gives in a contract. Without it there's usually no contract.
 Constant currency|Comparing sales as though exchange rates hadn't moved.
@@ -109,6 +112,7 @@ Contingency planning|Preparing responses to setbacks before they happen.
 Contingent liability|A cost that will arise only if something uncertain happens, such as losing a lawsuit.
 Contraction|Customers who stay but pay less.
 Contribution margin|Price less variable cost: what each sale adds toward fixed costs and profit.
+Control group|Those who don't get the change, so that there's something to compare with.
 Conversion funnel|The steps from stranger to customer, and how many are lost at each.
 Convertible note|A loan that can turn into shares at a set price.
 Core business|The activity a company is built on and makes most of its money from.
@@ -117,6 +121,7 @@ Core competency|What a company does distinctively well, across many products.
 Corporate governance|How a company is directed and its bosses held to account.
 Corporate minutes|The official record of what a board considered and decided.
 Corporate social responsibility|Weighing the effect on society as well as profit.
+Correlation and causation|Two things moving together, and one of them making the other happen. The first doesn't prove the second.
 Cost allocation|Sharing out a cost that several customers or products use together.
 Cost of capital|The return that lenders and owners require for their money.
 Cost of equity|The return shareholders expect for bearing the risk.
@@ -207,9 +212,11 @@ Expectation management|Making sure that people expect what will really happen.
 Expectations management|Making sure that people expect what will really happen.
 Expected value|Each outcome times its chance, added up.
 Expense fraud|Claiming back money that wasn't spent on work.
+Extrapolation|Carrying a pattern on beyond the figures it came from.
 Fair disclosure|News that could move the share price is told to everybody at once, or to nobody. In the US it's Regulation FD.
 Fair Labor Standards Act|US law of 1938 on minimum wage, overtime and the records of hours that must be kept.
 False advertising|Claims that would mislead a reasonable customer.
+False positive|An alarm that rings when nothing's wrong.
 Fast follower|Letting someone else go first, then doing it better.
 Federal Trade Commission|US agency that polices unfair competition and deceptive advertising.
 Fiduciary duty|The legal duty to act for someone else's benefit before one's own.
@@ -319,6 +326,7 @@ Make or buy|Whether to do something yourself or pay another to.
 Management by objectives|Judging people on goals agreed in advance.
 Management layer|A level of bosses between the top and the work.
 Management letter|What the auditors write to the company, and not to the public, about weaknesses they came across.
+Margin of error|How far a figure from a sample may be from the truth.
 Margin of safety|How far sales can fall before we start losing money.
 Marginal analysis|Comparing the next unit's benefit with its cost.
 Marginal benefit|What one more unit adds.
@@ -335,6 +343,7 @@ Materiality|Whether something's large enough to change a reasonable person's dec
 Maturity|The date a debt falls due.
 Maturity wall|Large debts all falling due at about the same time.
 Media relations|Dealing with reporters so that the story is accurate.
+Median|The one in the middle, when all are put in order.
 Meeting cost|Everybody's time, multiplied by everybody.
 Merger clause|A line saying that the written contract is the whole agreement.
 Misrepresentation|A false statement that leads someone into a contract.
@@ -385,6 +394,7 @@ Payback period|How long until an investment has earned back its cost.
 Payroll|Paying staff, with the taxes and records that go with it.
 Payroll tax|Taxes on wages, partly paid by the employer.
 Penny wise, pound foolish|Saving a little at the price of losing a lot.
+Percentage change|How much something has moved, as a share of where it began.
 Performance improvement plan|Written goals and a deadline for someone who's falling short.
 Performance management|Setting expectations, giving feedback and acting on results.
 Performance obligation|One of the separate things promised in a contract. Revenue counts as each is delivered.
@@ -482,6 +492,7 @@ Sales cycle|How long from first contact to a signed contract.
 Sales efficiency|New revenue won for each dollar of selling.
 Sales productivity|How much each salesperson sells.
 Sales ramp|The months before a new salesperson sells at full strength.
+Sample size|How many were looked at. Few cases are easily swayed by luck.
 Sanctions|Government bans on trading with certain countries or people.
 Sandbagging|Lowering expectations on purpose in order to beat them.
 Saving face|Leaving someone a way to agree without looking beaten.
@@ -524,6 +535,7 @@ Stage fit|Whether someone's skills suit a company's present size.
 Stakeholder|Anybody affected by what a company does.
 Stakeholder communication|Telling each affected group what it needs, in its own words.
 Stakeholder theory|The view that a company owes something to everyone it affects.
+Standard deviation|How far figures usually stray from their average.
 Statistical significance|How unlikely a result would be if only chance were at work.
 Stock-based compensation|Paying staff in shares. No cash leaves, but owners are diluted.
 Storytelling|Making a point through people and events.
@@ -573,6 +585,7 @@ Trailing twelve months|The last twelve months, whenever the year ends.
 Transaction costs|What a deal costs besides its price: searching, haggling, checking and correcting.
 Transmission mechanism|The steps by which a change in interest rates reaches ordinary life.
 Transparency|Letting people see what's going on, and why.
+Trend line|The straight line that fits a set of points best.
 Triage|Sorting by urgency when you can't do everything.
 Trial balance|A list of every account, to check that debits and credits come to the same.
 Turnover|The share of staff who leave in a year.

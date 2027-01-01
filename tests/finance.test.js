@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 require("../assets/ledger.js");
 require("../assets/detail.js");
 for (const name of ["rng", "ledger", "people", "nature", "relations", "repute", "orgplan", "zip", "papers", "workbooks", "reports", "formula", "finbooks", "bookmaker", "finbooks-manager", "finbooks-deputy", "google", "files", "ceo", "judge"]) require(`../src/${name}.js`);
-for (const name of ["glossary", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small"]) require(`../src/library/${name}.js`);
+for (const name of ["glossary", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "cases", "numbers"]) require(`../src/library/${name}.js`);
 const { FINANCE_WORK, FINBOOKS, GLOSSARY, JOBS, createCalc, createLedger, createDice, createRandom, createPapers, dollars, percent, markParts, finbookYear, finbookThree } = globalThis;
 
 const who = { analyst: "Ann Lee", controller: "Con Troller", coo: "Cy Oo", sales: "Sal Es", hrHead: "Hana Rr", development: "Dev Lee" };

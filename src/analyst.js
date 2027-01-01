@@ -54,7 +54,7 @@
       const t = task(key);
       if (busy()) return { ok: false, why: `${me().first} is busy with something else.` };
       if (work.kind === "parley") return { ok: false, why: "Nobody else can sit in that chair for you." };
-      if (work.kind === "board" || t.make || t.check || t.book) return { ok: false, why: "This one has to be made by whoever will be asked about it." };
+      if (work.kind === "board" || t.year || t.make || t.check || t.book) return { ok: false, why: "This one has to be made by whoever will be asked about it." };
       return { ok: true, why: t.lvl ? `The ${chief} sent this to you in confidence.` : work.critical > 2 ? `The ${chief} said that this one matters.` : "" };
     }
 
