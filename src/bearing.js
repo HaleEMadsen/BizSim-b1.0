@@ -58,10 +58,15 @@
     const [n, what, since] = slot(3.1, 7);
     const kindly = trait("agreeableness");
     if (what < (listening ? 0.35 : busy ? 0.12 : 0) + kindly * (listening || busy ? 0.25 : 0) && mood !== "stern") out.nod = NOD[Math.floor(since / 0.16)] ?? 0;
-    else if (what > 0.86 && since < 1.2) Object.assign(out, { down: 1.6, nod: 1 }); // a look at the papers
-    else if (what > 0.74 && since < 0.9) out.gaze = busy ? you : clamp(you + (roll(id, n, 8) < 0.5 ? -0.8 : 0.8), -1, 1); // at you, or past you
+    else if (what > 0.92 - trait("conscientiousness") * 0.12 && since < 1.2) Object.assign(out, { down: 1.6, nod: 1 }); // a look at the papers
+    else if (what > 0.79 - trait("neuroticism") * 0.16 && since < 0.9) out.gaze = busy ? you : clamp(you + (roll(id, n, 8) < 0.5 ? -0.8 : 0.8), -1, 1); // at you, or past you
     const [, pose] = slot(9, 10);
-    if (alone || pose < 0.45) out.hand = pose < (alone ? 0.22 : 0.15) ? "chin" : pose < 0.62 ? "clasp" : null;
+    // Everybody has a way of sitting still: some with a hand at the chin, some with both hands
+    // folded, and some with neither to be seen. It's the same in March as in May.
+    const chin = (alone ? 0.1 : 0.07) + roll(id, 0, 12) * (alone ? 0.26 : 0.17);
+    const folded = 0.35 + trait("neuroticism") * 0.2 + roll(id, 0, 13) * 0.25 - trait("extraversion") * 0.1;
+    if (alone || pose < 0.45) out.hand = pose < chin ? "chin" : pose < chin + folded ? "clasp" : null;
+    if (trait("agreeableness") < 0.4 && mood === "stern" && !busy) out.turn = clamp(out.turn + (side > 0 ? 0.4 : -0.4), -1, 1); // half turned away
     if (listening) out.mood = ["calm", "think", mood === "stern" ? "stern" : "doubt", "calm"][Math.floor(time / 4) % 4];
     return out;
   }

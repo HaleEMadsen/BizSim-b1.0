@@ -803,12 +803,52 @@
     function updateGaze(p, dt) {
       p.head = null;
       if (p.lookAside > 0) p.lookAside -= dt;
+      if (p.glance && !p.nap) {
+        const { at, side } = p.glance;
+        p.head = (at && World.headTurn(position(p), p, at)) || COMPASS[(COMPASS.indexOf(position(p)) + side + 8) % 8];
+        return;
+      }
       if (!p.gaze || p.lookAside > 0) return;
       p.gaze.seconds -= dt;
       const { at } = p.gaze;
       const gone = at.room !== p.room || Math.hypot(at.x - p.x, at.y - p.y) > 220;
       if (p.gaze.seconds <= 0 || gone) p.gaze = null;
       else if (!p.nap) p.head = headOf(p);
+    }
+
+    // ---- and the rest of the body, which says something, or nothing: see body.js
+
+    let body = null;
+    let feelings = null; // what somebody feels about the player, as weights: see tells.js
+    /** Give them bodies. Without, they stand like posts, which the tests don't mind. */
+    const embody = (theirs, leanings) => ([body, feelings] = [theirs, leanings]);
+
+    /** Where the eyes and the feet go: to the desk or the door, or to whoever had better not hear this. */
+    function elsewhere(p, felt) {
+      const others = people.filter((q) => q !== p && q.room === p.room && !q.seated?.sofa);
+      if (felt === "uneasy") return others.find((q) => rankOf(q) > Math.max(2, rankOf(p)) || hates(p, q)) ?? null;
+      if (felt === "warm") return null;
+      if (!p.seated && p.room === p.home.room && felt === "busy") return { x: p.home.seat.x + 8, y: p.home.seat.y + 16 };
+      const [x, y, w, h] = rooms[p.room].exits[0].zone;
+      return { x: x + w / 2, y: y + h / 2 };
+    }
+    /** What `p` feels about a colleague, as far as it shows. */
+    function warmth(p, q) {
+      const nerves = Math.max(0, off(p, "neuroticism"));
+      return {
+        plain: 3, tired: 0.4, busy: 0.5 + p.who.busyness / 60, warm: allied(p, q) ? 4 : hates(p, q) ? 0.1 : 1,
+        cold: hates(p, q) ? 3.5 : 0.25, uneasy: nerves + (rankOf(q) > rankOf(p) + 1 ? 1.2 : 0) + (hates(q, p) ? 0.8 : 0),
+      };
+    }
+    /** Somebody on their best behaviour minds their face. The feet tell a little more. */
+    const honest = (p, weights) => (Nature.strains(p.who) ? { ...weights, cold: weights.cold + 0.5, uneasy: weights.uneasy + 0.3 } : weights);
+    function bodily(p, dt, player) {
+      if (!body) return;
+      body.ease(p, dt);
+      if (p.nap || p.moving) return;
+      if (p.withPlayer && player) body.talk(p, dt, { to: player, off: (felt) => elsewhere(p, felt), leanings: () => honest(p, feelings(p.who, p.mood?.kind)) });
+      // On their feet with nobody to talk to, they only stand the way they stand.
+      else if (!p.seated && !p.talk && !p.carry && !p.chatting) body.talk(p, dt * 0.6, { to: null, leanings: () => ({ plain: 1, tired: p.who.busyness / 200 }) });
     }
 
     /** Everyone who is in a conversation right now, group by group. */
@@ -835,6 +875,8 @@
         const speaker = group.find((p) => p.bubble === "talk");
         for (const p of group) {
           if (p !== speaker && speaker && !p.nod && random() < dt * 0.15) p.nod = 0.7;
+          const facing = speaker && speaker !== p ? speaker : group.find((q) => q !== p);
+          if (body && facing && !p.nap && !p.moving) body.talk(p, dt * 0.8, { to: facing, off: (felt) => elsewhere(p, felt), leanings: () => warmth(p, facing) });
           if (p.gaze || p.nap || (p.away -= dt) > 0) continue;
           const others = group.filter((q) => q !== p);
           if (!others.length) continue;
@@ -2339,6 +2381,7 @@
         if (who.pause > 0) who.pause -= dt;
         else if (who.plan.length && act(who, who.plan[0], dt, player)) who.plan.shift();
         fidget(who, dt);
+        bodily(who, dt, player);
         updateGaze(who, dt);
       }
       runRoutines(dt);
@@ -2426,7 +2469,7 @@
 
     return {
       fume, whereIs, together, approach, withdraw,
-      crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
+      embody, crew, people, events, desks, scraps, puffs, tosses, oddities, update, busy, playing, hoverer, brushOff, bump, takeInterruption,
       greet: (player) => speakUp(player, manners.greet(player)), excuseMe(player) {
         // Begging a meeting's pardon doesn't hold it up again. Asking for it unprompted does.
         const { to, apology } = manners.excuseMe(player);
