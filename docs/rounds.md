@@ -75,6 +75,9 @@ questions. The board asks three, of which some were on the list.
   numbers are `bar` in `src/career.js` and `harden` in `src/judge.js`.
 - **How you're getting on**, in the notebook (J). By subject and by kind of thinking, what's improving or stuck and which work shows it,
   the lessons still owed, and up to three things to read, tied to the CLEP exams with Management first. All of it is by first-year standards.
+- **The scrapbook**, on the computer. Up to five best calls (75 and over) and five worst blunders (under 55, or never handed in),
+  with a line of what was said and a way back to the work. Then how sums, choices and reasoning have changed, what the boss said of the player's own rules,
+  and the key moments. It fills itself, and only with what the player has already been told. See `src/scrapbook.js`.
 
 ## Hard conversations
 
