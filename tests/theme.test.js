@@ -102,17 +102,20 @@ test("every sound that the game asks for exists", () => {
     for (const [, name] of read(file).matchAll(/\beffect\("(\w+)"/g)) assert.ok(new RegExp(`^ {6}${name}\\(at, to\\)|^ {6}${name}:`, "m").test(sounds), `${file}: ${name}`);
 });
 
-test("each room has its own part in the same song, and it stays in the background", () => {
+test("each room has its own speed, chords and part, and it stays in the background", () => {
   const { rooms } = (require("../assets/data.js"), globalThis.BIZSIM);
   const parts = new Set();
+  const songs = new Set();
   for (const room of Object.keys(rooms)) {
     const motif = globalThis.MOTIFS[room];
     assert.ok(motif, `${room} has one`);
     const notes = [];
     const note = (at, sound) => notes.push({ at, ...sound });
-    for (let n = 0; n < 8; n++) motif.play(n * globalThis.SONG_BAR, [57, 60, 64, 67], n, { tone: note, hiss: note });
+    for (let n = 0; n < 8; n++) motif.play(n * 240 / motif.bpm, [57, 60, 64, 67], n, { tone: note, hiss: note });
     assert.ok(notes.length > 2 && notes.every(({ at, freq, level }) => at >= 0 && freq > 60 && level > 0 && level * motif.gain < 0.1), room);
     parts.add(JSON.stringify(notes));
+    songs.add(`${motif.bpm} ${JSON.stringify(motif.song)}`);
   }
+  assert.equal(songs.size, Object.keys(rooms).length, "each in its own song");
   assert.equal(parts.size, Object.keys(rooms).length, "and no two are alike");
 });

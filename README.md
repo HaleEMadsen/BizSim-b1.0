@@ -143,7 +143,7 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/desks.js` | Papers, cups and clutter on each desk, which build up according to the job |
 | `src/scenery.js` | The fire, the lobby clock, the sky outside and the printers |
 | `src/theme.js` | The music on the title screen |
-| `src/motifs.js` | How each room plays the one song, and the two figures that every room shares |
+| `src/motifs.js` | Each room's own music, and the two figures that every room shares |
 | `src/offices.js` | What a department head leaves round their desk and does to the music |
 | `src/sound.js` | The music, room noise, voices and effects, all generated; no audio files |
 | `src/earshot.js` | What you overhear: doors, the break room appliances, stray keyboards and telephones, and distant conversations, by how near they are |
