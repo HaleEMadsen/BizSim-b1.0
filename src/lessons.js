@@ -164,7 +164,7 @@ Answer with one line of JSON and nothing else:
         const known = r.checks.filter((c) => c.kept !== null);
         const kept = mean(known.map((c) => c.kept));
         const last = r.checks.at(-1);
-        return { text: r.text, from: r.from, kept, worth: last?.worth ?? null, why: (known.at(-1) ?? last)?.why ?? "You wrote it at the very end. The next five years will tell." };
+        return { text: r.text, from: r.from, kept, worth: last?.worth ?? null, why: (known.at(-1) ?? last)?.why ?? "You wrote it at the very end. The next few years will tell." };
       });
       // Up to four points on the final standing, either way.
       const sum = mean(state.checks.map((c) => weight(c.list)));

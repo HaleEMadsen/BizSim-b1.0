@@ -95,8 +95,9 @@
     company.open(choices);
     const seed = saved?.run.seed ?? drawn ?? Math.floor(Math.random() * 2 ** 31);
     crew = createPeople(createRandom(seedFrom(seed, "crew")));
-    run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null });
+    run = createRun({ seed, crew, company, ask: () => chat.claude(), seen: career.seen, saved: saved?.run ?? null, track: choices.role === "cfo" ? "cfo" : null, pace: choices.pace });
     openOffice(saved?.warnings);
+    showing = run.pace.yearly ? null : createCues({ state: (run.state.cues ??= {}), say, at: moment });
     if (run.finance) {
       const { at } = rooms.cfo.uses.find(mine);
       Object.assign(player, { x: at[0], y: at[1], face: "up" });
@@ -107,6 +108,25 @@
     noted(roomId);
     lastMail = run.state.mail.at(-1)?.id ?? 0;
     dress();
+  }
+
+  let showing = null; // in a quick game, who tells them about what they haven't found: see cues.js
+  /** What cues.js goes by. */
+  const moment = () => {
+    const { visited, month, talks = [], helped = [] } = run.state;
+    return {
+      month, rooms: visited.length, talks: talks.length, open: run.open().length > 0,
+      free: message.hidden && !you.using && !staff.drill() && !(run.state.surprise && !run.state.surprise.over) && !run.crises.view(),
+      known: [talks.length && "talk", run.state.cues.debriefed && "oracle", helped.length && "quill"].filter(Boolean),
+    };
+  };
+  /** The first talk with something in it is gone over whether they ask or not, or they might never learn that it can be. */
+  function debrief() {
+    if (!showing || run.state.cues.debriefed || !shrine.fresh() || !moment().free) return;
+    run.state.cues.debriefed = true;
+    keep(true);
+    shrine.open();
+    say("That was a real conversation. The Oracle will go over it with you, if you like: what worked, and what you might have said. It's there after every one.");
   }
 
   let desksTaken = ""; // who had none to sit at when the office was last filled
@@ -757,11 +777,12 @@
     else openOffice(staff.warnings());
     boxes = null;
     if (now.departures.length || now.joined || now.started.length) dress();
-    store.keep("career", (career = { ...career, read: Skim.save() }));
     await openMonth(now);
   }
 
   async function openMonth(now) {
+    // Kept as it goes, so that a game begun after this one was given up doesn't set the same work.
+    store.keep("career", (career = { ...career, read: Skim.save(), seen: remembered(career.seen, usedBy(run)) }));
     keep();
     await scenes.month(run, now);
     if (!(await shownTheDoor())) return;
@@ -795,8 +816,7 @@
       scenes.writing(run, `${run.boss.first} is going through your file`);
       const { data, words } = await finalVerdict(run);
       run.state.verdict = { data, words };
-      const seen = [...run.state.used, ...run.hard.list.map(({ id }) => `~${id}`), ...run.chairing.list.map(({ id }) => `@${id}`), ...run.state.usedSurprises.map((id) => `!${id}`), ...run.state.crises.used.map((id) => `%${id}`), ...run.state.sidelined.used.map((id) => `&${id}`), ...run.inbox.state.used.map((id) => `^${id}`), ...run.outside.used().map((id) => `^${id}`), ...run.happenings.state.list.map(({ id }) => `?${id}`)];
-      career = { ...career, read: Skim.save(), seen: [...new Set([...career.seen, ...seen])], runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
+      career = { ...career, read: Skim.save(), seen: remembered(career.seen, usedBy(run)), runs: [...career.runs, { ...(run.finance ? { track: "cfo" } : {}), history: run.ledger.history, rank: data.rank, months: data.months, average: data.average }].slice(-20) };
       store.keep("career", career);
       keep();
     }
@@ -1084,6 +1104,8 @@
     staff.update(dt, you);
     earshot.update(dt, { ...you, partner: chat.person() }, staff);
     unplanned(dt);
+    showing?.update(dt);
+    debrief();
     const newest = run.state.mail.at(-1)?.id ?? 0;
     if (newest !== lastMail) sound.effect("mail");
     lastMail = newest;

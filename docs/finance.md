@@ -11,7 +11,7 @@ track, and so are the three companies. [How the five years work](rounds.md) cove
 | FP&A Manager | From the end of year one | An analyst of your own for the small jobs, a meeting to run about once a year, and other people's numbers to collect |
 | Deputy CFO | From quarter 14, hard to earn | A meeting to run every third quarter, and the deals |
 
-Somebody who's never promoted still gets the work, but no analyst and no meetings. The career ends after 60 months, with a
+Somebody who's never promoted still gets the work, but no analyst and no meetings. The career ends after 60 months (36 in a Normal game, 12 in a Quick one), with a
 verdict in the CFO's words. Games that stopped after year one, when that was all there was, go on from month 13.
 
 ## The work

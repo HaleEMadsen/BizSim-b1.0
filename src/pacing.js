@@ -32,11 +32,11 @@
       return x < 0.22 ? 0 : x < 0.76 ? 1 : 2;
     }
 
-    /** Draw the quarter's events. Returns [{ n, m, kind }]. Asking again changes nothing. */
-    function deal(n) {
+    /** Draw the quarter's events. Returns [{ n, m, kind }], `least` of them or more. Asking again changes nothing. */
+    function deal(n, least = 0) {
       if (state.dealt.some(([q]) => q === n)) return inQuarter(n);
       const d = roll(`pace-${n}`);
-      const allowed = allowance(n, d);
+      const allowed = Math.max(least, allowance(n, d));
       state.dealt.push([n, allowed]);
       const months = d.shuffle([1, 2, 3]);
       // Something the player brought on themselves may already be booked.

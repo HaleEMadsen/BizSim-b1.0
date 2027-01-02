@@ -1,7 +1,7 @@
 // Run with:  node --test
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const name of ["rng", "pacing"]) require(`../src/${name}.js`);
+for (const name of ["rng", "pace", "pacing"]) require(`../src/${name}.js`);
 const { createPacing, createDice, createRandom, seedFrom } = globalThis;
 
 function run(seed, offers) {

@@ -126,10 +126,12 @@ So: what's left for the owners? And then three things happen. We buy $${x.v.kit}
 
   add("f-three", "books", { q: [1, 1], first: true, size: 1, title: "A good month, or a bad one?", concepts: ["cash-is-not-profit", "the-right-month"],
     roll: (d) => ({ sale: d.int(4, 9) * 12, wages: d.int(8, 14), kit: d.int(2, 5) * 12 }),
-    brief: (x) => `Imagine that we were a firm with one customer. On the first of the month they pay us $${x.v.sale}K for a year. The same day we buy a machine for $${x.v.kit}K that will last two years. We pay wages of $${x.v.wages}K. Nothing else happens.
+    brief: (x) => `Last quarter we ${closed(x).net < 0 ? "lost" : "made"} ${x.$(Math.abs(closed(x).net))} by the books, and our daily business ${closed(x).operations < 0 ? "took" : "brought"} ${x.$(Math.abs(closed(x).operations))} ${closed(x).operations < 0 ? "out of" : "into"} the bank. The two never agree, and before you touch the real ones I'd like you to see why, in a single corner of this company.
 
-Was it a good month? The bank says one thing and the books say another, and both are telling the truth.`,
-    calc: [["Cash at the end of the month, starting from nothing, in $K", (x) => x.v.sale - x.v.kit - x.v.wages, "$K", 0.5], ["Revenue for the month, in $K", (x) => x.v.sale / 12, "$K", 0.5], ["Profit or loss for the month, in $K (a loss has a minus)", (x) => x.v.sale / 12 - x.v.kit / 24 - x.v.wages, "$K", 1.5]],
+We've opened a small training team, and I'm keeping its books apart. On the first of the month its one customer paid us $${x.v.sale}K for a year of courses. The same day we bought it $${x.v.kit}K of equipment that will last two years. Its wages were $${x.v.wages}K. Nothing else happened.
+
+Was it a good month for them? The bank says one thing and the books say another, and both are telling the truth.`,
+    calc: [["The team's cash at the end of the month, starting from nothing, in $K", (x) => x.v.sale - x.v.kit - x.v.wages, "$K", 0.5], ["Revenue for the month, in $K", (x) => x.v.sale / 12, "$K", 0.5], ["Profit or loss for the month, in $K (a loss has a minus)", (x) => x.v.sale / 12 - x.v.kit / 24 - x.v.wages, "$K", 1.5]],
     write: "So was it a good month? What would you look at next, and which of the two numbers could kill us?",
     looks: ["the cash is owed as service|owe|service|eleven|deferred|yet", "the loss may be the truer picture|loss|wages|more than|true|really", "cash is what runs out|cash|run out|kill|pay|bank"],
     hint: "Cash asks what moved at the bank. Profit asks what was earned and what was used up this month. A machine that lasts 24 months is used up a twenty-fourth at a time.",
@@ -240,7 +242,7 @@ A dollar today is worth more than a dollar in December. But how much more? Our m
 
   add("f-units", "costs", { q: [2, 8], size: 1, title: "Is a customer worth it?", concepts: ["what-a-customer-is-worth", "leaving-compounds"],
     roll: (d) => { const pays = d.int(15, 30) * 100; const margin = d.pick([0.7, 0.75, 0.8]); const back = d.int(12, 26); return { pays, margin, cost: Math.round((pays * margin * back) / 1000) * 1000, churn: d.pick([1.5, 2, 2.5, 3, 4]) }; },
-    brief: (x) => `Forget the company for a minute. Take one customer.
+    brief: (x) => `We've ${K(x.c.customers)} customers, and on the whole they're rather a blur. Take one: a typical firm among those that Sales brought in last spring.
 
 They pay $${K(x.v.pays)} a month. After the cost of serving them, we keep ${Math.round(x.v.margin * 100)}% of that. Winning them cost us $${K(x.v.cost)}, in advertising, salespeople and lunches. And each month, ${x.v.churn}% of our customers leave.
 
@@ -273,11 +275,11 @@ Work out what each of the two costs us, and then the two mixed together.`,
 
   add("f-covenant", "capital", { q: [3, 10], size: 1, critical: 2, title: "What we promised the bank", concepts: ["price-of-money"],
     roll: (d) => { const interest = d.int(6, 12) * 10; const cover = d.pick([3.6, 4, 4.4, 4.8]); return { interest, profit: Math.round(interest * cover), need: 3, now: d.int(26, 36) * 100, soon: d.int(16, 21) * 100, floor: 1.2 }; },
-    brief: (x) => `Say that we'd borrowed, with two promises in the small print. Profit before interest and tax must be at least ${x.v.need} times the interest. And what we can turn into cash within a year must be at least ${x.v.floor} times what we have to pay within a year.
+    brief: (x) => `The bank has sent the papers for a credit line, in case we ever want one. There are two promises in the small print, and before I sign I'd like to know how they'd sit on our training and services arm, which would be the one to borrow. Profit before interest and tax must be at least ${x.v.need} times the interest. And what we can turn into cash within a year must be at least ${x.v.floor} times what we have to pay within a year.
 
-This year: profit before interest and tax $${x.v.profit}K, interest $${x.v.interest}K, short-term assets $${K(x.v.now)}K, short-term debts $${K(x.v.soon)}K.
+That arm, this year: profit before interest and tax $${x.v.profit}K, interest $${x.v.interest}K, short-term assets $${K(x.v.now)}K, short-term debts $${K(x.v.soon)}K.
 
-Are we keeping our promises? And how bad would a bad year have to be?`,
+Would we be keeping our promises? And how bad would a bad year have to be?`,
     calc: [["Profit before interest and tax, divided by the interest (times)", (x) => x.v.profit / x.v.interest, "x", 1], ["Short-term assets over short-term debts (times)", (x) => x.v.now / x.v.soon, "x", 1.5], ["How far profit can fall before we break the first promise, in %", (x) => (1 - (x.v.need * x.v.interest) / x.v.profit) * 100, "%", 2]],
     pick: [["Tell the bank now, and bring a plan", 3, "Bankers forgive nearly anything that they heard about first from you."], ["Say nothing until the test date, as things may improve", 0, "They may. And then again."], ["Delay some bills, so that the numbers pass on the day", 0, "Window dressing. It works once, and then they look at your windows."], ["Repay the whole loan at once, out of our cash, to be free of the promises", 1, "Sometimes it's right. It's also how you end up with no debt and no money."]],
     write: "Why do lenders ask for promises like these, when they could just wait to be repaid?",
@@ -289,7 +291,7 @@ Are we keeping our promises? And how bad would a bad year have to be?`,
 
   add("f-npv", "capital", { q: [3, 9], first: true, size: 1, title: "Money that arrives later", concepts: ["a-dollar-later"],
     roll: (d) => { const cost = d.int(9, 15) * 10; return { cost, a: Math.round(cost * d.between(0.42, 0.48)), rate: d.pick([8, 10, 12]) }; },
-    brief: (x) => `A warm-up for something larger that's coming your way. A machine costs $${x.v.cost}K today and saves us $${x.v.a}K at the end of each of the next three years. Then it dies.
+    brief: (x) => `A warm-up for something larger that's coming your way. Operations wants new backup equipment for the server room. It costs $${x.v.cost}K today and saves us, in hosting fees, $${x.v.a}K at the end of each of the next three years. Then it dies.
 
 Three times ${x.v.a} is ${x.v.a * 3}, and that's more than ${x.v.cost}. So it pays. Doesn't it? Our money costs ${x.v.rate}% a year. Bring each year's saving back to today before you answer.`,
     calc: [["The first year's saving, in today's money, in $K", (x) => x.v.a / (1 + x.v.rate / 100), "$K", 0.8], ["All three, in today's money, in $K", (x) => [1, 2, 3].reduce((s, n) => s + x.v.a / (1 + x.v.rate / 100) ** n, 0), "$K", 0.8], ["What we gain or lose by buying it, in today's money, in $K", (x) => [1, 2, 3].reduce((s, n) => s + x.v.a / (1 + x.v.rate / 100) ** n, 0) - x.v.cost, "$K", 6]],
@@ -339,16 +341,16 @@ Call a quarter 91 days. How many days of sales are sitting in other people's poc
     teach: ["Days sales outstanding", "Working capital", "Cash conversion cycle"] });
 
   add("f-bridge", "costs", { q: [3, 10], size: 1, title: "Where did the growth come from?", concepts: ["why-it-differs"],
-    roll: (d) => { const was = d.int(20, 40) * 10; const price = d.int(18, 30) * 100; return { was, price, now: was + d.int(2, 6) * 10, up: price + d.pick([-100, 100, 150, 200]) }; },
-    brief: (x) => `A division of another firm tells its board that revenue "grew nicely". Last year it had ${x.v.was} customers at $${K(x.v.price)} each. This year it has ${x.v.now} at $${K(x.v.up)}.
+    roll: (d, c) => { const was = Math.round((c.customers * d.between(0.4, 0.6)) / 10) * 10; const price = Math.round((c.pays * d.between(0.6, 0.8)) / 50) * 50; return { was, price, now: was + d.int(2, 6) * 10, up: price + d.pick([-100, 100, 150, 200]) }; },
+    brief: (x) => `The board's been told that our revenue from smaller customers "grew nicely". I'd like to know what "nicely" is made of. A year ago we had ${x.v.was} of them, paying $${K(x.v.price)} a month each. Now there are ${x.v.now}, at $${K(x.v.up)}.
 
 Split the change in two: how much came from having more customers, and how much from charging something different? Put the overlap with the price.`,
-    calc: [["The whole change in revenue from last year to this, in dollars", (x) => x.v.now * x.v.up - x.v.was * x.v.price, "$", 0.5], ["From the number of customers, at last year's price, in dollars", (x) => (x.v.now - x.v.was) * x.v.price, "$", 0.5], ["From the price, on this year's customers, in dollars", (x) => (x.v.up - x.v.price) * x.v.now, "$", 0.5]],
-    write: "Which kind of growth would you rather have, and what question would you put to them as a member of that board?",
+    calc: [["The whole change in what they pay us a month, in dollars", (x) => x.v.now * x.v.up - x.v.was * x.v.price, "$", 0.5], ["From the number of customers, at last year's price, in dollars", (x) => (x.v.now - x.v.was) * x.v.price, "$", 0.5], ["From the price, on this year's customers, in dollars", (x) => (x.v.up - x.v.price) * x.v.now, "$", 0.5]],
+    write: "Which kind of growth would you rather have, and what would you ask Sales before the board asks us?",
     looks: ["price falls almost all to profit|profit|cost|falls|margin|drops", "more customers cost more to serve|serve|cost|support|more people|work", "how long it can go on|again|next year|last|keep|leave|rival"],
     hint: "Change one thing at a time. First the customers, at the old price. Then the price, on all the new customers.",
     ceo: "A rise in price goes nearly straight to profit, as it costs nothing to serve. More customers bring more of everything: revenue, tickets, servers, people. So price is the richer kind, and it's also the one that runs out. You can raise a price until somebody notices.\n\nThe question I'd ask is, \"How many of the customers who left last year left because of it?\" If they don't know, that's the answer.",
-    master: "Growth from customers, if I had to live with it for ten years, and growth from price if I had to live on it this year. A higher price costs nothing to deliver, but nobody can repeat it for ever. I'd ask them: of last year's customers, how many are still here, and what do those pay now? It's possible to grow like this while the old customers are quietly walking out.",
+    master: "Growth from customers, if I had to live with it for ten years, and growth from price if I had to live on it this year. A higher price costs nothing to deliver, but nobody can repeat it for ever. I'd ask Sales: of last year's customers, how many are still here, and what do those pay now? It's possible to grow like this while the old customers are quietly walking out.",
     views: { sales: "I'd take the customers. You can always raise the price on people. You can't raise it on nobody." },
     teach: ["Price-volume analysis", "Price elasticity", "Operating leverage"] });
 

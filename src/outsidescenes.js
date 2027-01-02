@@ -57,7 +57,7 @@
       exit.begin();
       const [row, inside] = pressed("Go and sit down");
       show("card", make("article", {}, make("p", { className: "over" }, "Your last afternoon"), make("h2", {}, "Before you go"), faceBadge(run, portrait, h.id),
-        make("p", {}, `Five years to the day. Your desk's empty, apart from the ring that a mug has left. ${h.name} has booked the small room for half an hour, with a form, a pen, and a box of tissues that's been moved to where one can't miss it.`),
+        make("p", {}, `${run.pace.anniversary} to the day. Your desk's empty, apart from the ring that a mug has left. ${h.name} has booked the small room for half an hour, with a form, a pen, and a box of tissues that's been moved to where one can't miss it.`),
         make("p", {}, "It's three questions. Everybody who leaves gets them, and hardly anyone answers the third."), row));
       focus();
       await inside;

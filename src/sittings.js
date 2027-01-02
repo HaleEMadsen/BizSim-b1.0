@@ -117,7 +117,7 @@
       const check = () => (button.disabled = lines.some((l) => l.value.trim().length < 4));
       for (const l of lines) l.oninput = check;
       show("card", make("article", { className: "rules" }, make("p", { className: "over" }, `Year ${year}`), make("h2", {}, final ? "Three rules to take with you" : before.length ? "Your three rules, again" : "Three rules, in your own words"),
-        make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), make("p", {}, final ? "Last time. What have five years taught you that you'd tell somebody on their first day?" : before.length ? "Keep them, mend them or throw them out. They're yours. But I'll read you whatever you leave there, a year from now." : "Write down three things that you've learnt this year, as rules for yourself. Make them rules that you could break. In a year I'll read them back to you, and we'll see.")),
+        make("section", { className: "brief" }, faceBadge(run, portrait, run.boss.id), make("p", {}, final ? `Last time. What ${run.pace.id === "quick" ? "has one year" : `have ${run.pace.span}`} taught you that you'd tell somebody on their first day?` : before.length ? "Keep them, mend them or throw them out. They're yours. But I'll read you whatever you leave there, a year from now." : "Write down three things that you've learnt this year, as rules for yourself. Make them rules that you could break. In a year I'll read them back to you, and we'll see.")),
         lines.map((l, n) => make("label", {}, `${n + 1}`, l)), row));
       check();
       lines[0].focus();

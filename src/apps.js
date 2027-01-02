@@ -19,9 +19,10 @@
   };
 
   /** `state` is plain data in the saved game: `on` is what has come, and `fresh` what hasn't been opened. */
-  function createApps(state, { run, post, holder, month, old }) {
+  function createApps(state, { run, post, holder, month, old, atOnce = false }) {
     // A game from before this had them all.
-    state.on ??= old ? Object.keys(LATER) : [];
+    // A short game has no time to hand them out by degrees.
+    state.on ??= atOnce ? Object.keys(LATER).filter((id) => LATER[id].by) : old ? Object.keys(LATER) : [];
     state.fresh ??= [];
 
     const has = (id) => !LATER[id] || state.on.includes(id);

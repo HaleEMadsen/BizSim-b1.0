@@ -32,10 +32,18 @@
       key: "role", title: "Whose apprentice?",
       options: [
         { id: "ceo", name: "CEO", text: "The whole company, from the top." },
-        { id: "cfo", name: "CFO", text: "The money. Real spreadsheets, fewer jobs and harder ones. Five years of it." },
+        { id: "cfo", name: "CFO", text: "The money. Real spreadsheets, fewer jobs and harder ones." },
         { id: "coo", name: "COO", text: "The work.", soon: true },
         { id: "sales", name: "VP of Sales & Marketing", text: "The customers.", soon: true },
         { id: "hr", name: "VP of People & Legal", text: "The staff, and the small print.", soon: true },
+      ],
+    },
+    {
+      key: "pace", title: "Commitment",
+      options: [
+        { id: "quick", name: "Quick", text: PACES.quick.hours },
+        { id: "normal", name: "Normal", text: PACES.normal.hours },
+        { id: "long", name: "Long", text: PACES.long.hours },
       ],
     },
     {
@@ -335,7 +343,7 @@
       go.addEventListener("click", leave);
       menu.replaceChildren(
         make("h2", { textContent: `You’re hired at ${firmName((chosen.seed ??= Math.floor(Math.random() * 2 ** 31)))}` }),
-        make("p", { textContent: `${chosen.role === "cfo" ? "You are a Finance Associate, and the CFO’s new apprentice. Go at your own pace: there’s one large piece of work each quarter, and it can take an hour or two. It’s five years, if you last, and it ends with you across the desk from a bank, a buyer and a business of your own." : "You are the CEO’s new apprentice, for five years if you last. Go at your own pace: a quarter takes about half an hour."}${games.length ? " Your other games are kept." : ""}` }),
+        make("p", { textContent: `You are ${chosen.role === "cfo" ? "a Finance Associate, and the CFO’s new apprentice" : "the CEO’s new apprentice"}, for ${paceOf(chosen.pace).span} if you last. Go at your own pace: nothing but the odd emergency is on a clock.${chosen.role === "cfo" ? ` ${{ quick: "There’s one large spreadsheet, and it can take an hour or more.", normal: "There are four large spreadsheets, and each can take an hour or two.", long: "There’s a large spreadsheet in most quarters, and each can take an hour or two." }[paceOf(chosen.pace).id]}` : ""}${games.length ? " Your other games are kept." : ""}` }),
         make("p", { className: "keys", textContent: "WASD or arrows walk, or click. Enter uses things. C starts a chat, and J opens your notebook. Your work is on the computer at your desk. H lists the other keys whenever you want them, and X closes whatever’s open." }),
         go, back,
       );

@@ -2,7 +2,7 @@
 
 Immersive RPG-style business simulator to learn business skills and strategic thinking in context.
 
-You are the CEO's apprentice for five years: 60 months in 20 quarters, at your own pace. The
+You are the CEO's apprentice, at your own pace, for as long as you choose: Quick is one year and an afternoon, Normal is three years and about a week, and Long is five years and most of a month. The
 CEO sends you what is really on their mind. You work it out, ask around, decide, and say why.
 Some of it needs a spreadsheet: the company's workbooks and reports go back to the year before
 you came, and in the version on claude.ai you can copy them to your own Google Drive, work on
@@ -83,7 +83,8 @@ arrows change the slide. A downloaded copy shows slides from a PDF, and everythi
 | `src/financescenes.js` | The screens for one-on-ones and incidents |
 | `src/library/concepts.js`, `src/recall.js` | The 39 ideas underneath the work, and how a missed one comes back in disguise |
 | `src/mentoring.js`, `src/master.js` | The list of what to hand in, hints that fade as they're earned, and an excellent answer beside the player's |
-| `src/library/asks.js`, `src/library/primers.js` | What each assignment wants, said plainly, and a primer on the subject of each |
+| `src/library/asks.js`, `src/library/primers.js`, `src/library/primer-lessons.js` | What each assignment wants, said plainly, and a primer on the subject of each, with how it's done and what it means at this company |
+| `src/pace.js`, `src/cues.js` | The three lengths of a game and what each holds, what a new game avoids because the last one had it, and the small hints of a quick game |
 | `src/skills.js`, `src/skillspage.js` | The notebook's page on how the player is getting on, and what to study |
 | `src/welcome.js`, `src/apps.js` | The first stretch: people on their best behaviour, and apps that turn up on the computer as they're needed |
 | `src/scrapbook.js`, `src/scrapbookpage.js` | The scrapbook on the computer: best calls, worst blunders, habits and key moments, and only what the player has been told |

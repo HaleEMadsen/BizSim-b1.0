@@ -2,7 +2,7 @@
 // What comes with every assignment: a plain list of what to hand in, and a primer on its subject.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-for (const name of ["story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "concepts", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "cases", "numbers", "primers", "asks"]) require(`../src/library/${name}.js`);
+for (const name of ["story-winner", "story-plodder", "story-bear", "finance", "people", "strategy", "operations", "assistance", "paperwork", "disputes", "board", "concepts", "finance-ideas", "finance-work", "finance-work-manager", "finance-work-deputy", "finance-work-small", "finance-work-firm", "cases", "numbers", "primers", "primer-lessons", "asks"]) require(`../src/library/${name}.js`);
 require("../src/mentoring.js");
 const { CONCEPTS, conceptsOf, LIBRARY, STORIES, FINANCE_WORK, PRIMERS, ASKS, primerFor, whatToHandIn } = globalThis;
 

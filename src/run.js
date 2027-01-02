@@ -9,7 +9,6 @@
   const HEADS = { cfo: "Chief Financial Officer", coo: "Chief Operating Officer", sales: "VP of Sales & Marketing", hr: "VP of People & Legal" };
   const TALK = { model: "claude-haiku-5-5", modelTier: "quick", effort: "low", cache: false };
   const THINK = { model: "claude-sonnet-5-6", modelTier: "default", effort: "low", cache: false };
-  const TEMPO = [3, 4, 4, 5, 5, 6]; // general assignments in a quarter, besides the company's own
   const settle = (value, x) => (typeof value === "function" ? value(x) : value);
   const clip = (value, most) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
   /** Pull the JSON out of whatever Claude said. */
@@ -18,12 +17,23 @@
   /**
    * `ask()` returns Claude or null. `seen` lists general assignments from earlier runs, which
    * come up again only when little else is left. `saved` is an earlier state. `track` is "cfo"
-   * for an apprentice in Finance (see finance.js), and nothing for the CEO's.
+   * for an apprentice in Finance (see finance.js), and nothing for the CEO's. `pace` is how
+   * long a game they want: see pace.js.
    */
-  function createRun({ seed, crew, company, ask = () => null, seen = [], saved = null, track = null }) {
+  function createRun({ seed, crew, company, ask = () => null, seen: known = [], saved = null, track = null, pace: wanted = null }) {
     const money = (saved?.track ?? track) === "cfo";
     const { ledger, state: books } = { ledger: company.ledger(), state: company.state };
+    const pace = paceOf(saved ? saved.pace : wanted);
+    ledger.months = pace.months;
+    // What earlier games used is settled when this one begins, and not each time it's opened.
+    const seen = saved?.seen ?? known;
     const roll = (word) => createDice(createRandom(seedFrom(seed, word)));
+    // A short game is there to show what the game is like, so each thing has a quarter that it's sure to come in.
+    const show = (() => {
+      const table = roll("show").pick([3, 4]);
+      const [stir, stage] = roll("show-rest").shuffle([2, 3, 4].filter((q) => q !== table));
+      return { table, stir, stage };
+    })();
     const { people } = crew;
     const person = (id) => people[id] ?? directors.find((q) => q.id === id) ?? hard.find(id) ?? (id === ANALYST ? analyst.me() : null) ?? parley.find(id) ?? outside.find(id);
     const headOf = (dept) => people.find((p) => p.job.title === HEADS[dept]);
@@ -41,6 +51,8 @@
       version: 1, seed, history: ledger.history, month: 0, phase: "work", work: {}, order: [], used: [], asked: [], mail: [], nextMail: 1,
       terms: [], surprise: null, surprises: [], usedSurprises: [], twists: {}, left: [], tips: {}, knowledge: null, career: null, meetings: [], prefs: {}, wishes: [], played: 0,
     };
+    state.pace = pace.id;
+    state.seen = seen;
     state.firm ??= firmName(seed); // games from before it had a name get one too
     books.firm = state.firm;
     if (money) state.track = "cfo";
@@ -80,7 +92,7 @@
     const hard = createHard({ state, crew, boss, firstId: people.length + directors.length, roll, live, ask, ceo, career, lore, journal, buzz, pacing, holder: (title) => holder(title), ledger, post: (item) => post(item), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), seen });
     /** What the features that make drama borrow from the run. */
     const lent = {
-      ledger, crew, boss, pacing, roll, seen, buzz, journal, career, ceo, person, headOf, ask, judge, quarter, situation: () => situation(), holder: (title) => holder(title), post: (item) => post(item),
+      pace, ledger, crew, boss, pacing, roll, seen, buzz, journal, career, ceo, person, headOf, ask, judge, quarter, situation: () => situation(), holder: (title) => holder(title), post: (item) => post(item),
       reign: () => turnover.latest(), // who had the boss's chair before, and since when it's somebody else's
       learnTerms: (list) => learnTerms(list), month: () => state.month, take: (to) => take(to), blindSpot: () => state.blindspot?.id ?? null,
       file: (note) => trail.add(note), mailOf: (sign) => state.mail.find((item) => item.sign === sign)?.text.split("\n")[0] ?? "",
@@ -95,7 +107,7 @@
     const inbox = createInbox((state.inbox ??= {}), quiet);
     const exit = createExit((state.exit ??= {}), { ...quiet, ambitions, aftermath });
     const dealings = createDealings((state.dealings ??= {}), quiet);
-    const podium = createPodium((state.podium ??= {}), { ...lent, money, terms: () => state.terms });
+    const podium = createPodium((state.podium ??= {}), { ...lent, money, stage: show.stage, terms: () => state.terms });
     const own = createOwnWords({ ask, boss, career, situation: () => situation() });
     const followup = createFollowup({ ask, crew, boss, career, person, live, situation: () => situation() });
     // Everyday friction: see each of these.
@@ -108,8 +120,8 @@
     const offices = createOffices((state.offices ??= {}), { holder: (room) => (room === "executive" ? people.find((p) => p.job.rank === 4) : headOf(room)), month: () => state.month });
     const earlier = Boolean(saved && !saved.apps); // a game from before the computer filled up by degrees
     // For somebody new: the manners people put on, and a computer that fills up by degrees.
-    const guise = globalThis.createWelcome?.({ people, left: () => state.left, month: () => state.month }) ?? null;
-    const apps = globalThis.createApps?.((state.apps ??= {}), { run: () => ({ state, open, finished, task, trouble, podium, finance, whole: () => self }), post: (item) => post(item), holder: (title) => holder(title), month: () => state.month, old: earlier }) ?? null;
+    const guise = globalThis.createWelcome?.({ people, haste: pace.haste, left: () => state.left, month: () => state.month }) ?? null;
+    const apps = globalThis.createApps?.((state.apps ??= {}), { run: () => ({ state, open, finished, task, trouble, podium, finance, whole: () => self }), post: (item) => post(item), holder: (title) => holder(title), month: () => state.month, old: earlier, atOnce: !pace.yearly }) ?? null;
     const occasions = createOccasions((state.occasions ??= {}), { ledger, roll, seed, month: () => state.month, shut: disaster.shut });
     // How many there can be is settled for each career, so that nobody can count on another.
     pacing.offer("crisis", { share: 3, most: roll("crises").pick([2, 3, 3, 4]), from: 3 });
@@ -126,7 +138,7 @@
     const trail = createTrail({ state, crew, career, quarter });
     const trouble = createTrouble({ state, crew, boss, roll, live, ask, ceo, career, journal, buzz, pacing, trail, ledger, post: (item) => post(item), give: (...x) => give(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), holder: (title) => holder(title) });
     const stories = disaster.rewrite(STORIES[ledger.history]);
-    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, caseFor: (n) => caseFor(FINANCE_WORK, n), presenting: (n) => podium.inQuarter(n), chairing: (n) => chairing.list.at(-1)?.n === n, talks: (...x) => parley.set(...x) }) : null;
+    const finance = money ? createFinance({ state: (state.finance ??= {}), roll, seen, pace, table: show.table, give: (...x) => give(...x), boss, ceo, crew, career, ask, holder: (title) => holder(title), headOf, person, ledger, papers: (...x) => papers(...x), quarter, situation: () => situation(), learnTerms: (list) => learnTerms(list), live, open: () => open(), overdue: (n) => recall.due(n), voice: blindspot.voice, caseFor: (n) => caseFor(FINANCE_WORK, n), presenting: (n) => podium.inQuarter(n), chairing: (n) => chairing.list.at(-1)?.n === n, talks: (...x) => parley.set(...x) }) : null;
 
     // Life besides the work: see each of these. Nothing at work depends on the wallet.
     const wallet = globalThis.createWallet?.((state.wallet ??= {}), { ledger, career, levels: money ? CFO_LADDER.levels : LEVELS, roll, month: () => Math.max(1, state.month) }) ?? null;
@@ -237,12 +249,15 @@
     /** What library/asks.js says about an assignment: what to write about, and what to build. */
     const wantedOf = ({ kind, id }) => (["lib", "fin", "story"].includes(kind) && globalThis.ASKS?.[kind === "story" ? `${ledger.history}:${id}` : id]) || {};
 
-    /** The primer on what a piece of work is about, and whether they've been given it before. */
+    /** The primer on what a piece of work is about, with its lesson in this company's terms, and whether they've shown that they know the subject. */
     function primer(key) {
       const work = state.work[key];
       const of = (w) => (["lib", "fin", "story"].includes(w.kind) ? primerFor(w.kind === "story" ? null : w.id, conceptsOf(w, ledger.history, source(w))[0]) : null);
       const found = of(work);
-      return found && { ...found, met: Object.values(state.work).some((w) => w !== work && w.given < work.given && of(w) === found) };
+      if (!found) return null;
+      const lesson = globalThis.PRIMER_LESSONS?.[found.id];
+      const { c, n } = task(key).x;
+      return { ...found, how: lesson?.how ?? [], here: lesson?.here({ firm: state.firm, c, n, $: dollars, pct: percent }) ?? "", mastered: Object.values(state.work).some((w) => w !== work && w.status === "done" && !sealed(w.key) && (w.result?.plain ?? w.result?.raw ?? w.result?.score ?? 0) >= 75 && of(w) === found) };
     }
 
     /** The assignment as the player sees it, with this run's figures filled in. */
@@ -294,39 +309,56 @@
       return state.work[key];
     }
 
+    /** Whether quarter `n` puts its own big decision to the player. A shorter game leaves some out, and first those they've had before. */
+    function tells(n) {
+      if (pace.id === "long") return true;
+      const met = (k) => seen.includes(`story:${ledger.history}:${k - 1}`);
+      const d = roll("stories");
+      if (pace.yearly) return !met(n) || !roll(`story-${n}`).chance(0.6);
+      const order = d.shuffle([1, 2, 3, 4]);
+      return [...order.filter((k) => !met(k)), ...order.filter(met)].slice(0, pace.stories).includes(n);
+    }
+
     /** The case that falls in quarter `n`, if one does. Its quarter is drawn once, from those it may come in. */
     function caseFor(list, n) {
       const t = list.find((item) => item.year && n >= item.q[0] && n <= item.q[1]);
+      if (t && pace.id !== "long" && seen.includes(finance ? `fin:${t.id}` : t.id)) return null; // a shorter game has others to choose from
       return t && roll(`case-${t.id}`).int(...t.q) === n && !state.work[`${finance ? "fin" : "lib"}-${t.id}`] ? t : null;
     }
 
     /** Choose the coming quarter's work, to suit how the company is doing. */
     function plan(n) {
       if (finance) {
-        chairing.plan(n);
+        if (pace.chair) chairing.plan(n);
         return finance.plan(n);
       }
       const d = roll(`plan-${n}`);
       const first = (n - 1) * 3 + 1;
       const story = stories[n - 1];
-      give({ kind: "story", id: n - 1 }, first + story.place - 1);
-      pacing.deal(n);
+      const told = tells(n);
+      if (told) give({ kind: "story", id: n - 1 }, first + story.place - 1);
+      // In a short game one quarter has something going on in it, and another has terms to agree.
+      const [stir, table] = pace.yearly ? [n, n] : [show.stir, show.table];
+      if (n === stir) pacing.deal(n, pace.yearly ? 0 : 1);
+      if (n !== table) for (const e of pacing.inQuarter(n)) if (e.kind === "negotiation") pacing.drop("negotiation", e.m);
       const recent = state.order.map((key) => state.work[key]).filter((w) => ledger.quarterOf(w.given) >= n - 2);
       const areas = {};
       for (const { area } of recent) areas[area] = (areas[area] || 0) + 1;
       hard.plan(n);
-      chairing.plan(n);
+      if (pace.chair) chairing.plan(n);
       // A quarter with something heavy in it has one ordinary thing less.
-      const wanted = d.pick(TEMPO) - (n === 1 ? 1 : 0) - (n % 4 ? 0 : 1) - pacing.inQuarter(n).length - (chairing.list.at(-1)?.n === n ? 1 : 0) - (podium.inQuarter(n) ? 1 : 0);
+      const less = pace.id === "long" ? (n === 1 ? 1 : 0) + (n % 4 ? 0 : 1) : 0;
+      const planned = d.pick(pace.tempo) + (pace.yearly ? (told ? 0 : 1) : told ? -1 : 0) - less - pacing.inQuarter(n).length - (chairing.list.at(-1)?.n === n ? 1 : 0) - (podium.inQuarter(n) ? 1 : 0);
+      const wanted = pace.id === "long" ? planned : Math.max(1, planned);
       const load = [0, 0, 0];
       let disputed = false;
-      load[story.place - 1] += 2;
+      if (told) load[story.place - 1] += 2;
       // A negotiation takes the place of something else.
-      const talks = parley.plan(n, load);
+      const talks = n === table ? parley.plan(n, load) : null;
       let owed = 1; // old lessons to bring back: see recall.js
       if (talks !== null) load[talks] += 2;
       // Once a year there's a case, in place of something else: see library/cases.js.
-      const given = caseFor(LIBRARY, n);
+      const given = pace.yearly ? caseFor(LIBRARY, n) : null;
       if (given) {
         const place = load.indexOf(Math.min(...load));
         load[place] += given.size;
@@ -340,12 +372,12 @@
         const c = ledger.facts(first + place);
         const open = LIBRARY.filter((t) => {
           const [from, to] = t.q || [1, 20];
-          return !t.year && n >= from && n <= to && !state.used.includes(t.id) && (t.lvl ?? 0) <= career.state.level;
+          return !t.year && (!pace.sizes || pace.sizes.includes(t.size ?? 2)) && n >= from && n <= to && !state.used.includes(t.id) && (t.lvl ?? 0) <= career.state.level;
         });
         const weigh = (t) => {
           const fit = t.fit ? t.fit(c) : 1;
           if (t.dispute && disputed) return 0; // one quarrel over figures a quarter
-          return fit <= 0 ? 0 : fit * (seen.includes(t.id) ? 0.06 : 1) * (t.lvl ? 2.2 : 1) * 0.55 ** (areas[t.area] || 0);
+          return fit <= 0 ? 0 : fit * freshness(seen, t.id) * (t.lvl ? 2.2 : 1) * 0.55 ** (areas[t.area] || 0);
         };
         const old = owed > 0 ? recall.choose(n, open, weigh, d) : null;
         if (old) owed--;
@@ -359,18 +391,18 @@
         const work = give({ kind: "lib", id: choice.id }, first + place);
         if (size > 1 && place < 2 && (choice.critical ?? 1) < 3 && d.chance(0.4)) work.due++;
       }
-      if (n % 4 === 0) {
+      if (n % 4 === 0 && pace.yearly) {
         (state.board ??= {})[n / 4] = boardQuestions(ledger.facts(n * 3 - 1), roll(`board-${n}`));
         give({ kind: "board", id: n / 4 }, n * 3 - 1, { due: n * 3 });
       }
       const roughly = d.random();
-      const count = roughly < 0.12 ? 0 : roughly < 0.82 ? 1 : 2;
+      const count = !pace.yearly && roughly < 0.4 ? 0 : !pace.yearly ? 1 : roughly < 0.12 ? 0 : roughly < 0.82 ? 1 : 2;
       // Never in a month that has a drama of its own: see pacing.js.
       const months = d.shuffle([0, 1, 2]).slice(0, count).filter((place) => (n > 1 || place > 0) && !pacing.busy(first + place));
       for (const place of months) {
         const c = ledger.facts(first + place);
         const free = SURPRISES.filter((s) => !state.usedSurprises.includes(s.id) && n >= (s.q?.[0] ?? 1) && n <= (s.q?.[1] ?? 20));
-        const s = d.weighted(free, (t) => (t.fit ? t.fit(c) : 1) * (seen.includes(`!${t.id}`) ? 0.06 : 1));
+        const s = d.weighted(free, (t) => (t.fit ? t.fit(c) : 1) * freshness(seen, `!${t.id}`));
         if (!s) continue;
         state.usedSurprises.push(s.id);
         state.surprises.push({ id: s.id, m: first + place, after: d.int(35, 210), done: false });
@@ -750,7 +782,7 @@ ${l.first} ${l.last}` });
         return { say: eased ? `${d.pick(["Now that you ask, less than I made it sound.", "I looked at it again. It's less pressing than I thought."])} ${matter[2]}` : d.pick(matter), granted: eased };
       }
       if (what === "more") {
-        const granted = state.month < 60 && mayExtend(work);
+        const granted = state.month < ledger.months && mayExtend(work);
         if (granted) {
           work.due = state.month + 1;
           work.extended = true;
@@ -1119,7 +1151,7 @@ Answer as this person would, aloud: one to three short sentences, frank, specifi
       const n = quarter();
       const ready = aftermath.prepare(state.month + 1, state.month + 3);
       analyst.settleAll();
-      const outcome = career.closeQuarter(n);
+      const outcome = career.closeQuarter(n, last());
       const annual = n % 4 === 0;
       const trail = career.state.trail.at(-1);
       const words = { n, annual, ...trail, promotion: outcome.promotion, warning: outcome.warning, fired: outcome.fired, title: career.title(), note: note(n, outcome), review: null };
@@ -1259,8 +1291,8 @@ Answer with one line of JSON and nothing else:
      */
     async function aside(n) {
       const claude = ask();
-      if (!claude || n > 18) return;
-      const twisty = Object.keys(state.twists).length < (finance ? 2 : 3) && n > (finance ? 3 : 1) && roll(`twist-${n}`).chance(finance ? 0.2 : 0.3);
+      if (!claude || n > ledger.months / 3 - 2) return;
+      const twisty = pace.yearly && Object.keys(state.twists).length < (finance ? 2 : 3) && n > (finance ? 3 : 1) && roll(`twist-${n}`).chance(finance ? 0.2 : 0.3);
       const areas = finance ? ["books", "costs", "cash", "capital", "conduct"] : ["finance", "strategy", "market", "people", "management", "law", "operations", "communication"];
       const said = (boss.lastTalk || []).join("\n");
       const chosen = state.order.filter((key) => ledger.quarterOf(state.work[key].given) === n).map((key) => state.work[key]?.answer?.text).filter(Boolean).slice(-3).map((text) => `- ${text.slice(0, 220)}`).join("\n");
@@ -1286,7 +1318,7 @@ Answer with one line of JSON and nothing else:
         if (t && clip(t.brief, 900) && areas.includes(t.area)) {
           const id = `t${n}`;
           state.twists[id] = { title: clip(t.title, 60) || "Something of my own", brief: clip(t.brief, 900), looks: (Array.isArray(t.looks) ? t.looks : []).map((l) => clip(l, 70).replace(/\|/g, "/")).filter(Boolean).slice(0, 4), ceo: clip(t.view, 600), area: t.area, write: "Your answer.", teach: [], size: 2, critical: 2 };
-          give({ kind: "twist", id }, Math.min(59, n * 3 + 2));
+          give({ kind: "twist", id }, Math.min(ledger.months - 1, n * 3 + 2));
         }
       } catch {
         // They kept it to themselves.
@@ -1404,7 +1436,7 @@ Answer with one line of JSON and nothing else:
       hard, chairing, podium, followup, own, blindspot, lessons, sitdown, analyst, trail, trouble, knower, surely, sureness, crises, sidelined, reading, numbers, turnover, happenings, disaster, leave, resign, ambitions, aftermath, inbox, outside, exit,
       /** Those who aren't in the office but have faces: customers, a supplier, the analyst, and whoever comes to negotiate. The order is that of their ids, so before there's an analyst somebody keeps the place. */
       outsiders: () => [...hard.outsiders, analyst.me() ?? hard.outsiders[0], ...parley.folk, ...outside.folk],
-      state, seed, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
+      state, seed, pace, ask, journal, pacing, buzz, askedQuill, ledger, career, ceo, boss, directors, lore, crew, books, person, headOf, holder, voices, summary, situation,
       parley, papers, reportOf, who, task, open, all, finished, submit, negotiate, askAbout: heardAbout, topics, hear, tipFrom, tipped, tick, surprise, report, unfinished, endMonth,
       meeting, speak, question: heardQuestion, closeQuarter, goOn, save, post, eventsIn, quarter, last, stories,
       intent, waiting, interruptions, clashes, lapses, tokens, offices, occasions, clear, apps, guise,

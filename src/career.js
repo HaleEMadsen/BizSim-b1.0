@@ -72,7 +72,7 @@
      * The quarter's over. Returns what the CEO decides: { promotion, warning, fired }. A
      * warning is for leaving work undone, and it takes three such quarters to be let go.
      */
-    function closeQuarter(n) {
+    function closeQuarter(n, final = n >= 20) {
       const work = inQuarter(n);
       const silent = work.filter((r) => r.skipped && !r.excused);
       const outcome = { promotion: null, warning: false, fired: false };
@@ -95,7 +95,7 @@
       const clean = !state.warnings.some((w) => n - w.n < 4);
       const steady = form(14) ?? 0;
       const bar = bars[state.level] ?? bars.at(-1);
-      if (state.level < 2 && clean && n >= bar.from && n < 20 && settled >= bar.wait && state.trust >= bar.trust && steady >= bar.form + ceo.strict / 2) {
+      if (state.level < 2 && clean && n >= bar.from && !final && settled >= bar.wait && state.trust >= bar.trust && steady >= bar.form + ceo.strict / 2) {
         state.level++;
         state.pay = null; // the letter's figure, until it has been talked about
         outcome.promotion = levels[state.level];
