@@ -37,7 +37,7 @@
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
   /** `state` is plain data in the saved game. The rest is lent by run.js. */
-  function createPodium(state, { ledger, crew, boss, roll, pacing, career, ceo, person, headOf, ask, quarter, situation, post, learnTerms, terms, month, journal, money = false }) {
+  function createPodium(state, { ledger, crew, boss, roll, pacing, career, ceo, person, headOf, ask, quarter, situation, post, learnTerms, terms, month, journal, money = false, pace = paceOf(), stage = 4, seen = [] }) {
     state.list ??= [];
     state.grasp ??= {}; // term -> 0, 1 or 2: how well it was explained the last time
     state.years ??= {}; // year -> the months in which it falls due to be asked for
@@ -59,12 +59,14 @@
     /** Which months of a year have one: usually one, now and then two or none. Never early on. In finance there's always one, as there are no surprises there. */
     function monthsOf(year) {
       if (state.years[year]) return state.years[year];
+      if (!pace.yearly) return year === 1 ? [stage * 3 - 2] : []; // a short game has one, and it's sure to
+      if (pace.id === "normal" && roll("podium-off").int(1, 3) === year) return (state.years[year] = []);
       const d = roll(`podium-${year}`);
       const how = d.random();
       const start = (year - 1) * 12;
       const early = start + d.int(4, 6);
       const late = start + d.int(7, 8);
-      return (state.years[year] = how < 0.08 && !money ? [] : how < 0.9 ? [d.pick([early, late])] : [early, late]);
+      return (state.years[year] = how < 0.08 && !money ? [] : how < 0.9 || pace.id === "normal" ? [d.pick([early, late])] : [early, late]);
     }
 
     /** Is there one in this quarter? Then it can do with one ordinary piece of work fewer. */
@@ -91,7 +93,7 @@
         const weak = career.skills().filter((s) => s.count > 1).sort((a, b) => a.average - b.average)[0]?.area;
         const used = state.list.map((item) => item.theme);
         const free = CAPSTONES.filter((c) => n >= c.q[0] && n <= c.q[1] && !used.includes(c.id) && (!money || MONEY.includes(c.id)));
-        const theme = d.weighted(free, (c) => (c.area === weak ? 2 : 1));
+        const theme = d.weighted(free, (c) => (c.area === weak ? 2 : 1) * freshness(seen, `podium:${c.id}`));
         if (theme) {
           const item = { id: state.list.length, kind: "capstone", theme: theme.id, given: m, due: m + 1, status: "open", terms: choose(theme, d), change: null, deck: null };
           state.list.push(item);
@@ -107,7 +109,7 @@
 
     /** Big news, for the finance career, which has no surprises of its own: what does it do to our money? */
     function newsflash(m, news) {
-      if (!money || !news || quarter() < 2 || waiting().length || state.list.some((item) => item.kind === "briefing" && m - item.given < 6)) return;
+      if (!money || !news || !pace.yearly || quarter() < 2 || waiting().length || state.list.some((item) => item.kind === "briefing" && m - item.given < 6)) return;
       const hits = Object.values(news.hits).join(" ");
       const item = {
         id: state.list.length, kind: "briefing", title: news.title, area: "finance", given: m, due: m, status: "open", terms: news.terms.filter((t) => GLOSSARY[t]).slice(0, 1), change: null, deck: null,
@@ -141,7 +143,7 @@
         return null;
       }
       const last = state.list.filter((item) => item.kind === "briefing").at(-1);
-      if (pending || quarter() < 2 || (s.critical ?? 2) < 2 || (last && month() - last.given < 6) || !d.chance(0.55)) return null;
+      if (!pace.yearly || pending || quarter() < 2 || (s.critical ?? 2) < 2 || (last && month() - last.given < 6) || !d.chance(0.55)) return null;
       const right = s.pick.find((p) => p[1] === 3)[0];
       const item = {
         id: state.list.length, kind: "briefing", title: s.title, area: s.area, given: month(), due: month(), status: "open", terms: s.teach.slice(0, 1), change: null, deck: null,

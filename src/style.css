@@ -1462,6 +1462,13 @@ legend {
   margin-top: 10px;
   font-weight: bold;
 }
+.primer ol {
+  margin: 2px 0 0;
+  padding-left: 30px;
+}
+.primer summary small {
+  font-weight: normal;
+}
 .primer dd {
   margin: 2px 0 0;
 }

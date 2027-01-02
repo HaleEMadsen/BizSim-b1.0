@@ -22,7 +22,7 @@
   // part of the trade each belongs to.
   const TERMS = { "late-payer": "cash", "cloud-bill": "costs", landlord: "costs", "small-purchase": "capital", "budget-share": "conduct" };
 
-  function createFinance({ state, roll, seen, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice, caseFor = () => null, presenting = () => false, chairing = () => false, talks = () => {} }) {
+  function createFinance({ state, roll, seen, pace = paceOf(), table = 3, give, boss, ceo, crew, career, ask, holder, headOf, person, ledger, papers, quarter, situation, learnTerms, live, open, overdue, voice, caseFor = () => null, presenting = () => false, chairing = () => false, talks = () => {} }) {
     state.ones ??= []; // { k, m, status, words, moved }
     state.incidents ??= []; // { id, m, who, status, way }
     const { people } = crew;
@@ -31,6 +31,27 @@
     // ---- the work
 
     const known = (id) => state.done?.includes(id);
+    /**
+     * Which large pieces may come in quarter `n`. A long game has one in most quarters. A shorter
+     * one has so many a year, in quarters and of kinds that the last game didn't have, if possible.
+     */
+    function bigIn(n) {
+      if (!pace.big) return BIG[n] ?? [];
+      const year = Math.ceil(n / 4);
+      const d = roll(`large-${year}`);
+      const open = Object.entries(BIG).flatMap(([q, ids]) => ids.map((id) => ({ n: Number(q), id }))).filter((x) => Math.ceil(x.n / 4) === year && !known(x.id) && (pace.yearly || (x.id !== "plan" && x.n !== table && x.n < 4 && !presenting(x.n))));
+      const chosen = ((state.large ??= {})[year] ??= (() => {
+        const out = [];
+        while (out.length < pace.big[year - 1]) {
+          const x = d.weighted(open.filter((o) => !out.some((c) => c.id === o.id || Math.abs(c.n - o.n) < 2)), (o) => freshness(seen, `fin:${o.id}`));
+          if (!x) break;
+          out.push(x);
+        }
+        return out;
+      })());
+      return chosen.filter((x) => x.n === n).map((x) => x.id);
+    }
+
     /** One large piece a quarter, and two or three small ones round it. */
     function plan(n) {
       state.done ??= [];
@@ -40,8 +61,8 @@
         state.done.push(t.id);
         give({ kind: "fin", id: t.id }, month, { due });
       };
-      const fresh = (t) => (seen.includes(`fin:${t.id}`) ? 0.05 : 1);
-      const big = d.weighted((BIG[n] ?? []).filter((id) => !known(id)).map((id) => FINANCE_WORK.find((t) => t.id === id)), fresh);
+      const fresh = (t) => freshness(seen, `fin:${t.id}`);
+      const big = d.weighted(bigIn(n).filter((id) => !known(id)).map((id) => FINANCE_WORK.find((t) => t.id === id)), fresh);
       // The first month is for finding your feet, so the first large one waits until the second.
       if (big) set(big, n === 1 ? 2 : first, n * 3);
       const small = FINANCE_WORK.filter((t) => !t.book && !t.year && n >= t.q[0] && n <= t.q[1]);
@@ -51,13 +72,16 @@
       const owed = overdue(n + 1);
       // Near the end of a long career the drawer may be empty: then it's something from before that was never set.
       const old = FINANCE_WORK.filter((t) => !t.book && !t.year && !t.first && n > 12 && t.q[0] > 4 && t.q[1] < n);
-      const draw = () => d.weighted([small, old].map((list) => list.filter((t) => !known(t.id) && !t.first)).find((list) => list.length) ?? [], (t) => fresh(t) * (n > 4 ? 1.35 ** (t.q[0] - n) * 3 ** (n >= t.q[1] ? 1 : 0) : 1) * 0.45 ** (areas[t.area] || 0) * (t.concepts.some((id) => owed.includes(id)) ? 12 : 1));
-      const next = [...small.filter((t) => t.first && !known(t.id))];
-      const months = n === 1 ? [1, 1, 3] : n === 4 ? [first, first + 1] : n < 4 || !big ? [first, first + 1, first + 2] : [first + 1, first + 2];
+      const draw = () => d.weighted([small, old].map((list) => list.filter((t) => !known(t.id) && (!t.first || seen.includes(`fin:${t.id}`)))).find((list) => list.length) ?? [], (t) => fresh(t) * (n > 4 ? 1.35 ** (t.q[0] - n) * 3 ** (n >= t.q[1] ? 1 : 0) : 1) * 0.45 ** (areas[t.area] || 0) * (t.concepts.some((id) => owed.includes(id)) ? 12 : 1));
+      // Somebody who's done the groundwork in another game needn't lay it again.
+      const next = [...small.filter((t) => t.first && !known(t.id) && !seen.includes(`fin:${t.id}`))];
+      const months = pace.id === "quick" ? (n === 1 ? (big ? [1] : [1, 3]) : big ? [] : [first + d.int(0, 1)]) : pace.id === "normal" ? (n === 1 ? [1, 3] : big ? [first + 1] : [first, first + 2]) : n === 1 ? [1, 1, 3] : n === 4 ? [first, first + 1] : n < 4 || !big ? [first, first + 1, first + 2] : [first + 1, first + 2];
       // A presentation to get ready is a large job too, and so are a meeting to run and terms to agree.
-      if (n > 1 && [presenting(n), chairing(n), n > 4 && terms(n, d)].some(Boolean)) months.pop();
+      if (pace.id === "quick") {
+        if (n === table) terms(n, d, true);
+      } else if (n > 1 && [presenting(n), chairing(n), n > 4 && terms(n, d)].some(Boolean)) pace.id === "long" ? months.pop() : months.splice(1, 1);
       // Once a year one of the small ones is a case: see library/cases.js.
-      const given = caseFor(n);
+      const given = pace.yearly ? caseFor(n) : null;
       if (given) next.splice(1, 0, given);
       for (const month of months) {
         const t = next.shift() ?? draw();
@@ -68,13 +92,13 @@
     }
 
     /** One a year, in a quarter with nothing else on that has to be done aloud, if there is one. */
-    function terms(n, d) {
+    function terms(n, d, sure = false) {
       const year = Math.ceil(n / 4);
       state.terms ??= [];
       const left = Object.keys(TERMS).filter((id) => !state.terms.some((t) => t.id === id) && n >= (NEGOTIATIONS.find((k) => k.id === id).q?.[0] ?? 1));
       if (!left.length || state.terms.some((t) => t.year === year)) return false;
       const last = n % 4 === 0;
-      if (!last && (presenting(n) || chairing(n) || !d.chance([0, 0.4, 0.6, 1][n % 4]))) return false;
+      if (!sure && !last && (presenting(n) || chairing(n) || !d.chance([0, 0.4, 0.6, 1][n % 4]))) return false;
       const id = d.weighted(left, (k) => (seen.includes(`parley:${k}`) ? 0.06 : 1));
       state.terms.push({ id, year });
       talks(id, (n - 1) * 3 + d.int(2, 3), TERMS[id]);
@@ -84,7 +108,13 @@
     // ---- one-on-ones
 
     /** Two a month to begin with, one from the second quarter on, then every other month, and in the last two years once a quarter. */
-    const talksIn = (m) => (m <= 3 ? 2 : m <= 12 ? 1 : m <= 36 ? m % 2 : m % 3 === 2 ? 1 : 0);
+    const talksIn = (m) => (pace.id === "quick" ? Number(m % 3 === 1) : pace.id === "normal" ? Number(m <= 3 || m % 3 === 1) : m <= 3 ? 2 : m <= 12 ? 1 : m <= 36 ? m % 2 : m % 3 === 2 ? 1 : 0);
+    /** They go in order. A shorter game doesn't get to the end, so it passes over those heard in another, except the first. */
+    function nextTalk() {
+      const had = (k) => state.ones.some((item) => item.k === k);
+      const left = ONE_ON_ONES.map((_, k) => k).filter((k) => !had(k));
+      return (pace.id !== "long" && left[0] !== 0 && left.find((k) => k < pace.months && !seen.includes(`one:${k}`))) || left[0];
+    }
     const source = (item) => ONE_ON_ONES[item.k];
     const waiting = () => state.ones.filter((item) => item.status === "waiting").slice(0, 1);
     const titleOf = (item) => `One-on-one: ${source(item).title}`;
@@ -195,6 +225,8 @@
         pool.splice(pool.indexOf(pick), 1);
         return { m, id: pick.id };
       });
+      // A shorter game has fewer.
+      if (pace.incidents) state.booked = state.booked.filter((_, k) => (pace.incidents === 2 ? [1, 3] : [0, 2, 4]).includes(k));
     }
     /** One of the three is only somebody being peculiar. */
     function later(year) {
@@ -203,7 +235,7 @@
       const odd = d.int(0, 2);
       months.forEach((m, k) => {
         const open = FINANCE_INCIDENTS.filter((i) => (i.from ?? 1) <= year && !state.booked.some((b) => b.id === i.id));
-        const weigh = (i) => (Boolean(i.odd) === (k === odd) ? 1 : 0.001) * (m % 3 && i.late ? 0.05 : 1) * (seen.includes(`fin:!${i.id}`) ? 0.1 : 1) * (i.from === year ? 4 : 1);
+        const weigh = (i) => (Boolean(i.odd) === (k === odd) ? 1 : 0.001) * (m % 3 && i.late ? 0.05 : 1) * freshness(seen, `fin:!${i.id}`) * (i.from === year ? 4 : 1);
         const choice = d.weighted(open, weigh);
         if (choice) state.booked.push({ m, id: choice.id });
       });
@@ -254,7 +286,7 @@
       const year = Math.ceil(m / 12);
       if (!state.booked) schedule(1);
       if (year > 1 && !state.booked.some((b) => Math.ceil(b.m / 12) === year)) schedule(year);
-      for (let k = 0; k < talksIn(m); k++) if (used() < ONE_ON_ONES.length) state.ones.push({ k: used(), m, status: "waiting" });
+      for (let k = 0; k < talksIn(m); k++) if (used() < ONE_ON_ONES.length) state.ones.push({ k: nextTalk(), m, status: "waiting" });
       const now = state.booked.find((b) => b.m === m);
       if (now) {
         const s = FINANCE_INCIDENTS.find((i) => i.id === now.id);

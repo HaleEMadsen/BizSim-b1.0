@@ -50,7 +50,7 @@
     const fired = state.phase === "fired";
     const rules = run.lessons.reckoning();
     const resigned = state.phase === "resigned";
-    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points, resigned ? { months: state.month, done: done.length } : null, Boolean(run.finance));
+    const [rank, meaning] = standing(career, fired || run.dismissed, run.dismissed ? null : state.parting, rules.points, resigned ? { months: state.month, done: done.length } : null, Boolean(run.finance)).map((text) => text.replace("five years", run.pace.span));
     return {
       rank, meaning, parting: state.parting && !run.dismissed ? { ...state.parting, signs: run.sidelined.state.ends.at(-1).signs } : null, fired: fired || Boolean(run.dismissed), resigned, title: career.title(), trust: Math.round(career.state.trust), months: state.month,
       average: Math.round(mean(done.map((r) => r.score))), done: done.length, skipped: results.filter((r) => r.skipped && !r.excused).length, excused: results.filter((r) => r.excused).length,
@@ -95,7 +95,7 @@
   /** The verdict: { data, words }. `words` are the CEO's, or the record's without Claude. */
   async function finalVerdict(run) {
     const data = gather(run);
-    const words = { by: "record", letter: `${data.months >= 60 ? "Five years." : data.months === 1 ? "One month." : `${data.months} months.`} ${data.done ? `You handed in ${data.done === 1 ? "one piece of work, and it was marked" : `${data.done} pieces of work, and they averaged`} ${data.average} out of 100.` : "You never handed anything in."} ${data.resigned ? data.meaning.slice(data.meaning.indexOf(". ") + 2) : data.meaning}`, pattern: "", ...lessons(data), next: [] };
+    const words = { by: "record", letter: `${data.months >= run.pace.months ? `${run.pace.sentence}.` : data.months === 1 ? "One month." : `${data.months} months.`} ${data.done ? `You handed in ${data.done === 1 ? "one piece of work, and it was marked" : `${data.done} pieces of work, and they averaged`} ${data.average} out of 100.` : "You never handed anything in."} ${data.resigned ? data.meaning.slice(data.meaning.indexOf(". ") + 2) : data.meaning}`, pattern: "", ...lessons(data), next: [] };
     const claude = run.ask?.();
     if (claude) {
       try {

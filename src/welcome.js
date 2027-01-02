@@ -17,8 +17,8 @@
   /** From 1, all manners, to 0, themselves, `since` months after they and the player met. */
   const strength = (p, since, later = false) => clamp((spell(p) * (later ? NEWCOMER : 1) - since) / FADES, 0, 1);
 
-  /** `left` lists who has gone and who came: see depart() in run.js. Nothing here needs saving. */
-  function createWelcome({ people, left, month }) {
+  /** `haste` makes it all wear off so many times as fast, for a short game. `left` lists who has gone and who came: see depart() in run.js. Nothing here needs saving. */
+  function createWelcome({ people, left, month, haste = 1 }) {
     /** When somebody came, or null if they were here before the player. Moving up a desk doesn't make them new. */
     function came(p) {
       const last = left().findLast((x) => x.id === p.id);
@@ -26,7 +26,7 @@
     }
     const at = (p, m) => {
       const from = came(p);
-      return strength(p, Math.max(0, m - (from ?? 1)), from !== null);
+      return strength(p, Math.max(0, m - (from ?? 1)) * haste, from !== null);
     };
     /** Work out afresh who is still minding their manners. */
     function look() {

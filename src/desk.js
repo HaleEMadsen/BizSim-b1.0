@@ -237,8 +237,9 @@
       put(
         make("button", { type: "button", className: "link", onclick: () => show("work") }, "← All work"),
         make("h2", {}, t.title), make("p", { className: "note" }, `${AREAS[item.area]} · ${due(item)}${item.critical > 2 ? ` · The ${run.ceo.job} says that this one matters` : ""}`),
+        primed(key),
         make("section", { className: "brief" }, badge(run, portrait, run.boss.id), ...paragraphs(run.waiting.brief(key))), friction.waiting(item), t.table && dataTable(t.table),
-        wanted(t), item.first && secondGo(item), helping(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), !waits && helped.panel(key),
+        wanted(t), item.first && secondGo(item), hinted(key), ...(t.book ? sheets.panel(key, { ...t, redo: Boolean(item.first) }, draft, save) : files.panel(key, t, draft, save)), !waits && helped.panel(key),
       );
       if (run.analyst.jobFor(key) && ["working", "back"].includes(run.analyst.jobFor(key).status)) return;
       let without = false; // hand it in though the file can't be read
@@ -405,12 +406,21 @@
     /** What the boss wants back, in plain words, whatever the note says. */
     const wanted = (t) => make("section", { className: "wanted" }, make("h3", {}, "What to hand in"), make("ol", {}, whatToHandIn(t).map(([verb, rest]) => make("li", {}, verb && make("b", {}, `${verb}: `), rest))));
 
-    /** A primer on the subject, and a hint for those who are new to it: see mentoring.js. */
-    function helping(key) {
-      const [primer, hint] = [run.primer(key), run.hint(key)];
+    /** A short lesson on the subject, before anything else. It stays open until they've done well at it once. */
+    function primed(key) {
+      const primer = run.primer(key);
+      if (!primer) return null;
+      const part = (name, ...body) => [make("dt", {}, name), make("dd", {}, ...body)];
+      return make("details", { className: "help primer", open: !primer.mastered }, make("summary", {}, `Primer: ${primer.title}`, primer.mastered && make("small", {}, " You've done well at this before")), make("dl", {},
+        part("What it is", primer.what), part("Why it matters", primer.why), primer.how.length && part("How it's done", make("ol", {}, primer.how.map((step) => make("li", {}, step)))), primer.here && part(`At ${run.state.firm}`, primer.here),
+        part("Who does it, and where it's learned", `${primer.who} ${primer.learn}`)));
+    }
+
+    /** A hint for those who are new to a subject: see mentoring.js. */
+    function hinted(key) {
+      const hint = run.hint(key);
       const by = hint && (hint.by === "ceo" ? run.boss : run.headOf(hint.by));
       return [
-        primer && make("details", { className: "help primer", open: !primer.met }, make("summary", {}, `Primer: ${primer.title}`), make("dl", {}, [["What it is", primer.what], ["Why it matters", primer.why], ["Who does it", primer.who], ["Where it's learned", primer.learn]].flatMap(([name, text]) => [make("dt", {}, name), make("dd", {}, text)]))),
         hint && make("section", { className: "help hint" }, badge(run, portrait, by.id, "A thought before you start"), make("p", {}, hint.text)),
       ];
     }
@@ -542,7 +552,7 @@
     function calendar() {
       const m = run.state.month;
       const n = run.quarter();
-      put(...heading("Calendar", `${run.career.title()}. ${60 - m} ${60 - m === 1 ? "month" : "months"} to go.`));
+      put(...heading("Calendar", `${run.career.title()}. ${run.pace.months - m} ${run.pace.months - m === 1 ? "month" : "months"} to go.`));
       put(make("div", { className: "months" }, [0, 1, 2].map((k) => {
         const month = (n - 1) * 3 + 1 + k;
         const items = run.all().filter((w) => (w.due === month || w.given === month) && w.status !== "later" && w.kind !== "surprise");
@@ -562,7 +572,7 @@
       const later = run.open().length - left.length;
       box.append(make("p", {}, left.length ? `${left.length} still due this month.` : later ? `Nothing more is due this month. ${later} can wait until later.` : "Everything's handed in."), make("button", { type: "button", onclick: go(false) }, last ? "Go to the meeting" : "Call it a month"));
       put(box);
-      put(make("h3", {}, "Every month for five years"), make("div", { className: "years" }, Array.from({ length: 5 }, (_, y) => make("div", {}, make("small", {}, `Year ${y + 1}`), Array.from({ length: 12 }, (_, k) => make("i", { className: y * 12 + k + 1 < m ? "gone" : y * 12 + k + 1 === m ? "now" : "", title: run.ledger.nameOf(y * 12 + k + 1) }))))));
+      put(make("h3", {}, run.pace.id === "quick" ? "Every month of the year" : `Every month for ${run.pace.span}`), make("div", { className: "years" }, Array.from({ length: run.pace.months / 12 }, (_, y) => make("div", {}, make("small", {}, `Year ${y + 1}`), Array.from({ length: 12 }, (_, k) => make("i", { className: y * 12 + k + 1 < m ? "gone" : y * 12 + k + 1 === m ? "now" : "", title: run.ledger.nameOf(y * 12 + k + 1) }))))));
     }
 
     // ---- the books

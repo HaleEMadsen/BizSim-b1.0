@@ -216,7 +216,7 @@
       if (e.key === "Escape" || (e.code === "KeyO" && !["INPUT", "TEXTAREA"].includes(e.target.tagName))) close();
     });
     button.addEventListener("click", () => (isOpen() ? close() : open()));
-    return { open, close, isOpen, update };
+    return { open, close, isOpen, update, fresh: () => worth(last.talk) && performance.now() - last.at < FRESH * 1000 };
   }
 
   globalThis.createShrine = createShrine;

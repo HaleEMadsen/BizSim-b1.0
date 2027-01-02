@@ -88,11 +88,11 @@ Work out what a good one would cost us. Then read the plan as a salesperson woul
 
   add("f-losses", "books", { q: [6, 10], title: "What a loss is good for", concepts: ["price-of-money", "the-right-month"],
     roll: (d) => ({ lost: d.int(20, 45) * 100, made: d.int(12, 24) * 100, rate: 25 }),
-    brief: (x) => `Suppose that a firm like ours has lost $${K(x.v.lost)}K over the years, and next year it makes a profit of $${K(x.v.made)}K at last. The tax rate is ${x.v.rate}%, state and federal together.
+    brief: (x) => `We may buy a small firm that one of our customers wants rid of. It has lost $${K(x.v.lost)}K over the years, and inside ours next year it would make a profit of $${K(x.v.made)}K at last. Its old losses come with it, and the lawyers say we may use them, for once without small print. The tax rate is ${x.v.rate}%, state and federal together.
 
 Old losses can be set against new profits, and so a loss is worth something. But in the United States they may only cover 80% of a year's profit. The rest waits.
 
-What's the tax? And what are those old losses worth, if we're sure to use them?`,
+What's the tax? And what are those old losses worth to us, if we're sure to use them? I want to know before we name a price.`,
     calc: [["Old losses that can be used next year, in $K", (x) => Math.min(x.v.lost, x.v.made * 0.8), "$K", 0.5], ["Tax for next year, in $K", (x) => ((x.v.made - Math.min(x.v.lost, x.v.made * 0.8)) * x.v.rate) / 100, "$K", 0.5], ["Tax as a share of the profit, in %", (x) => ((x.v.made - Math.min(x.v.lost, x.v.made * 0.8)) * x.v.rate) / x.v.made, "%", 1], ["Tax that all of the old losses could save one day, in $K", (x) => (x.v.lost * x.v.rate) / 100, "$K", 0.5]],
     pick: [["It's an asset, if we expect to make the profits that'll use it up", 3, "Right. And that \"if\" is written in the notes, where the auditors live."], ["It's always an asset, since the law allows it", 1, "The law allows it for those who make a profit. We haven't managed that yet."], ["It's nothing until the money's in the bank", 1, "Prudent, and not what the rules say. If it's likely to be used, it counts."]],
     write: "Somebody says, \"We should lose more, for the tax.\" Answer them politely.",
@@ -163,11 +163,11 @@ It's worth doing, says the sheet. The sheet always says that. I want to know whi
 
   add("f-raise", "cash", { q: [9, 14], critical: 2, title: "When do we go and ask?", concepts: ["cash-runs-out", "before-the-fire"],
     roll: (d) => ({ cash: d.int(30, 48) * 100, burn: d.int(14, 20) * 10, more: d.pick([8, 10, 12]), takes: d.pick([6, 7, 8]), spare: 3 }),
-    brief: (x) => `Take a firm with $${K(x.v.cash)}K in the bank. It loses $${x.v.burn}K a month now, and each month it loses $${x.v.more}K more than the month before, because it's hiring. This month is month 1.
+    brief: (x) => `One of our customers is a young firm, and it's begun to pay us late. I've had a look at why. It has $${K(x.v.cash)}K in the bank. It loses $${x.v.burn}K a month now, and each month it loses $${x.v.more}K more than the month before, because it's hiring. This month is month 1.
 
 It wants to raise money, and that takes ${x.v.takes} months from the first coffee to the bank transfer. It'd like to have ${x.v.spare} months left when the money lands, so as not to look hungry.
 
-Everybody there is quite relaxed. "Two years, at this rate," says the founder.`,
+Everybody there is quite relaxed. "Two years, at this rate," says the founder. If they're wrong, we'll be owed money by a ghost.`,
     calc: [["Months it would last if the loss stayed as it is now", (x) => x.v.cash / x.v.burn, "months", 1], ["The month in which the cash really runs out", (x) => runsOut(x.v), "months", 0], ["The last month in which to begin asking", (x) => runsOut(x.v) - x.v.spare - x.v.takes, "months", 0]],
     pick: [["Go in good time, and look at the hiring as well", 3, "Two levers, and the second one works tomorrow."], ["Wait for a really good quarter, so as to get a better price", 1, "It's a fine idea if you're sure to have one. Investors can count months too."], ["Stop hiring until the money's in", 1, "It buys time. It also makes the story worse just when you're telling it. It may still be right."]],
     write: "Write three sentences to that founder, who's a friend of yours, and who's just bought a table-tennis table.",
@@ -233,7 +233,7 @@ What's it worth, and what do we have to do about it?`,
 
   add("f-lever", "capital", { q: [13, 19], critical: 2, title: "Other people's money", concepts: ["price-of-money", "odds-and-stakes"],
     roll: (d) => ({ all: 1000, good: d.pick([16, 18, 20]), bad: d.pick([2, 3, 4]), rate: d.pick([8, 9]), owed: d.pick([600, 700, 750]) }),
-    brief: (x) => `Two sisters each buy the same laundry for $1,000K. The first pays for all of it herself. The second puts in $${x.v.all - x.v.owed}K and borrows $${x.v.owed}K at ${x.v.rate}%.
+    brief: (x) => `Two of our customers are sisters, who each bought the same sort of laundry for $1,000K. They've asked Sales which of them was cleverer, and Sales has wisely sent it up here. The same question will be put to us the day that we borrow. The first pays for all of it herself. The second puts in $${x.v.all - x.v.owed}K and borrows $${x.v.owed}K at ${x.v.rate}%.
 
 In a good year a laundry earns ${x.v.good}% on its price before interest, and in a bad one ${x.v.bad}%. What does each sister earn on her own money? Forget tax. They'd like to as well.`,
     calc: [["The borrower, in a good year, on her own money, in %", (x) => ((x.v.all * x.v.good) / 100 - (x.v.owed * x.v.rate) / 100) / (x.v.all - x.v.owed) * 100, "%", 1], ["The borrower, in a bad year, on her own money, in % (a loss has a minus)", (x) => ((x.v.all * x.v.bad) / 100 - (x.v.owed * x.v.rate) / 100) / (x.v.all - x.v.owed) * 100, "%", 1], ["What the laundry must earn before borrowing does her any good, in %", (x) => x.v.rate, "%", 0]],

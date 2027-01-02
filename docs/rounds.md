@@ -1,5 +1,14 @@
 # How the five years work
 
+This describes a Long game. A Normal one is the first three years of it, with about half the work, and a Quick one is a single year of
+about eight jobs, for seeing what there is. Quick is sure to have one negotiation, one presentation, a drama that may come any time but the first quarter, and a visit to the
+Oracle after the first real conversation. In Quick every app is there from the first day, people warm up four times as fast, and now and
+then a line over the office points out something that the player hasn't tried. All of that is in `src/pace.js` and `src/cues.js`.
+
+A new game avoids what earlier ones set, the latest most of all. Between one Quick or Normal game and the next, well under half comes
+again (`tests/pace.test.js` checks it). The CEO's Long game repeats about a quarter. The CFO's repeats about seven tenths, because it uses nearly all the
+large spreadsheets there are, every time. Their figures are always new.
+
 Spoilers from here on, including which real companies the histories come from.
 
 A run is 20 quarters of three months. Nothing is on a clock except the surprises, so a quarter
@@ -65,7 +74,8 @@ questions. The board asks three, of which some were on the list.
 - **What to hand in.** Under every note from the boss is a plain list of what to work out, choose and write. The page puts it together from the
   assignment, and `src/library/asks.js` has the parts that need saying in words.
 - **A primer on the subject.** What it is, why it matters to somebody running a business, who does it, and where it's learned. Each finance job
-  has its own, and the rest go by the idea underneath. It's open the first time and folded up after that. They're in `src/library/primers.js`.
+  has its own, and the rest go by the idea underneath. It comes before anything else on the page, and adds how the thing is done, in two to four steps,
+  and what it has to do with this company, in its latest figures. It stays open until they've scored 75 on the subject, and is folded up after that. They're in `src/library/primers.js` and `src/library/primer-lessons.js`.
 - **Mentors who back off.** In a subject that's new, whoever knows it best adds a hint, until a few pieces have gone well. It goes by subject and
   by marks, not by the calendar, and poor work brings the hints back.
 - **An excellent answer.** Once work is marked, a button has Claude write what an excellent apprentice would have handed in, with the same figures,
